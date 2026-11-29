@@ -122,6 +122,14 @@ test('owner API preflight validates the stage owner list only when enabled and r
    assert.ok(!result.calls.some(call => call[0] === 'up'));
    assert.doesNotMatch(result.stdout + result.stderr, /private-owner|PRIVATE_INVALID_OWNER|second@example\.test|do-not-print/);
   }
+  const preflight = run(settings, {
+   ...variables, ...flags, LANTERN_ADMIN_API_OWNER_EMAILS: invalid,
+  }, {}, 'configuration.mjs');
+  assert.equal(preflight.status, 1);
+  assert.deepEqual(preflight.calls.map(call => call[0]), ['api', 'variables']);
+  assert.equal(preflight.stdout, '');
+  assert.equal(preflight.stderr.trim(), 'Deployment configuration check failed. Inspect target metadata and private variables; no deployment performed.');
+
   for (const list of [undefined, '', '  ', ' First.Last+api@Example.test, SECOND@example.test ']) {
    const result = run(settings, { ...variables, ...flags, LANTERN_ADMIN_API_OWNER_EMAILS: list }, {}, 'configuration.mjs');
    assert.equal(result.status, 0, result.stderr);
