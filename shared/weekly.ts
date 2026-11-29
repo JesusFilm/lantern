@@ -17,6 +17,9 @@ export interface WeeklyPlan {
   createdAt: string;
 }
 export interface DailyUpdate {
+  rank?: number;
+  points?: number;
+  postedAt?: string;
   id: string;
   date: string;
   body: string;
@@ -24,10 +27,12 @@ export interface DailyUpdate {
   goalStatuses: DailyGoalStatus[];
   createdAt: string;
 }
+export interface SavedDailyUpdateDraft extends DailyUpdate { supersededByPublication: boolean }
 export interface WeekRecord {
   week: string;
   plans: WeeklyPlan[];
   updates: DailyUpdate[];
+  drafts?: SavedDailyUpdateDraft[];
 }
 export interface WeeklyPlanDraft { version: number; goals: WeeklyGoalDraft[] }
 export const dailyGoalStatuses = ['on-track', 'at-risk', 'blocked', 'done'] as const;

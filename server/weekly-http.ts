@@ -1,3 +1,4 @@
+import { teamCalendarDay } from '../shared/team-points.js';
 import { Router, type Request } from 'express';
 import type { Pool } from 'pg';
 import { featureEnabled, requireFeature, type FeatureConfig } from './features.js';
@@ -56,8 +57,8 @@ function goalDraft(value: unknown): WeeklyGoalDraft {
     ...(typeof value.description === 'string' ? { description: value.description } : {}),
     ...(typeof value.completed === 'boolean' ? { completed: value.completed } : {}), links: value.links.map(goalLink) };
 }
-export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promise<{ id: string; email: string }>, features: FeatureConfig) {
-  const router = Router(), store = weeklyStore(db);
+export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promise<{ id: string; email: string }>, features: FeatureConfig, now: () => Date = () => new Date()) {
+  const router = Router(), store = weeklyStore(db, now);
   async function owner(req: Request) {
     const user = await requireUser(req);
     const week = weekOf(req.params.week);
@@ -95,11 +96,22 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
     if (body.goals.some(value => value && typeof value === 'object' && 'visibility' in value)) requireFeature(features,'weekly-goal-privacy',(await requireUser(req)).email);
     res.status(201).json(await store.savePlan(id, week, { version: Number(body.version), goals }));
   });
-  router.post('/api/weeks/:week/updates', async (req, res) => {
+  router.post('/api/weeks/:week/publish', async (req,res)=>{
+    const user=await requireUser(req); requireFeature(features,'weekly-publishing',user.email);
+    const {id,week}=await owner(req), body:unknown=req.body;
+    object(body,['draftId']);
+    if(typeof body.draftId!=='string'||!body.draftId||body.draftId.length>100) throw new AccessError(400,'Choose a saved daily draft.');
+    res.status(201).json(await store.publish(id,week,body.draftId));
+  });
+  router.post(['/api/weeks/:week/updates','/api/weeks/:week/drafts'], async (req, res) => {
+    const user=await requireUser(req),saveDraft=req.path.endsWith('/drafts');
+    if(saveDraft) requireFeature(features,'weekly-publishing',user.email);
+    else if(featureEnabled(features,'weekly-publishing',user.email)) throw new AccessError(409,'Save a draft, then choose Post update.');
     const { id, week } = await owner(req), body: unknown = req.body;
     object(body, ['date', 'body', 'planVersion', 'goalStatuses']);
     if (!date(body.date) || body.date < week || Date.parse(body.date) - Date.parse(week) >= 7 * 86400000)
       throw new AccessError(400, 'Choose an update date within this week.');
+    if(saveDraft && body.date!==teamCalendarDay(now())) throw new AccessError(400,'Only today’s draft can be saved. The team day uses Pacific/Auckland.');
     if (typeof body.body !== 'string' || body.body.length > 4000)
       throw new AccessError(400, 'Enter an update of up to 4,000 characters.');
     if (!Number.isSafeInteger(body.planVersion) || Number(body.planVersion) < 0)
@@ -112,7 +124,7 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
         throw new AccessError(400, 'Choose a valid goal and status.');
       return { goalId: value.goalId, status: value.status as DailyGoalStatus['status'] };
     });
-    res.status(201).json(await store.addUpdate(id, week, { date: body.date, body: body.body, planVersion: Number(body.planVersion), goalStatuses }));
+    res.status(201).json(await store.addUpdate(id, week, { date: body.date, body: body.body, planVersion: Number(body.planVersion), goalStatuses }, saveDraft));
   });
   return router;
 }

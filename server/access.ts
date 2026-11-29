@@ -18,6 +18,7 @@ import { githubAvatarRoutes } from './github-avatar-http.js';
 import type { AvatarOptions } from './github-avatars.js';
 import { teamAPIRoutes } from './team-api-http.js';
 import { teamWeeklyRoutes } from './team-weekly-http.js';
+import { teamPointsRoutes } from './team-points-http.js';
 import { weeklyRoutes } from './weekly-http.js';
 import { guideContent } from './guide-content.js';
 import { AccessError, addMember, membership } from './membership.js';
@@ -30,7 +31,7 @@ const random = () => randomBytes(32).toString('base64url');
 function cookie(request: Request, name: string) {
   return request.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1);
 }
-export interface AccessConfig { pullRequest?: import("./changelog-pr.js").PullRequestLookup; origin: string; progressLog?: (event:ProgressDiagnostic)=>void; githubAvatars?: AvatarOptions; provider?: IdentityProvider; localUserId?: string; hostingOnly?: boolean; coach?: CoachProvider; features?: FeatureConfig; flagOwnerEmail?: string; github?: { ownerId: string; source: GitHubConnection } }
+export interface AccessConfig { now?: () => Date; pullRequest?: import("./changelog-pr.js").PullRequestLookup; origin: string; progressLog?: (event:ProgressDiagnostic)=>void; githubAvatars?: AvatarOptions; provider?: IdentityProvider; localUserId?: string; hostingOnly?: boolean; coach?: CoachProvider; features?: FeatureConfig; flagOwnerEmail?: string; github?: { ownerId: string; source: GitHubConnection } }
 export function accessRoutes(db: Pool, config: AccessConfig) {
   const router = Router();
   // Without explicit settings every registered feature is hidden, as production starts.
@@ -116,9 +117,10 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   router.use(coachRoutes(db, requireUser, config.coach, (user) => featureEnabled(features, 'coach', user.email), (user) => featureEnabled(features, 'coach-redesign', user.email)));
   router.use(focusRoutes(db, requireUser, features, config.progressLog));
   router.use(directionRoutes(db, requireUser));
-  router.use(weeklyRoutes(db, requireUser, features));
+  router.use(weeklyRoutes(db, requireUser, features, config.now));
   router.use(teamWeeklyRoutes(db, requireUser));
-  router.use(teamAPIRoutes(db, requireUser, features, config.githubAvatars, config.localUserId));
+  router.use(teamPointsRoutes(db, requireUser, features, '/api/team-points', config.now));
+  router.use(teamAPIRoutes(db, requireUser, features, config.githubAvatars, config.localUserId, config.now));
   router.use(githubAvatarRoutes(db, requireUser, config.githubAvatars));
   router.use(githubRoutes(db, requireUser, config.origin, config.github));
   router.patch('/api/account', async (req, res) => {

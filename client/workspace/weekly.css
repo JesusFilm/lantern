@@ -413,3 +413,20 @@ html .weekly-link-sources > button[aria-pressed="true"], html[data-theme="dark"]
 
 .week-goals-panel .week-goal-flag > span { box-sizing: border-box; min-height: 32px; padding: 4px; }
 @media (max-width: 360px) { .week-goals-panel .week-goal-flag > span { gap: 3px; padding: 4px 2px; font-size: 11px; white-space: nowrap; } }
+
+
+.week-publish-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; padding: 16px; border-top: 1px solid var(--border); }
+.week-publish-actions [role=alert] { flex-basis: 100%; margin: 0; }
+.week-posted-points { margin: 0 auto 0 0; font-weight: 600; }
+
+.week-update-prompt-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 12px; }
+.week-update-prompt-row .week-update-prompt { margin: 0; }
+.week-entry-heading-actions { display: inline-flex; align-items: center; gap: 12px; }
+.week-day-entry[open] > summary .week-entry-heading-actions > svg { transform: rotate(180deg); }
+.posting-place { position: relative; display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center; flex-shrink: 0; color: #846000; }
+.posting-place > span { position: absolute; top: 10px; left: 0; right: 0; text-align: center; font-size: 10px; line-height: 12px; font-weight: 800; }
+.posting-place-2 { color: #596b7a; }
+.posting-place-3 { color: #986039; }
+html[data-theme="dark"] .posting-place-1 { color: #efc66d; }
+html[data-theme="dark"] .posting-place-2 { color: #b9c8d5; }
+html[data-theme="dark"] .posting-place-3 { color: #dfa77f; }

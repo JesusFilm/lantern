@@ -129,6 +129,17 @@ A planned, member-reviewed record of one member's product or work change and why
 
 An entry can be matched to a **Weekly goal**. Team-visible goals may inform its description; non-team-visible goals are used only to suggest links, which are shown only to the goal's owner. Linking does not widen the goal's visibility. The entry remains part of the **Department**'s history after the member leaves.
 
+**Daily update draft**:
+Behind `weekly-publishing`, a private autosaved revision of today's text and goal
+statuses. Post update shares it; later edits require Update to replace the
+published snapshot. See [WW-06](docs/rules/weekly-work.md#ww-06--private-drafts-explicit-publishing-and-daily-posting-points).
+
+**Posting points**:
+A once-per-day department award based on server-assigned first publication order
+in Pacific/Auckland: 5 / 3 / 2 / 1 points for first / second / third / later posters.
+Further edits preserve the original award and place. Weekly totals cover Monday
+through Sunday; points do not indicate goal achievement.
+
 ## Guidance and context
 
 **Guide**:

@@ -1,3 +1,5 @@
+import { PostingPlace } from './PostingPlace.js';
+import { teamCalendarDay } from '../../shared/team-points.js';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, CircleHelp, Plus } from 'lucide-react';
 import type { DailyUpdateDraft, GoalStatus, WeekRecord, WeeklyGoalDraft, WeeklyPlan, WeeklyRange } from '../../shared/weekly.js';
@@ -43,9 +45,9 @@ const planGoals = (goals: WeeklyGoalDraft[]) => goals.map(goal => ({
     : { kind: link.kind, label: link.label, url: link.url }),
 }));
 
-function latestGoalStatuses(record: WeekRecord | undefined, date: string): Partial<Record<string, GoalStatus>> {
+function latestGoalStatuses(record: WeekRecord | undefined, date: string, includeDrafts = false): Partial<Record<string, GoalStatus>> {
   const statuses: Partial<Record<string, GoalStatus>> = {};
-  for (const update of [...(record?.updates ?? [])].filter(update => update.date <= date).sort((a, b) => a.date.localeCompare(b.date))) {
+  for (const update of [...(record?.updates ?? []), ...(includeDrafts ? record?.drafts?.filter(draft => !draft.supersededByPublication) ?? [] : [])].filter(update => update.date <= date).sort((a, b) => a.date.localeCompare(b.date))) {
     for (const flag of update.goalStatuses) statuses[flag.goalId] = flag.status;
   }
   return statuses;
@@ -100,12 +102,13 @@ function WeeklyHelp({ title, children }: { title: string; children: ReactNode })
   </>;
 }
 
-export function MyWeek({ privacyEnabled = false, targetEnabled = false }: { privacyEnabled?: boolean; targetEnabled?: boolean }) {
+export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishingEnabled = false }: { publishingEnabled?: boolean; privacyEnabled?: boolean; targetEnabled?: boolean }) {
+  const calendarDay = publishingEnabled ? teamCalendarDay : day;
   const [view, setView] = useState<WeekView>('updates');
   const tabsId = useId();
-  const [week, setWeek] = useState(initialWeek), [reload, setReload] = useState(0);
+  const [week, setWeek] = useState(() => publishingEnabled && !new URLSearchParams(location.search).has('week') ? monday(calendarDay()) : initialWeek()), [reload, setReload] = useState(0);
   const [record, setRecord] = useState<WeekRecord>();
-  const [today, setToday] = useState(day), [dailyDate, setDailyDate] = useState<string>();
+  const [today, setToday] = useState(calendarDay), [dailyDate, setDailyDate] = useState<string>();
   const [firstWeek, setFirstWeek] = useState<string | null>(null);
   const [goals, setGoals] = useState<EditableGoal[]>([editableGoal(emptyWeeklyGoal())]), [body, setBody] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -123,11 +126,15 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false }: { priv
   }
   const latest = record?.plans.at(-1);
   const goalDirty = !!record && JSON.stringify(planGoals(goals)) !== JSON.stringify(planGoals(latest?.goals.map(weeklyGoalDraft) ?? [emptyWeeklyGoal()]));
+  const published = record?.updates.find(update => update.date === today);
+  const latestDraft = record?.drafts?.find(update => update.date === today);
+  const savedDraft = latestDraft && !latestDraft.supersededByPublication ? latestDraft : undefined;
+  const [publishError, setPublishError] = useState('');
   const completeGoals = goals.every(goal => goal.text.trim().length > 0);
   const currentWeek = monday(today);
   const oldestWeek = firstWeek && firstWeek < currentWeek ? firstWeek : currentWeek;
   const todayInWeek = today >= week && today <= shift(week, 6);
-  const previousStatuses = latestGoalStatuses(record, shift(today, -1));
+  const previousStatuses = latestGoalStatuses(record, shift(today, -1), publishingEnabled);
   const updatePayload = dailyDraft(latest, today, body, statuses);
   const updateSignature = JSON.stringify(updatePayload);
   const updateDirty = !!record && dailyDate === today && todayInWeek && updateSignature !== savedUpdate && (!!body || Object.keys(statuses).length > 0 || record.updates.some(update => update.date === today));
@@ -137,8 +144,9 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false }: { priv
   }
   function restoreDaily(saved: WeekRecord, date: string) {
     const plan = saved.plans.at(-1);
-    const previous = saved.updates.find(update => update.date === date);
-    const carried = latestGoalStatuses(saved, date);
+    const draft = publishingEnabled ? saved.drafts?.find(update => update.date === date && !update.supersededByPublication) : undefined;
+    const previous = draft ?? saved.updates.find(update => update.date === date);
+    const carried = latestGoalStatuses(saved, date, publishingEnabled);
     const flags = Object.fromEntries((plan?.goals ?? []).filter(goal => carried[goal.id]).map(goal => [goal.id, carried[goal.id]]));
     editedDailyStatuses.current.clear();
     setBody(previous?.body ?? ''); setStatuses(flags); setDailyDate(date); setUpdateError('');
@@ -148,9 +156,9 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false }: { priv
     let timer: ReturnType<typeof setTimeout>;
     function refresh() {
       clearTimeout(timer);
-      setToday(day());
+      setToday(calendarDay());
       const midnight = new Date(); midnight.setHours(24, 0, 0, 0);
-      timer = setTimeout(refresh, midnight.getTime() - Date.now() + 25);
+      timer = setTimeout(refresh, Math.min(60_000, midnight.getTime() - Date.now() + 25));
     }
     refresh();
     window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh);
@@ -170,11 +178,11 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false }: { priv
   useEffect(() => {
     const controller = new AbortController();
     const current = ++generation.current;
-    setRecord(undefined); setError(''); setUpdateError(''); setPlanError(''); setPlanSaving(false); setRetainedUpdates([]);
+    setPublishError(''); setRecord(undefined); setError(''); setUpdateError(''); setPlanError(''); setPlanSaving(false); setRetainedUpdates([]);
     void Promise.all([api<WeekRecord>('/api/weeks/' + week, 'GET', undefined, controller.signal), api<WeeklyRange>('/api/weeks', 'GET', undefined, controller.signal)]).then(([saved, range]) => {
       if (controller.signal.aborted || generation.current !== current) return;
       setFirstWeek(range.firstWeek);
-      const plan = saved.plans.at(-1), date = day();
+      const plan = saved.plans.at(-1), date = calendarDay();
       const drafts = (plan?.goals.map(weeklyGoalDraft) ?? [emptyWeeklyGoal()]).map(editableGoal);
       setRecord(saved); setGoals(drafts); setToday(date);
       restoreDaily(saved, date);
@@ -213,14 +221,14 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false }: { priv
   }, [record, goals, week, latest?.version, goalDirty, completeGoals, busy, planSaving, planError]);
 
   useEffect(() => {
-    if (day() !== today) { setToday(day()); return; }
+    if (calendarDay() !== today) { setToday(calendarDay()); return; }
     if (!record || !latest || !updateDirty || goalDirty || busy || planSaving || updateError) return;
     const timer = window.setTimeout(() => {
       const current = generation.current;
       const payload: DailyUpdateDraft = JSON.parse(updateSignature);
-      if (day() !== payload.date) { setToday(day()); return; }
+      if (calendarDay() !== payload.date) { setToday(calendarDay()); return; }
       setBusy(true);
-      void api<WeekRecord>(`/api/weeks/${week}/updates`, 'POST', payload)
+      void api<WeekRecord>(`/api/weeks/${week}/${publishingEnabled ? 'drafts' : 'updates'}`, 'POST', payload)
         .then(saved => {
           if (generation.current !== current) return;
           setRecord(saved);
@@ -263,17 +271,17 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false }: { priv
     const ids = new Set(latest.goals.map(goal => goal.id));
     const payload = { ...original, planVersion: latest.version, goalStatuses: original.goalStatuses.filter(flag => ids.has(flag.goalId)) };
     const current = generation.current;
-    const previous = latestGoalStatuses(record, today);
+    const previous = latestGoalStatuses(record, today, publishingEnabled);
     setBusy(true);
     try {
-      const saved = await api<WeekRecord>(`/api/weeks/${week}/updates`, 'POST', payload);
+      const saved = await api<WeekRecord>(`/api/weeks/${week}/${publishingEnabled ? 'drafts' : 'updates'}`, 'POST', payload);
       if (generation.current !== current) return;
       setRecord(saved);
       setRetainedUpdates(values => values.filter(value => value.payload.date !== payload.date));
-      const carried = latestGoalStatuses(saved, today);
-      const savedBody = saved.updates.find(update => update.date === today)?.body ?? '';
+      const carried = latestGoalStatuses(saved, today, publishingEnabled);
+      const savedBody = (publishingEnabled ? saved.drafts?.find(update => update.date === today && !update.supersededByPublication) : undefined)?.body ?? saved.updates.find(update => update.date === today)?.body ?? '';
       setSavedUpdate(JSON.stringify(dailyDraft(saved.plans.at(-1), today, savedBody, carried)));
-      if (day() === today && dailyDate === today) setStatuses(values => {
+      if (calendarDay() === today && dailyDate === today) setStatuses(values => {
         const next = { ...values };
         for (const goal of saved.plans.at(-1)?.goals ?? []) {
           if (values[goal.id] === previous[goal.id] && !editedDailyStatuses.current.has(goal.id)) next[goal.id] = carried[goal.id];
@@ -285,6 +293,16 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false }: { priv
     } finally {
       if (generation.current === current) setBusy(false);
     }
+  }
+  async function publish() {
+    if (!savedDraft || busy || planSaving || dirty) return;
+    const current = generation.current;
+    setBusy(true); setPublishError('');
+    try {
+      const saved = await api<WeekRecord>(`/api/weeks/${week}/publish`, 'POST', { draftId: savedDraft.id });
+      if (current === generation.current) setRecord(saved);
+    } catch (error) { if (current === generation.current) setPublishError((error as Error).message); }
+    finally { if (current === generation.current) setBusy(false); }
   }
   function addGoal() {
     const goal = editableGoal(emptyWeeklyGoal());
@@ -298,7 +316,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false }: { priv
     setWeek(next);
   }
   const updateFeedback = updateError && <p role="alert">{updateError} <button type="button" onClick={() => setUpdateError('')}>Retry saving update</button></p>;
-  const savedStatuses = latestGoalStatuses(record, shift(week, 6));
+  const savedStatuses = latestGoalStatuses(record, shift(week, 6), publishingEnabled);
   const isCompleted = (goal: EditableGoal) => {
     const status = todayInWeek ? statuses[goal.id ?? goal.key] : savedStatuses[goal.id ?? goal.key];
     return status ? status === 'done' : !!goal.completed;
@@ -356,18 +374,24 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false }: { priv
 </div><span className="muted">{new Date(today + 'T12:00:00').toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'short' })}</span></div>
           <div className="week-day-entry week-daily-composer"><div className="week-day-content">
           {dailyDate !== today && <p role="status">Finish saving your goals and previous update to start today’s update.</p>}
-          <p id="daily-update-prompt" className="week-update-prompt">What moved forward today? Anything blocking you?</p>
+          <div className="week-update-prompt-row"><p id="daily-update-prompt" className="week-update-prompt">What moved forward today? Anything blocking you?</p>{publishingEnabled && <PostingPlace rank={published?.rank} />}</div>
           <div className="week-update-notes">
             <textarea disabled={dailyDate !== today} aria-label="Daily update" aria-describedby="daily-update-prompt" maxLength={4000} rows={2} value={body} onChange={e => { setBody(e.target.value); setUpdateError(''); }} placeholder="Write your daily update…" />
           </div>
           {renderDailyGoals(activeGoals, "Today's goal statuses")}
           {completedToday.length > 0 && <><h3 className="week-completed-heading">Completed</h3>{renderDailyGoals(completedToday, "Today's completed goals")}</>}
           {updateFeedback}
-          </div></div>
+          </div>
+          {publishingEnabled && <footer className="week-publish-actions">
+            {published?.rank && <p className="week-posted-points">{published.rank === 1 ? '1st' : published.rank === 2 ? '2nd' : published.rank === 3 ? '3rd' : `${published.rank}th`} today · {published.points} {published.points === 1 ? 'point' : 'points'}</p>}
+            <button type="button" className="primary" disabled={busy || planSaving || dirty || !savedDraft || savedDraft.id === published?.id || (!body.trim() && !Object.keys(statuses).length)} onClick={() => void publish()}>{published ? 'Update' : 'Post update'}</button>
+            {publishError && <p role="alert">{publishError}</p>}
+          </footer>}
+          </div>
         </section>}
         {record.updates.some(update => update.date !== today) && <section className="week-day-entries" aria-label="Previous updates">
           <h2 className="week-history-heading">Previous updates</h2>
-          <DailyEntries updates={record.updates.filter(update => update.date !== today)} plans={record.plans} />
+          <DailyEntries showPostingPlaces={publishingEnabled} updates={record.updates.filter(update => update.date !== today)} plans={record.plans} />
         </section>}
         {!todayInWeek && record.updates.length === 0 && <p className="muted">No updates for this week yet. Open Goals to plan your week.</p>}
         {planError && <p role="alert">{planError} <button type="button" onClick={() => setView('goals')}>Open Goals to retry</button></p>}
