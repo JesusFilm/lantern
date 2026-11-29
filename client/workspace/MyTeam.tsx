@@ -1,3 +1,4 @@
+import { teamCalendarDay, type TeamPoints, type TeamPointsMember } from '../../shared/team-points.js';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { TeamWeek, TeamDayMember } from '../../shared/weekly.js';
@@ -16,9 +17,9 @@ function shift(value:string,offset:number) {
 function monday(value: string) {
   return shift(value,-((new Date(value+'T12:00:00').getDay()+6)%7));
 }
-function initialWeek() {
+function initialWeek(today = calendarDay()) {
   const params=new URLSearchParams(location.search),value=params.get('week') ?? params.get('date');
-  const current=monday(calendarDay());
+  const current=monday(today);
   return value && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10)===value && monday(value)<=current ? monday(value) : current;
 }
 function labelDate(value: string) {
@@ -40,7 +41,7 @@ function elapsedTime(timestamp: string, now: number) {
   const days=Math.floor(hours/24);
   return `${days} day${days===1?'':'s'} ago`;
 }
-function MemberUpdate({member,now}:{member:TeamDayMember;now:number}) {
+function MemberUpdate({member,now,points,scoreDate,today}:{member:TeamDayMember;now:number;points?:TeamPointsMember;scoreDate:string;today:string}) {
   const [failedAvatar, setFailedAvatar] = useState<string>();
   const flags=new Map(member.update?.goalStatuses.map(flag=>[flag.goalId,flag.status]));
   const isCompleted = (goal: TeamDayMember['goals'][number]) => {
@@ -65,6 +66,7 @@ function MemberUpdate({member,now}:{member:TeamDayMember;now:number}) {
         ? <img src={`/api/github-avatars/${encodeURIComponent(member.githubUsername)}`} alt="" width={36} height={36} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedAvatar(member.githubUsername ?? undefined)} />
         : member.name.split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()}</span>
       <div><h2 id={heading}>{member.name}</h2>{member.update && <time className="team-update-time" dateTime={member.update.createdAt} title={new Date(member.update.createdAt).toLocaleString()}>{elapsedTime(member.update.createdAt,now)}</time>}</div>
+      {points && <span className="team-points">{points.rank && points.rank <= 3 ? `${points.rank === 1 ? '1st' : points.rank === 2 ? '2nd' : '3rd'} ${scoreDate === today ? 'today' : 'to post'} · ` : ''}{points.weeklyPoints} points this week</span>}
     </header>
     <div className="week-day-content week-day-entry team-member-card">
       <div className="team-update">{!member.update && <p className="team-no-update">No update yet</p>}{member.update?.body && <p className="week-day-body team-update-body">{member.update.body}</p>}</div>
@@ -75,16 +77,21 @@ function MemberUpdate({member,now}:{member:TeamDayMember;now:number}) {
   </article>;
 }
 
-export function MyTeam() {
-  const [week,setWeek]=useState(initialWeek),[view,setView]=useState<TeamWeek>(),[error,setError]=useState(''),[retry,setRetry]=useState(0);
+export function MyTeam({pointsEnabled=false}:{pointsEnabled?:boolean}) {
+  const today = pointsEnabled ? teamCalendarDay() : calendarDay();
+  const [points,setPoints] = useState<TeamPoints>();
+  const [week,setWeek]=useState(() => initialWeek(today)),[view,setView]=useState<TeamWeek>(),[error,setError]=useState(''),[retry,setRetry]=useState(0);
   const [now,setNow]=useState(Date.now);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),60_000);return ()=>clearInterval(timer);},[]);
-  const currentWeek=monday(calendarDay());
+  const currentWeek=monday(today);
+  const requestedDate = new URLSearchParams(location.search).get("date");
+  const scoreDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) && requestedDate >= week && requestedDate <= shift(week,6) ? requestedDate : week === currentWeek ? today : shift(week,6);
   useEffect(()=>{
     const controller=new AbortController();setView(undefined);setError('');
-    void api<TeamWeek>('/api/team-updates?week='+week,'GET',undefined,controller.signal).then(saved=>{if(!controller.signal.aborted)setView(saved);}).catch(e=>{if(!controller.signal.aborted)setError((e as Error).message);});
+    setPoints(undefined);
+    void Promise.all([api<TeamWeek>('/api/team-updates?week='+week,'GET',undefined,controller.signal),pointsEnabled ? api<TeamPoints>('/api/team-points?date='+scoreDate,'GET',undefined,controller.signal) : undefined]).then(([saved,score])=>{if(!controller.signal.aborted){setView(saved);setPoints(score);}}).catch(e=>{if(!controller.signal.aborted)setError((e as Error).message);});
     return ()=>controller.abort();
-  },[week,retry]);
+  },[week,retry,pointsEnabled,scoreDate]);
   function choose(next:string) {
     if(next>currentWeek||next===week)return;
     const url=new URL(location.href);url.searchParams.delete('date');url.searchParams.set('week',next);history.replaceState(history.state,'',url);setWeek(next);
@@ -99,6 +106,6 @@ export function MyTeam() {
     </div></header>
     {error ? <p role="alert">{error} <button type="button" onClick={()=>setRetry(value=>value+1)}>Retry</button></p>
       : !view ? <p role="status">Loading team updates…</p>
-      : <div className="team-members">{view.members.map(member=><MemberUpdate key={member.id} member={member} now={now}/>)}</div>}
+      : <div className="team-members">{view.members.map(member=><MemberUpdate key={member.id} member={member} now={now} points={points?.members.find(person=>person.id===member.id)} scoreDate={scoreDate} today={today}/>)}</div>}
   </div>;
 }

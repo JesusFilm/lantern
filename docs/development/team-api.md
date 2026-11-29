@@ -103,3 +103,42 @@ Tokens are stored as SHA-256 digests, never
 as recoverable plaintext. The `team-api` flag must be enabled for
 the issuing account; it defaults to hidden in production. Migration 17 adds
 the token table and restricted runtime grants; retain it when rolling back the app.
+
+## Read posting places and points
+
+`GET /api/v1/team-points` defaults to **today in Pacific/Auckland**. Supply
+`?date=YYYY-MM-DD` to read another day. Send the same bearer Authorization header.
+Both `team-api` and `weekly-publishing` must be enabled for the token creator.
+The `weekly-publishing` feature is hidden in production until released.
+
+```json
+{
+  "date": "2026-12-01",
+  "week": "2026-11-30",
+  "timezone": "Pacific/Auckland",
+  "podium": [{
+    "id": "member-uuid", "name": "Example Person", "githubUsername": "example",
+    "rank": 1, "postedAt": "2026-11-30T20:00:00.000Z",
+    "dailyPoints": 5, "weeklyPoints": 8
+  }],
+  "members": [{
+    "id": "member-uuid", "name": "Example Person", "githubUsername": "example",
+    "rank": 1, "postedAt": "2026-11-30T20:00:00.000Z",
+    "dailyPoints": 5, "weeklyPoints": 8
+  }]
+}
+```
+
+`podium` contains up to three active members, sorted by their original posting
+place (1, 2, 3). `members` contains the active department roster, including people
+who have not posted (`rank` and `postedAt` are null, `dailyPoints` is zero).
+`weeklyPoints` is the sum for the selected date's Monday–Sunday week. Point awards
+are 5 / 3 / 2 / 1 for first / second / third / later posters, once per day.
+Updating a published update preserves its posting place, time and award.
+Membership removal hides that person without reassigning anyone's place.
+
+Drafts earn no points and never appear in either bearer API. With
+`weekly-publishing` enabled, `/api/v1/team-updates` retains its existing response
+shape and shows the latest explicitly published update. Legacy published records
+remain readable without retroactive awards. Poll both endpoints from the TV
+controller backend; neither endpoint requires a client-supplied department.
