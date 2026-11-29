@@ -3,11 +3,12 @@ import type {Pool} from 'pg';
 import {AccessError} from './membership.js';
 import {requireFeature,type FeatureConfig} from './features.js';
 import {teamAPITokenStore} from './team-api-tokens.js';
+import {teamPointsRoutes} from './team-points-http.js';
 import {teamWeeklyRoutes} from './team-weekly-http.js';
 import {githubAvatarRoutes} from './github-avatar-http.js';
 import type {AvatarOptions} from './github-avatars.js';
 
-export function teamAPIRoutes(db:Pool,requireUser:(req:Request)=>Promise<{id:string;email:string}>,features:FeatureConfig,avatars?:AvatarOptions,localUserId?:string){
+export function teamAPIRoutes(db:Pool,requireUser:(req:Request)=>Promise<{id:string;email:string}>,features:FeatureConfig,avatars?:AvatarOptions,localUserId?:string,now?:()=>Date){
  const router=Router(),tokens=teamAPITokenStore(db,localUserId);
  async function manager(req:Request){
   const user=await requireUser(req);requireFeature(features,'team-api',user.email);return user;
@@ -29,7 +30,8 @@ export function teamAPIRoutes(db:Pool,requireUser:(req:Request)=>Promise<{id:str
   if(!match)throw new AccessError(401,'A team API bearer token is required.');
   const user=await tokens.authenticate(match[1]!);requireFeature(features,'team-api',user.email);return user;
  }
- router.use(teamWeeklyRoutes(db,bearer,'/api/v1/team-updates'));
+ router.use(teamWeeklyRoutes(db,bearer,'/api/v1/team-updates',false));
+ router.use(teamPointsRoutes(db,bearer,features,'/api/v1/team-points',now));
  router.use(githubAvatarRoutes(db,bearer,avatars,'/api/v1/github-avatars/:username'));
  router.use('/api/v1',(error:unknown,_req:Request,res:Response,next:NextFunction)=>{
   if(error instanceof AccessError && error.status===401)res.set('WWW-Authenticate','Bearer realm="Lantern team API"');

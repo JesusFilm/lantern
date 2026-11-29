@@ -146,3 +146,14 @@ Browser reports use a bounded in-memory queue retried on reconnection. They are
 best effort: an offline or closed browser may not send them, so a missing phase
 is not proof of a specific network or UI failure. Historical
 requests made before instrumentation cannot be retroactively correlated.
+
+Daily publishing regressions use the authenticated weekly/team HTTP APIs with
+isolated real PostgreSQL and the My week → My team browser journey.
+`weekly-publishing.integration.test.ts` covers private drafts, immutable published
+snapshots, once-per-day awards, concurrent posting places, weekly totals,
+Auckland midnight, stale and forged requests, membership/token isolation,
+feature-off compatibility and transactional failure/retry. The browser test
+covers draft-save and publish failures, reload persistence, explicit Post/Update,
+points display and a browser timezone different from the team's. These local
+checks do not establish deployed flag states or integration in the separate TV
+controller; use the documented bearer contract to verify that consumer.

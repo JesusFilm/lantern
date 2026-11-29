@@ -122,12 +122,23 @@ A member's short-term aim for a Monday–Sunday week. Weekly goals are separate 
 Optional context attached to a weekly goal: a saved position focus, project, repository, issue or other named web link. Saving a link does not change completion state or grant access to its target.
 
 **Daily update**:
-A dated record of progress, changed expectations or requests for help within a planned week. It refers to the plan version current when saved. Corrections retain internal revisions, while the UI shows one latest update per date. The author edits their own week; the flagged My team view lets active department members read their active teammates’ dated snapshots.
+A dated record of progress, changed expectations or requests for help within a planned week. It refers to the plan version current when saved. Corrections retain internal revisions, while the UI shows one latest update per date. The author edits their own week; the My team view lets active department members read their active teammates’ latest snapshots within the selected week.
 
 **Changelog entry**:
 A planned, member-reviewed record of one member's product or work change and why it helps. A published entry identifies a product. It links to at least one related pull request merged into its repository's default branch and can group related pull requests. A default-branch merge does not necessarily mean the change is live.
 
 An entry can be matched to a **Weekly goal**. Team-visible goals may inform its description; non-team-visible goals are used only to suggest links, which are shown only to the goal's owner. Linking does not widen the goal's visibility. The entry remains part of the **Department**'s history after the member leaves.
+
+**Daily update draft**:
+Behind `weekly-publishing`, a private autosaved revision of today's text and goal
+statuses. Post update shares it; later edits require Update to replace the
+published snapshot. See [WW-06](docs/rules/weekly-work.md#ww-06--private-drafts-explicit-publishing-and-daily-posting-points).
+
+**Posting points**:
+A once-per-day department award based on server-assigned first publication order
+in Pacific/Auckland: 5 / 3 / 2 / 1 points for first / second / third / later posters.
+Further edits preserve the original award and place. Weekly totals cover Monday
+through Sunday; points do not indicate goal achievement.
 
 ## Guidance and context
 

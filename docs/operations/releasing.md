@@ -134,3 +134,21 @@ the tables and columns on rollback. Retry and stale-edit protection require the
 schema-20 app. The `changelog` flag controls visibility. Publication requires an
 owner-approved hosted read-only GitHub connection. Until that connection is
 available, members can prepare entries and add products.
+
+### Schema 21 and daily publishing
+
+Schema 21 adds append-only private daily-update drafts and immutable daily point
+awards. It is additive and compatible with the schema-20 application still
+serving: existing published updates stay in `daily_updates`, and older readers
+cannot see drafts. Apply through the manual schema-release process and verify
+health advertises schema 21. Retain both tables and earned history on rollback.
+The staging workflow expects schema 21; production derives its expected schema
+from the selected staging evidence.
+
+Keep `weekly-publishing` hidden in production until the owner previews and
+releases it. With the flag off, legacy daily autosave publishing remains
+available and drafts remain private. Re-enabling the flag rejects a draft older
+than the latest publication. Verify private draft reloads, explicit Post/Update,
+5 / 3 / 2 / 1 awards, stable places after edits, and the bearer
+`/api/v1/team-points` podium and daily/weekly counts. Daily boundaries use
+Pacific/Auckland. No awards are backfilled for earlier published history.

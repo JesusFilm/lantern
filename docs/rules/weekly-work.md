@@ -41,3 +41,34 @@ Status: deferred (#206). Keep saved focus drafts, including personal development
 visible to the member and career lead, and send the whole focus for review. Add
 clear guidance. Separate approval/privacy rules for personal development remain
 an open owner decision.
+
+## WW-05 — Latest team updates by week
+
+Status: agreed; owner decisions in the 27 November 2026 My Team screen conversation, recorded in [PR #273](https://github.com/JesusFilm/lantern/pull/273). My team opens on the current week and navigates by week. Each active teammate’s latest update within the selected Monday–Sunday week is shown, sorted by last saved update timestamp with newest first and people without updates last. Updates do not carry forward from earlier weeks. The heading shows elapsed time instead of a GitHub handle; “No update yet” sits inside the update area when that week has no update. Desktop cards show updates on the left and saved goals on the right; phones stack the update first. Completed goals appear last under Completed, with saved order preserved within active and completed groups. The saved update status determines completion, falling back to the saved completion flag when no status exists. Snapshot wording and current privacy restrictions remain in effect. Members without updates show their latest plan for that week. The separate TV API retains its exact-date snapshots.
+
+## WW-06 — Private drafts, explicit publishing and daily posting points
+
+Status: agreed, behind `weekly-publishing`. Owner decision: 30 November 2026
+conversation, recorded in [#276](https://github.com/JesusFilm/lantern/issues/276).
+Daily text and statuses autosave as private drafts. Post update publishes a saved
+draft to the department and TV; the action then becomes Update. Later edits stay
+private until Update publishes them. Weekly goals retain their existing autosave
+and visibility behavior. Publishing snapshots the saved plan and statuses;
+failed publishing keeps the draft and the last published update. Previous-day private drafts can be saved to recover edits after rollover; they cannot be published or earn points after their day has ended.
+
+The server assigns one posting place per member, department and calendar day in
+Pacific/Auckland. First, second and third receive 5, 3 and 2 points; later posters
+receive 1. Only today's nonempty text or selected statuses may be posted. Later
+publishing retains the first posting time, place and points. Concurrent first posts
+receive distinct places. Past posts are not awarded points retroactively.
+
+Numbered crowns show first, second and third place beside today’s prompt and on saved daily updates. Later places and unpublished drafts have no crown. A points ring at the top right of My week shows the selected week’s Monday–Friday points out of 25 (five first-place posts), updating only after publishing. Weekend points remain included in My team and API weekly totals. Owner decision: 30 November 2026 conversation. My team shows daily places and weekly points. The read-only bearer Team API
+provides today's podium and each active teammate's daily and Monday–Sunday weekly
+points. Server-resolved membership determines the department. Ending membership
+preserves awards and does not reassign places; the former member is excluded from
+the active roster and podium. Turning the feature off hides its controls and
+routes and restores legacy autosave publishing; stored drafts remain private.
+
+WW-06 supersedes WW-02's automatic daily-body sharing only while this flag is
+enabled: published bodies remain team/TV visible, while draft bodies and statuses
+are author-only. Goal privacy rules still apply to published snapshots.

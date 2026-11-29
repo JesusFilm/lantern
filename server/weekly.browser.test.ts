@@ -112,6 +112,7 @@ test('My week is available with production defaults and no feature flag', async 
     await page.goto(f.origin + '/?page=week');
     await expect(page.getByRole('heading', { name: 'My week', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'My week', exact: true })).toBeVisible();
+    await expect(page.getByRole('progressbar', { name: 'Weekly points', exact: true })).toHaveCount(0);
   } finally { await browser.close(); await vite.close(); await f.close(); }
 });
 
