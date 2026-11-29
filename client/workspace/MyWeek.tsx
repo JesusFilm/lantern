@@ -1,4 +1,5 @@
 import { PostingPlace } from './PostingPlace.js';
+import { WeeklyPointsRing } from './WeeklyPointsRing.js';
 import { teamCalendarDay } from '../../shared/team-points.js';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, CircleHelp, Plus } from 'lucide-react';
@@ -348,7 +349,9 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
               saveError={planError} onRetrySave={() => setPlanError('')} />}</GoalOrder>;
   }
   return <div className="my-week is-daily">
-    <header className="week-header"><h1>My week</h1>
+    <header className="week-header"><div className="week-title-row"><h1>My week</h1>
+      {publishingEnabled && record && <WeeklyPointsRing points={record.updates.filter(update => update.date >= week && update.date <= shift(week, 4)).reduce((total, update) => total + (update.points ?? 0), 0)} />}
+      </div>
       <div className="week-heading-controls">
       <div className="week-navigation" role="group" aria-label="Week navigation">
         <button type="button" aria-label="Previous week" disabled={!record || busy || planSaving || week <= oldestWeek} onClick={() => chooseWeek(shift(week, -7))}><ChevronLeft size={18} /></button>
@@ -383,7 +386,6 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
           {updateFeedback}
           </div>
           {publishingEnabled && <footer className="week-publish-actions">
-            {published?.rank && <p className="week-posted-points">{published.rank === 1 ? '1st' : published.rank === 2 ? '2nd' : published.rank === 3 ? '3rd' : `${published.rank}th`} today · {published.points} {published.points === 1 ? 'point' : 'points'}</p>}
             <button type="button" className="primary" disabled={busy || planSaving || dirty || !savedDraft || savedDraft.id === published?.id || (!body.trim() && !Object.keys(statuses).length)} onClick={() => void publish()}>{published ? 'Update' : 'Post update'}</button>
             {publishError && <p role="alert">{publishError}</p>}
           </footer>}

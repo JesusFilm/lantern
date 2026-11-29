@@ -25,6 +25,9 @@ test('a member autosaves privately, posts, and explicitly publishes later change
   await page.getByRole('button',{name:'Retry saving update',exact:true}).click();
   const post=page.getByRole('button',{name:'Post update',exact:true});
   await expect(post).toBeEnabled();
+  const ring=page.getByRole('progressbar',{name:'Weekly points',exact:true});
+  await expect(ring).toHaveAttribute('aria-valuenow','0');
+  await expect(ring).toHaveAttribute('aria-valuemax','25');
   const card = page.locator('.week-daily-composer');
   const [cardBox,buttonBox] = await Promise.all([card.boundingBox(),post.boundingBox()]);
   expect(cardBox!.x + cardBox!.width - buttonBox!.x - buttonBox!.width).toBeLessThan(20);
@@ -38,7 +41,9 @@ test('a member autosaves privately, posts, and explicitly publishes later change
   await expect(page.getByRole('textbox',{name:'Daily update',exact:true})).toHaveValue('Draft for today');
   await post.click();
   await expect(page.getByRole('button',{name:'Update',exact:true})).toBeVisible();
-  await expect(page.getByText('1st today · 5 points',{exact:true})).toBeVisible();
+  await expect(page.getByText('1st today · 5 points',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('img',{name:'1st to post',exact:true})).toBeVisible();
+  await expect(ring).toHaveAttribute('aria-valuenow','5');
   await page.getByRole('textbox',{name:'Daily update',exact:true}).fill('Revised update');
   const update=page.getByRole('button',{name:'Update',exact:true});
   await expect(update).toBeEnabled();
@@ -48,6 +53,7 @@ test('a member autosaves privately, posts, and explicitly publishes later change
   await expect(page.getByRole('textbox',{name:'Daily update',exact:true})).toHaveValue('Revised update');
   await page.unroute('**/publish'); await update.click();
   await expect.poll(async()=>(await team()).members.find((m:{id:string})=>m.id===f.ids.member).update.body).toBe('Revised update');
+  await expect(ring).toHaveAttribute('aria-valuenow','5');
   if(process.env.LANTERN_UI_REVIEW) {
     for(const [width,height] of [[320,740],[390,844],[844,390],[768,1024],[1440,900]]) {
       await page.setViewportSize({width:width!,height:height!}); await page.waitForTimeout(350); await page.evaluate('window.scrollTo(0,0)');
@@ -121,6 +127,10 @@ test('posting crowns show original daily places in this week’s history and bes
   const context=await browser.newContext({timezoneId:'Pacific/Auckland',viewport:{width:390,height:844}});
   await context.clock.setFixedTime(now);await context.addCookies([{name:'lantern-session',value:'member',url:f.origin}]);
   const page=await context.newPage();await page.goto(f.origin+'/?page=week');
+  const ring=page.getByRole('progressbar',{name:'Weekly points',exact:true});
+  await expect(ring).toHaveAttribute('aria-valuenow','13');
+  await expect(ring).toHaveAttribute('aria-valuemax','25');
+  await expect(ring).toContainText('13/25');
   const today=page.getByRole('region',{name:'Daily update',exact:true});
   const crown=today.getByRole('img',{name:'2nd to post',exact:true});
   await expect(crown).toBeVisible();
@@ -131,4 +141,32 @@ test('posting crowns show original daily places in this week’s history and bes
   await history.locator('summary').first().click();
   await expect(history.getByText('member progress on 2026-12-02',{exact:true})).toBeVisible();
   await page.reload();await expect(crown).toBeVisible();
+  await expect(ring).toHaveAttribute('aria-valuenow','13');
+});
+
+
+test('weekly points ring counts Monday–Friday only and follows the selected week',async t=>{
+  let now=new Date('2026-11-30T10:00:00+13:00');
+  const f=await coachingFixture(undefined,resolveFeatureConfig({},'local'),{now:()=>now});
+  let cleanup:(()=>Promise<void>)|undefined;t.after(async()=>{await cleanup?.();await f.close();});
+  const path='/api/weeks/2026-11-30';
+  await f.request('member',path+'/plans','POST',{version:0,goals:[{text:'Ship the guide',links:[]}]});
+  for(const date of ['2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05','2026-12-06']) {
+    now=new Date(date+'T10:00:00+13:00');
+    const draft=await(await f.request('member',path+'/drafts','POST',{date,body:'Published progress',planVersion:1,goalStatuses:[]})).json();
+    expect((await f.request('member',path+'/publish','POST',{draftId:draft.drafts.find((entry:{date:string})=>entry.date===date).id})).status).toBe(201);
+  }
+  const vite=await createServer({server:{middlewareMode:{server:f.server},hmr:{server:f.server}},appType:'spa'});f.app.use(vite.middlewares);
+  const browser=await chromium.launch();cleanup=async()=>{await browser.close();await vite.close();};
+  const context=await browser.newContext({timezoneId:'Pacific/Auckland'});await context.clock.setFixedTime(now);
+  await context.addCookies([{name:'lantern-session',value:'member',url:f.origin}]);
+  const page=await context.newPage();await page.goto(f.origin+'/?page=week');
+  const ring=page.getByRole('progressbar',{name:'Weekly points',exact:true});
+  await expect(ring).toHaveAttribute('aria-valuenow','25');
+  await expect(ring).toHaveAttribute('aria-valuemax','25');
+  await expect(ring).toContainText('25/25');
+  await page.getByRole('button',{name:'Next week',exact:true}).click();
+  await expect(ring).toHaveAttribute('aria-valuenow','0');
+  await page.getByRole('button',{name:'Previous week',exact:true}).click();
+  await expect(ring).toHaveAttribute('aria-valuenow','25');
 });
