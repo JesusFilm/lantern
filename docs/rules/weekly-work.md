@@ -54,7 +54,7 @@ Daily text and statuses autosave as private drafts. Post update publishes a save
 draft to the department and TV; the action then becomes Update. Later edits stay
 private until Update publishes them. Weekly goals retain their existing autosave
 and visibility behavior. Publishing snapshots the saved plan and statuses;
-failed publishing keeps the draft and the last published update.
+failed publishing keeps the draft and the last published update. Previous-day private drafts can be saved to recover edits after rollover; they cannot be published or earn points after their day has ended.
 
 The server assigns one posting place per member, department and calendar day in
 Pacific/Auckland. First, second and third receive 5, 3 and 2 points; later posters

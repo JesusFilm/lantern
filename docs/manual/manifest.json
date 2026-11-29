@@ -3,7 +3,7 @@
   "editionDate": "2026-11-30",
   "deck": "8c734a73968f53d84e0a3fe90deda6fd5f15f99b00e0a7363604e5db01e4839f",
   "sources": {
-    "fingerprint": "5a344a180bb1accf33db78abb39409c1ae15bae58cd88ff85f85b510034876c9",
+    "fingerprint": "64c2bbedd97a1f3a2638c740e70dd78b11f9ced39df47dee74d562da44c5bbc0",
     "files": {
       ".env.example": "334859f9982f240494c16ab002cee8dc0f6154e614fd700835e8bd8288aee3ba",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -149,7 +149,7 @@
       "server/transition-database.ts": "b8e8eb9b982853b0225f71253841ba562a73049c737ad511e0836cd00a6bfff8",
       "server/verify-database.ts": "76a01de33a8d998c2a8c7cd6ac8d08679206f26c811fbdedce0b0159152df195",
       "server/week-date.ts": "38ea1f8623c74f38176b9157e6e13e161fc595166a4da177eb25aeb072bdfd6d",
-      "server/weekly-http.ts": "0bc7bca2e5b174488ffa3d300d05cdf8417fb5068ffcdae0a122e3a70358c1e8",
+      "server/weekly-http.ts": "ce4a2cbaa1c0505881ca5d47fac7f04cf5f052b2b2498d6d694fdc02c4c8f1d7",
       "server/weekly.ts": "2e48377da8db6382aeb475ba73b65335392ea9a99975702cd98bc28a23749ffc",
       "shared/access.ts": "3a7ea67fbb20f136c6994e79dd966490de08b11fa5eee2e2c9f684a2372e6668",
       "shared/changelog.ts": "19fb0c012be812fb41514a7096e648a179903a052be08ad1c7bfe5fad79273ca",
@@ -291,7 +291,7 @@
   },
   "pdf": "44b62258c798f05ca47a3dc1568cf89b021bdcc96dbfa6f378c409e781839010",
   "verification": {
-    "generatedAt": "2026-11-29T19:54:10.117Z",
+    "generatedAt": "2026-11-29T20:05:19.300Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "334859f9982f240494c16ab002cee8dc0f6154e614fd700835e8bd8288aee3ba",
@@ -438,7 +438,7 @@
       "server/transition-database.ts": "b8e8eb9b982853b0225f71253841ba562a73049c737ad511e0836cd00a6bfff8",
       "server/verify-database.ts": "76a01de33a8d998c2a8c7cd6ac8d08679206f26c811fbdedce0b0159152df195",
       "server/week-date.ts": "38ea1f8623c74f38176b9157e6e13e161fc595166a4da177eb25aeb072bdfd6d",
-      "server/weekly-http.ts": "0bc7bca2e5b174488ffa3d300d05cdf8417fb5068ffcdae0a122e3a70358c1e8",
+      "server/weekly-http.ts": "ce4a2cbaa1c0505881ca5d47fac7f04cf5f052b2b2498d6d694fdc02c4c8f1d7",
       "server/weekly.ts": "2e48377da8db6382aeb475ba73b65335392ea9a99975702cd98bc28a23749ffc",
       "shared/access.ts": "3a7ea67fbb20f136c6994e79dd966490de08b11fa5eee2e2c9f684a2372e6668",
       "shared/changelog.ts": "19fb0c012be812fb41514a7096e648a179903a052be08ad1c7bfe5fad79273ca",

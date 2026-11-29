@@ -170,3 +170,37 @@ test('weekly points ring counts Monday–Friday only and follows the selected we
   await page.getByRole('button',{name:'Previous week',exact:true}).click();
   await expect(ring).toHaveAttribute('aria-valuenow','25');
 });
+
+test('a failed draft can be recovered privately after Auckland midnight without blocking today’s publication',async t=>{
+  let now=new Date('2026-11-30T23:59:30+13:00');
+  const f=await coachingFixture(undefined,resolveFeatureConfig({},'local'),{now:()=>now});
+  let cleanup:(()=>Promise<void>)|undefined;t.after(async()=>{await cleanup?.();await f.close();});
+  const path='/api/weeks/2026-11-30';
+  await f.request('member',path+'/plans','POST',{version:0,goals:[{text:'Keep working',links:[]}]});
+  const vite=await createServer({server:{middlewareMode:{server:f.server},hmr:{server:f.server}},appType:'spa'});f.app.use(vite.middlewares);
+  const browser=await chromium.launch();cleanup=async()=>{await browser.close();await vite.close();};
+  const context=await browser.newContext({timezoneId:'Pacific/Auckland'});await context.clock.install({time:new Date('2026-11-30T23:59:00+13:00')});
+  await context.addCookies([{name:'lantern-session',value:'member',url:f.origin}]);
+  const page=await context.newPage();await page.goto(f.origin+'/?page=week');
+  await context.clock.pauseAt(now);
+  await page.route('**/drafts',route=>route.fulfill({status:503,json:{error:'Temporarily unavailable.'}}));
+  const text=page.getByRole('textbox',{name:'Daily update',exact:true});await text.fill('Monday’s retained draft');
+  await context.clock.fastForward(1000);await expect(page.getByRole('alert')).toContainText('Temporarily unavailable.');
+  now=new Date('2026-12-01T00:01:00+13:00');await context.clock.fastForward(90_000);
+  const retained=page.getByRole('region',{name:'Unsaved previous updates',exact:true});
+  await expect(retained).toContainText('Monday’s retained draft');await expect(text).toHaveValue('');
+  await text.fill('Tuesday’s fresh draft');await page.unroute('**/drafts');
+  await retained.getByRole('button',{name:'Retry saving update for Monday, 30 Nov',exact:true}).click();
+  await expect(retained).toHaveCount(0);await expect(text).toHaveValue('Tuesday’s fresh draft');
+  const saved=await(await f.request('member',path)).json();
+  const recovered=saved.drafts.find((draft:{date:string})=>draft.date==='2026-11-30');
+  expect(recovered.body).toBe('Monday’s retained draft');
+  expect((await f.request('member',path+'/publish','POST',{draftId:recovered.id})).status).toBe(400);
+  expect(saved.updates).toHaveLength(0);
+  await context.clock.fastForward(1000);
+  const post=page.getByRole('button',{name:'Post update',exact:true});await expect(post).toBeEnabled();await post.click();
+  await expect(page.getByRole('progressbar',{name:'Weekly points',exact:true})).toHaveAttribute('aria-valuenow','5');
+  await page.reload();await expect(text).toHaveValue('Tuesday’s fresh draft');
+  const peer=await(await f.request('peer','/api/team-updates?date=2026-11-30')).json();
+  expect(peer.members.find((member:{id:string})=>member.id===f.ids.member).update).toBeNull();
+});
