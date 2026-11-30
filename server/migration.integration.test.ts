@@ -8,6 +8,52 @@ import { accessRoutes } from './access.js';
 import { createDatabase } from './database.js';
 import { migrate, assertSchemaReady } from './schema.js';
 import { approveEmail } from './admission.js';
+import { privilegeFixture } from './privilege-test-support.js';
+
+test('schema 22 upgrades saved weekly plans and retains carry-over receipts on migration retry', async () => {
+  const fixture = await privilegeFixture();
+  const { migration, runtime, admin, roles } = fixture;
+  try {
+    await migrate(migration, roles);
+    await migration.query('DROP TABLE IF EXISTS weekly_goal_carryovers; DELETE FROM schema_migrations WHERE version=22');
+    const member = randomUUID(), department = randomUUID();
+    await admin.query("INSERT INTO users(id,google_sub,email,name) VALUES($1,'member','member@example.test','Member')", [member]);
+    await admin.query("INSERT INTO departments(id,name) VALUES($1,'Team')", [department]);
+    const savePlan = (version: number, title: string) => runtime.query(
+      `INSERT INTO weekly_plans(user_id,department_id,week_start,version,goals) VALUES($1,$2,'2026-11-30',$3,$4)`,
+      [member, department, version, JSON.stringify([{id:'target', title}])]);
+    await savePlan(1, 'Original wording');
+    const original = (await runtime.query('SELECT * FROM weekly_plans WHERE version=1')).rows;
+
+    await Promise.all([migrate(migration, roles), migrate(migration, roles)]);
+    assert.equal((await runtime.query('SELECT * FROM weekly_goal_carryovers')).rowCount, 0);
+    await runtime.query(`INSERT INTO weekly_goal_carryovers(user_id,department_id,week_start,plan_version,source_goal_id,target_goal_id)
+      VALUES($1,$2,'2026-11-30',1,'source','target')`, [member, department]);
+    await savePlan(2, 'Edited wording');
+    await migrate(migration, roles);
+
+    assert.deepEqual((await runtime.query('SELECT * FROM weekly_plans WHERE version=1')).rows, original);
+    assert.deepEqual((await runtime.query('SELECT plan_version,source_goal_id,target_goal_id FROM weekly_goal_carryovers')).rows,
+      [{plan_version:1, source_goal_id:'source', target_goal_id:'target'}]);
+    assert.equal((await runtime.query('SELECT version FROM schema_migrations WHERE version=22')).rowCount, 1);
+  } finally { await fixture.close(); }
+});
+
+test('readiness requires migration 22 and readable receipt columns even with a later migration applied', async () => {
+  const fixture = await privilegeFixture();
+  const { migration, runtime, roles } = fixture;
+  try {
+    await migrate(migration, roles);
+    await migration.query('INSERT INTO schema_migrations(version) VALUES(23)');
+    await assertSchemaReady(runtime);
+    await migration.query('DELETE FROM schema_migrations WHERE version=22');
+    await assert.rejects(assertSchemaReady(runtime), /Required migration is missing/);
+    await migration.query('INSERT INTO schema_migrations(version) VALUES(22)');
+    await migration.query('ALTER TABLE weekly_goal_carryovers RENAME COLUMN target_goal_id TO missing_target');
+    await assert.rejects(assertSchemaReady(runtime), {code:'42703'});
+  } finally { await fixture.close(); }
+});
+
 test('empty schema is unready; concurrent and repeated migrations preserve operator configuration', async () => {
   const admin = createDatabase(process.env.DATABASE_URL!);
   const schema = `migration_${randomUUID().replaceAll('-', '')}`;
@@ -101,7 +147,6 @@ test('identity enrollment migration preserves legacy duplicates and membership h
 });
 
 test('review migration rejects old-writer confirmation without a current request and preserves existing baselines', async () => {
-  const {privilegeFixture}=await import('./privilege-test-support.js');
   const f=await privilegeFixture();
   const server=createServer();
   try {

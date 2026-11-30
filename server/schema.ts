@@ -2,6 +2,8 @@ import type { Pool, PoolClient } from 'pg';
 import { grantApplicationPrivileges, type DatabaseRoles } from './database-privileges.js';
 import { migrateEnrollment, migrateEmailEnrollment } from './enrollment-migration.js';
 
+export const requiredSchemaVersion = 22;
+
 export async function migrate(database: Pool, roles?: DatabaseRoles) {
   const client = await database.connect();
   try {
@@ -290,6 +292,17 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
       );
       INSERT INTO schema_migrations(version) VALUES(21);`);
     }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version=22')).rowCount) {
+      await client.query(`CREATE TABLE weekly_goal_carryovers (
+        user_id uuid NOT NULL, department_id uuid NOT NULL, week_start date NOT NULL,
+        plan_version integer NOT NULL, source_goal_id text NOT NULL, target_goal_id text NOT NULL,
+        PRIMARY KEY(user_id,department_id,week_start,source_goal_id),
+        UNIQUE(user_id,department_id,week_start,target_goal_id),
+        FOREIGN KEY(user_id,department_id,week_start,plan_version)
+          REFERENCES weekly_plans(user_id,department_id,week_start,version) ON DELETE CASCADE
+      );
+      INSERT INTO schema_migrations(version) VALUES(22);`);
+    }
     if (roles) await grantApplicationPrivileges(client, roles);
     await client.query('COMMIT');
   } catch (error) {
@@ -299,8 +312,8 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
 }
 
 export async function assertSchemaReady(database: Pool | PoolClient) {
-  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21)');
-  if (result.rowCount !== 21) throw new Error('Required migration is missing.');
+  const result = await database.query('SELECT version FROM schema_migrations WHERE version BETWEEN 1 AND $1', [requiredSchemaVersion]);
+  if (result.rowCount !== requiredSchemaVersion) throw new Error('Required migration is missing.');
   const reviewGuard = await database.query(`SELECT 1 FROM pg_trigger WHERE tgrelid='position_focuses'::regclass
     AND tgname='guard_focus_review' AND tgenabled='O' AND tgfoid='guard_focus_review()'::regprocedure`);
   if (!reviewGuard.rowCount) throw new Error('Focus review guard is missing.');
@@ -313,6 +326,7 @@ export async function assertSchemaReady(database: Pool | PoolClient) {
   await database.query('SELECT request_id,user_id FROM focus_request_reads LIMIT 0');
   await database.query('SELECT id FROM daily_update_drafts LIMIT 0');
   await database.query('SELECT rank,points,posted_at FROM daily_update_points LIMIT 0');
+  await database.query('SELECT user_id,department_id,week_start,plan_version,source_goal_id,target_goal_id FROM weekly_goal_carryovers LIMIT 0');
   await database.query('SELECT github_username FROM users LIMIT 0');
   await database.query('SELECT p.goals,u.body,u.goal_statuses FROM weekly_plans p,daily_updates u LIMIT 0');
   await database.query('SELECT department_id,mission,mission_image,initiatives,version FROM department_direction LIMIT 0');

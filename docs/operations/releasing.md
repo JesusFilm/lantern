@@ -163,8 +163,6 @@ awards. It is additive and compatible with the schema-20 application still
 serving: existing published updates stay in `daily_updates`, and older readers
 cannot see drafts. Apply through the manual schema-release process and verify
 health advertises schema 21. Retain both tables and earned history on rollback.
-The staging workflow expects schema 21; production derives its expected schema
-from the selected staging evidence.
 
 Keep `weekly-publishing` hidden in production until the owner previews and
 releases it. With the flag off, legacy daily autosave publishing remains
@@ -173,3 +171,17 @@ than the latest publication. Verify private draft reloads, explicit Post/Update,
 5 / 3 / 2 / 1 awards, stable places after edits, and the bearer
 `/api/v1/team-points` podium and daily/weekly counts. Daily boundaries use
 Pacific/Auckland. No awards are backfilled for earlier published history.
+
+### Schema 22 and weekly goal carry-over
+
+Schema 22 adds `weekly_goal_carryovers`. Each receipt links a source goal to
+its target goal and the saved target plan version. The migration creates an
+empty table and preserves existing weekly plans. The schema-21 application can
+keep serving during migration. Retain the table and receipts on application
+rollback. Keep `weekly-goal-import` off on builds that can retry a carry-over
+without consulting receipts.
+
+Use the manual schema-release procedure for the first production upgrade to
+22. Verify that staging readiness reports `22` in `X-Lantern-Schema`.
+Production takes its expected schema from that staging evidence. Verify the
+same header on the new production deployment.

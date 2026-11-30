@@ -89,8 +89,8 @@ export async function grantApplicationPrivileges(db: Database, roles: DatabaseRo
   await db.query(`GRANT SELECT, INSERT ON team_api_tokens TO ${runtime}`);
   await db.query(`GRANT UPDATE (revoked_at) ON team_api_tokens TO ${runtime}`);
   await db.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON team_api_tokens TO ${admin}`);
-  await db.query(`GRANT SELECT, INSERT ON weekly_plans, daily_updates, daily_update_drafts, daily_update_points TO ${runtime}`);
-  await db.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON weekly_plans, daily_updates, daily_update_drafts, daily_update_points TO ${admin}`);
+  await db.query(`GRANT SELECT, INSERT ON weekly_plans, weekly_goal_carryovers, daily_updates, daily_update_drafts, daily_update_points TO ${runtime}`);
+  await db.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON weekly_plans, weekly_goal_carryovers, daily_updates, daily_update_drafts, daily_update_points TO ${admin}`);
   await db.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON coach_checkpoints, focus_review_requests, focus_review_notes, focus_note_reads, focus_request_reads TO ${admin}`);
   await db.query(`GRANT EXECUTE ON FUNCTION enroll_member(uuid,text) TO ${runtime}, ${admin}`);
   await db.query(`GRANT INSERT, UPDATE, DELETE ON approved_emails, users, departments, memberships, position_focuses, sessions, login_attempts TO ${admin}`);
@@ -131,6 +131,8 @@ export async function assertRuntimePrivileges(db: Database) {
       WHERE has_any_column_privilege(name, 'INSERT') OR has_any_column_privilege(name, 'UPDATE')
         OR has_table_privilege(name, 'DELETE') OR has_table_privilege(name, 'TRUNCATE') OR has_table_privilege(name, 'TRIGGER'))
     OR has_column_privilege('users','google_sub','UPDATE') OR has_column_privilege('users','id','UPDATE')
+    OR has_any_column_privilege('weekly_goal_carryovers','UPDATE, REFERENCES')
+    OR has_table_privilege('weekly_goal_carryovers','DELETE, TRUNCATE, TRIGGER')
     AS forbidden FROM pg_roles r WHERE rolname=current_user`);
   if (result.rows[0]?.forbidden !== false) throw new Error('Runtime database privileges exceed the application scope.');
 }

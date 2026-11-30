@@ -18,8 +18,8 @@ async function legacyFixture() {
     await fixture.bootstrap.query('CREATE TABLE public.allowed_domains(domain text PRIMARY KEY); ALTER TABLE public.users DROP COLUMN github_username; ALTER TABLE public.users ADD COLUMN hosted_domain text');
     await fixture.bootstrap.query('DROP FUNCTION public.enroll_member(uuid,text)');
     await fixture.bootstrap.query('DROP FUNCTION public.guard_focus_review() CASCADE; DROP FUNCTION public.guard_membership_identity() CASCADE');
-    await fixture.bootstrap.query('DROP TABLE public.daily_update_drafts, public.daily_update_points, public.changelog_entries, public.changelog_products, public.focus_request_reads, public.team_api_tokens, public.daily_updates, public.weekly_plans, public.auth_identity_candidates, public.focus_progress_notes, public.focus_progress_statuses, public.focus_note_reads, public.focus_review_notes, public.focus_review_requests, public.coach_checkpoints, public.department_direction');
-    await fixture.bootstrap.query('DELETE FROM public.schema_migrations WHERE version IN (3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21)');
+    await fixture.bootstrap.query('DROP TABLE public.weekly_goal_carryovers, public.daily_update_drafts, public.daily_update_points, public.changelog_entries, public.changelog_products, public.focus_request_reads, public.team_api_tokens, public.daily_updates, public.weekly_plans, public.auth_identity_candidates, public.focus_progress_notes, public.focus_progress_statuses, public.focus_note_reads, public.focus_review_notes, public.focus_review_requests, public.coach_checkpoints, public.department_direction');
+    await fixture.bootstrap.query('DELETE FROM public.schema_migrations WHERE version > 2');
     await fixture.bootstrap.query('ALTER TABLE public.position_focuses DROP COLUMN status, DROP COLUMN confirmed_at, DROP COLUMN confirmed_by');
     const user = randomUUID(), department = randomUUID(), focus = randomUUID();
     await fixture.bootstrap.query("INSERT INTO public.users VALUES($1,'synthetic-sub','person@example.test','Synthetic person','example.test')", [user]);
@@ -122,10 +122,11 @@ test('fresh setup creates the complete empty database under separate roles witho
   try {
     await migrate(fresh.migration, fresh.roles);
     await assertSchemaReady(fresh.runtime); await assertRuntimePrivileges(fresh.runtime);
-    for (const table of ['users','departments','memberships','position_focuses','sessions','login_attempts','approved_emails']) {
+    for (const table of ['users','departments','memberships','position_focuses','sessions','login_attempts','approved_emails','weekly_goal_carryovers']) {
       assert.equal((await fresh.runtime.query(`SELECT count(*) AS count FROM ${table}`)).rows[0].count,'0');
     }
-    assert.deepEqual((await fresh.runtime.query('SELECT version FROM schema_migrations ORDER BY version')).rows,[{version:1},{version:2},{version:3},{version:4},{version:5},{version:6},{version:7},{version:8},{version:9},{version:10},{version:11},{version:12},{version:13},{version:14},{version:15},{version:16},{version:17},{version:18},{version:19},{version:20},{version:21}]);
+    const ledger = await fresh.runtime.query('SELECT version FROM schema_migrations ORDER BY version');
+    assert.deepEqual(ledger.rows.map(row => row.version), Array.from({length:22}, (_, i) => i + 1));
     assert.equal((await stage.bootstrap.query('SELECT count(*) AS count FROM public.position_focuses')).rows[0].count,'1');
   } finally { await fresh.close(); await stage.close(); }
 });
@@ -229,5 +230,22 @@ test('administrative verification rejects schema creation outside the applicatio
     await assert.rejects(verifyDatabase(f.admin,config,'admin',true), /schema or ledger privileges/);
     await f.bootstrap.query(`REVOKE CREATE ON SCHEMA public FROM "${f.roles.admin}"`);
     await verifyDatabase(f.admin,config,'admin',true);
+  } finally { await f.close(); }
+});
+
+test('credential verification catches missing receipt grants and a runtime grant to rewrite a receipt', async () => {
+  const f = await privilegeFixture();
+  try {
+    const { verifyDatabase } = await import('./database-verification.js');
+    const config = {...f.roles, expectedDatabase:f.databaseName, schema:'lantern'};
+    await migrate(f.migration, f.roles);
+    await f.migration.query(`REVOKE INSERT ON weekly_goal_carryovers FROM "${f.roles.runtime}"`);
+    await assert.rejects(verifyDatabase(f.runtime, config, 'runtime'), /permission is missing/);
+    await f.migration.query(`GRANT INSERT, UPDATE (target_goal_id) ON weekly_goal_carryovers TO "${f.roles.runtime}"`);
+    await assert.rejects(verifyDatabase(f.runtime, config, 'runtime'), /privileges exceed/);
+    await migrate(f.migration, f.roles);
+    await verifyDatabase(f.runtime, config, 'runtime');
+    await f.migration.query(`REVOKE DELETE ON weekly_goal_carryovers FROM "${f.roles.admin}"`);
+    await assert.rejects(verifyDatabase(f.admin, config, 'admin'), /permission is missing/);
   } finally { await f.close(); }
 });

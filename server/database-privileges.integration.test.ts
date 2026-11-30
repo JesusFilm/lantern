@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { migrate, assertSchemaReady } from './schema.js';
 import { grantApplicationPrivileges } from './database-privileges.js';
 import { approveEmail, approvedEmails } from './admission.js';
@@ -25,6 +26,8 @@ test('separate database roles migrate and administer while runtime is denied DDL
       "INSERT INTO memberships VALUES (gen_random_uuid(),gen_random_uuid(),'career-lead',NULL)",
       "UPDATE memberships SET role='career-lead'", 'DELETE FROM memberships',
       'UPDATE schema_migrations SET version=99',
+      "UPDATE weekly_goal_carryovers SET target_goal_id='changed'", 'DELETE FROM weekly_goal_carryovers',
+      'TRUNCATE weekly_goal_carryovers', 'DELETE FROM weekly_plans',
       "UPDATE focus_progress_notes SET body='x'", 'DELETE FROM focus_progress_notes',
       'DELETE FROM focus_progress_statuses',
       'UPDATE focus_progress_statuses SET focus_id=gen_random_uuid()',
@@ -36,6 +39,40 @@ test('separate database roles migrate and administer while runtime is denied DDL
     await assert.rejects(runtime.query('SELECT * FROM future_private'), { code: '42501' });
     await migration.query('CREATE FUNCTION future_private_function() RETURNS integer LANGUAGE sql AS $$ SELECT 1 $$');
     await assert.rejects(runtime.query('SELECT future_private_function()'), { code: '42501' });
+  } finally { await fixture.close(); }
+});
+
+test('carry-over receipts reserve each source and target within a member’s department and week until admin removes their plan', async () => {
+  const fixture = await privilegeFixture();
+  const { migration, runtime, admin, roles } = fixture;
+  try {
+    await migrate(migration, roles);
+    const member = randomUUID(), peer = randomUUID(), team = randomUUID(), otherTeam = randomUUID();
+    await admin.query(`INSERT INTO users(id,google_sub,email,name) VALUES
+      ($1,'member','member@example.test','Member'), ($2,'peer','peer@example.test','Peer')`, [member, peer]);
+    await admin.query("INSERT INTO departments(id,name) VALUES($1,'Team'),($2,'Other team')", [team, otherTeam]);
+    const scope = [member, team, '2026-11-30'];
+    const otherScopes = [[peer, team, '2026-11-30'], [member, otherTeam, '2026-11-30'], [member, team, '2026-12-07']];
+    const savePlan = (keys: string[], version: number) => runtime.query(
+      "INSERT INTO weekly_plans(user_id,department_id,week_start,version,goals) VALUES($1,$2,$3,$4,'[]')", [...keys, version]);
+    const record = (keys: string[], version: number, source: string, target: string) => runtime.query(
+      `INSERT INTO weekly_goal_carryovers(user_id,department_id,week_start,plan_version,source_goal_id,target_goal_id)
+       VALUES($1,$2,$3,$4,$5,$6)`, [...keys, version, source, target]);
+    for (const keys of [scope, ...otherScopes]) {
+      await savePlan(keys, 1);
+      await record(keys, 1, 'source', 'target');
+    }
+    await savePlan(scope, 2);
+    await assert.rejects(record(scope, 2, 'source', 'different-target'), {code:'23505'});
+    await assert.rejects(record(scope, 2, 'different-source', 'target'), {code:'23505'});
+    for (const keys of otherScopes) {
+      await assert.rejects(record(keys, 2, 'new-source', 'new-target'), {code:'23503'});
+    }
+    await record(scope, 2, 'new-source', 'new-target');
+    await admin.query('DELETE FROM weekly_plans WHERE user_id=$1 AND department_id=$2 AND week_start=$3 AND version=1', scope);
+    assert.deepEqual((await runtime.query(`SELECT target_goal_id FROM weekly_goal_carryovers
+      WHERE user_id=$1 AND department_id=$2 AND week_start=$3`, scope)).rows, [{target_goal_id:'new-target'}]);
+    assert.equal((await runtime.query("SELECT * FROM weekly_goal_carryovers WHERE target_goal_id='target'")).rowCount, 3);
   } finally { await fixture.close(); }
 });
 
