@@ -145,7 +145,7 @@ test('import keeps private focus links private and respects the switch for creat
   states.set('weekly-goal-privacy', 'off');
   states.set('weekly-focus-links', 'off');
   const attempt = () => f.request('member', importPath, 'POST', { version: 0 });
-  assert.equal((await attempt()).status, 409);
+  assert.equal((await attempt()).status, 400);
   assert.deepEqual((await (await f.request('member', current)).json()).plans, []);
   states.set('weekly-focus-links', 'on');
   const saved = await attempt();
@@ -280,4 +280,26 @@ test('a manually matched goal stays private after an edit and stays removed on a
   assert.deepEqual(await retry.json(), { record: privatePlan, outcome: 'already-imported', imported: 0 });
   const removed = await save(3, others);
   assert.deepEqual(await (await carryOver(4)).json(), { record: removed, outcome: 'already-imported', imported: 0 });
+});
+
+test('carry-over keeps an already stale daily draft subject to review before publishing', async t => {
+  const f = await coachingFixture(undefined, resolveFeatureConfig({}, 'local'), { now: () => monday });
+  t.after(() => f.close());
+  await f.request('member', previous + '/plans', 'POST', { version: 0, goals: [goal('Carry me')] });
+  const first = await (await f.request('member', current + '/plans', 'POST', { version: 0, goals: [goal('Original task')] })).json() as WeekRecord;
+  const task = first.plans[0]!.goals[0]!;
+  const saved = await (await f.request('member', current + '/drafts', 'POST', {
+    date: '2026-11-30', body: 'Finished the original task', planVersion: 1, goalStatuses: [{ goalId: task.id, status: 'done' }],
+  })).json() as WeekRecord;
+  const renamed = await f.request('member', current + '/plans', 'POST', { version: 1, goals: [{ ...task, text: 'Different task' }] });
+  assert.equal(renamed.status, 201);
+  const draftId = saved.drafts![0]!.id;
+  const publish = () => f.request('member', current + '/publish', 'POST', { draftId });
+  assert.equal((await publish()).status, 409);
+  const carry = await f.request('member', importPath, 'POST', { version: 2 });
+  assert.equal(carry.status, 201);
+  const { record } = await carry.json();
+  assert.deepEqual(record.drafts, saved.drafts);
+  assert.deepEqual(record.updates, []);
+  assert.equal((await publish()).status, 409);
 });

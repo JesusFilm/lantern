@@ -119,16 +119,13 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
       const goals = [...(current?.goals ?? []), ...copies];
       if (goals.length > 10) throw new AccessError(400, 'Carrying these goals over would exceed the limit of 10 goals.');
       if (!options.focusTargets && copies.some(goal => goal.links.some(link => link.kind === 'focus' && link.target)))
-        throw new AccessError(409, 'Last week’s goals include objective or SMART goal links that are unavailable this week.');
+        throw new AccessError(400, 'Last week’s unfinished goals include objective or SMART goal links that are unavailable this week.');
       for (const copy of copies) copy.links = await resolveGoalLinks(client, userId, department, copy.links);
       await appendPlan(client, userId, department, week, version + 1, goals);
-      // Keep an existing private draft postable against the new plan. Published snapshots stay immutable.
-      const pending = record.drafts?.find(draft => draft.date === today && !draft.supersededByPublication);
+      // Adding goals keeps a current private draft postable. Earlier drafts still require review.
+      const pending = record.drafts?.find(draft => draft.date === today && !draft.supersededByPublication && draft.planVersion === current?.version);
       if (options.publishing && pending && !record.updates.some(update => update.id === pending.id)) {
-        const activeIds = new Set(current?.goals.map(goal => goal.id));
-        await appendUpdate(client, userId, department, week, {
-          ...pending, planVersion: version + 1, goalStatuses: pending.goalStatuses.filter(flag => activeIds.has(flag.goalId)),
-        }, true);
+        await appendUpdate(client, userId, department, week, { ...pending, planVersion: version + 1 }, true);
       }
       return { record: await read(client, userId, department, week), imported: copies.length, outcome: 'imported' };
     }),
