@@ -244,7 +244,7 @@ def run(config, db, now):
         if person is None or person['update'] is not None:
             continue
         job = f"reminder:{recipient['memberId']}:{date}:{local.hour}:{recipient['slackId']}"
-        deliver(db, config, job, recipient['slackId'], "A reminder to post today's update in Lantern. Reminders stop once today's update is posted.")
+        deliver(db, config, job, recipient['slackId'], "What moved forward today? Share today's update in Lantern: celebrate progress, surface blockers, and ask for help. Your update helps us learn and improve together.")
     digest(config, db, now)
 
 

@@ -16,10 +16,17 @@ for(const publishing of [true,false]) test(`Account saves personal Slack workday
   await expect(panel.getByRole('checkbox',{name:'Saturday',exact:true})).toHaveCount(0);
   await expect(panel.getByRole('checkbox',{name:'Sunday',exact:true})).toHaveCount(0);
   await expect(panel.getByText('Your Slack account connects automatically when the team bot is enabled.',{exact:true})).toHaveCount(0);
+  await expect(panel.getByText('Select at least one weekday.',{exact:true})).toHaveCount(0);
+  await expect(panel.getByRole('button',{name:'Save Slack settings',exact:true})).toHaveCount(0);
+  await page.route('**/api/slack/preferences',async route=>{if(route.request().method()==='PUT')await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Settings are temporarily unavailable.'})});else await route.continue();});
   await panel.getByLabel('Timezone',{exact:true}).selectOption('America/Los_Angeles');
+  await expect(panel.getByRole('alert')).toContainText('Settings are temporarily unavailable.');
+  await expect(panel.getByLabel('Timezone',{exact:true})).toHaveValue('America/Los_Angeles');
+  await page.unroute('**/api/slack/preferences');
+  await panel.getByRole('button',{name:'Retry',exact:true}).click();
+  await expect(panel.getByRole('status')).toHaveText('Slack settings saved.');
   await expect(panel.getByRole('checkbox',{name:'Receive update reminders',exact:true})).toHaveCount(0);
   await panel.getByRole('checkbox',{name:'Wednesday',exact:true}).uncheck();
-  await panel.getByRole('button',{name:'Save Slack settings',exact:true}).click();
   await expect(panel.getByRole('status')).toHaveText('Slack settings saved.');
   await page.reload();
   await expect(panel.getByLabel('Timezone',{exact:true})).toHaveValue('America/Los_Angeles');
@@ -27,7 +34,6 @@ for(const publishing of [true,false]) test(`Account saves personal Slack workday
   for(const day of ['Tuesday','Thursday','Friday'])await panel.getByRole('checkbox',{name:day,exact:true}).uncheck();
   await expect(panel.getByRole('checkbox',{name:'Monday',exact:true})).toBeChecked();
   await expect(panel.getByRole('checkbox',{name:'Monday',exact:true})).toBeDisabled();
-  await panel.getByRole('button',{name:'Save Slack settings',exact:true}).click();
   await expect(panel.getByRole('status')).toHaveText('Slack settings saved.');
   await page.reload();
   await expect(panel.getByRole('checkbox',{name:'Monday',exact:true})).toBeChecked();

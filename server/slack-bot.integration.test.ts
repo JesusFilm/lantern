@@ -43,6 +43,8 @@ test('production scheduling matches the engineer, sends each due hour once and s
   await createSlackBot(options).tick();
   assert.equal(external.messages.length,1);
   assert.equal(external.messages[0]!.channel,'UMEMBER');
+  assert.match(external.messages[0]!.text,/progress.*blockers.*help/i);
+  assert.match(external.messages[0]!.text,/learn.*improve/i);
   await createSlackBot(options).tick();
   assert.equal(external.messages.length,1,'restart preserves the hourly delivery record');
   await f.request('member','/api/weeks/2026-11-30/plans','POST',{version:0,goals:[{text:'Release safely',links:[]}]});

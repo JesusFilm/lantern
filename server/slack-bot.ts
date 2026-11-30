@@ -133,7 +133,7 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
       const hour=Number(parts.find(part=>part.type==='hour')!.value),minute=Number(parts.find(part=>part.type==='minute')!.value);
       if(weekday>4||!preferences.notificationsEnabled||!preferences.workdays.includes(weekday)||hour<10||hour>16||minute>=5)continue;
       await deliver(`reminder:${person.id}:${date}:${hour}:${linked.slackId}`,linked.person,linked.slackId,
-       "A reminder to post today's update in Lantern. Reminders stop once today's update is posted.",{...setting,date});
+       "What moved forward today? Share today's update in Lantern: celebrate progress, surface blockers, and ask for help. Your update helps us learn and improve together.",{...setting,date});
      } catch(error) {
       failures++;
       if(error instanceof AccessError && (error.status===409||error.status===403))unmatched.set(cacheKey,now().getTime()+3600000);

@@ -67,6 +67,8 @@ test('engineer-only reminders use local work hours, persist delivery, and stop a
     assert.equal(f.messages.length, 1);
     assert.equal(f.messages[0].channel, 'UENGINEER');
     assert.match(f.messages[0].text, /today.*update/i);
+    assert.match(f.messages[0].text, /progress.*blockers.*help/i);
+    assert.match(f.messages[0].text, /learn.*improve/i);
     assert.equal((await f.run('2026-11-29T21:01:00Z')).code, 0);
     assert.equal(f.messages.length, 1, 'restart does not repeat the hour');
     assert.equal((await f.run('2026-11-29T21:59:00Z')).code, 0);
