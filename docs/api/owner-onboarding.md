@@ -65,10 +65,10 @@ header to `GET /api/v1/departments`. See the [response contract](README.md#owner
 
 ## Production activation on a Mac
 
-Owners with an active production connection can go directly to the
-[Codex CLI](#codex-cli) or [Claude Code](#claude-code) commands.
-The production owner read was verified on macOS with Codex CLI 0.164.0 and
-Claude Code 2.1.332. The two-account denial check was verified with Codex.
+If production owner access is already enabled, go directly to
+[Codex CLI](#codex-cli) or [Claude Code](#claude-code) to connect a new Mac
+or reconnect an existing entry. The commands below cover Codex CLI 0.164.0
+and Claude Code 2.1.332 on macOS.
 
 For the initial rollout, keep `owner-api` off or unset while deploying the
 production-capable revision. Run these checks on the Mac. Each must return 404.
@@ -86,8 +86,12 @@ Both test accounts must have signed in to Lantern through JFP One. Include
 only intended owners in `LANTERN_ADMIN_API_OWNER_EMAILS`. The linked non-owner
 can stay unassigned to a department.
 
-Confirm who can disable access. Once the owner approves the operation set,
-set `owner-api=on` in the production web service’s `LANTERN_FEATURES`,
+Confirm who can disable access. Compare every REST operation and MCP tool
+behind `owner-api` in the deployed revision with the set the owner approved.
+For this rollout the only data operation is the department read through
+`GET /api/v1/departments` and `departments.list`. If the flag also enables
+another operation, separate the controls before activation. Once the sets
+match, set `owner-api=on` in the production web service’s `LANTERN_FEATURES`,
 preserving the other entries. After redeployment, check discovery.
 
 ```sh
@@ -97,8 +101,11 @@ curl -q -fsS --max-time 20 -w '\n' "$lantern_origin/.well-known/oauth-protected-
 The public response advertises the resource `https://ds-lantern.jesusfilm.org/mcp`
 and scope `lantern:admin` to every account. Lantern checks owner access at MCP
 setup. For rollout verification, use the Codex steps below with the linked
-non-owner first. After successful consent, expect HTTP 403 during setup and
-no department data. If any department data appears, immediately set
+non-owner first. After successful consent, check for HTTP 403 during setup
+with `Lantern owner access is required.` and no department data. If the CLI
+reports only the status, record the denial reason as unconfirmed. For
+`insufficient_scope`, reconnect with `lantern:admin` and repeat the check.
+If any department data appears, immediately set
 `owner-api=off` and repeat the three 404 checks after redeployment. After
 the expected denial, log out and repeat with the owner in a separate browser
 profile. [Two-account checklist and cleanup in #270](https://github.com/JesusFilm/lantern/issues/270)
