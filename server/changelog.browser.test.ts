@@ -52,6 +52,9 @@ test('member prepares an entry, retries verification and reads the published ent
   await page.getByRole('link', { name: 'Changelog', exact: true }).click();
   await expect(page.getByText('No entries for this week.')).toBeVisible();
   assert.equal(searches, 0);
+  await page.getByRole('button', {name:'Draft with AI'}).click();
+  await expect(page.getByText('PR discovery is unavailable.')).toBeVisible();
+  await page.getByRole('button', {name:'Discard all'}).click();
   const selectedWeek = (await page.getByText(/^Week of /).innerText()).slice(8);
   const goal = 'Prepare captions for review';
   const description = 'Review the captions with the translation team before Friday. '.repeat(100).trim();
@@ -196,4 +199,78 @@ test('member prepares an entry, retries verification and reads the published ent
   await expect(
     page.getByRole('button', { name: 'Write an entry' }),
   ).toHaveCount(0);
+});
+
+test('member saves a username, reviews grouped drafts and publishes linked goals together', async t => {
+  const links = [11,12,13].map(n=>({url:'https://github.com/JesusFilm/library/pull/'+n,title:'Caption change '+n}));
+  let searches=0, writes=0, verificationAvailable=false;
+  const f = await coachingFixture(undefined,undefined,{
+    discoverPullRequests:async username => {
+      searches++;
+      if (searches===2) return {status:'unavailable',links:[]};
+      return {status:writes?'complete':'partial',links:username==='caption-editor'?(writes?links:links.slice(0,2)):[]};
+    },
+    pullContext:async()=>({body:'Caption work',project:'Library',issues:[],partial:false}),
+    writeChangelog:async()=>{writes++; if(writes===2) throw Error('Model unavailable'); return {entries:writes===1?[{title:'Clear captions',changed:'Improved contrast.',benefit:'Easier reading.',changeType:'Fix',links:links.slice(0,2).map(p=>p.url)}]:[
+      {title:'Search translations',changed:'Added search.',benefit:'Find a language.',links:[links[2]!.url]}]};},
+    pullRequest:async(_repo,number)=>{
+      if(number==='13' && !verificationAvailable) throw Error('Unavailable');
+      return {title:'Caption change '+number,merged:true,base:'main',defaultBranch:'main'};
+    },
+  });
+  t.after(()=>f.close());
+  await f.request('member','/api/changelog/products','POST',{name:'Library'});
+  const vite=await createServer({server:{middlewareMode:true,hmr:false},appType:'spa'});
+  t.after(()=>vite.close()); f.app.use(vite.middlewares);
+  const browser=await chromium.launch(); t.after(()=>browser.close());
+  const page=await browser.newPage(); page.setDefaultTimeout(5000);
+  await page.context().addCookies([{name:'lantern-session',value:'member',url:f.origin}]);
+  await page.goto(f.origin+'/?page=changelog');
+  const week=(await page.getByText(/^Week of /).innerText()).slice(8);
+  await f.request('member','/api/weeks/'+week+'/plans','POST',{version:0,goals:[{text:'My caption goal',visibility:'private',links:[]}]});
+  await page.getByRole('button',{name:'Draft with AI'}).click();
+  await page.getByLabel('GitHub username').fill('caption-editor');
+  await page.getByRole('button',{name:'Save and continue'}).click();
+  const first=page.getByRole('group',{name:'Clear captions',exact:true});
+  await first.getByLabel('Product',{exact:true}).selectOption({label:'Library'});
+  await first.getByRole('checkbox',{name:'My caption goal'}).check();
+  const benefit = first.getByLabel('Why it helps');
+  await benefit.fill('Edited benefit for reviewers.');
+  await expect(first.getByRole('link')).toHaveCount(2);
+  await expect(page.getByRole('status')).toContainText('could not be retrieved');
+  await page.getByRole('button',{name:'Retry drafting'}).click();
+  await expect(page.getByRole('status').filter({hasText:'PR discovery is unavailable'})).toBeVisible();
+  await expect(benefit).toHaveValue('Edited benefit for reviewers.');
+  await expect(first.getByRole('checkbox',{name:'My caption goal'})).toBeChecked();
+  await page.getByRole('button',{name:'Retry drafting'}).click();
+  await expect(page.getByRole('alert')).toContainText('Drafting could not finish');
+  await expect(page.getByRole('link',{name:'Caption change 13'})).toBeVisible();
+  await page.context().route('https://github.com/JesusFilm/library/pull/*', route =>
+    route.fulfill({contentType:'text/html',body:'Pull request details'}));
+  for (const pr of [links[0]!, links[2]!]) {
+    const [tab] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.getByRole('link',{name:pr.title,exact:true}).click(),
+    ]);
+    await expect(tab).toHaveURL(pr.url);
+    await tab.close();
+    await expect(benefit).toHaveValue('Edited benefit for reviewers.');
+    await expect(first.getByRole('checkbox',{name:'My caption goal'})).toBeChecked();
+  }
+  await expect(first.getByRole('checkbox',{name:'My caption goal'})).toBeChecked();
+  await page.getByRole('button',{name:'Retry drafting'}).click();
+  await page.getByRole('group',{name:'Search translations',exact:true}).getByLabel('Product',{exact:true}).selectOption({label:'Library'});
+  await expect(benefit).toHaveValue('Edited benefit for reviewers.');
+  await expect(first.getByRole('checkbox',{name:'My caption goal'})).toBeChecked();
+  await page.getByRole('button',{name:'Publish all'}).click();
+  await expect(page.getByRole('alert')).toContainText('verification is unavailable');
+  assert.deepEqual((await (await f.request('member','/api/changelog?week='+week)).json()).entries,[]);
+  await expect(first.getByRole('checkbox',{name:'My caption goal'})).toBeChecked();
+  verificationAvailable=true;
+  await page.getByRole('button',{name:'Publish all'}).click();
+  await expect(page.getByRole('heading',{name:'Clear captions'})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Search translations'})).toBeVisible();
+  await expect(page.getByRole('button',{name:/My caption goal/})).toBeVisible();
+  assert.equal(writes,3);
 });

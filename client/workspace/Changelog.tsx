@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import {ProductDialog} from './ChangelogProductDialog.js';
+import { ChangelogDrafts } from './ChangelogDrafts.js';
+import { changeTypes } from '../../shared/changelog.js';
+import { useEffect, useState } from 'react';
 import type {
   ChangelogView,
   ChangelogEntry,
@@ -11,65 +14,6 @@ import { day, monday, shift } from './week-dates.js';
 import './changelog.css';
 
 const path = '/api/changelog';
-function ProductDialog({
-  onAdd,
-  onClose,
-}: {
-  onAdd: (product: Product) => void;
-  onClose: () => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [name, setName] = useState(''),
-    [error, setError] = useState(''),
-    [busy, setBusy] = useState(false);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-  async function add() {
-    setBusy(true);
-    try {
-      onAdd(await api<Product>(path + '/products', 'POST', { name }));
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
-  }
-  return (
-    <dialog
-      ref={dialog}
-      aria-label="Add product"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) onClose();
-      }}
-    >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void add();
-        }}
-      >
-        <h2>Add product</h2>
-        <label>
-          Product name
-          <input
-            required
-            maxLength={100}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <div className="changelog-actions">
-          <button disabled={busy}>Add</button>
-          <button type="button" disabled={busy} onClick={onClose}>
-            Cancel
-          </button>
-        </div>
-      </form>
-    </dialog>
-  );
-}
 function Editor({
   entry,
   week,
@@ -87,6 +31,7 @@ function Editor({
   const [fields, setFields] = useState({
     week: entry?.week ?? week,
     productId: entry?.productId ?? '',
+    changeType: entry?.changeType ?? '',
     title: entry?.title ?? '',
     changed: entry?.changed ?? '',
     benefit: entry?.benefit ?? '',
@@ -109,6 +54,7 @@ function Editor({
         entry ? 'PUT' : 'POST',
         {
           ...fields,
+          changeType: fields.changeType || null,
           goalIds,
           ...(entry ? { revision: entry.revision } : { publicationKey }),
           links: fields.links.split(/\s+/).filter(Boolean),
@@ -169,6 +115,12 @@ function Editor({
               onChange={(e) => field('title', e.target.value)}
             />
           </label>
+          <label>Change type
+            <select value={fields.changeType} onChange={e => field('changeType', e.target.value)}>
+              <option value="">Unassigned</option>
+              {changeTypes.map(type => <option key={type}>{type}</option>)}
+            </select>
+          </label>
           <label>
             What changed
             <textarea
@@ -228,7 +180,7 @@ export function Changelog({ userId }: { userId: string }) {
     [revision, reload] = useState(0);
   const [data, setData] = useState<ChangelogView>(),
     [error, setError] = useState(''),
-    [editor, setEditor] = useState<ChangelogEntry | 'new'>();
+    [editor, setEditor] = useState<ChangelogEntry | 'new' | 'ai'>();
   useEffect(() => {
     const controller = new AbortController();
     setData(undefined);
@@ -251,10 +203,11 @@ export function Changelog({ userId }: { userId: string }) {
     setEditor(undefined);
     reload((n) => n + 1);
   }
+  if (editor === 'ai' && data) return <ChangelogDrafts week={week} products={data.products} onClose={close}/>;
   if (editor && data)
     return (
       <Editor
-        entry={editor === 'new' ? undefined : editor}
+        entry={typeof editor === 'object' ? editor : undefined}
         week={week}
         products={data.products}
         onClose={close}
@@ -273,6 +226,7 @@ export function Changelog({ userId }: { userId: string }) {
             {v === 'team' ? 'Team' : 'Mine'}
           </button>
         ))}
+        <button disabled={!data} onClick={() => setEditor('ai')}>Draft with AI</button>
         <button disabled={!data} onClick={() => setEditor('new')}>
           Write an entry
         </button>
@@ -296,7 +250,7 @@ export function Changelog({ userId }: { userId: string }) {
             <small>
               {e.product} · {e.author}
             </small>
-            <h2>{e.title}</h2>
+            <h2>{e.title}</h2><span>{e.changeType ?? 'Unassigned'}</span>
             <h3>What changed</h3>
             <p>{e.changed}</p>
             <h3>Why it helps</h3>

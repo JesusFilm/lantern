@@ -71,6 +71,8 @@ test("coach uses Qwen first and falls back to OpenRouter after an outage", async
     assert.equal(calls[2]!.body.model, "google/gemini-3.8-flash");
     await provider.suggest("system", "context", validate);
     assert.equal(calls.length, 4); // primary cooling down
+    await assert.rejects(provider.primaryOnly("Draft weekly changes", "PR context"));
+    assert.deepEqual(calls.slice(4).map(call=>call.path), ["/qwen/v1/messages"]);
   } finally {
     await new Promise<void>((r) => server.close(() => r()));
   }

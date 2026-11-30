@@ -326,6 +326,11 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
         CHECK((submission_hash IS NULL)=(update_id IS NULL))
       ); INSERT INTO schema_migrations(version) VALUES(23);`);
     }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version=24')).rowCount) {
+      await client.query(`ALTER TABLE changelog_entries ADD COLUMN change_type text
+        CHECK (change_type IN ('Feature','Improvement','Fix'));
+        INSERT INTO schema_migrations(version) VALUES(24);`);
+    }
     if (roles) await grantApplicationPrivileges(client, roles);
     await client.query('COMMIT');
   } catch (error) {
@@ -335,8 +340,8 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
 }
 
 export async function assertSchemaReady(database: Pool | PoolClient) {
-  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23)');
-  if (result.rowCount !== 23) throw new Error('Required migration is missing.');
+  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24)');
+  if (result.rowCount !== 24) throw new Error('Required migration is missing.');
   await database.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
   await database.query('SELECT timezone,workdays,notifications_enabled FROM slack_preferences LIMIT 0');
   await database.query('SELECT a.slack_user_id,b.mode,d.status,d.retry_after FROM slack_accounts a,slack_bot_settings b,slack_deliveries d LIMIT 0');
@@ -348,7 +353,7 @@ export async function assertSchemaReady(database: Pool | PoolClient) {
   if (!identityGuard.rowCount) throw new Error('Membership identity guard is missing.');
   await database.query('SELECT subject,email,verified_at FROM auth_identity_candidates LIMIT 0');
   await database.query('SELECT token_hash,revoked_at,expires_at FROM team_api_tokens LIMIT 0');
-  await database.query('SELECT e.links,e.goal_refs,e.revision,e.publication_key,e.publication_hash,p.name FROM changelog_entries e,changelog_products p LIMIT 0');
+  await database.query('SELECT e.change_type,e.links,e.goal_refs,e.revision,e.publication_key,e.publication_hash,p.name FROM changelog_entries e,changelog_products p LIMIT 0');
   await database.query('SELECT request_id,user_id FROM focus_request_reads LIMIT 0');
   await database.query('SELECT id FROM daily_update_drafts LIMIT 0');
   await database.query('SELECT rank,points,posted_at FROM daily_update_points LIMIT 0');

@@ -194,8 +194,7 @@ Production takes its expected schema from the selected staging evidence.
 Schema 23 adds personal Slack preferences, department bot settings, verified
 account mappings and delivery receipts. The migration is additive and compatible
 with the schema-22 application still serving. Apply through the manual schema
-release and verify health advertises schema 23; staging expects 23 and production
-derives its expectation from staging evidence. Retain settings and receipts on
+release. Retain settings and receipts on
 rollback. An ambiguous `sending` or `uncertain` digest requires reconciliation
 with Slack before scheduling can resume; do not delete its receipt to retry.
 
@@ -203,6 +202,13 @@ Keep `slack-updates` hidden until production transports and signed input are
 configured and staging journeys pass. The existing independent pilot remains
 responsible for live delivery until the replacement is verified. Stop the pilot timer and wait until its service is inactive. Export and reconcile the final sent receipts only after the pilot has stopped. Use `npm run access:ops -- import-slack-pilot PRIVATE_JSON` to import verified account mappings (including the owner-confirmed alias), personal schedules and final sent receipts with their digest cutoff, then enable application delivery. Verify the engineer DM before selecting team delivery.
 Never run both schedulers for the same department during cutover.
+
+### Schema 24 and changelog drafting
+
+Schema 24 adds an optional change type to changelog entries. Existing entries
+retain their links and goals. Use the manual schema release and verify that
+staging readiness advertises 24. Production uses the selected staging evidence.
+The schema-23 app can continue serving during migration. Retain the column on rollback.
 
 ### Reconcile an ambiguous Slack delivery
 
