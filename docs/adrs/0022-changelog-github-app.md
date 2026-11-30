@@ -10,4 +10,6 @@ Lantern keeps its source-build pipeline and trusts Railway's builder, which can 
 
 Every active member with the changelog flag can discover matching PR titles and URLs across the organization, including private repositories, using a self-entered username. Lantern resolves membership and authorship from the session. Published titles are readable by the entry's department. Opening a private PR still requires the viewer's own GitHub access.
 
+Each server process keeps a three-minute discovery cache for its App installation. Members searching the same week share search pages, PR details and commit contributor logins. Lantern filters those records for each member's username and time zone. Concurrent reads share pending requests, and discovery and publication share a four-request concurrency limit and GitHub's rate-limit cooldown. Partial searches retain usable matches. Publication always verifies selected links with a fresh GitHub lookup.
+
 [Changelog requirements](https://github.com/JesusFilm/lantern/issues/254)

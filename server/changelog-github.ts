@@ -4,6 +4,8 @@ import type {
 } from './changelog-pr.js';
 import type { PullLink } from '../shared/changelog.js';
 import { signGitHubAppToken } from './github.js';
+import { discoveryCache } from './changelog-discovery-cache.js';
+import { installationRequests, GitHubRequestError } from './changelog-github-requests.js';
 
 interface AppCredentials {
   appId: string;
@@ -18,6 +20,15 @@ interface Candidate {
   number: number;
   repository_url: string;
 }
+interface SearchPage {
+  items: Candidate[];
+  incomplete_results: boolean;
+  total_count: number;
+}
+interface Commit {
+  author: { login: string } | null;
+  committer: { login: string } | null;
+}
 interface Pull {
   title: string;
   merged: boolean;
@@ -27,36 +38,26 @@ interface Pull {
   base: { ref: string; repo: { default_branch: string } };
 }
 
-class GitHubRequestError extends Error {
-  constructor(readonly status: number) { super('GitHub request unavailable'); }
-}
-
 export function changelogGitHub(
   credentials: AppCredentials,
   transport: typeof fetch = fetch,
 ) {
+  const searchPage = discoveryCache<SearchPage>(100, page => !page.incomplete_results);
+  const pullDetails = discoveryCache<Pull>(3000);
+  const contributors = discoveryCache<{ logins: Set<string>; complete: boolean }>(6000, page => page.complete);
   let token: InstallationToken | undefined;
+  const send = installationRequests(transport);
   async function request<T>(
     path: string,
     bearer: string,
     signal: AbortSignal,
     body?: unknown,
   ): Promise<T> {
-    const response = await transport('https://api.github.com' + path, {
-      method: body ? 'POST' : 'GET',
-      redirect: 'error',
-      signal,
-      headers: {
-        Accept: 'application/vnd.github+json',
-        Authorization: 'Bearer ' + bearer,
-        'X-GitHub-Api-Version': '2022-11-28',
-        'Content-Type': 'application/json',
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (response.status === 401 && token?.token === bearer) token = undefined;
-    if (!response.ok) throw new GitHubRequestError(response.status);
-    return response.json() as Promise<T>;
+    try { return await send<T>(path, bearer, signal, body); }
+    catch (error) {
+      if (error instanceof GitHubRequestError && error.status === 401 && token?.token === bearer) token = undefined;
+      throw error;
+    }
   }
 
   let pending: Promise<string> | undefined;
@@ -96,7 +97,12 @@ export function changelogGitHub(
       !pr.base.repo?.default_branch
     )
       throw new Error('Incomplete pull request');
-    return pr;
+    // Keep only discovery and verification fields from GitHub's full PR response.
+    return {
+      title: pr.title, merged: pr.merged, merged_at: pr.merged_at, commits: pr.commits,
+      user: pr.user ? { login: pr.user.login } : null,
+      base: { ref: pr.base.ref, repo: { default_branch: pr.base.repo.default_branch } },
+    };
   }
   const pullRequest: PullRequestLookup = async (repository, number) => {
     const auth = await authorize();
@@ -146,7 +152,7 @@ export function changelogGitHub(
         )?.[1];
       if (!repository) throw new Error('Unexpected repository');
       const path = pullPath(repository, String(item.number));
-      const pr = await getPull(path, auth, signal);
+      const pr = await pullDetails(path, () => getPull(path, auth, signal));
       const mergedAt = Date.parse(pr.merged_at ?? '');
       if (!pr.merged || pr.base.ref !== pr.base.repo.default_branch) return;
       const mergedDay = localDay.format(mergedAt);
@@ -160,23 +166,18 @@ export function changelogGitHub(
         !matches && offset < Math.min(pr.commits, 250);
         offset += 100
       ) {
-        const commits = await request<
-          {
-            author: { login: string } | null;
-            committer: { login: string } | null;
-          }[]
-        >(
-          path + '/commits?per_page=100&page=' + (1 + offset / 100),
-          auth,
-          signal,
-        );
-        matches = commits.some(
-          (commit) =>
-            commit.author?.login.toLowerCase() === login ||
-            commit.committer?.login.toLowerCase() === login,
-        );
-        if (!matches && commits.length < Math.min(100, pr.commits - offset))
-          partial = true;
+        const url = path + '/commits?per_page=100&page=' + (1 + offset / 100);
+        const page = await contributors(url, async () => {
+          const commits = await request<Commit[]>(url, auth, signal);
+          const logins = new Set<string>();
+          for (const { author, committer } of commits) {
+            if (author) logins.add(author.login.toLowerCase());
+            if (committer) logins.add(committer.login.toLowerCase());
+          }
+          return { logins, complete: commits.length >= Math.min(100, pr.commits - offset, 250 - offset) };
+        });
+        matches = page.logins.has(login);
+        if (!matches && !page.complete) partial = true;
       }
       if (!matches && pr.commits > 250) partial = true;
       if (matches)
@@ -198,11 +199,13 @@ export function changelogGitHub(
           sort: 'created',
           order: 'asc',
         });
-        const batch = await request<{
-          items: Candidate[];
-          incomplete_results: boolean;
-          total_count: number;
-        }>('/search/issues?' + params, auth, signal);
+        const path = '/search/issues?' + params;
+        const batch = await searchPage(path, async () => {
+          const result = await request<SearchPage>(path, auth, signal);
+          const items = result.items.map(({ number, repository_url }) => ({ number, repository_url }));
+          return { items, total_count: result.total_count, incomplete_results: result.incomplete_results
+            || items.length < Math.min(100, result.total_count - (page - 1) * 100) };
+        });
         partial ||= batch.incomplete_results || batch.total_count > 1000;
         for (let i = 0; i < batch.items.length; i += 5) {
           signal.throwIfAborted();
