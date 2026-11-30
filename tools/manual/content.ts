@@ -240,7 +240,7 @@ export const chapters: Chapter[] = [
       {kind:"feature",title:"Personal Slack schedule",roles:["Member","Career lead"],
       summary:"Flag: slack-updates; hidden in production until released. Choose your timezone and workdays in Account.",
       tryIt:["Open **Account → Slack updates**.","Choose a timezone and Monday–Friday workdays; changes save automatically.","Reload; open My week and check today’s date."],
-      check:["Timezone controls both reminder hours and update date.","Hourly reminders run 10 am–4 pm; never Saturday or Sunday.","Keep at least one weekday; there is no reminder off switch.","Failed saves preserve your choices for retry."],
+      check:["Timezone controls both reminder hours and update date.","20 encouraging messages rotate hourly, 10 am–4 pm on weekdays.","Weekly points and remaining podium places reflect actual awards.","Failed saves preserve your choices for retry."],
       shots:[{id:"slack-personal-settings",persona:"member",path:"/?page=account",ready:p=>p.getByRole("region",{name:"Slack updates",exact:true}),mode:{kind:"element",target:'role=region[name="Slack updates"]'},caption:"Personal timezone, workdays and reminders"}]},
       {kind:"feature",title:"Owner Slack bot control",roles:["Configured owner"],
       summary:"Flag: slack-updates; hidden in production until released. Only the configured owner can control delivery.",

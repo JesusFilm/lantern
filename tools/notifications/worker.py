@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
+from datetime import date as calendar_date, datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -229,6 +229,40 @@ def digest(config, db, now):
     send_reserved(db, config, job, destination, text)
 
 
+def reminder_text(recipient, date, hour, score=None):
+    bank = Path(__file__).with_name('reminders.json')
+    if not bank.exists():
+        bank = Path(__file__).resolve().parents[2] / 'shared/slack-reminders.json'
+    messages = json.loads(bank.read_text())
+    if len(messages) != 20 or any(not isinstance(message, str) or not message.strip() for message in messages):
+        raise DeliveryError('invalid-reminder-collection')
+    day = (calendar_date.fromisoformat(date) - calendar_date(1970, 1, 1)).days
+    offset = sum(ord(character) for character in recipient['memberId'])
+    lines = [messages[(day * 7 + hour - 10 + offset) % len(messages)]]
+    if score is not None:
+        points = score['weeklyPoints']
+        lines.append(f"You’ve earned {points} {'point' if points == 1 else 'points'} this week—keep the momentum going!" if points > 0 else 'Every shared update is a chance to learn together and get your weekly score moving.')
+        place = score.get('nextPlace')
+        if type(place) is int and 1 <= place <= 3:
+            lines.append(f"At this check, {['first', 'second', 'third'][place-1]} place ({[5, 3, 2][place-1]} points) is still available for today’s update.")
+    return '\n\n'.join(lines)
+
+
+def reminder_score(config, recipient, date):
+    # Optional enrichment must never block the reminder when points are unavailable.
+    try:
+        value = request(config['lantern']['url'] + '/api/v1/team-points?date=' + date, config['lantern']['token'])
+        if value.get('date') != date:
+            return None
+        person = next((p for p in value.get('members', []) if p['id'] == recipient['memberId']), None)
+        if person is None or type(person.get('weeklyPoints')) is not int or person['weeklyPoints'] < 0:
+            return None
+        place = value.get('nextPlace')
+        return {'weeklyPoints': person['weeklyPoints'], 'nextPlace': place if type(place) is int and place >= 1 else None}
+    except (DeliveryError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def run(config, db, now):
     if config['mode'] == 'off':
         return
@@ -244,7 +278,7 @@ def run(config, db, now):
         if person is None or person['update'] is not None:
             continue
         job = f"reminder:{recipient['memberId']}:{date}:{local.hour}:{recipient['slackId']}"
-        deliver(db, config, job, recipient['slackId'], "What moved forward today? Share today's update in Lantern: celebrate progress, surface blockers, and ask for help. Your update helps us learn and improve together.")
+        deliver(db, config, job, recipient['slackId'], reminder_text(recipient, date, local.hour, reminder_score(config, recipient, date)))
     digest(config, db, now)
 
 
@@ -257,7 +291,8 @@ def engineer_test(config, db, now):
     if not any(p['id'] == config['engineerId'] for p in snapshot['members']):
         raise DeliveryError('engineer-outside-team')
     key = 'engineer-test:' + date + ':' + engineer['slackId']
-    deliver(db, config, key + ':reminder', engineer['slackId'], 'Lantern notification test. Normal reminders run hourly from 10 am through 4 pm on your workdays, and stop after your daily update is posted.')
+    local = now.astimezone(ZoneInfo(engineer.get('timezone', 'Pacific/Auckland')))
+    deliver(db, config, key + ':reminder', engineer['slackId'], 'Lantern notification test.\n\n' + reminder_text(engineer, local.date().isoformat(), 10, reminder_score(config, engineer, local.date().isoformat())))
     if not db.execute('SELECT 1 FROM deliveries WHERE job=?', (key + ':digest',)).fetchone():
         deliver(db, config, key + ':digest', engineer['slackId'], 'ENGINEER TEST — ' + digest_text(config, snapshot))
 

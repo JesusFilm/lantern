@@ -36,7 +36,8 @@ be on or preview-enabled for the member who issues the source credential.
 6. Set `mode` to `engineer`. Run the immediate test below and verify both messages
    reach the engineer's bot DM. Test delivery stays in that DM even if the file
    already says `team`. The immediate test is limited to once per local date.
-7. Install `worker.py` at `~/.local/lib/lantern-notifications/worker.py` and the
+7. Install `worker.py` at `~/.local/lib/lantern-notifications/worker.py`, copy
+   `shared/slack-reminders.json` alongside it as `reminders.json`, and install the
    supplied user units in `~/.config/systemd/user/`. After successful live testing,
    run `systemctl --user daemon-reload` and
    `systemctl --user enable --now lantern-notifications.timer`. Check the next
@@ -183,3 +184,9 @@ The transaction checks approved membership, exact-email mappings and conflicts.
 It preserves preferences already saved in Lantern, imports receipts once, and
 leaves department delivery paused. Stop and verify the pilot timer before
 enabling the new scheduler; test privately before selecting team delivery.
+
+### Reminder collection and score encouragement
+
+The 20 reviewed messages in `shared/slack-reminders.json` rotate by member, local date and due hour. Retries keep the same message; scheduled delivery remains deduplicated. The worker and production bot share that collection. No model is called for reminders.
+
+When `weekly-publishing` points are available, reminders can include the member’s actual Monday–Sunday weekly total and the next available first/second/third place (5/3/2 points) for their local update date. The API’s `nextPlace` includes awards retained by former members. Treat availability as a snapshot, not a guarantee. An older API without `nextPlace` supplies no podium claim; unavailable scoring falls back to the encouraging message. This does not change scoring or scheduling.

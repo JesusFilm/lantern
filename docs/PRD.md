@@ -196,7 +196,7 @@ Account. Personal reminders cannot be switched off. The timezone controls remind
 publishing daily updates. Defaults are Pacific/Auckland and Monday–Friday; Ziwei
 and Esther initially use Monday–Tuesday. Send private reminders hourly from 10 am
 through 4 pm on workdays until that local date has a posted update. Private
-drafts do not stop reminders. Do not backfill missed hours.
+drafts do not stop reminders. Do not backfill missed hours. Rotate 20 reviewed, positive messages, with no per-reminder inference. Where available, encourage the member with actual weekly points and the next unclaimed podium place for their local update date; retained awards still count. Availability is a snapshot, not a promised place.
 
 The weekday digest runs at 4:15 pm Pacific/Auckland in #engineering-team. Include
 published posts since the previous successful digest, across personal dates.

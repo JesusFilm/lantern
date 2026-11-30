@@ -1,3 +1,5 @@
+import {slackReminder,type ReminderScore} from '../shared/slack-reminders.js';
+import {teamPointsStore} from './team-points.js';
 import {localCalendarDay} from '../shared/team-points.js';
 import {featureEnabled,resolveFeatureConfig,type FeatureConfig} from './features.js';
 import {slackPreferencesStore} from './slack-preferences.js';
@@ -55,6 +57,15 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
    if(error&&typeof error==='object'&&'code' in error&&error.code==='23505')throw new AccessError(409,'This Slack account is already connected. Ask the owner to resolve the conflict.');
    throw error;
   }
+ }
+ async function reminder(person:Member,date:string,hour:number) {
+  let score:ReminderScore|undefined;
+  if(featureEnabled(options.features??resolveFeatureConfig({},'production'),'weekly-publishing',person.email)) {
+   const points=await teamPointsStore(db).day(person.id,date,person.departmentId);
+   const own=points.members.find(member=>member.id===person.id);
+   if(own)score={weeklyPoints:own.weeklyPoints,nextPlace:points.nextPlace};
+  }
+  return slackReminder(person.id,date,hour,score);
  }
  async function deliver(job:string,actor:Member,destination:string,text:string,guard?:{mode:string;engineerId:string;channelId:string;date?:string;digestCutoff?:Date},blocks?:Array<Record<string,unknown>>,sourceIds:string[]=[]) {
   const claimed=await membershipWrite(db,async client=>{
@@ -133,7 +144,7 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
       const hour=Number(parts.find(part=>part.type==='hour')!.value),minute=Number(parts.find(part=>part.type==='minute')!.value);
       if(weekday>4||!preferences.notificationsEnabled||!preferences.workdays.includes(weekday)||hour<10||hour>16||minute>=5)continue;
       await deliver(`reminder:${person.id}:${date}:${hour}:${linked.slackId}`,linked.person,linked.slackId,
-       "What moved forward today? Share today's update in Lantern: celebrate progress, surface blockers, and ask for help. Your update helps us learn and improve together.",{...setting,date});
+       await reminder(linked.person,date,hour),{...setting,date});
      } catch(error) {
       failures++;
       if(error instanceof AccessError && (error.status===409||error.status===403))unmatched.set(cacheKey,now().getTime()+3600000);
@@ -147,7 +158,7 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
    await slackBotSettingsStore(db,options.ownerEmail).get(actorId);
    const {person,slackId}=await connect(actorId),date=await memberCalendarDay(db,actorId,now());
    const prefix='test:'+actorId+':'+date;
-   await deliver(prefix+':reminder',person,slackId,'Lantern bot test. Reminders run hourly from 10 am through 4 pm on your workdays and stop once today’s update is posted.');
+   await deliver(prefix+':reminder',person,slackId,'Lantern bot test.\n\n'+await reminder(person,date,10));
    const content=await prepareDigest(db,person.departmentId,new Date(now().getTime()-86400000),now(),date,connection.digest);
    await deliver(prefix+':digest',person,slackId,'ENGINEER TEST — '+content.text,undefined,content.blocks,content.sourceIds);
    return {status:'sent' as const};

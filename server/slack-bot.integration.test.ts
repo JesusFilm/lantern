@@ -43,15 +43,19 @@ test('production scheduling matches the engineer, sends each due hour once and s
   await createSlackBot(options).tick();
   assert.equal(external.messages.length,1);
   assert.equal(external.messages[0]!.channel,'UMEMBER');
-  assert.match(external.messages[0]!.text,/progress.*blockers.*help/i);
-  assert.match(external.messages[0]!.text,/learn.*improve/i);
+  assert.match(external.messages[0]!.text,/Lantern/);
   await createSlackBot(options).tick();
   assert.equal(external.messages.length,1,'restart preserves the hourly delivery record');
-  await f.request('member','/api/weeks/2026-11-30/plans','POST',{version:0,goals:[{text:'Release safely',links:[]}]});
-  await f.request('member','/api/weeks/2026-11-30/updates','POST',{date:'2026-11-30',body:'Release posted.',planVersion:1,goalStatuses:[]});
   time=new Date('2026-11-29T22:00:00Z');
   await createSlackBot(options).tick();
-  assert.equal(external.messages.length,1,'a posted update suppresses the next hour');
+  assert.equal(external.messages.length,2);
+  assert.notEqual(external.messages[0]!.text,external.messages[1]!.text,'successive hourly reminders vary');
+  assert.doesNotMatch(external.messages[1]!.text,/points|podium/,'points are hidden when publishing is off');
+  await f.request('member','/api/weeks/2026-11-30/plans','POST',{version:0,goals:[{text:'Release safely',links:[]}]});
+  await f.request('member','/api/weeks/2026-11-30/updates','POST',{date:'2026-11-30',body:'Release posted.',planVersion:1,goalStatuses:[]});
+  time=new Date('2026-11-29T23:00:00Z');
+  await createSlackBot(options).tick();
+  assert.equal(external.messages.length,2,'a posted update suppresses the next hour');
   assert.equal((await (await f.request('member','/api/slack/preferences')).json()).connected,true);
  } finally {await f.close();}
 });
@@ -136,5 +140,36 @@ test('a member losing access during model selection cannot appear in the deliver
   assert.equal(result.failures,1);
   assert.equal(external.messages.length,0);
   assert.equal((await f.admin.query('SELECT 1 FROM slack_deliveries')).rowCount,0);
+ } finally {await f.close();}
+});
+
+
+test('reminders encourage actual weekly points and available places without recycling ended members’ awards',async()=>{
+ const external=slack(),features=resolveFeatureConfig({},'local');
+ const f=await coachingFixture(undefined,features,{flagOwnerEmail:'member@example.test',slack:external.connection,now:()=>new Date('2026-12-01T21:00:00Z')});
+ let time=new Date('2026-12-01T21:00:00Z');
+ const options={db:f.runtime,connection:external.connection,origin:f.origin,features,now:()=>time};
+ try {
+  assert.equal((await f.request('member','/api/slack/bot','PUT',{mode:'engineer',channelId:'CENGINEERING',engineerId:f.ids.member})).status,200);
+  await f.admin.query(`INSERT INTO daily_update_points(user_id,department_id,update_date,rank,points)
+    SELECT $1,m.department_id,'2026-11-30',1,5 FROM memberships m WHERE m.user_id=$1`,[f.ids.member]);
+  for(const id of [f.ids.peer,f.ids.outsider])await f.admin.query(`INSERT INTO daily_update_points(user_id,department_id,update_date,rank,points)
+    SELECT $1,m.department_id,'2026-12-02',1,5 FROM memberships m WHERE m.user_id=$1`,[id]);
+  await f.admin.query('UPDATE memberships SET deleted_at=now() WHERE user_id=$1',[f.ids.peer]);
+  await createSlackBot(options).tick();
+  assert.equal(external.messages.length,1);
+  assert.match(external.messages[0]!.text,/5 points this week/);
+  assert.match(external.messages[0]!.text,/second place \(3 points\)/);
+  const score=await(await f.request('member','/api/team-points?date=2026-12-02')).json();
+  assert.equal(score.nextPlace,2);
+  await f.admin.query(`INSERT INTO daily_update_points(user_id,department_id,update_date,rank,points)
+    SELECT $1,m.department_id,'2026-12-02',3,2 FROM memberships m WHERE m.user_id=$1`,[f.ids.lead]);
+  time=new Date('2026-12-01T22:00:00Z');await createSlackBot(options).tick();
+  assert.equal(external.messages.length,2);
+  assert.match(external.messages[1]!.text,/5 points this week/);
+  assert.doesNotMatch(external.messages[1]!.text,/place \(|podium/,'no podium claim after places are allocated');
+  assert.notEqual(external.messages[0]!.text.split('\n')[0],external.messages[1]!.text.split('\n')[0]);
+  assert.equal((await f.request('member','/api/slack/bot/test','POST',{})).status,200);
+  assert.match(external.messages[2]!.text,/5 points this week/,'owner previews use the enabled scoring feature too');
  } finally {await f.close();}
 });

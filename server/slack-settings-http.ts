@@ -37,7 +37,7 @@ export function slackSettingsRoutes(db: Pool, requireUser: (req: Request) => Pro
     await bot.get(id);
     if(!req.body||typeof req.body!=='object'||Array.isArray(req.body)||Object.keys(req.body).length)throw new AccessError(400,'The test sends only to your own Slack account.');
     if(!connection||!origin)throw new AccessError(503,'Slack is not configured.');
-    res.json(await createSlackBot({db,connection,origin,ownerEmail,now}).test(id));
+    res.json(await createSlackBot({db,connection,origin,ownerEmail,features,now}).test(id));
   });
   return router;
 }

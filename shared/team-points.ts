@@ -18,6 +18,8 @@ export interface TeamPoints {
   date: string;
   week: string;
   timezone: typeof teamTimezone;
+  /** Next posting place, including places retained by former members. */
+  nextPlace: number;
   podium: TeamPointsMember[];
   members: TeamPointsMember[];
 }

@@ -1,3 +1,4 @@
+import {resolveFeatureConfig} from './features.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from 'node:http';
@@ -7,8 +8,9 @@ import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { coachingFixture } from './coach-test-support.js';
 
-async function world() {
-  const f = await coachingFixture();
+async function world(points=false) {
+  const features=resolveFeatureConfig({LANTERN_FEATURES:points?'':'weekly-publishing=off'},'local');
+  const f = await coachingFixture(undefined,features);
   const directory = await mkdtemp(join(tmpdir(), 'lantern-notifications-'));
   const messages: any[] = [], prompts: any[] = [];
   let modelOutput: unknown = { progress: [], blockers: [], help: [] };
@@ -51,7 +53,7 @@ async function world() {
     const code = await new Promise<number | null>(r => child.on('close', r));
     return { code, output };
   }
-  return { ...f, directory, messages, prompts, config, run,
+  return { ...f, features, directory, messages, prompts, config, run,
     model: (value: unknown) => { modelOutput = value; },
     slackFailure: (value?: string) => { slackError = value; },
     requireIdentity: () => { requireIdentity = true; },
@@ -66,17 +68,18 @@ test('engineer-only reminders use local work hours, persist delivery, and stop a
     assert.equal(run.code, 0, run.output);
     assert.equal(f.messages.length, 1);
     assert.equal(f.messages[0].channel, 'UENGINEER');
-    assert.match(f.messages[0].text, /today.*update/i);
-    assert.match(f.messages[0].text, /progress.*blockers.*help/i);
-    assert.match(f.messages[0].text, /learn.*improve/i);
+    assert.match(f.messages[0].text, /Lantern/);
     assert.equal((await f.run('2026-11-29T21:01:00Z')).code, 0);
     assert.equal(f.messages.length, 1, 'restart does not repeat the hour');
     assert.equal((await f.run('2026-11-29T21:59:00Z')).code, 0);
     assert.equal(f.messages.length, 1, 'missed hours are not delivered late');
+    assert.equal((await f.run('2026-11-29T22:00:00Z')).code,0);
+    assert.equal(f.messages.length,2);
+    assert.notEqual(f.messages[0].text,f.messages[1].text,'the next reminder uses another message');
     assert.equal((await f.request('member', '/api/weeks/2026-11-30/plans', 'POST', { version: 0, goals: [{ text: 'Ship safely', links: [] }] })).status, 201);
     assert.equal((await f.request('member', '/api/weeks/2026-11-30/updates', 'POST', { date: '2026-11-30', body: 'Shipped safely.', planVersion: 1, goalStatuses: [] })).status, 201);
-    assert.equal((await f.run('2026-11-29T22:00:00Z')).code, 0);
-    assert.equal(f.messages.length, 1);
+    assert.equal((await f.run('2026-11-29T23:00:00Z')).code, 0);
+    assert.equal(f.messages.length, 2);
   } finally { await f.close(); }
 });
 
@@ -202,4 +205,22 @@ test('the worker identifies itself to upstream services that reject the default 
     assert.equal(run.code, 0, run.output);
     assert.equal(f.messages.length, 1);
   } finally { await f.close(); }
+});
+
+
+test('the pilot enriches reminders with scoped points and available places and refreshes the weekly score',async()=>{
+ const f=await world(true);
+ try {
+  await f.admin.query(`INSERT INTO daily_update_points(user_id,department_id,update_date,rank,points)
+    SELECT $1,m.department_id,'2026-11-30',1,5 FROM memberships m WHERE m.user_id=$1`,[f.ids.member]);
+  await f.admin.query(`INSERT INTO daily_update_points(user_id,department_id,update_date,rank,points)
+    SELECT $1,m.department_id,'2026-12-02',1,5 FROM memberships m WHERE m.user_id=$1`,[f.ids.peer]);
+  const run=await f.run('2026-12-01T21:00:00Z');assert.equal(run.code,0,run.output);
+  assert.equal(f.messages.length,1);assert.match(f.messages[0].text,/5 points this week/);
+  assert.match(f.messages[0].text,/second place \(3 points\)/);
+  await f.admin.query(`INSERT INTO daily_update_points(user_id,department_id,update_date,rank,points)
+    SELECT $1,m.department_id,'2026-12-01',2,3 FROM memberships m WHERE m.user_id=$1`,[f.ids.member]);
+  const hidden=await f.run('2026-12-01T22:00:00Z');assert.equal(hidden.code,0,hidden.output);
+  assert.equal(f.messages.length,2);assert.match(f.messages[1].text,/8 points this week/);
+ } finally {await f.close();}
 });
