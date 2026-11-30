@@ -4,7 +4,7 @@ Lantern helps members write objectives and SMART goals, discuss their position f
 
 [Production](https://ds-lantern.jesusfilm.org) · [Domain cutover](docs/operations/production-domain.md)
 
-[Product scope](docs/PRD.md) · [Roadmap](docs/ROADMAP.md) · [Architecture decisions](docs/adrs/AGENTS.md) · [API and MCP](docs/api/README.md) · [Owner API and MCP onboarding](docs/api/owner-onboarding.md)
+[Product scope](docs/PRD.md) · [Roadmap](docs/ROADMAP.md) · [Architecture decisions](docs/adrs/AGENTS.md) · [API and MCP](docs/api/README.md) · [Owner MCP guide for Codex CLI and Claude Code](docs/api/owner-onboarding.md#production-activation-on-a-mac)
 
 ## Development
 
