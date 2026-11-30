@@ -88,8 +88,10 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
     const body: unknown = req.body;
     object(body, ['version']);
     const version = planVersion(body.version);
-    const allowFocusTargets = featureEnabled(features, 'weekly-focus-links', user.email);
-    const result = await store.importLastWeek(user.id, week, version, allowFocusTargets);
+    const result = await store.importLastWeek(user.id, week, version, {
+      focusTargets: featureEnabled(features, 'weekly-focus-links', user.email),
+      publishing: featureEnabled(features, 'weekly-publishing', user.email),
+    });
     res.status(result.imported ? 201 : 200).json(result);
   });
   router.post('/api/weeks/:week/plans', async (req, res) => {

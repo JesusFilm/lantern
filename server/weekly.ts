@@ -63,7 +63,10 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
   async function appendPlan(client: PoolClient, userId: string, department: string, week: string, version: number, goals: WeeklyGoal[]) {
     await client.query(`INSERT INTO weekly_plans(user_id,department_id,week_start,version,goals) VALUES($1,$2,$3,$4,$5)`,
       [userId, department, week, version, JSON.stringify(goals)]);
-    return read(client, userId, department, week);
+  }
+  async function appendUpdate(client: PoolClient, userId: string, department: string, week: string, draft: DailyUpdateDraft, privateDraft: boolean) {
+    await client.query(`INSERT INTO ${privateDraft ? 'daily_update_drafts' : 'daily_updates'}(id,user_id,department_id,week_start,plan_version,update_date,body,goal_statuses,created_at)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp())`, [randomUUID(), userId, department, week, draft.planVersion, draft.date, draft.body, JSON.stringify(draft.goalStatuses)]);
   }
   return {
     linkedWork: (userId:string,focusId:string):Promise<FocusWeeklyWork> => owned(userId,async(client,department)=>{
@@ -96,10 +99,12 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
         goals.push({ id, text: goal.text, ...(visibility ? {visibility} : {}), ...(goal.description !== undefined ? { description: goal.description } : {}),
           ...(goal.completed !== undefined ? { completed: goal.completed } : {}), links });
       }
-      return appendPlan(client, userId, department, week, current + 1, goals);
+      await appendPlan(client, userId, department, week, current + 1, goals);
+      return read(client, userId, department, week);
     }),
-    importLastWeek: (userId: string, week: string, version: number, allowFocusTargets: boolean): Promise<WeeklyGoalImportResult> => owned(userId, async (client, department) => {
-      if (!inWeek(teamCalendarDay(now()), week)) throw new AccessError(400, 'Open the current week to import last week’s goals.');
+    importLastWeek: (userId: string, week: string, version: number, options: { focusTargets: boolean; publishing: boolean }): Promise<WeeklyGoalImportResult> => owned(userId, async (client, department) => {
+      const today = teamCalendarDay(now());
+      if (!inWeek(today, week)) throw new AccessError(400, 'Open the current week to import last week’s goals.');
       const record = await read(client, userId, department, week);
       const current = record.plans.at(-1);
       const source = await client.query<{ goals: WeeklyGoal[] }>(`
@@ -112,11 +117,19 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
       if (version !== (current?.version ?? 0)) throw new AccessError(409, 'Your weekly plan changed. Reload the saved week and try again.');
       const goals = [...(current?.goals ?? []), ...copies];
       if (goals.length > 10) throw new AccessError(400, 'Importing would exceed the limit of 10 goals. Your plan is unchanged.');
-      if (!allowFocusTargets && copies.some(goal => goal.links.some(link => link.kind === 'focus' && link.target)))
+      if (!options.focusTargets && copies.some(goal => goal.links.some(link => link.kind === 'focus' && link.target)))
         throw new AccessError(409, 'Last week’s goals include objective or SMART goal links that are unavailable this week.');
       for (const copy of copies) copy.links = await resolveGoalLinks(client, userId, department, copy.links);
-      const saved = await appendPlan(client, userId, department, week, version + 1, goals);
-      return { record: saved, imported: copies.length, outcome: 'imported' };
+      await appendPlan(client, userId, department, week, version + 1, goals);
+      // Keep an existing private draft postable against the new plan. Published snapshots stay immutable.
+      const pending = record.drafts?.find(draft => draft.date === today && !draft.supersededByPublication);
+      if (options.publishing && pending && !record.updates.some(update => update.id === pending.id)) {
+        const activeIds = new Set(current?.goals.map(goal => goal.id));
+        await appendUpdate(client, userId, department, week, {
+          ...pending, planVersion: version + 1, goalStatuses: pending.goalStatuses.filter(flag => activeIds.has(flag.goalId)),
+        }, true);
+      }
+      return { record: await read(client, userId, department, week), imported: copies.length, outcome: 'imported' };
     }),
     publish: (userId: string, week: string, draftId: string) => owned(userId, async (client, department) => {
       const record=await read(client,userId,department,week);
@@ -145,8 +158,7 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
       if (supplied.size !== draft.goalStatuses.length || draft.goalStatuses.some(item => !current.goals.some(goal => goal.id === item.goalId)))
         throw new AccessError(400, 'Choose each current weekly goal only once.');
       const goalStatuses = current.goals.filter(goal => supplied.has(goal.id)).map(goal => ({ goalId: goal.id, status: supplied.get(goal.id)! }));
-      await client.query(`INSERT INTO ${saveDraft ? 'daily_update_drafts' : 'daily_updates'}(id,user_id,department_id,week_start,plan_version,update_date,body,goal_statuses,created_at)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp())`, [randomUUID(), userId, department, week, current.version, draft.date, draft.body, JSON.stringify(goalStatuses)]);
+      await appendUpdate(client, userId, department, week, { ...draft, goalStatuses }, saveDraft);
       return read(client, userId, department, week);
     }),
   };

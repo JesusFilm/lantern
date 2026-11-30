@@ -185,3 +185,35 @@ test('matching focus links are recognized after their display title changes', as
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), { outcome: 'already-imported', imported: 0, record: currentRecord });
 });
+
+test('import keeps Monday’s private draft publishable while preserving its last posted update', async t => {
+  const f = await coachingFixture(undefined, resolveFeatureConfig({}, 'local'), { now: () => monday });
+  t.after(() => f.close());
+  const source = await (await f.request('member', previous + '/plans', 'POST', { version: 0, goals: [goal('First source goal')] })).json() as WeekRecord;
+  const target = await (await f.request('member', current + '/plans', 'POST', { version: 0, goals: [goal('Monday task')] })).json() as WeekRecord;
+  const goalId = target.plans[0]!.goals[0]!.id;
+  const saveDraft = async (body: string) => (await (await f.request('member', current + '/drafts', 'POST', {
+    date: '2026-11-30', body, planVersion: 1, goalStatuses: [{ goalId, status: 'at-risk' }],
+  })).json() as WeekRecord).drafts![0]!;
+  const publish = (draftId: string) => f.request('member', current + '/publish', 'POST', { draftId });
+  const posted = await (await publish((await saveDraft('Already shared')).id)).json() as WeekRecord;
+  const privateDraft = await saveDraft('Review this before sharing');
+  const { record } = await (await f.request('member', importPath, 'POST', { version: 1 })).json() as { record: WeekRecord };
+  assert.deepEqual(record.updates, posted.updates);
+  const draft = record.drafts![0]!;
+  assert.equal(draft.body, privateDraft.body);
+  assert.deepEqual(draft.goalStatuses, privateDraft.goalStatuses);
+  assert.equal(draft.planVersion, 2);
+  assert.notEqual(draft.id, privateDraft.id);
+  assert.equal((await publish(privateDraft.id)).status, 404);
+  const response = await publish(draft.id);
+  assert.equal(response.status, 201);
+  const published = await response.json() as WeekRecord;
+  assert.equal(published.updates[0]!.body, privateDraft.body);
+  assert.equal(published.updates[0]!.postedAt, posted.updates[0]!.postedAt);
+  await f.request('member', previous + '/plans', 'POST', { version: 1, goals: [...source.plans[0]!.goals, goal('Second source goal')] });
+  const again = await (await f.request('member', importPath, 'POST', { version: 2 })).json();
+  assert.equal(again.imported, 1);
+  assert.deepEqual(again.record.drafts, published.drafts);
+  assert.deepEqual(again.record.updates, published.updates);
+});
