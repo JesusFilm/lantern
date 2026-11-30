@@ -8,6 +8,11 @@ export type WeeklyGoalLinkDraft =
 export type WeeklyGoalLink =
   | { kind: 'focus'; focusId: string; title: string; target?: SavedFocusWorkTarget }
   | { kind: ExternalWorkKind; label: string; url: string };
+export function weeklyLinkDraft(link: WeeklyGoalLinkDraft): WeeklyGoalLinkDraft {
+  if (link.kind !== 'focus') return link;
+  const { focusId, target } = link;
+  return { kind: 'focus', focusId, ...(target ? { target: { version: target.version, section: target.section, goal: target.goal } } : {}) };
+}
 export const maxWeeklyGoalDescriptionLength = 20_000;
 export interface WeeklyGoalDraft { id?: string; text: string; visibility?: GoalVisibility; description?: string; completed?: boolean; links: WeeklyGoalLinkDraft[] }
 export interface WeeklyGoal { id: string; text: string; visibility?: GoalVisibility; description?: string; completed?: boolean; links: WeeklyGoalLink[] }
@@ -33,6 +38,11 @@ export interface WeekRecord {
   plans: WeeklyPlan[];
   updates: DailyUpdate[];
   drafts?: SavedDailyUpdateDraft[];
+}
+export interface WeeklyGoalImportResult {
+  record: WeekRecord;
+  imported: number;
+  outcome: 'imported' | 'already-imported' | 'empty';
 }
 export interface WeeklyPlanDraft { version: number; goals: WeeklyGoalDraft[] }
 export const dailyGoalStatuses = ['on-track', 'at-risk', 'blocked', 'done'] as const;

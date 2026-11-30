@@ -1,10 +1,36 @@
 import { teamCalendarDay } from '../shared/team-points.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import type { DailyUpdate, SavedDailyUpdateDraft, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoal, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
+import type { DailyUpdate, SavedDailyUpdateDraft, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoalImportResult, WeeklyGoalLinkDraft, WeeklyGoal, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
+import { inWeek } from './week-date.js';
+import { goalsToImport } from './weekly-import.js';
 import { coachStore } from './coach-store.js';
 import { readOwnedFocus } from './focus.js';
 import { AccessError, membership, membershipWrite } from './membership.js';
+
+async function resolveGoalLinks(client: PoolClient, userId: string, department: string, draft: WeeklyGoalLinkDraft[]) {
+  const links: WeeklyGoal['links'] = [];
+  for (const link of draft) {
+    if (link.kind !== 'focus') {
+      links.push(link);
+      continue;
+    }
+    const focus = await readOwnedFocus(client, userId, department, link.focusId);
+    const base = { kind: link.kind, focusId: focus.id, title: focus.title };
+    if (!link.target) {
+      links.push(base);
+      continue;
+    }
+    const target = link.target;
+    if (focus.status !== 'confirmed') throw new AccessError(400, 'Specific targets are available in confirmed focuses.');
+    if (target.version !== focus.version) throw new AccessError(409, 'This focus changed. Choose its current objective or SMART goal.');
+    const section = focus.sections[target.section];
+    const goalText = target.goal === null ? undefined : section?.goals[target.goal];
+    if (!section || (target.goal !== null && !goalText)) throw new AccessError(400, 'Choose an objective or SMART goal in this focus.');
+    links.push({ ...base, target: { ...target, objective: section.objective, ...(goalText ? { goalText } : {}) } });
+  }
+  return links;
+}
 
 /** Each operation rechecks active membership under the same lock as membership changes. */
 export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
@@ -34,6 +60,11 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
       return award ? {...update,rank:award.rank,points:award.points,postedAt:award.postedAt} : update;
     }), ...(drafts.rows.length ? {drafts:drafts.rows} : {}) };
   }
+  async function appendPlan(client: PoolClient, userId: string, department: string, week: string, version: number, goals: WeeklyGoal[]) {
+    await client.query(`INSERT INTO weekly_plans(user_id,department_id,week_start,version,goals) VALUES($1,$2,$3,$4,$5)`,
+      [userId, department, week, version, JSON.stringify(goals)]);
+    return read(client, userId, department, week);
+  }
   return {
     linkedWork: (userId:string,focusId:string):Promise<FocusWeeklyWork> => owned(userId,async(client,department)=>{
       const access=await coachStore(db).access(client,userId,focusId);
@@ -60,26 +91,32 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
         if (goal.id && (!existing.has(goal.id) || used.has(goal.id)))
           throw new AccessError(400, 'Choose each existing weekly goal only once.');
         const id = goal.id ?? randomUUID(); used.add(id);
-        const links: WeeklyGoal['links'] = [];
-        for (const link of goal.links) {
-          if (link.kind === 'focus') {
-            const focus = await readOwnedFocus(client, userId, department, link.focusId);
-            if(link.target) {
-              if(focus.status!=='confirmed')throw new AccessError(400,'Specific targets are available in confirmed focuses.');
-              if(link.target.version!==focus.version)throw new AccessError(409,'This focus changed. Choose its current objective or SMART goal.');
-              const section=focus.sections[link.target.section], goal=link.target.goal===null?undefined:section?.goals[link.target.goal];
-              if(!section||link.target.goal!==null&&!goal)throw new AccessError(400,'Choose an objective or SMART goal in this focus.');
-              links.push({kind:'focus',focusId:focus.id,title:focus.title,target:{...link.target,objective:section.objective,...(goal?{goalText:goal}:{})}});
-            } else links.push({ kind: 'focus', focusId: focus.id, title: focus.title });
-          } else links.push(link);
-        }
+        const links = await resolveGoalLinks(client, userId, department, goal.links);
         const visibility = goal.visibility ?? previous.plans.at(-1)?.goals.find(item => item.id === id)?.visibility;
         goals.push({ id, text: goal.text, ...(visibility ? {visibility} : {}), ...(goal.description !== undefined ? { description: goal.description } : {}),
           ...(goal.completed !== undefined ? { completed: goal.completed } : {}), links });
       }
-      await client.query(`INSERT INTO weekly_plans(user_id,department_id,week_start,version,goals) VALUES($1,$2,$3,$4,$5)`,
-        [userId, department, week, current + 1, JSON.stringify(goals)]);
-      return read(client, userId, department, week);
+      return appendPlan(client, userId, department, week, current + 1, goals);
+    }),
+    importLastWeek: (userId: string, week: string, version: number, allowFocusTargets: boolean): Promise<WeeklyGoalImportResult> => owned(userId, async (client, department) => {
+      if (!inWeek(teamCalendarDay(now()), week)) throw new AccessError(400, 'Open the current week to import last week’s goals.');
+      const record = await read(client, userId, department, week);
+      const current = record.plans.at(-1);
+      const source = await client.query<{ goals: WeeklyGoal[] }>(`
+        SELECT goals FROM weekly_plans WHERE user_id=$1 AND department_id=$2 AND week_start=$3::date - 7
+        ORDER BY version DESC LIMIT 1`, [userId, department, week]);
+      const previous = source.rows[0]?.goals ?? [];
+      if (!previous.length) return { record, imported: 0, outcome: 'empty' };
+      const copies = goalsToImport(week, previous, record.plans);
+      if (!copies.length) return { record, imported: 0, outcome: 'already-imported' };
+      if (version !== (current?.version ?? 0)) throw new AccessError(409, 'Your weekly plan changed. Reload the saved week and try again.');
+      const goals = [...(current?.goals ?? []), ...copies];
+      if (goals.length > 10) throw new AccessError(400, 'Importing would exceed the limit of 10 goals. Your plan is unchanged.');
+      if (!allowFocusTargets && copies.some(goal => goal.links.some(link => link.kind === 'focus' && link.target)))
+        throw new AccessError(409, 'Last week’s goals include objective or SMART goal links that are unavailable this week.');
+      for (const copy of copies) copy.links = await resolveGoalLinks(client, userId, department, copy.links);
+      const saved = await appendPlan(client, userId, department, week, version + 1, goals);
+      return { record: saved, imported: copies.length, outcome: 'imported' };
     }),
     publish: (userId: string, week: string, draftId: string) => owned(userId, async (client, department) => {
       const record=await read(client,userId,department,week);

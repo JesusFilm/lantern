@@ -7,10 +7,15 @@ import type { DailyGoalStatus, WeeklyGoalDraft, WeeklyGoalLinkDraft } from '../s
 import { dailyGoalStatuses, maxWeeklyGoalDescriptionLength } from '../shared/weekly.js';
 import { weeklyStore } from './weekly.js';
 
-import {date,weekOf} from './week-date.js';
+import { date, inWeek, weekOf } from './week-date.js';
 function object(value: unknown, keys: string[]): asserts value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !keys.includes(key)))
     throw new AccessError(400, 'Supply only the weekly plan or update fields.');
+}
+function planVersion(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+    throw new AccessError(400, 'Supply the current weekly plan version.');
+  return value;
 }
 function goalLink(value: unknown): WeeklyGoalLinkDraft {
   object(value, ['kind', 'focusId', 'label', 'url', 'target']);
@@ -76,11 +81,21 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
     const { id, week } = await owner(req);
     res.json(await store.get(id, week));
   });
+  router.post('/api/weeks/:week/import-last-week', async (req, res) => {
+    const user = await requireUser(req);
+    requireFeature(features, 'weekly-goal-import', user.email);
+    const week = weekOf(req.params.week);
+    const body: unknown = req.body;
+    object(body, ['version']);
+    const version = planVersion(body.version);
+    const allowFocusTargets = featureEnabled(features, 'weekly-focus-links', user.email);
+    const result = await store.importLastWeek(user.id, week, version, allowFocusTargets);
+    res.status(result.imported ? 201 : 200).json(result);
+  });
   router.post('/api/weeks/:week/plans', async (req, res) => {
     const { id, week } = await owner(req), body: unknown = req.body;
     object(body, ['version', 'goals']);
-    if (!Number.isSafeInteger(body.version) || Number(body.version) < 0)
-      throw new AccessError(400, 'Supply the current weekly plan version.');
+    const version = planVersion(body.version);
     if (!Array.isArray(body.goals) || body.goals.length < 1 || body.goals.length > 10)
       throw new AccessError(400, 'Enter 1–10 weekly goals, each between 1 and 1,000 characters.');
     const goals = body.goals.map(goalDraft);
@@ -94,7 +109,7 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
       }
     }
     if (body.goals.some(value => value && typeof value === 'object' && 'visibility' in value)) requireFeature(features,'weekly-goal-privacy',(await requireUser(req)).email);
-    res.status(201).json(await store.savePlan(id, week, { version: Number(body.version), goals }));
+    res.status(201).json(await store.savePlan(id, week, { version, goals }));
   });
   router.post('/api/weeks/:week/publish', async (req,res)=>{
     const user=await requireUser(req); requireFeature(features,'weekly-publishing',user.email);
@@ -109,7 +124,7 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
     else if(featureEnabled(features,'weekly-publishing',user.email)) throw new AccessError(409,'Save a draft, then choose Post update.');
     const { id, week } = await owner(req), body: unknown = req.body;
     object(body, ['date', 'body', 'planVersion', 'goalStatuses']);
-    if (!date(body.date) || body.date < week || Date.parse(body.date) - Date.parse(week) >= 7 * 86400000)
+    if (!date(body.date) || !inWeek(body.date, week))
       throw new AccessError(400, 'Choose an update date within this week.');
     if(saveDraft && body.date>teamCalendarDay(now())) throw new AccessError(400,'Future drafts cannot be saved. The team day uses Pacific/Auckland.');
     if (typeof body.body !== 'string' || body.body.length > 4000)

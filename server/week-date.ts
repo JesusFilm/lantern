@@ -13,3 +13,8 @@ export function weekOf(value: unknown) {
     throw new AccessError(400, 'Choose a week starting on Monday.');
   return value;
 }
+
+export function inWeek(day: string, monday: string) {
+  const elapsed = Date.parse(day) - Date.parse(monday);
+  return elapsed >= 0 && elapsed < 7 * 86_400_000;
+}
