@@ -1,3 +1,6 @@
+import type {SlackConnection} from './slack-bot.js';
+import {memberTimezone} from './slack-preferences.js';
+import {slackSettingsRoutes} from './slack-settings-http.js';
 import type {CoachProvider} from './coach-provider.js';
 import {changelogRoutes} from './changelog-http.js';
 import {reviewActivityRoutes} from './review-activity-http.js';
@@ -31,7 +34,7 @@ const random = () => randomBytes(32).toString('base64url');
 function cookie(request: Request, name: string) {
   return request.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1);
 }
-export interface AccessConfig { now?: () => Date; discoverPullRequests?: import("./changelog-pr.js").DiscoverPullRequests; pullRequest?: import("./changelog-pr.js").PullRequestLookup; origin: string; progressLog?: (event:ProgressDiagnostic)=>void; githubAvatars?: AvatarOptions; provider?: IdentityProvider; localUserId?: string; hostingOnly?: boolean; coach?: CoachProvider; features?: FeatureConfig; flagOwnerEmail?: string; github?: { ownerId: string; source: GitHubConnection } }
+export interface AccessConfig { slack?:SlackConnection; now?: () => Date; discoverPullRequests?: import("./changelog-pr.js").DiscoverPullRequests; pullRequest?: import("./changelog-pr.js").PullRequestLookup; origin: string; progressLog?: (event:ProgressDiagnostic)=>void; githubAvatars?: AvatarOptions; provider?: IdentityProvider; localUserId?: string; hostingOnly?: boolean; coach?: CoachProvider; features?: FeatureConfig; flagOwnerEmail?: string; github?: { ownerId: string; source: GitHubConnection } }
 export function accessRoutes(db: Pool, config: AccessConfig) {
   const router = Router();
   // Without explicit settings every registered feature is hidden, as production starts.
@@ -110,8 +113,12 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   });
   router.get('/api/session', async (req, res) => {
     const user = await currentUser(req);
-    res.json({ coachAvailable: !!config.coach && featureEnabled(features, 'coach', user?.email), features: enabledFeatures(features, user?.email), user: user ?? null, department: user ? await membership(db, user.id) : undefined, signInAvailable: !config.hostingOnly && !!config.provider, localAccess: !!config.localUserId });
+    const department = user ? await membership(db,user.id) : undefined;
+    const timezone = user && department && featureEnabled(features,'slack-updates',user.email) ? await memberTimezone(db,user.id) : undefined;
+    const slackBotOwner = !!(user && department && config.flagOwnerEmail && normalizeEmail(user.email) === normalizeEmail(config.flagOwnerEmail));
+    res.json({ timezone, slackBotOwner, coachAvailable: !!config.coach && featureEnabled(features, 'coach', user?.email), features: enabledFeatures(features, user?.email), user: user ?? null, department, signInAvailable: !config.hostingOnly && !!config.provider, localAccess: !!config.localUserId });
   });
+  router.use(slackSettingsRoutes(db, requireUser, features, config.flagOwnerEmail, config.slack, config.origin, config.now));
   router.use(changelogRoutes(db, requireUser, features, config.pullRequest, config.discoverPullRequests));
   router.use(reviewActivityRoutes(db, requireUser, features));
   router.use(coachRoutes(db, requireUser, config.coach, (user) => featureEnabled(features, 'coach', user.email), (user) => featureEnabled(features, 'coach-redesign', user.email)));

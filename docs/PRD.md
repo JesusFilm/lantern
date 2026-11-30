@@ -183,14 +183,57 @@ The Link button opens a full-screen picker with a close X at the top right; its 
 
 After saving a plan, a member can write today’s daily update of up to 4,000 characters and mark goals **On track**, **At risk**, **Blocked**, or **Done**. New goals, including the initial empty writing row, have no status selected. Existing goals carry their latest saved status forward within the selected week, including On track, At risk, Blocked and Done. A goal without a saved status stays unselected. Carry-over is resolved per goal from dated updates, ignoring future dates, so a partial update does not reset other goals. The message starts empty each new day; an open tab refreshes at midnight and when returning to it, without saving yesterday’s message as today’s. Previously completed goals remain in Goals and their original daily history, but are hidden from Today’s update while still Done. Saved daily snapshots retain the carried statuses. Members can change each status; planning a future week does not create a daily update, and daily status controls are absent outside the current week. The composer is headed **Today’s update** with the date, a short progress/blocker prompt and a bordered message field that starts at two lines and grows automatically with its content, without a manual resize handle. A plain circled question-mark icon beside **Today’s update** opens **What makes a useful daily update?** in a dismissible popover with guidance about progress, next steps and help, and a short example. The same help icon beside **Weekly goals** opens weekly goal guidance. Desktop hover opens either popover and keeps it open while the pointer is over the icon or guidance. Touch tap and keyboard activation also open it. The icon has no button background, border or overlapping margin. Escape or clicking outside dismisses either popover. Opening the guidance preserves the message draft. Text and status changes save automatically after a short pause; partial statuses and cleared text are allowed. The Today’s update heading sits above the composer card and aligns with the Weekly goals heading across tabs. The update field appears before today’s goal-status selectors and uses “Write your daily update…” when empty. Autosave always targets today and maintains one displayed entry for that date. When earlier daily entries exist, **Previous updates** appears below today’s section in Updates. Past entries appear newest first with matching card styling. Today’s dated section stays open and editable, without a collapse control, after saving or reloading, with current goal titles, order and statuses reflected immediately. Further changes replace that day’s displayed entry rather than adding another. Past saved days remain readable in their own collapsed entries, showing goal text and statuses from the plan at save time with the same goal rows and status pills as today. Previous internal revisions and plan versions are retained. Historical week views cannot create an update for a different day. Failed saves retain the draft with a retry action, and leaving with unsaved input asks before discarding it. At day rollover, unsent or failed edits are retained under Unsaved previous updates with their original date and a retry action, while today’s message starts fresh. Retrying saves the original date and preserves any message being written for today. A stale plan requires reloading before submission. Done is recorded as the daily status and dims and strikes through the goal title.
 
-Identity and active department membership are resolved by the server. Records belong to that member and department; ending membership denies access and preserves history. The browser's calendar determines the initial week and update date; the selected date is explicit. Structured achievement outcomes, completion automation and Slack/MCP integrations remain future work. Confirmation of a focus continues to mean agreement, not achievement.
+Identity and active department membership are resolved by the server. Records belong to that member and department; ending membership denies access and preserves history. The member’s configured timezone determines the initial week and update date; the selected date is explicit. Structured achievement outcomes, completion automation and Slack/MCP integrations remain future work. Confirmation of a focus continues to mean agreement, not achievement.
 
+
+### Slack daily updates
+
+Production Lantern owns Slack delivery settings, scheduling, account mappings and
+receipts. The owner can pause delivery, select an engineer for testing, enable
+team delivery, choose the digest channel and send a private test to their own
+Slack account. Connect admitted members automatically by exact verified email;
+owner-verified mappings cover explicit exceptions. Missing or conflicting matches
+do not grant access. New application interfaces use the `slack-updates` flag.
+
+Members choose an IANA timezone and at least one Monday–Friday workday in
+Account. Personal reminders cannot be switched off. The timezone controls reminder hours and the date used for writing and
+publishing daily updates. Defaults are Pacific/Auckland and Monday–Friday; Ziwei
+and Esther initially use Monday–Tuesday. Send private reminders hourly from 10 am
+through 4 pm on workdays until that local date has a posted update. Private
+drafts do not stop reminders. Do not backfill missed hours. Rotate 20 reviewed, positive messages, with no per-reminder inference. Where available, encourage the member with actual weekly points and the next unclaimed podium place for their local update date; retained awards still count. Availability is a snapshot, not a promised place.
+
+The weekday digest runs at 4:15 pm Pacific/Auckland in #engineering-team. Include
+published posts since the previous successful digest, across personal dates.
+Select short verbatim excerpts under bold Progress, Blockers and Requests for
+help headings. Use first names, keeping Jian Wei together. Omit the AI label,
+original-update link and Open Lantern button. Never include goals, private drafts
+or another department’s updates. Validate selections against source text; model
+failure can retry before delivery, while ambiguous Slack sends require operator
+reconciliation. Empty intervals need no model call. Signed Slack input follows
+the same ownership, date, history and publication rules as the browser.
+
+The live independent pilot continues until production control and Slack input
+are reviewed, deployed and verified. It still selects the Auckland digest date;
+cutover must import verified account mappings, schedules and delivery receipts,
+then stop the pilot before enabling application scheduling. There is no
+leave/payroll integration. See [notification operations](../tools/notifications/README.md).
 
 ### Weekly visibility
 
 Behind `weekly-goal-privacy`, each goal has a visibility icon beside its three-dot menu. Clicking or keyboard-activating it opens a dropdown with Team (default, group icon), Me and my career lead (two-person icon), and Only me (crossed-out eye). Selecting an option updates the icon and saves the choice. Its accessible name and tooltip identify the current choice. The menu marks the selected option and supports arrow keys and Escape. Team viewers see only team goals; career leads can also see lead-shared goals, and owners can see all their own goals. The bearer Team API and TV expose only team goals, regardless of the token creator's role. Filtering includes descriptions, focus titles, work links and goal statuses. Historical daily snapshots must satisfy both their original visibility and the goal's most recently saved visibility in that week, including removed goals. Disabling the choices does not remove filtering or widen saved visibility. Daily update bodies always remain visible to the department and TV. The daily composer has no autosave or sharing helper line. Authors should keep private details out of daily update text. Sharing a team-visible goal also shares its linked focus title and target labels, without granting access to the focus itself.
 
 Saved focus drafts, including Personal development and Leadership objectives, are visible to the member and career lead for discussion of work in progress. Personal development means the member's own growth, not private goals. It may extend beyond immediate work tasks, but happens in work time and should support career development, so the career lead provides input and agrees these goals as part of whole-focus review and confirmation. See [RC-16](rules/review-and-confirmation.md#rc-16-development-objectives-are-shared-and-agreed-with-the-whole-focus) and the owner decision in [#206](https://github.com/JesusFilm/lantern/issues/206#issuecomment-7142997453).
+
+### Private Slack goal guidance
+
+The production bot can assess explicitly selected pilot members' unfinished,
+team-visible weekly goals after five minutes without a saved plan edit. Useful
+follow-up questions clarify outcomes, purpose, evidence and weekly scope; clear
+outcomes need no message. Messages have no introductory sentence, ask at most two
+questions per goal and five overall, and link directly to the relevant Goals tab.
+Unchanged wording is not repeatedly assessed. Members edit in Lantern; coaching
+never rewrites or copies goals. Private/lead goals are excluded. Existing Slack
+access and delivery controls apply. See [WW-09](rules/weekly-work.md#ww-09--private-slack-goal-guidance).
 
 ### Team weekly view
 

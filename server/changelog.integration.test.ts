@@ -311,3 +311,43 @@ test('PR discovery uses the session member preference and active membership', as
   await f.admin.query('UPDATE memberships SET deleted_at=now() WHERE user_id=$1', [f.ids.member]);
   assert.equal((await f.request('member', endpoint)).status, 403);
 });
+
+test('goal links preserve the linked revision and respect current privacy for every viewer', async t => {
+  const f = await coachingFixture(undefined, undefined, { pullRequest: async () => verified });
+  t.after(() => f.close());
+  const plans = '/api/weeks/' + week + '/plans';
+  const goals = ['team', 'private', 'lead'].map(visibility => ({
+    text: visibility + ' goal', description: visibility + ' details', visibility, completed: true, links: [],
+  }));
+  const record = await (await f.request('member', plans, 'POST', { version: 0, goals })).json();
+  const original = record.plans[0].goals as import('../shared/weekly.js').WeeklyGoal[];
+  const goalIds = original.map(g => g.id);
+  const { id: productId } = await (await f.request('member', path + '/products', 'POST', { name: 'Video' })).json();
+  const body = { ...input, productId, goalIds };
+  const publish = (actor: string, changes = {}) => f.request(actor, path + '/entries', 'POST', { ...body, ...changes, publicationKey: randomUUID() });
+  assert.equal((await publish('peer')).status, 400);
+  assert.equal((await publish('member', { week: '2026-11-30' })).status, 400);
+  const result = await publish('member');
+  assert.equal(result.status, 201);
+  const { id } = await result.json();
+  const entries = async (actor: string) => (await (await f.request(actor, path + '?week=' + week)).json()).entries;
+  const links = async (actor: string) => (await entries(actor))[0].goals;
+  const expected = original.map(g => ({ id:g.id, text:g.text, description:g.description, restricted:g.visibility !== 'team' }));
+  assert.deepEqual(await links('member'), expected);
+  for (const actor of ['lead', 'peer']) assert.deepEqual(await links(actor), expected.slice(0, 1));
+  assert.deepEqual(await entries('outsider'), []);
+  assert.deepEqual(await (await f.request('member', '/api/weeks/' + week)).json(), record);
+  const revised = original.map(g => ({ ...g, visibility: g.visibility === 'team' ? 'private' : 'team' }));
+  assert.equal((await f.request('member', plans, 'POST', { version: 1, goals: revised })).status, 201);
+  const edit = (revision: number, ids: string[]) => f.request('member', path + '/entries/' + id, 'PUT', { ...body, revision, goalIds: ids });
+  assert.equal((await edit(1, goalIds)).status, 200);
+  for (const actor of ['lead', 'peer']) assert.deepEqual(await links(actor), []);
+  assert.deepEqual(await links('member'), expected.map(g => ({ ...g, restricted: true })));
+  // Removed goals keep their last recorded visibility in historical entries.
+  assert.equal((await f.request('member', plans, 'POST', { version: 2, goals: [revised[1]] })).status, 201);
+  assert.deepEqual(await links('member'), expected.map(g => ({ ...g, restricted: true })));
+  assert.deepEqual(await links('lead'), []);
+  assert.deepEqual(await links('peer'), []);
+  assert.equal((await edit(2, [])).status, 200);
+  assert.deepEqual(await links('member'), []);
+});

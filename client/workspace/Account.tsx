@@ -1,3 +1,5 @@
+import {SlackBotControl} from './SlackBotControl.js';
+import {SlackSettings} from './SlackSettings.js';
 import type { Appearance } from "./appearance.js";
 import type { SessionView } from "../../shared/access.js";
 import { api } from "./api.js";
@@ -11,6 +13,9 @@ export function Account({
   onAppearanceChange,
   githubEnabled = false,
   teamAPIEnabled = false,
+  slackEnabled = false,
+  slackBotOwner = false,
+  onSlackSaved,
 }: {
   appearance: Appearance;
   onAppearanceChange: (appearance: Appearance) => void;
@@ -18,6 +23,9 @@ export function Account({
   onChange: (user: NonNullable<SessionView["user"]>) => void;
   githubEnabled?: boolean;
   teamAPIEnabled?: boolean;
+  slackEnabled?: boolean;
+  slackBotOwner?: boolean;
+  onSlackSaved?: (timezone:string) => void;
 }) {
   return (
     <>
@@ -57,6 +65,8 @@ export function Account({
           </div>
         </dl>
       </section>
+      {slackEnabled && <SlackSettings onSaved={onSlackSaved} />}
+      {slackEnabled && slackBotOwner && <SlackBotControl />}
       {teamAPIEnabled && <TeamAPIAccess />}
     </>
   );

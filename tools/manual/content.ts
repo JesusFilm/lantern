@@ -232,11 +232,54 @@ export const chapters: Chapter[] = [
       {kind:"feature",title:"Department changelog",roles:["Member","Career lead"],summary:"Share what changed and why it helps. The changelog flag is hidden in production until released.",
         tryIt:["Open Changelog → Write an entry. Choose a week and select or add a product.","Pick a suggested PR or paste a link. Add a title, change and benefit. Publish.","Retry a lost reply in the same form. Check Team and Mine.","Edit the entry in two tabs. Save each in turn."],
         check:["Suggestions match your username and week. Retry partial searches. Correct missing PR links.","Only verified default-branch merges publish. Retrying publishes once. A stale edit keeps your draft.","Peers see PR titles and reuse products. Only authors edit. Former members’ entries stay."],
-        shots:[{id:"changelog-editor",mutates:true,persona:"member",path:"/?page=changelog",act:async(p)=>{await p.request.patch(new URL("/api/integrations/github/profile",p.url()).href,{data:{username:"manual-member"},headers:{Origin:new URL(p.url()).origin}});await p.getByRole("button",{name:"Write an entry"}).click();await p.getByLabel("Title",{exact:true}).fill("Improve caption readability");await p.getByLabel("What changed").fill("Increased caption text size.");await p.getByLabel("Why it helps").fill("Viewers can read captions more easily.");},ready:p=>p.getByRole("link",{name:"Improve caption contrast"}),mode:{kind:"tall",crop:".workspace"},caption:"Write a manual changelog entry"}]},
+        shots:[{id:"changelog-editor",mutates:true,persona:"member",path:"/?page=changelog",act:async(p)=>{await p.request.patch(new URL("/api/integrations/github/profile",p.url()).href,{data:{username:"manual-member"},headers:{Origin:new URL(p.url()).origin}});await p.getByRole("button",{name:"Write an entry"}).click();await p.getByRole("checkbox",{name:"Publish the release recovery guide"}).check();await p.getByLabel("Title",{exact:true}).fill("Document caption recovery");await p.getByLabel("What changed").fill("Added steps to restore missing captions.");await p.getByLabel("Why it helps").fill("Editors can restore captions for viewers.");},ready:p=>p.getByRole("link",{name:"Improve caption contrast"}),mode:{kind:"tall",crop:".workspace"},caption:"Write a manual changelog entry"}]},
+      {kind:"feature",title:"Link a changelog entry to weekly goals",roles:["Member","Career lead"],
+        summary:"Weekly goal links are optional. The changelog flag is hidden in production until released.",
+        tryIt:["Choose an entry week and check a goal from that week.","Open the published snippet to read its formatted description. Press Escape to return.","Rename the goal in My Week. Edit the entry and check that it still shows the linked title.","Compare the entry as its author, a peer and a career lead."],
+        check:["Only the author sees a restricted link and its lock.","Tightening privacy hides a historical link from peers and leads. Widening it keeps an originally restricted link private.","Unlinking leaves goal progress unchanged."],
+        shots:[{id:"changelog-goal-panel",persona:"member",mutates:true,path:"/?page=changelog",act:async(p)=>{
+          const post=async(path:string,data:unknown)=>{
+            const res=await p.request.post(new URL(path,p.url()).href,{data,headers:{Origin:new URL(p.url()).origin}});
+            if(!res.ok()) throw new Error(`Goal panel fixture failed with HTTP ${res.status()}`);
+            return res.json();
+          };
+          const week="2026-11-02", text="Review caption recovery with the release team";
+          const plan=await post(`/api/weeks/${week}/plans`,{version:1,goals:[{text,visibility:"private",description:"Walk through the **recovery steps** and record any instructions that need clarification.",links:[]}]});
+          const product=await post("/api/changelog/products",{name:"Film library"});
+          await post("/api/changelog/entries",{publicationKey:"369c2125-00f4-4b21-80e2-f453bf65ee33",week,productId:product.id,title:"Document caption recovery",changed:"Added steps to restore missing captions.",benefit:"Editors can restore captions for viewers.",links:["https://github.com/JesusFilm/library/pull/12"],goalIds:[plan.plans.at(-1).goals[0].id]});
+          await p.reload();
+          await p.getByRole("button",{name:new RegExp(text)}).click();
+        },ready:p=>p.getByText("Only you can see this goal link."),mode:{kind:"viewport"},caption:"The author reads a restricted goal from the changelog"}]},
       {kind:"feature",title:"Team API access",roles:["Member","Career lead"],summary:"Issue a read-only integration token for your department. Flag: team-api; hidden in production until released.",
         tryIt:["Open **Account → Team API access**.","Name and create a token; copy its one-time value privately.","Use it from the integration backend, then revoke it."],
         check:["Reload hides the full token; its name remains listed.","Revocation, expiry and ended membership stop access.","The token cannot edit data or read another department."],
         shots:[{id:"team-api-access",persona:"member",path:"/?page=account",ready:(p)=>p.getByRole("region",{name:"Team API access",exact:true}),mode:{kind:"element",target:"role=region[name=\"Team API access\"]"},caption:"Read-only integration tokens"}]},
+      {kind:"feature",title:"Private Slack goal guidance",roles:["Member","Career lead"],
+      summary:"Flag: slack-updates plus explicit pilot settings. Outcome questions arrive after five minutes without a goal edit.",
+      tryIt:["Edit weekly goals; pause for five minutes.","Read useful questions in your private Lantern Slack DM.","Use Review goals in Lantern to edit that week's Goals tab."],
+      check:["At most two questions per goal, five overall; no introductory sentence.","Clear outcomes can receive no message; unchanged wording gets no repeat.","Private, lead-only and completed goals stay excluded.","Paused delivery, lost access or newer edits prevent a send."],
+      shots:[{id:"slack-goal-coaching",file:"slack-goal-coaching.png",sources:["server/slack-goal-coaching.ts","server/slack-goal-model.ts","server/slack-bot.ts"],caption:"Private outcome questions and Goals link",instructions:"Capture a synthetic pilot member's Lantern Slack DM with outcome questions and Review goals in Lantern. Exclude personnel data and credentials."}]},
+      {kind:"feature",title:"Personal Slack schedule",roles:["Member","Career lead"],
+      summary:"Flag: slack-updates; hidden in production until released. Choose your timezone and workdays in Account.",
+      tryIt:["Open **Account → Slack updates**.","Choose a timezone and Monday–Friday workdays; changes save automatically.","Reload; open My week and check today’s date."],
+      check:["Timezone controls both reminder hours and update date.","20 encouraging messages rotate hourly, 10 am–4 pm on weekdays.","Weekly points and remaining podium places reflect actual awards.","Failed saves preserve your choices for retry."],
+      shots:[{id:"slack-personal-settings",persona:"member",path:"/?page=account",ready:p=>p.getByRole("region",{name:"Slack updates",exact:true}),mode:{kind:"element",target:'role=region[name="Slack updates"]'},caption:"Personal timezone, workdays and reminders"}]},
+      {kind:"feature",title:"Owner Slack bot control",roles:["Configured owner"],
+      summary:"Flag: slack-updates; hidden in production until released. Only the configured owner can control delivery.",
+      tryIt:["Open **Account → Slack bot control**.","Choose engineer testing or whole-team delivery.","Select the engineer and digest channel, then save.","Use **Send test to me**; choose **Paused** to stop delivery."],
+      check:["A test sends only to the owner’s own Slack DM.","Other members cannot see or change bot controls.","Missing Slack configuration prevents enabling delivery.","Reload keeps saved settings; failed saves preserve input."],
+      shots:[{id:"slack-owner-controls",persona:"lead",path:"/?page=account",ready:p=>p.getByRole("region",{name:"Slack bot control",exact:true}),mode:{kind:"element",target:'role=region[name="Slack bot control"]'},caption:"Owner controls with Slack unavailable in the synthetic environment"}]},
+      {kind:"feature",title:"Post an update from Slack",roles:["Member","Career lead"],
+      summary:"Flag: slack-updates. Post updates and manage weekly goals together in Slack.",
+      tryIt:["Type **/lantern** or click **Post update** in a reminder.","Check the readable local date and encouraging prompt.","Add/edit goals, choose statuses and write your update.","Post; verify goals, privacy and the update in My week."],
+      check:["Goal edits save immediately and keep unsaved update text.","Stale/date changes keep input; retries save only once.","Privacy, links and completion survive goal edits.","Prompts are never saved; text over 3,000 stays read-only."],
+      shots:[{id:"slack-update-input",file:"slack-update-input.png",sources:["server/slack-input.ts","server/slack-update-forms.ts","server/slack-update-views.ts","server/slack-update-copy.ts","server/weekly.ts","server/slack-bot.ts"],caption:"Slack private daily-update form",instructions:"After the engineer integration is deployed, use a synthetic admitted account. Capture the private Lantern modal showing its readable local date, encouragement, update input, goal status selectors and Add/Edit actions. Also check that a goal editor preserves unsaved update text on return. Exclude real personnel data, credentials and private hostnames."}]},
+      {kind:"feature",title:"Slack notifications",roles:["Member"],
+      summary:"Flag: slack-updates. Production Lantern owns reminder and digest delivery.",
+      tryIt:["Enable engineer mode; send the immediate test.","Check the Lantern bot DM, then save today's update in Lantern.","After acceptance, check team delivery in #engineering-team."],
+      check:["Hourly reminders: 10 am–4 pm on workdays; stop after today’s update.","Weekday digest: 4:15 pm Auckland; bold headings and first names.","Include published posts since the last digest; omit private goals.","Restarting does not repeat a delivered reminder or digest."],
+      shots:[{id:"slack-notifications",file:"slack-notifications.png",sources:["server/slack-bot.ts","server/slack-digest.ts","server/slack-bot-settings.ts","shared/slack-reminders.json"],caption:"Production engineer mode: Lantern reminder and daily digest",instructions:"In the production integration’s engineer mode, use a synthetic admitted engineer account and synthetic daily updates. Capture that account’s private Lantern bot DM showing the test reminder and digest. Exclude real personnel data, credentials and private hostnames; restore the agreed delivery mode after the capture."}]
+      },
     ],
   },
   {

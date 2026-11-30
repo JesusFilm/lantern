@@ -172,8 +172,7 @@ awards. It is additive and compatible with the schema-20 application still
 serving: existing published updates stay in `daily_updates`, and older readers
 cannot see drafts. Apply through the manual schema-release process and verify
 health advertises schema 21. Retain both tables and earned history on rollback.
-The staging workflow expects schema 21; production derives its expected schema
-from the selected staging evidence.
+
 
 Keep `weekly-publishing` hidden in production until the owner previews and
 releases it. With the flag off, legacy daily autosave publishing remains
@@ -182,3 +181,48 @@ than the latest publication. Verify private draft reloads, explicit Post/Update,
 5 / 3 / 2 / 1 awards, stable places after edits, and the bearer
 `/api/v1/team-points` podium and daily/weekly counts. Daily boundaries use
 Pacific/Auckland. No awards are backfilled for earlier published history.
+
+### Schema 22 and changelog goal links
+
+Schema 22 adds goal references to changelog entries. Existing entries and inserts
+from the previous application default to an empty list. Keep the column on
+rollback. Use the manual schema release and verify that staging advertises 22.
+Production takes its expected schema from the selected staging evidence.
+
+### Schema 23 and production Slack control
+
+Schema 23 adds personal Slack preferences, department bot settings, verified
+account mappings and delivery receipts. The migration is additive and compatible
+with the schema-22 application still serving. Apply through the manual schema
+release and verify health advertises schema 23; staging expects 23 and production
+derives its expectation from staging evidence. Retain settings and receipts on
+rollback. An ambiguous `sending` or `uncertain` digest requires reconciliation
+with Slack before scheduling can resume; do not delete its receipt to retry.
+
+Keep `slack-updates` hidden until production transports and signed input are
+configured and staging journeys pass. The existing independent pilot remains
+responsible for live delivery until the replacement is verified. Stop the pilot timer and wait until its service is inactive. Export and reconcile the final sent receipts only after the pilot has stopped. Use `npm run access:ops -- import-slack-pilot PRIVATE_JSON` to import verified account mappings (including the owner-confirmed alias), personal schedules and final sent receipts with their digest cutoff, then enable application delivery. Verify the engineer DM before selecting team delivery.
+Never run both schedulers for the same department during cutover.
+
+### Reconcile an ambiguous Slack delivery
+
+Pause the affected department before inspecting a `sending` or `uncertain` row.
+Use the scoped operator connection to read its department, job key, creation time,
+channel/message receipt and saved `digest_cutoff`; keep this inventory private.
+In Slack, inspect the intended bot DM or digest channel around that time and
+verify the Lantern app attribution and message content. A missing local receipt
+or a timeout does not prove that Slack rejected the post. Do not broaden the
+bot's scopes to read channel history for this check.
+
+If the exact message is confirmed, record its actual channel and Slack message
+timestamp and mark that same row `sent` in one transaction, guarded by its
+department, job key and previous status. Preserve its original `digest_cutoff`;
+the later reconciliation time is not the source-window boundary.
+
+Only when Slack confirms non-delivery may the operator move that same row to
+`retry` and set `retry_after` to the approved retry time. Preserve the row and its
+cutoff; never delete it to retry. HTTP 429 is a confirmed rejection and the
+transport records a durable retry delay automatically. Unknown outcomes stay
+paused until resolved. Recheck the final row and destination before restoring
+engineer/team delivery. Keep tokens, personnel content and private identifiers
+out of GitHub evidence.
