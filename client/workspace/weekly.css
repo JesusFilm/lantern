@@ -264,7 +264,7 @@ html[data-theme="dark"] .weekly-work-relevance { color: #8fd0d7; }
 .week-daily-composer .week-today-goals { margin: 16px 0 0; }
 .week-daily-composer .week-update-notes { margin-top: 0; }
 .week-goals-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 8px; }
-.week-goals-heading .week-heading-title { min-height: 44px; }
+.week-goals-heading .week-heading-title, .week-today-section .week-heading-title { min-height: 44px; }
 .week-goals-heading .week-header-actions { max-width: 100%; flex-wrap: wrap; }
 .week-goals-heading h2 { margin: 0; font-size: 20px; }
 .week-history-flags { list-style: none; margin: 0 0 12px; padding: 0; }
