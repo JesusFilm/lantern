@@ -1,3 +1,4 @@
+import {draftingPrompt} from './changelog-drafting.js';
 import { changelogGitHub } from './changelog-github.js';
 import { localGitHubApp } from './github.js';
 import { createHash } from 'node:crypto';
@@ -36,7 +37,8 @@ catch (error) { await database.end(); throw error; }
 let revision: string | undefined;
 try { revision = JSON.parse(readFileSync('release.json', 'utf8')).sha; } catch { /* Local builds need no release stamp. */ }
 const github = localUserId ? { ownerId: localUserId, source: localGitHubApp(localUserId, origin, resolve(homedir(), '.local/state/lantern', 'github-' + createHash('sha256').update(process.cwd()).digest('hex').slice(0, 16) + '.json')) } : undefined;
-const app = createApp(database, { ...(changelogApp && changelogGitHub(changelogApp)), github, flagOwnerEmail, ownerApi, coach:coach ? createCoachProvider(coach):undefined, features, origin, hostingOnly, localUserId, provider: clientId ? jesusFilmProvider(clientId, origin) : undefined }, hosted ? { revision, deployment: process.env.RAILWAY_DEPLOYMENT_ID, canonicalRedirect: environment === 'production' } : undefined);
+const model = coach ? createCoachProvider(coach) : undefined;
+const app = createApp(database, { ...(changelogApp && changelogGitHub(changelogApp)), github, flagOwnerEmail, ownerApi, coach:model, writeChangelog:model ? context => model.primaryOnly(draftingPrompt, context) : undefined, features, origin, hostingOnly, localUserId, provider: clientId ? jesusFilmProvider(clientId, origin) : undefined }, hosted ? { revision, deployment: process.env.RAILWAY_DEPLOYMENT_ID, canonicalRedirect: environment === 'production' } : undefined);
 const server = createServer(app);
 const production = process.argv.includes('--production') || process.env.NODE_ENV === 'production';
 let closeFrontend: (() => Promise<void>) | undefined;

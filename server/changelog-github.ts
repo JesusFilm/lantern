@@ -232,5 +232,22 @@ export function changelogGitHub(
       links: [...links.values()],
     };
   };
-  return { pullRequest, discoverPullRequests };
+  async function pullContext(url: string) {
+    const match = /^https:\/\/github\.com\/JesusFilm\/([\w.-]+)\/pull\/(\d+)$/i.exec(url);
+    if (!match) throw new Error('Invalid discovered PR');
+    const path = pullPath(match[1]!, match[2]!);
+    const auth = await authorize(), signal = AbortSignal.timeout(15000);
+    const pr = await request<{body:string|null; base:{repo:{description:string|null}}}>(path,auth,signal);
+    const body = pr.body ?? '';
+    const numbers = [...new Set(Array.from(body.matchAll(/(?:^|\s)#([1-9]\d*)\b/g), m => m[1]!))];
+    let partial = numbers.length > 10 || body.length > 8000;
+    const issues = await Promise.all(numbers.slice(0,10).map(async number => {
+      try {
+        const issue = await request<{title:string; body:string|null}>(path.replace(/\/pulls\/\d+$/, '/issues/'+number),auth,signal);
+        return issue.title+'\n'+(issue.body??'').slice(0,4000);
+      } catch { partial=true; return ''; }
+    }));
+    return {body:body.slice(0,8000),project:pr.base.repo.description??'',issues:issues.filter(Boolean),partial};
+  }
+  return { pullRequest, discoverPullRequests, pullContext };
 }

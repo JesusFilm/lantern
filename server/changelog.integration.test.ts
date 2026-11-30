@@ -59,6 +59,7 @@ test('only verified work can be published or edited, and the department retains 
     { publicationKey: undefined },
     { publicationKey: 'invalid' },
     { benefit: ' ' },
+    { changeType: 'Release' },
     { week: '2026-11-24' },
     { week: '0000-01-03' },
     { productId: '' },
@@ -76,12 +77,14 @@ test('only verified work can be published or edited, and the department retains 
   assert.deepEqual(await read('member'), []);
   assert.equal((await save('outsider')).status, 400);
   const result = await save('member', {
+    changeType: 'Fix',
     links: [url, url.replace('17', '20')],
   });
   assert.equal(result.status, 201);
   const { id } = await result.json();
   const [published] = await read('member', '&view=mine');
   assert.equal(published.product, 'Lantern');
+  assert.equal(published.changeType, 'Fix');
   assert.equal(published.changed, input.changed);
   assert.equal(published.benefit, input.benefit);
   assert.deepEqual(
@@ -132,6 +135,8 @@ test('hidden routes return 404 and a missing hosted verifier prevents publicatio
     ['/products', 'POST', { name: 'Hidden' }],
     ['/pull-requests?week=' + week, 'GET', undefined],
     ['/entries', 'POST', draft],
+    ['/drafts', 'POST', {week,timeZone:'UTC'}],
+    ['/batches', 'POST', {entries:[draft]}],
     ['/entries/' + product.id, 'PUT', draft],
   ] as const)
     assert.equal(
@@ -350,4 +355,46 @@ test('goal links preserve the linked revision and respect current privacy for ev
   assert.deepEqual(await links('peer'), []);
   assert.equal((await edit(2, [])).status, 200);
   assert.deepEqual(await links('member'), []);
+});
+
+test('reviewed batches roll back together and can be corrected and replayed', async t => {
+  const f = await coachingFixture(undefined, undefined, {
+    pullRequest: async () => ({title: 'Verified work', merged: true, base: 'main', defaultBranch: 'main'}),
+  });
+  t.after(() => f.close());
+  const {id: productId} = await (await f.request('member', path+'/products', 'POST', {name:'Lantern'})).json();
+  const first = {...input, productId, publicationKey: randomUUID()};
+  const second = {...first, title: 'Another change', publicationKey: randomUUID()};
+  const publish = (entries: object[]) => f.request('member', path+'/batches', 'POST', {entries});
+  const entries = async () => (await (await f.request('peer', path+'?week='+week)).json()).entries;
+  assert.equal((await publish([first, {...second, goalIds:[randomUUID()]}])).status, 400);
+  assert.deepEqual(await entries(), []);
+  assert.equal((await publish([first, second])).status, 201);
+  assert.equal((await publish([first, second])).status, 201);
+  assert.equal((await entries()).length, 2);
+});
+
+test('Qwen reassesses only omitted PRs and retains drafts when reassessment fails', async t => {
+  const overlooked = {title:'Another team change', url:url.replace('17','18')};
+  const contexts: string[] = [];
+  const f = await coachingFixture(undefined, undefined, {
+    discoverPullRequests: async () => ({status:'complete',links:[{url,title:'First change'},overlooked]}),
+    writeChangelog: async context => {
+      contexts.push(context);
+      if (contexts.length > 1) throw Error('offline');
+      return {entries:[{title:'First change',changed:'Updated weekly plans.',benefit:'Simpler planning.',links:[url]}]};
+    },
+  });
+  t.after(() => f.close());
+  await f.request('member','/api/integrations/github/profile','PATCH',{username:'member'});
+  await f.request('member','/api/weeks/'+week+'/plans','POST',{version:0, goals:[{text:'Never send this goal',visibility:'private',links:[]}]});
+  const response = await f.request('member',path+'/drafts','POST',{week,timeZone:'UTC'});
+  assert.equal(response.status,200);
+  const events = (await response.text()).trim().split('\n').map(s => JSON.parse(s));
+  const result = events.at(-1);
+  assert.equal(result.entries[0].title,'First change');
+  assert.deepEqual(result.unassigned,[overlooked]);
+  assert.equal(contexts.length,2);
+  assert.ok(!contexts.join('').includes('Never send this goal'));
+  assert.ok(!contexts[1]!.includes('"'+url+'"'));
 });

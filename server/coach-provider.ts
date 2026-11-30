@@ -57,7 +57,7 @@ export class CoachUnavailable extends Error {
     );
   }
 }
-export type CoachProvider = ReturnType<typeof createCoachProvider>;
+export type CoachProvider = Pick<ReturnType<typeof createCoachProvider>, "suggest">;
 export function createCoachProvider(
   config: CoachProviderConfig,
   report: (event: {
@@ -179,6 +179,9 @@ export function createCoachProvider(
     }
   }
   return {
+    primaryOnly(system: string, context: string) {
+      return attempt("primary", system, context, value => value);
+    },
     async suggest<T>(
       system: string,
       context: string,

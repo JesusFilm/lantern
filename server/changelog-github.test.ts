@@ -224,3 +224,17 @@ test('retry renews a rejected installation token and reports a complete empty we
   assert.deepEqual(await search(), { status: 'unavailable', links: [] });
   assert.deepEqual(await search(), { status: 'complete', links: [] });
 });
+
+test('draft context uses the discovered repository and reports unavailable linked issues', async () => {
+  const app = changelogGitHub(config, async input => {
+    const path = new URL(String(input)).pathname;
+    if(path.endsWith('/access_tokens')) return tokenReply();
+    if(path.endsWith('/pulls/1')) return Response.json({body:'Refs #12 and #13',base:{repo:{description:'Video library'}}});
+    if(path.endsWith('/issues/12')) return Response.json({title:'Caption search',body:'Find a translation'});
+    return new Response(null,{status:403});
+  });
+  const details = await app.pullContext('https://github.com/JesusFilm/video/pull/1');
+  assert.equal(details.project,'Video library');
+  assert.deepEqual(details.issues,['Caption search\nFind a translation']);
+  assert.equal(details.partial,true);
+});

@@ -1,8 +1,11 @@
+import { draftWeek, type PullContext, type WriteChangelog } from './changelog-drafting.js';
+import { weekOf } from './week-date.js';
+import { changeTypes } from '../shared/changelog.js';
 import { Router, type Response, type Request } from 'express';
 import type { Pool } from 'pg';
 import { requireFeature, type FeatureConfig } from './features.js';
 import { AccessError } from './membership.js';
-import { addProduct, readChangelog, saveEntry } from './changelog.js';
+import { addProduct, readChangelog, saveEntry, publishBatch } from './changelog.js';
 
 import { discoverMemberPRs } from './changelog.js';
 import type { DiscoverPullRequests } from './changelog-pr.js';
@@ -35,6 +38,8 @@ export function changelogRoutes(
   features: FeatureConfig,
   lookup?: PullRequestLookup,
   discover?: DiscoverPullRequests,
+  context?: PullContext,
+  write?: WriteChangelog,
 ) {
   const router = Router();
   async function actor(req: Request) {
@@ -47,6 +52,21 @@ export function changelogRoutes(
     res.set('Cache-Control', 'private, no-store').json(
       await readChangelog(db, user, req.query.week, req.query.view === 'mine'),
     );
+  });
+  router.post('/api/changelog/drafts', async (req, res) => {
+    const user = await actor(req);
+    if (!req.body || Object.keys(req.body).some(key => !['week','timeZone'].includes(key)) || typeof req.body.timeZone !== 'string')
+      throw new AccessError(400,'Supply a week and time zone.');
+    const week = weekOf(req.body.week);
+    res.set({'Content-Type':'application/x-ndjson','Cache-Control':'private, no-store'});
+    try {
+      await draftWeek(db,user,week,req.body.timeZone,discover,context,write,
+        event => { res.write(JSON.stringify(event)+'\n'); }, () => !res.destroyed);
+    } catch (err) {
+      if (!res.headersSent) throw err;
+      res.write(JSON.stringify({stage:'error',message:'Drafting could not finish. Try again or write manually.'})+'\n');
+    }
+    res.end();
   });
   router.get('/api/changelog/pull-requests', async (req, res) => {
     const user = await actor(req);
@@ -61,16 +81,14 @@ export function changelogRoutes(
       throw new AccessError(400, 'Supply a product name.');
     res.status(201).json(await addProduct(db, user, name));
   });
-  async function save(req: Request, res: Response) {
-    const user = await actor(req);
-    const body = req.body;
+  function validateEntry(body: Request['body'], create: boolean) {
     if (
       !body ||
       typeof body !== 'object' ||
       Object.keys(body).some(
         (key) =>
           ![
-            req.method === 'POST' ? 'publicationKey' : 'revision',
+            create ? 'publicationKey' : 'revision',
             'week',
             'productId',
             'title',
@@ -78,14 +96,34 @@ export function changelogRoutes(
             'benefit',
             'links',
             'goalIds',
+            'changeType',
           ].includes(key),
       )
     )
       throw new AccessError(400, 'Supply only entry fields.');
+    if (body.changeType != null && !changeTypes.includes(body.changeType)) throw new AccessError(400, 'Choose Feature, Improvement or Fix.');
     if (!uuid(body.productId)) throw new AccessError(400, 'Choose a department product.');
     if (body.goalIds !== undefined && (!Array.isArray(body.goalIds) ||
         !body.goalIds.every(uuid) || new Set(body.goalIds).size !== body.goalIds.length))
       throw new AccessError(400, 'Choose each weekly goal only once.');
+  }
+  router.post('/api/changelog/batches', async (req, res) => {
+    const user = await actor(req);
+    const entries = req.body?.entries;
+    if (!Array.isArray(entries) || !entries.length || Object.keys(req.body).length !== 1)
+      throw new AccessError(400, 'Review at least one entry.');
+    for (const entry of entries) {
+      validateEntry(entry, true);
+      entryOperation(undefined, entry);
+    }
+    if (new Set(entries.map(entry => entry.publicationKey)).size !== entries.length)
+      throw new AccessError(400, 'Each entry needs a distinct publication key.');
+    res.status(201).json(await publishBatch(db, user, entries, lookup));
+  });
+  async function save(req: Request, res: Response) {
+    const user = await actor(req);
+    const body = req.body;
+    validateEntry(body, req.method === 'POST');
     const operation = entryOperation(req.params.id, body);
     const saved = await saveEntry(db, user, body, operation, lookup);
     res.status('id' in operation ? 200 : 201).json(saved);

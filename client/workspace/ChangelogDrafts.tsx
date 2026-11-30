@@ -1,0 +1,331 @@
+import { ProductDialog } from './ChangelogProductDialog.js';
+import { useEffect, useState } from 'react';
+import {
+  changeTypes,
+  type EntryDraft,
+  type Product,
+  type DraftEvent,
+} from '../../shared/changelog.js';
+import { GoalPicker } from './ChangelogGoals.js';
+import { api } from './api.js';
+import { monday } from './week-dates.js';
+
+type ReviewEntry = EntryDraft & { publicationKey: string };
+const stages = {
+  discovery: 'Finding your merged pull requests…',
+  context: 'Gathering project and issue context…',
+  writing: 'Writing drafts with Qwen…',
+};
+export function ChangelogDrafts({
+  week,
+  products,
+  onClose,
+}: {
+  week: string;
+  products: Product[];
+  onClose: () => void;
+}) {
+  const [catalogue, setCatalogue] = useState(products),
+    [adding, setAdding] = useState<string>();
+  const [attempt, retry] = useState(0),
+    [event, setEvent] = useState<DraftEvent>({ stage: 'discovery' });
+  const [entries, setEntries] = useState<ReviewEntry[]>([]),
+    [username, setUsername] = useState('');
+  const [error, setError] = useState(''),
+    [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function run() {
+      setError('');
+      setEvent({ stage: 'discovery' });
+      const response = await fetch('/api/changelog/drafts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          week,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
+        signal: controller.signal,
+      });
+      if (!response.ok || !response.body)
+        throw Error('Drafting is unavailable.');
+      const reader = response.body
+        .pipeThrough(new TextDecoderStream())
+        .getReader();
+      let pending = '',
+        finished = false;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        pending += value;
+        const lines = pending.split('\n');
+        pending = lines.pop()!;
+        for (const line of lines) {
+          const next: DraftEvent = JSON.parse(line);
+          if (controller.signal.aborted) return;
+          setEvent(next);
+          if (next.stage === 'error') finished = true;
+          if (next.stage === 'result') {
+            finished = true;
+            setEntries(
+              next.entries.map((entry) => ({
+                ...entry,
+                publicationKey: crypto.randomUUID(),
+              })),
+            );
+          }
+        }
+      }
+      if (!finished)
+        throw Error('The drafting connection ended. Please retry.');
+    }
+    void run().catch((e) => {
+      if (!controller.signal.aborted)
+        setEvent({ stage: 'error', message: e.message });
+    });
+    return () => controller.abort();
+  }, [week, attempt]);
+  function update(key: string, patch: Partial<EntryDraft>) {
+    setEntries((previous) =>
+      previous.map((entry) =>
+        entry.publicationKey === key ? { ...entry, ...patch } : entry,
+      ),
+    );
+  }
+  async function publish() {
+    setError('');
+    setBusy(true);
+    try {
+      await api('/api/changelog/batches', 'POST', {
+        entries: entries.map((entry) => ({
+          ...entry,
+          links: entry.links.map((url) => url.trim()).filter(Boolean),
+        })),
+      });
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+  async function saveUsername() {
+    setBusy(true);
+    setError('');
+    try {
+      await api('/api/integrations/github/profile', 'PATCH', { username });
+      retry((n) => n + 1);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="changelog">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void publish();
+        }}
+      >
+        <div className="changelog-actions">
+          <h1>Review weekly updates</h1>
+          <button disabled={busy || !entries.length}>Publish all</button>
+          <button type="button" disabled={busy} onClick={onClose}>
+            Discard all
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {event.stage === 'error' ? (
+          <p role="alert">{event.message}</p>
+        ) : event.stage !== 'result' ? (
+          <p role="status">{stages[event.stage]}</p>
+        ) : (
+          <>
+            {event.status === 'missing-username' && (
+              <>
+                <label>
+                  GitHub username
+                  <input
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={busy || !username.trim()}
+                  onClick={() => void saveUsername()}
+                >
+                  Save and continue
+                </button>
+              </>
+            )}
+            {event.status === 'partial' && (
+              <p role="status">
+                Some pull requests or supporting context could not be retrieved.
+              </p>
+            )}
+            {event.status === 'unavailable' && (
+              <p role="status">PR discovery is unavailable.</p>
+            )}
+            {event.status === 'complete' && !event.links.length && (
+              <p>No matching pull requests this week.</p>
+            )}
+            {event.unassigned.length > 0 && (
+              <aside>
+                <h2>Pull requests still to assign</h2>
+                <p>Add a link to a related draft or write a separate entry.</p>
+                {event.unassigned.map((pr) => (
+                  <p key={pr.url}>
+                    <a href={pr.url}>{pr.title}</a>
+                  </p>
+                ))}
+              </aside>
+            )}
+            {entries.map((entry) => {
+              const edit = (patch: Partial<EntryDraft>) =>
+                update(entry.publicationKey, patch);
+              return (
+                <fieldset
+                  className="read-section"
+                  key={entry.publicationKey}
+                  disabled={busy}
+                >
+                  <legend>{entry.title}</legend>
+                  <div className="draft-title">
+                    <label>
+                      Title
+                      <input
+                        required
+                        value={entry.title}
+                        onChange={(e) => edit({ title: e.target.value })}
+                      />
+                    </label>
+                    <label>
+                      Change type
+                      <select
+                        value={entry.changeType ?? ''}
+                        onChange={(e) =>
+                          edit({
+                            changeType:
+                              changeTypes.find(
+                                (type) => type === e.target.value,
+                              ) ?? null,
+                          })
+                        }
+                      >
+                        <option value="">Unassigned</option>
+                        {changeTypes.map((type) => (
+                          <option key={type}>{type}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <label>
+                    Product
+                    <select
+                      aria-label="Product"
+                      required
+                      value={entry.productId}
+                      onChange={(e) => edit({ productId: e.target.value })}
+                    >
+                      <option value="">Choose a product</option>
+                      {catalogue.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setAdding(entry.publicationKey)}
+                  >
+                    Add product
+                  </button>
+                  <label>
+                    Week starting
+                    <input
+                      type="date"
+                      required
+                      value={entry.week}
+                      onChange={(e) => {
+                        const next = e.target.value && monday(e.target.value);
+                        if (next !== entry.week)
+                          edit({ week: next, goalIds: [] });
+                      }}
+                    />
+                  </label>
+                  <label>
+                    What changed
+                    <textarea
+                      required
+                      value={entry.changed}
+                      onChange={(e) => edit({ changed: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Why it helps
+                    <textarea
+                      required
+                      value={entry.benefit}
+                      onChange={(e) => edit({ benefit: e.target.value })}
+                    />
+                  </label>
+                  {event.links
+                    .filter((pr) => entry.links.includes(pr.url))
+                    .map((pr) => (
+                      <p key={pr.url}>
+                        <a href={pr.url}>{pr.title}</a>
+                      </p>
+                    ))}
+                  <label>
+                    Pull request links
+                    <textarea
+                      required
+                      value={entry.links.join('\n')}
+                      onChange={(e) =>
+                        edit({ links: e.target.value.split('\n') })
+                      }
+                    />
+                  </label>
+                  {entry.week && (
+                    <GoalPicker
+                      key={entry.week}
+                      week={entry.week}
+                      selected={entry.goalIds ?? []}
+                      linked={[]}
+                      onChange={(goalIds) => edit({ goalIds })}
+                    />
+                  )}
+                </fieldset>
+              );
+            })}
+          </>
+        )}
+        {!entries.length &&
+          (event.stage === 'error' ||
+            (event.stage === 'result' &&
+              event.status !== 'missing-username')) && (
+            <button type="button" onClick={() => retry((n) => n + 1)}>
+              Retry drafting
+            </button>
+          )}
+      </form>
+      {adding && (
+        <ProductDialog
+          onClose={() => setAdding(undefined)}
+          onAdd={(product) => {
+            setCatalogue((current) =>
+              current.some((p) => p.id === product.id)
+                ? current
+                : [...current, product],
+            );
+            update(adding, { productId: product.id });
+            setAdding(undefined);
+          }}
+        />
+      )}
+    </section>
+  );
+}
