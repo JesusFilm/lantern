@@ -47,20 +47,22 @@ Local browser tests largely use Vite/HTTP. Release integration tests additionall
 ## Recheck unfinished goal carry-over at Auckland midnight
 
 Use a disposable container and synthetic active members in the same department.
-Set the app and browser clocks to 23:59 on Sunday 29 November 2026 in
-`Pacific/Auckland`. Enable `weekly-goal-import`, `weekly-goal-privacy` and
-`weekly-publishing` for the member. Carry-over is hidden in production until released.
+Set the container clock shared by the browser, app and PostgreSQL to 23:59 on
+Sunday 29 November 2026 in `Pacific/Auckland`. Enable `weekly-goal-import`,
+`weekly-goal-privacy`, `weekly-focus-links` and `weekly-publishing` for the member. Carry-over is hidden in production until released.
 
 1. On Sunday save seven goals in **My week → Goals**. Mark two **Done**. On a third, save **Done**, then reopen it as **Blocked**. Give that goal **Only me** visibility, details and a link, then revise its title. Leave one other goal without a status. Post a Sunday update. Check that **Goals** shows five active and two completed, and note the posting place and points in **My team**. Give a second member a distinct goal of their own.
-2. Advance both clocks to 00:01 on Monday 30 November and reopen **My week**. The unplanned week has an empty writing row in **Goals** and an empty message in **Updates**. Save one Monday goal. In the current week’s **Goals** tab select **Carry over unfinished goals**.
+2. Let the clock cross midnight to 00:01 on Monday 30 November and reopen **My week**. The unplanned week has an empty writing row in **Goals** and an empty message in **Updates**. Save one Monday goal. In the current week’s **Goals** tab select **Carry over unfinished goals**.
 3. Reload and count **six Monday goals**. Monday’s original is first. The five Sunday goals that ended unfinished follow in saved order, including the reopened goal and the one without a status. Verify the revised wording, details, link and private visibility. Each copy starts with all statuses clear. The two Done goals and the other member’s work stay out. Visit the previous week and verify Sunday’s original statuses, post, place and points. Monday has no post or points from carry-over.
-4. Return to this week and repeat the action. The count stays at six. Edit one copy and delete another, then repeat and reload. Five goals remain, including the edit. With fresh data, manually enter an eligible goal with matching wording, details, links and visibility. Carry it over and verify it appears once. Change the manual goal’s visibility, then its wording, then remove it. Save and retry after each change. Earlier saved revisions protect the privacy change, edit and removal.
+4. Return to this week and repeat the action. The count stays at six. Edit one copy and delete another, then repeat and reload. Five goals remain, including the edit. With fresh data, manually enter an eligible goal with matching wording, details, links and visibility. Carry it over and verify it appears once. Change the manual goal’s visibility, then its wording, then remove it. Save and retry after each change. The original match protects the privacy change, edit and removal. Repeat with a manual goal removed before the first carry-over. Its unfinished Sunday counterpart should still carry over.
 
 Use fresh synthetic data for the following checks.
 
 - **Capacity.** With nine current goals and two unmatched unfinished goals, the action leaves all nine originals intact. Mark one of the two prior goals Done in the Sunday fixture and retry on Monday. Exactly ten goals now fit.
 - **Eligibility.** Try a previous week with no goals, then one with all goals Done. Both leave Monday intact, even if an older week has unfinished work. With legacy goals that have no saved daily status, carry forward only those whose saved completion flag is false or absent. A later **On track**, **At risk** or **Blocked** status overrides earlier completion.
-- **Request failure.** Block the request before it reaches the server. Reload and verify the original Monday goal is still alone. In a fresh seven-goal run, let the server save but drop the reply. Retry and reload. Monday shows exactly six goals.
+- **Request failure.** Delay the initial carry-over and return a gateway timeout before the transaction commits. Keep the connection unavailable while the first request is unsettled. Restore it and use the recovery action. Confirm the interface shows the saved version and that a subsequent Monday note saves. Repeat after a committed carry-over with a lost reply. Monday has exactly six goals.
+- **Notes in two tabs.** Before Monday has a plan, type a private note in one tab and start carry-over. From a second tab, save a Monday plan and a different private note. In the first tab, let a reload fail once, then reconnect. Check that the saved note and the first tab’s unsaved wording are both available. Confirm the server still has the second tab’s wording until the member explicitly chooses to change it.
+- **Sunday history.** On Sunday, save a partial update marking one goal Done. Save another partial update containing a status only for a different goal. Return to Sunday’s Goals tab after midnight. The first goal still appears under Completed and is excluded from Monday’s carry-over.
 
 Check the control is absent in past and future weeks and when
 `weekly-goal-import` is off. With the flag off, the session route returns 404.
@@ -74,7 +76,7 @@ If `weekly-goal-privacy` is off, a copied private goal still stays hidden
 from teammates. If an eligible goal links to an objective or SMART goal and
 `weekly-focus-links` is off, the route returns 400 and the saved plan stays intact.
 Use a stale target version with an eligible goal left to copy to check for 409.
-See the [issue and recording requirement](https://github.com/JesusFilm/lantern/issues/279).
+The original rehearsal includes a [recording and downloadable Docker procedure](https://github.com/JesusFilm/lantern/issues/279#issuecomment-7266567133).
 
 ## Deployed staging journey
 
