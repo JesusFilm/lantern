@@ -106,7 +106,7 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | WK-1 | List the weeks with own plans or updates | R | Member | UI | `GET /api/weeks` | — | wanted | |
-| WK-2 | Read own week: plans, plan history and daily updates | R | Member | UI | `GET /api/weeks/:week` | — | wanted | **Copy last week's goals** reuses WK-2 and WK-3. |
+| WK-2 | Read own week: plans, plan history and daily updates | R | Member | UI | `GET /api/weeks/:week` | — | wanted | Importing goals is a separate write (WK-11). |
 | WK-3 | Save weekly goals with links and visibility | C | Member | UI | `POST /api/weeks/:week/plans` | — | wanted | Each save adds a plan version. Focus targets and visibility have flags: `weekly-focus-links`, `weekly-goal-privacy`. |
 | WK-4 | Save an update and goal statuses with legacy autosave publication | C U | Member, `weekly-publishing` off | UI | `POST /api/weeks/:week/updates` | — | wanted | Keeps one displayed entry per day; rejected while explicit publishing is enabled. |
 | WK-5 | Read weekly work linked to a focus | R | Member or career lead, `weekly-focus-links` flag | UI | `GET /api/focuses/:id/weekly-work` | — | candidate | |
@@ -115,6 +115,7 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 | WK-8 | Save a private daily-update draft | C U | Member, `weekly-publishing` flag | UI | `POST /api/weeks/:week/drafts` | — | wanted | Text and statuses autosave privately. Earlier-date retries preserve input after rollover; future dates are rejected. |
 | WK-9 | Publish a saved daily-update draft | C U | Member, `weekly-publishing` flag | UI | `POST /api/weeks/:week/publish` | — | wanted | Only today's latest nonempty draft can be published. First publication fixes Auckland daily place and points; later updates preserve the award. |
 | WK-10 | Read the daily podium and daily/weekly points | R | Active member; integration, `weekly-publishing` flag | UI, Integration | `GET /api/team-points`; `GET /api/v1/team-points` | v1 | wanted | Optional `date` defaults to today in Pacific/Auckland. Department-scoped; bearer access also requires `team-api`. Weekly API totals include Monday–Sunday. |
+| WK-11 | Import own goals from the preceding calendar week | C | Active member, `weekly-goal-import` flag | UI | `POST /api/weeks/:week/import-last-week` | — | candidate | Supply `{version}` for the target plan (0 if empty). The target must be the current Auckland week’s Monday. Repeat imports are protected. The append uses existing plan versions and enforces the ten-goal limit atomically. |
 
 ## Department changelog
 

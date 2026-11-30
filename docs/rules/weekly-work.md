@@ -5,7 +5,7 @@ Owner decisions: Sharon follow-up conversation, 23 November 2026; tracked in
 [#204](https://github.com/JesusFilm/lantern/issues/204),
 [#206](https://github.com/JesusFilm/lantern/issues/206) and
 [#212](https://github.com/JesusFilm/lantern/issues/212).
-Further owner decisions in the [26 November 2026 UI iteration](https://github.com/JesusFilm/lantern/pull/257) approve manual weekly entry, status carry-over, hiding earlier completions from Today’s update, and removing the autosave/sharing helper sentence from the daily composer (WW-01, WW-02).
+The [26 November 2026 UI iteration](https://github.com/JesusFilm/lantern/pull/257) established manual weekly entry, status carry-over, hiding earlier completions from Today’s update, and removing the autosave/sharing helper sentence from the daily composer (WW-01, WW-02). The owner subsequently approved an optional import into the current week (WW-07).
 
 These rules describe approved behavior delivered behind flags; they do not
 establish production availability.
@@ -14,7 +14,11 @@ establish production availability.
 
 Status: agreed; available to every active member. Goals are due at the end of the selected
 week. No per-goal date picker is required. Tasks are acceptable when the intended
-result is clear. Members enter recurring work by hand for each week; there is no copy-from-last-week control. Updates and Goals tabs sit beside the date navigation. Updates contains today’s statuses and previous updates; Goals contains goal management and the same four daily status choices for the current week, synchronized with Updates. Switching tabs retains drafts while autosave continues. Each goal carries its latest saved status forward within its week; new goals remain unselected until a status is chosen. Daily messages start empty on a new day, including when the tab stays open overnight. Unsent or failed previous-day edits remain separately available with their original date and Retry; recovering them does not replace today’s message. Completed goals cannot be reordered and remain last under Completed in Goals. Today’s update shows goals completed today, while goals already Done before today stay hidden from its list. Saved daily snapshots retain carried statuses. Their original history is preserved. Changing Done to another status in Goals returns the goal to Today’s update.
+result is clear. A new week is never prefilled. Members can enter goals for any
+week they can edit, including a future week. WW-07 also allows an explicit
+import into the current week.
+
+Updates and Goals tabs sit beside the date navigation. Updates contains today’s statuses and previous updates; Goals contains goal management and the same four daily status choices for the current week, synchronized with Updates. Switching tabs retains drafts while autosave continues. Each goal carries its latest saved status forward within its week; new goals remain unselected until a status is chosen. Daily messages start empty on a new day, including when the tab stays open overnight. Unsent or failed previous-day edits remain separately available with their original date and Retry; recovering them does not replace today’s message. Completed goals cannot be reordered and remain last under Completed in Goals. Today’s update shows goals completed today, while goals already Done before today stay hidden from its list. Saved daily snapshots retain carried statuses. Their original history is preserved. Changing Done to another status in Goals returns the goal to Today’s update.
 
 ## WW-02 — Goal visibility and public daily updates
 
@@ -72,3 +76,28 @@ routes and restores legacy autosave publishing; stored drafts remain private.
 WW-06 supersedes WW-02's automatic daily-body sharing only while this flag is
 enabled: published bodies remain team/TV visible, while draft bodies and statuses
 are author-only. Goal privacy rules still apply to published snapshots.
+
+## WW-07 — Import goals from the previous week
+
+Agreed behind `weekly-goal-import`. An active member can select **Import last
+week’s goals** on **My week → Goals** for the current Monday–Sunday week in
+Pacific/Auckland. The source is the same member’s latest saved plan in the same
+department for the immediately preceding calendar week. An empty source week
+leaves the current plan intact, even if an older week has goals. [Owner decision in #279](https://github.com/JesusFilm/lantern/issues/279).
+
+Import appends the source goals in their saved order after goals already in the
+current plan. Each copy keeps its wording, details, links and visibility, gets a
+fresh identity and starts incomplete with no daily status. Both weeks retain
+their earlier plan versions. Daily updates, drafts, completion and posting
+points stay with the week in which they were recorded.
+
+A goal the member entered by hand counts as one match when its wording, details,
+links and visibility all match a source goal. Repeating the import preserves
+edits and removals to earlier copies. If the remaining copies would take the
+plan above ten, or another save made the target version stale, the operation
+saves no partial plan.
+
+Saved private visibility survives import even when the visibility selector is
+hidden. If a copy needs an objective or SMART-goal target and
+`weekly-focus-links` is off, the whole import is rejected. The member keeps
+their existing plan and the original link.

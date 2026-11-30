@@ -44,6 +44,26 @@ Use TDD and a focused test while changing behavior; run typecheck, build and the
 
 Local browser tests largely use Vite/HTTP. Release integration tests additionally exercise built assets, HTTPS smoke and restricted database roles locally. These do not establish hosted networking/configuration or real Jesus Film interaction.
 
+## Recheck last week’s goals at Auckland midnight
+
+Use a disposable container and synthetic active members in the same department.
+Set the app and browser clocks to 23:59 on Sunday 29 November 2026 in
+`Pacific/Auckland`. Enable `weekly-goal-import`, `weekly-goal-privacy` and
+`weekly-publishing` for the member. Import is hidden in production until released.
+
+1. In **My week → Goals**, save two goals. Give one **Only me** visibility, add details and a link, and then revise its title. In **Updates**, mark it **Done** and post a Sunday message. Note the posting place and points in **My team**. Give a second member a different goal in the same week.
+2. Advance both clocks to 00:01 on Monday 30 November. Reopen **My week**. The new week has an empty writing row in **Goals** and an empty message in **Updates**. Save a Monday goal, then select **Import last week’s goals** in **Goals**.
+3. Reload. Monday’s goal stays first, followed by the two Sunday goals in their saved order. Check the revised title, details, link and private visibility. Both copies start incomplete with all statuses clear. The other member’s goal stays out. In the previous week, check Sunday’s original status, post, place and points. Monday has no post or award from the import.
+4. Edit one copy and delete the other. Import again and reload. The edit and deletion persist. In a fresh plan, manually enter one source goal with the same wording, details, links and visibility and repeat the import. That goal appears only once.
+5. With fresh synthetic data, try nine current goals and two unmatched prior goals. All nine originals should remain after the refusal. Remove one current goal and retry to reach exactly ten. With an empty preceding week, an older goal stays in its original week. In a fresh run, block the import request in the browser, reload to check the saved plan, then unblock it and retry.
+
+Check the control is absent in past and future weeks and when
+`weekly-goal-import` is off. With the flag off, the session route returns 404.
+If `weekly-goal-privacy` is off, a copied private goal still stays hidden
+from teammates. If an eligible goal links to an objective or SMART goal and
+`weekly-focus-links` is off, the entire import must leave the saved plan intact.
+See the [issue and recording requirement](https://github.com/JesusFilm/lantern/issues/279).
+
 ## Deployed staging journey
 
 The main CI stage job validates configuration, applies migrations and deploys the selected revision, then verifies readiness (below). With acceptance enabled, a private runner seeds four synthetic accounts: member, peer, career lead and an outsider in another department. It supplies ordinary 15-minute sessions, then uses the deployed browser and HTTP interfaces. This starts **after Jesus Film identity verification**; there is no public test-login endpoint.
