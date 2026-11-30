@@ -2,9 +2,8 @@ import { teamCalendarDay } from '../shared/team-points.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { DailyUpdate, SavedDailyUpdateDraft, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoalImportResult, WeeklyGoalLinkDraft, WeeklyGoal, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
-import { latestGoalStatuses } from '../shared/weekly.js';
-import { inWeek, previousMonday } from './week-date.js';
-import { goalsToImport } from './weekly-import.js';
+import { inWeek } from './week-date.js';
+import { matchGoals, saveMatches, unfinishedGoals } from './weekly-import.js';
 import { coachStore } from './coach-store.js';
 import { readOwnedFocus } from './focus.js';
 import { AccessError, membership, membershipWrite } from './membership.js';
@@ -108,20 +107,23 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
       if (!inWeek(today, week)) throw new AccessError(400, 'Open the current week to carry over last week’s unfinished goals.');
       const record = await read(client, userId, department, week);
       const current = record.plans.at(-1);
-      const source = await read(client, userId, department, previousMonday(week));
-      const statuses = latestGoalStatuses(source, week, options.publishing);
-      const unfinished = (source.plans.at(-1)?.goals ?? []).filter(goal =>
-        statuses[goal.id] ? statuses[goal.id] !== 'done' : !goal.completed);
+      const unfinished = await unfinishedGoals(client, userId, department, week);
       if (!unfinished.length) return { record, imported: 0, outcome: 'empty' };
-      const copies = goalsToImport(week, unfinished, record.plans);
-      if (!copies.length) return { record, imported: 0, outcome: 'already-imported' };
+      const { matches, copies } = await matchGoals(client, userId, department, week, unfinished, current?.goals ?? []);
+      if (!matches.length) return { record, imported: 0, outcome: 'already-imported' };
       if (version !== (current?.version ?? 0)) throw new AccessError(409, 'Your weekly plan changed. Reload the saved week and try again.');
+      if (!copies.length) {
+        // Bind manual matches without creating a plan version or disturbing its daily draft.
+        await saveMatches(client, userId, department, week, version, matches);
+        return { record, imported: 0, outcome: 'already-imported' };
+      }
       const goals = [...(current?.goals ?? []), ...copies];
       if (goals.length > 10) throw new AccessError(400, 'Carrying these goals over would exceed the limit of 10 goals.');
       if (!options.focusTargets && copies.some(goal => goal.links.some(link => link.kind === 'focus' && link.target)))
         throw new AccessError(400, 'Last week’s unfinished goals include objective or SMART goal links that are unavailable this week.');
       for (const copy of copies) copy.links = await resolveGoalLinks(client, userId, department, copy.links);
       await appendPlan(client, userId, department, week, version + 1, goals);
+      await saveMatches(client, userId, department, week, version + 1, matches);
       // Adding goals keeps a current private draft postable. Earlier drafts still require review.
       const pending = record.drafts?.find(draft => draft.date === today && !draft.supersededByPublication && draft.planVersion === current?.version);
       if (options.publishing && pending && !record.updates.some(update => update.id === pending.id)) {

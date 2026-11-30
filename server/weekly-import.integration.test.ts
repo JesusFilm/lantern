@@ -246,9 +246,8 @@ test('a fully finished week is a no-op and a later private reopening carries onl
     date: '2026-11-29', planVersion: 1, body: '', goalStatuses: [{ goalId: second!.id, status: 'at-risk' }],
   });
   assert.equal(sunday.status, 201);
+  // The owner's last saved status still applies after a publishing-flag change.
   states.set('weekly-publishing', 'off');
-  assert.deepEqual(await (await carryOver()).json(), expected);
-  states.set('weekly-publishing', 'on');
   const result = await (await carryOver()).json();
   assert.equal(result.imported, 1);
   assert.equal(result.record.plans[1].goals.length, 10);
@@ -302,4 +301,78 @@ test('carry-over keeps an already stale daily draft subject to review before pub
   assert.deepEqual(record.drafts, saved.drafts);
   assert.deepEqual(record.updates, []);
   assert.equal((await publish()).status, 409);
+});
+
+test('the first manual match is bound to its source even when identical titles later share private visibility', async t => {
+  const f = await coachingFixture(undefined, resolveFeatureConfig({}, 'local'), { now: () => monday });
+  t.after(() => f.close());
+  const agenda = goal('Agenda');
+  const agendas = [{ ...agenda, visibility: 'team' }, { ...agenda, visibility: 'private' }];
+  await f.request('member', previous + '/plans', 'POST', { version: 0, goals: agendas });
+  const save = async (version: number, goals: unknown[]) => {
+    const response = await f.request('member', current + '/plans', 'POST', { version, goals });
+    assert.equal(response.status, 201);
+    return await response.json() as WeekRecord;
+  };
+  const initial = await save(0, agendas);
+  const carry = (version: number) => f.request('member', importPath, 'POST', { version });
+  assert.deepEqual(await (await carry(1)).json(), { record: initial, imported: 0, outcome: 'already-imported' });
+  const madePrivate = await save(1, initial.plans[0]!.goals.map(item => ({ ...item, visibility: 'private' })));
+  const retry = await carry(2);
+  assert.equal(retry.status, 200);
+  assert.deepEqual(await retry.json(), { record: madePrivate, imported: 0, outcome: 'already-imported' });
+  const team = await (await f.request('peer', '/api/team-updates?week=2026-11-30')).json();
+  assert.deepEqual(team.members.find((member: { id: string }) => member.id === f.ids.member).goals, []);
+});
+
+test('a manual goal removed before the first carry-over does not consume the source', async t => {
+  const f = await coachingFixture(undefined, undefined, { now: () => monday });
+  t.after(() => f.close());
+  const match = goal('Prepare a review');
+  await f.request('member', previous + '/plans', 'POST', { version: 0, goals: [match] });
+  const first = await (await f.request('member', current + '/plans', 'POST', { version: 0, goals: [match, goal('Keep the meeting')] })).json() as WeekRecord;
+  await f.request('member', current + '/plans', 'POST', { version: 1, goals: [first.plans[0]!.goals[1]] });
+  const response = await f.request('member', importPath, 'POST', { version: 2 });
+  assert.equal(response.status, 201);
+  const result = await response.json();
+  assert.equal(result.imported, 1);
+  assert.deepEqual(result.record.plans.at(-1).goals.map((g: { text: string }) => g.text), ['Keep the meeting', match.text]);
+});
+
+for (const publishing of [false, true]) test(`carry-over uses each goal’s last explicit same-day status with private drafts ${publishing ? 'on' : 'off'}`, async t => {
+  const f = await coachingFixture(undefined, resolveFeatureConfig({ LANTERN_FEATURES: 'weekly-publishing=' + (publishing ? 'on' : 'off') }, 'local'), { now: () => monday });
+  t.after(() => f.close());
+  const saved = await (await f.request('member', previous + '/plans', 'POST', {
+    version: 0, goals: [goal('Finished'), { ...goal('Reopened'), completed: true }, goal('Late addition')],
+  })).json() as WeekRecord;
+  const [finished, reopened, late] = saved.plans[0]!.goals;
+  const save = (goalStatuses: unknown[]) => f.request('member', previous + (publishing ? '/drafts' : '/updates'), 'POST', {
+    date: '2026-11-29', planVersion: 1, body: 'Sunday', goalStatuses,
+  });
+  assert.equal((await save([{ goalId: finished!.id, status: 'done' }, { goalId: reopened!.id, status: 'blocked' }])).status, 201);
+  assert.equal((await save([{ goalId: late!.id, status: 'at-risk' }])).status, 201);
+  const carry = await f.request('member', importPath, 'POST', { version: 0 });
+  assert.equal(carry.status, 201);
+  const result = await carry.json();
+  assert.deepEqual(result.record.plans[0].goals.map((g: { text: string }) => g.text), ['Reopened', 'Late addition']);
+  assert.deepEqual(result.record.drafts ?? [], []);
+  assert.deepEqual(result.record.updates, []);
+});
+
+test('a failed match write rolls back the Monday plan and permits a clean retry', async t => {
+  const f = await coachingFixture(undefined, undefined, { now: () => monday });
+  t.after(() => f.close());
+  await f.request('member', previous + '/plans', 'POST', { version: 0, goals: [goal('Carry once')] });
+  const before = await (await f.request('member', current)).json();
+  await f.migration.query(`CREATE FUNCTION reject_test_match() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'synthetic match failure'; END $$;
+    CREATE TRIGGER reject_test_match BEFORE INSERT ON weekly_goal_carryovers FOR EACH ROW EXECUTE FUNCTION reject_test_match()`);
+  const carry = () => f.request('member', importPath, 'POST', { version: 0 });
+  assert.equal((await carry()).status, 503);
+  assert.deepEqual(await (await f.request('member', current)).json(), before);
+  assert.equal((await f.runtime.query('SELECT source_goal_id FROM weekly_goal_carryovers')).rowCount, 0);
+  await f.migration.query('DROP TRIGGER reject_test_match ON weekly_goal_carryovers');
+  assert.equal((await carry()).status, 201);
+  assert.equal((await carry()).status, 200);
+  assert.equal((await f.runtime.query('SELECT source_goal_id FROM weekly_goal_carryovers')).rowCount, 1);
 });
