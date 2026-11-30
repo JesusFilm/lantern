@@ -132,8 +132,29 @@ Applications built for schemas 18 and 19 can keep serving during migration.
 Use the manual schema-release procedure, verify schema 20 in health, and retain
 the tables and columns on rollback. Retry and stale-edit protection require the
 schema-20 app. The `changelog` flag controls visibility. Publication requires an
-owner-approved hosted read-only GitHub connection. Until that connection is
-available, members can prepare entries and add products.
+installation of the [changelog GitHub App](../adrs/0022-changelog-github-app.md).
+For staging and production, install separate GitHub Apps on **All repositories**
+in JesusFilm with read-only Pull requests and Metadata. Disable webhooks.
+
+1. On each environment's Railway web service, set `CHANGELOG_GITHUB_APP_ID` and
+   `CHANGELOG_GITHUB_INSTALLATION_ID` for that environment's App.
+2. Generate a separate private key for each App. On its web service, set
+   `CHANGELOG_GITHUB_PRIVATE_KEY` to the multiline PEM and choose **Seal** in the
+   variable's menu. Sealing keeps the key out of the release preflight's
+   `railway variables --json` output and prevents Railway from copying the key
+   into PR previews. Exclude all three App settings from previews.
+   [Railway sealed variables](https://docs.railway.com/variables#sealed-variables)
+3. Use the existing source-build pipeline. Railway's trusted builder can receive
+   sealed values. Keep the key out of the Dockerfile, build commands, build
+   context and image. The running server reads `CHANGELOG_GITHUB_PRIVATE_KEY`
+   at startup.
+
+Verify staging with two flagged members who have saved GitHub usernames and
+known default-branch merges in the same week. Open both editors and check that
+each member sees their own matches. Check the three-minute freshness window
+against a new merge, then select a PR and publish to exercise fresh verification.
+Without the connection, members can prepare entries and add products, and
+publication waits for verification.
 
 ### Schema 21 and daily publishing
 

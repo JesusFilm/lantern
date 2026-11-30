@@ -118,7 +118,8 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
     const features = resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on,sidebar-collapse=on,focus-progress=on,weekly-goal-privacy=on,weekly-focus-links=on,weekly-goal-import=on,review-activity=on,team-api=on,changelog=on" }, "production");
     const publishingStates = new Map(features.states);
     let publishingNow = manualNow;
-    const app = createApp(fixture.runtime, { origin, now: () => new Date(publishingNow), provider: signInOnly, flagOwnerEmail: people.lead.email, coach: fakeCoach(() => firstInitiative), features: {...features,states:publishingStates} });
+    const app = createApp(fixture.runtime, { origin, now: () => new Date(publishingNow),
+      discoverPullRequests: async () => ({ status: "complete", links: [{ title: "Improve caption contrast", url: "https://github.com/JesusFilm/library/pull/12" }] }), provider: signInOnly, flagOwnerEmail: people.lead.email, coach: fakeCoach(() => firstInitiative), features: {...features,states:publishingStates} });
     app.use(express.static(resolve(clientDirectory)));
     server.on("request", app);
 
