@@ -72,3 +72,13 @@ routes and restores legacy autosave publishing; stored drafts remain private.
 WW-06 supersedes WW-02's automatic daily-body sharing only while this flag is
 enabled: published bodies remain team/TV visible, while draft bodies and statuses
 are author-only. Goal privacy rules still apply to published snapshots.
+
+## WW-07 — Changelog goal links
+
+Status: agreed, behind `changelog`. The entry’s chosen week determines which of the author’s saved My Week goals
+they can link, including when PR discovery used a different week. Linking or
+unlinking leaves the weekly plan and progress intact. The owner can inspect
+each link. Other department members, including career leads, see a link only
+when both its linked goal revision and its latest visibility allow Team access.
+
+Owner decision on the chosen week, 30 November 2026. [Issue #263](https://github.com/JesusFilm/lantern/issues/263)

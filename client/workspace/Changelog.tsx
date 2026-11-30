@@ -4,6 +4,7 @@ import type {
   ChangelogEntry,
   Product,
 } from '../../shared/changelog.js';
+import { GoalPicker, LinkedGoals } from './ChangelogGoals.js';
 import { ChangelogPicker } from './ChangelogPicker.js';
 import { api } from './api.js';
 import { day, monday, shift } from './week-dates.js';
@@ -91,6 +92,7 @@ function Editor({
     benefit: entry?.benefit ?? '',
     links: entry?.links.map((pr) => pr.url).join('\n') ?? '',
   });
+  const [goalIds, setGoalIds] = useState(entry?.goals.map(g => g.id) ?? []);
   const [catalogue, setCatalogue] = useState(products),
     [adding, setAdding] = useState(false),
     [busy, setBusy] = useState(false),
@@ -107,6 +109,7 @@ function Editor({
         entry ? 'PUT' : 'POST',
         {
           ...fields,
+          goalIds,
           ...(entry ? { revision: entry.revision } : { publicationKey }),
           links: fields.links.split(/\s+/).filter(Boolean),
         },
@@ -133,9 +136,11 @@ function Editor({
               type="date"
               required
               value={fields.week}
-              onChange={(e) =>
-                field('week', e.target.value ? monday(e.target.value) : '')
-              }
+              onChange={(e) => {
+                const next = e.target.value ? monday(e.target.value) : '';
+                if (next !== fields.week) setGoalIds([]);
+                field('week', next);
+              }}
             />
           </label>
           <label>
@@ -180,6 +185,8 @@ function Editor({
               onChange={(e) => field('benefit', e.target.value)}
             />
           </label>
+          <GoalPicker key={'goals-' + fields.week} week={fields.week} selected={goalIds}
+            linked={entry?.week === fields.week ? entry.goals : []} onChange={setGoalIds} />
           <ChangelogPicker key={fields.week} week={fields.week} links={fields.links}
             onAdd={url => setFields(previous => ({ ...previous, links: [previous.links.trim(), url].filter(Boolean).join('\n') }))} />
           <label>
@@ -301,6 +308,7 @@ export function Changelog({ userId }: { userId: string }) {
                 </li>
               ))}
             </ul>
+            <LinkedGoals goals={e.goals} />
             {e.authorId === userId && (
               <button onClick={() => setEditor(e)}>Edit entry</button>
             )}

@@ -42,3 +42,32 @@
 .changelog article p {
   white-space: pre-wrap;
 }
+.changelog .changelog-goals {
+  margin-block: 1rem;
+}
+.changelog-goals legend {
+  font-weight: 600;
+}
+.changelog-goals label {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  overflow-wrap: anywhere;
+}
+.changelog .changelog-goals input {
+  width: auto;
+}
+.changelog-goal-panel {
+  overflow-y: auto;
+  box-sizing: border-box;
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(28rem, 100%);
+  padding: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.changelog-goal-panel > button {
+  position: sticky;
+  top: 0;
+}
