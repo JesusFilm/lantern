@@ -232,7 +232,7 @@ export const chapters: Chapter[] = [
         tryIt: [
           "On Sunday, finish one goal. Reopen another by changing Done to Blocked.",
           "On Monday, save one goal in **My week → Goals**. Select **Carry over unfinished goals**.",
-          "If the reply is lost, retry and reload. Monday still has two goals.",
+          "After a lost reply, select **Reload saved week** if prompted. Monday still has two goals.",
         ],
         check: [
           "Monday’s own goal stays first. The reopened goal follows with no status.",
