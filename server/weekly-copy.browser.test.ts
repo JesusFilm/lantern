@@ -9,7 +9,7 @@ import { coachingFixture } from './coach-test-support.js';
 import { resolveFeatureConfig } from './features.js';
 import type { WeekRecord } from '../shared/weekly.js';
 
-const importLabel = 'Import last week’s goals';
+const carryOverLabel = 'Carry over unfinished goals';
 
 async function weeklyBrowser(t: TestContext, features: string, now: () => Date, timezoneId = 'Pacific/Auckland') {
   const f = await coachingFixture(undefined, resolveFeatureConfig({ LANTERN_FEATURES: features }, 'local'), { now });
@@ -33,7 +33,7 @@ async function weeklyBrowser(t: TestContext, features: string, now: () => Date, 
   return { f, page, context };
 }
 
-test('members enter each week’s goals by hand with import turned off', async t => {
+test('members enter each week’s goals by hand with carry-over turned off', async t => {
   const { f, page } = await weeklyBrowser(t, 'weekly-goal-import=off,weekly-publishing=off', () => new Date('2026-11-25T10:00:00+13:00'));
   const previous = '/api/weeks/2026-11-16', current = '/api/weeks/2026-11-23';
   await f.request('member', previous + '/plans', 'POST', { version: 0, goals: [{ text: 'Last week’s work', links: [] }] });
@@ -41,7 +41,7 @@ test('members enter each week’s goals by hand with import turned off', async t
   await page.goto(f.origin + '/?page=week');await page.getByRole('tab', { name: 'Goals', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Weekly goals', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copy last week’s goals', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: importLabel, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: carryOverLabel, exact: true })).toHaveCount(0);
   await expect(page.getByText(/Saves automatically\.|Daily updates are visible/)).toHaveCount(0);
   const goal = page.getByRole('textbox', { name: 'Weekly goal 1', exact: true });
   await expect(goal).toHaveValue('');
@@ -56,18 +56,31 @@ test('members enter each week’s goals by hand with import turned off', async t
   assert.deepEqual((await (await f.request('peer', current)).json()).plans, []);
 });
 
-test('the Auckland week rolls over to an empty plan that the member can explicitly import into', async t => {
+test('the Auckland week starts blank and only unfinished goals carry over when chosen', async t => {
   let now = new Date('2026-11-29T23:59:50+13:00');
   const { f, page, context } = await weeklyBrowser(t, 'weekly-goal-import=on,weekly-publishing=off', () => now, 'Pacific/Honolulu');
   const previous = '/api/weeks/2026-11-23';
   const title = 'Review the guide';
+  const finished = 'Publish the announcement';
   const seeded = await f.request('member', previous + '/plans', 'POST', {
     version: 0,
-    goals: [{ text: title, completed: true, visibility: 'private', links: [{ kind: 'issue', label: 'Guide feedback', url: 'https://example.test/guide' }] }],
+    goals: [
+      { text: title, completed: true, visibility: 'private', links: [{ kind: 'issue', label: 'Guide feedback', url: 'https://example.test/guide' }] },
+      { text: finished, links: [] },
+    ],
   });
   assert.equal(seeded.status, 201);
+  const source: WeekRecord = await seeded.json();
+  const [review, announcement] = source.plans[0]!.goals;
+  assert.equal((await f.request('member', previous + '/updates', 'POST', {
+    date: '2026-11-28', planVersion: 1, body: 'Guide reviewed.', goalStatuses: [{ goalId: review!.id, status: 'done' }],
+  })).status, 201);
+  assert.equal((await f.request('member', previous + '/updates', 'POST', {
+    date: '2026-11-29', planVersion: 1, body: 'Feedback reopened the review.',
+    goalStatuses: [{ goalId: review!.id, status: 'blocked' }, { goalId: announcement!.id, status: 'done' }],
+  })).status, 201);
   await page.goto(f.origin + '/?page=week');
-  const action = page.getByRole('button', { name: importLabel, exact: true });
+  const action = page.getByRole('button', { name: carryOverLabel, exact: true });
   const goals = page.getByRole('tab', { name: 'Goals', exact: true });
   const first = page.getByRole('textbox', { name: 'Weekly goal 1', exact: true });
   await expect(page.getByRole('region', { name: 'Daily update', exact: true })).toBeVisible();
@@ -75,33 +88,112 @@ test('the Auckland week rolls over to an empty plan that the member can explicit
   await goals.click();
   await expect(first).toHaveValue(title);
   await expect(action).toBeEnabled();
+  await page.getByRole('button', { name: 'What makes a useful weekly goal?' }).click();
+  const help = page.getByRole('dialog', { name: 'What makes a useful weekly goal?' });
+  await expect(help).toContainText(/new week starts blank/i);
+  await expect(help).toContainText(/goals marked Done stay in last week/i);
+  await page.keyboard.press('Escape');
   await action.click();
-  await expect(page.getByRole('status')).toContainText(/no goals/i);
+  await expect(page.getByRole('status')).toContainText(/no unfinished goals to carry over/i);
   await expect(first).toHaveValue(title);
 
   await page.getByRole('button', { name: 'Next week', exact: true }).click();
   await expect(first).toHaveValue('');
   await expect(action).toHaveCount(0);
-  now = new Date('2026-11-30T00:00:10+13:00');
+  now = new Date('2026-11-30T00:01:00+13:00');
   await context.clock.setFixedTime(now);
   await page.evaluate('window.dispatchEvent(new Event("focus"))');
   await expect(action).toBeEnabled();
+  await page.goto(f.origin + '/?page=week');
+  const sundayNote = page.getByRole('textbox', { name: 'Daily update', exact: true });
+  await expect(sundayNote).toHaveValue('Feedback reopened the review.');
+  await expect(sundayNote).toBeEditable();
+  const blocked = page.getByRole('group', { name: 'Status for ' + title }).getByRole('radio', { name: 'Blocked' });
+  await expect(blocked).toBeChecked();
+  await expect(blocked).toBeEnabled();
+  await goals.click();
+  await expect(action).toHaveCount(0);
+  await page.getByRole('button', { name: 'Next week', exact: true }).click();
   await expect(first).toHaveValue('');
   await action.click();
-  await expect(page.getByRole('status')).toContainText(/imported 1 goal/i);
   await expect(first).toHaveValue(title);
+  await expect(page.getByRole('textbox', { name: /^Weekly goal / })).toHaveCount(1);
+  await expect(page.getByRole('status')).toContainText(/carried over 1 unfinished goal/i);
   await expect(page.getByRole('heading', { name: 'Completed', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Visibility for goal 1: Only me', exact: true })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Work links for goal 1' })).toContainText('Guide feedback');
   await page.reload();
   await goals.click();
   await expect(first).toHaveValue(title);
-  await page.getByRole('button', { name: 'Previous week', exact: true }).click();
+  await page.getByRole('button', { name: 'Go to this week', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Completed', exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Weekly goal 2', exact: true })).toHaveValue(finished);
+  await expect(page.getByRole('group', { name: 'Status for ' + finished }).getByRole('radio', { name: 'Done' })).toBeChecked();
+  await expect(page.getByRole('group', { name: 'Status for ' + title }).getByRole('radio', { name: 'Blocked' })).toBeChecked();
   await expect(action).toHaveCount(0);
 });
 
-test('import protects manual edits and the private update, including a retry after a lost response', async t => {
+test('Monday’s plan and update stay blank when all of last week’s goals are Done', async t => {
+  const { f, page } = await weeklyBrowser(t, 'weekly-goal-import=on,weekly-publishing=on', () => new Date('2026-11-30T09:00:00+13:00'));
+  const previous = '/api/weeks/2026-11-23';
+  const source: WeekRecord = await (await f.request('member', previous + '/plans', 'POST', {
+    version: 0, goals: [{ text: 'Send the guide', links: [] }, { text: 'Archive the notes', completed: true, links: [] }],
+  })).json();
+  assert.equal((await f.request('member', previous + '/drafts', 'POST', {
+    date: '2026-11-29', planVersion: 1, body: 'The guide was sent.',
+    goalStatuses: [{ goalId: source.plans[0]!.goals[0]!.id, status: 'done' }],
+  })).status, 201);
+  await page.goto(f.origin + '/?page=week');
+  await expect(page.getByRole('textbox', { name: 'Daily update', exact: true })).toHaveValue('');
+  await page.getByRole('tab', { name: 'Goals', exact: true }).click();
+  const fields = page.getByRole('textbox', { name: /^Weekly goal / });
+  await expect(fields).toHaveValue('');
+  await page.getByRole('button', { name: carryOverLabel, exact: true }).click();
+  await expect(page.getByRole('status')).toContainText(/no unfinished goals to carry over/i);
+  await expect(fields).toHaveCount(1);
+  await expect(fields).toHaveValue('');
+});
+
+for (const publishing of ['on', 'off']) test(`a note written before the first goal survives slow carry-over with publishing ${publishing}`, async t => {
+  const { f, page } = await weeklyBrowser(t, 'weekly-goal-import=on,weekly-publishing=' + publishing, () => new Date('2026-11-30T09:00:00+13:00'));
+  assert.equal((await f.request('member', '/api/weeks/2026-11-23/plans', 'POST', {
+    version: 0, goals: [{ text: 'Follow up on the guide', links: [] }],
+  })).status, 201);
+  await page.goto(f.origin + '/?page=week');
+  const note = page.getByRole('textbox', { name: 'Daily update', exact: true });
+  const message = 'I’ve asked for a second review.';
+  await note.fill(message);
+  await page.getByRole('tab', { name: 'Goals', exact: true }).click();
+  const action = page.getByRole('button', { name: carryOverLabel, exact: true });
+  await expect(action).toBeEnabled();
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/import-last-week', async route => {
+    const response = await route.fetch();
+    await held;
+    if (publishing === 'on') await route.abort('failed');
+    else await route.fulfill({ response });
+  });
+  await action.click();
+  try {
+    await page.getByRole('tab', { name: 'Updates', exact: true }).click();
+    await expect(note).toHaveValue(message);
+    await expect(note).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('group', { name: 'Status for Follow up on the guide' })).toBeVisible();
+  const current = () => f.request('member', '/api/weeks/2026-11-30').then(response => response.json() as Promise<WeekRecord>);
+  await expect.poll(async () => {
+    const saved = await current();
+    return (publishing === 'on' ? saved.drafts : saved.updates)?.[0]?.body;
+  }).toBe(message);
+  if (publishing === 'on') assert.deepEqual((await current()).updates, []);
+  await page.reload();
+  await expect(note).toHaveValue(message);
+});
+
+test('carry-over protects manual edits and the private update, including a retry after a lost response', async t => {
   const { f, page } = await weeklyBrowser(t, 'weekly-goal-import=on,weekly-publishing=on', () => new Date('2026-11-30T09:00:00+13:00'));
   assert.equal((await f.request('member', '/api/weeks/2026-11-23/plans', 'POST', {
     version: 0, goals: [{ text: 'Follow up on the release', links: [] }],
@@ -109,7 +201,7 @@ test('import protects manual edits and the private update, including a retry aft
   await page.goto(f.origin + '/?page=week');
   const goals = page.getByRole('tab', { name: 'Goals', exact: true });
   const updates = page.getByRole('tab', { name: 'Updates', exact: true });
-  const action = page.getByRole('button', { name: importLabel, exact: true });
+  const action = page.getByRole('button', { name: carryOverLabel, exact: true });
   const first = page.getByRole('textbox', { name: 'Weekly goal 1', exact: true });
   const update = page.getByRole('textbox', { name: 'Daily update', exact: true });
   const title = 'Prepare this week’s demo';
@@ -130,6 +222,10 @@ test('import protects manual edits and the private update, including a retry aft
   await page.getByRole('textbox', { name: 'URL', exact: true }).fill('https://example.test/demo');
   await page.getByRole('button', { name: 'Add link', exact: true }).click();
   await expect(action).toBeEnabled();
+  await page.reload();
+  await goals.click();
+  await expect(page.getByRole('button', { name: 'Edit work link 1 for goal 1' })).toContainText('demo');
+  await expect(action).toBeEnabled();
   await updates.click();
   await page.route('**/drafts', route => route.fulfill({ status: 503, json: { error: 'Draft save interrupted.' } }));
   await update.fill(note);
@@ -146,7 +242,7 @@ test('import protects manual edits and the private update, including a retry aft
     await route.abort('failed');
   }, { times: 1 });
   await action.click();
-  await expect(page.getByRole('alert')).toContainText(/try importing again/i);
+  await expect(page.getByRole('alert')).toContainText(/unfinished goals.*carried over.*try again/i);
   await expect(first).toHaveValue(title);
   const reorder = page.getByRole('button', { name: 'Reorder goal 1', exact: true });
   await expect(reorder).toBeEnabled();
@@ -160,6 +256,7 @@ test('import protects manual edits and the private update, including a retry aft
   }, { times: 1 });
   await action.click();
   try {
+    await expect(page.getByRole('status')).toContainText(/carrying over unfinished goals/i);
     await expect(action).toBeDisabled();
     await expect(first).toBeDisabled();
     await expect(blocked).toBeDisabled();
@@ -176,7 +273,7 @@ test('import protects manual edits and the private update, including a retry aft
   } finally {
     release();
   }
-  await expect(page.getByRole('status')).toContainText(/already.*imported/i);
+  await expect(page.getByRole('status')).toContainText(/unfinished goals.*already.*carried over/i);
   await expect(first).toHaveValue(title);
   await expect(page.getByRole('textbox', { name: /^Weekly goal / })).toHaveCount(3);
   await expect(page.getByRole('textbox', { name: 'Weekly goal 2', exact: true })).toHaveValue('Write the release notes');
@@ -195,13 +292,58 @@ test('import protects manual edits and the private update, including a retry aft
   await expect(blocked).toBeChecked();
 });
 
-test('a stale import can reload the changed plan and the goal limit preserves the published update', async t => {
+test('daily edits use the saved plan after a lost carry-over response, with recovery in either tab', async t => {
+  const { f, page } = await weeklyBrowser(t, 'weekly-goal-import=on,weekly-publishing=on', () => new Date('2026-11-30T09:00:00+13:00'));
+  const current = '/api/weeks/2026-11-30';
+  for (const [path, title] of [['/api/weeks/2026-11-23', 'Check the guide'], [current, 'Review the release']] as const) {
+    assert.equal((await f.request('member', path + '/plans', 'POST', { version: 0, goals: [{ text: title, links: [] }] })).status, 201);
+  }
+  await page.goto(f.origin + '/?page=week');
+  const goals = page.getByRole('tab', { name: 'Goals', exact: true });
+  const updates = page.getByRole('tab', { name: 'Updates', exact: true });
+  const note = page.getByRole('textbox', { name: 'Daily update', exact: true });
+  const action = page.getByRole('button', { name: carryOverLabel, exact: true });
+  await page.route('**/import-last-week', async route => {
+    await route.fetch();
+    await route.abort('failed');
+  });
+  await goals.click();
+  await action.click();
+  await expect(page.getByRole('alert')).toContainText(/try again/i);
+  await updates.click();
+  const message = 'The review is ready for feedback.';
+  const saved = page.waitForResponse(response => response.url().endsWith(current + '/drafts') && response.request().method() === 'POST');
+  await note.fill(message);
+  const blocked = page.getByRole('group', { name: 'Status for Review the release' }).getByRole('radio', { name: 'Blocked' });
+  await blocked.check();
+  assert.equal((await saved).status(), 201, 'The daily draft saves against the carried-over plan');
+  await expect(page.getByRole('button', { name: 'Post update', exact: true })).toBeEnabled();
+  await page.reload();
+  await expect(note).toHaveValue(message);
+  await expect(blocked).toBeChecked();
+  await expect(page.getByRole('group', { name: 'Status for Check the guide' })).toBeVisible();
+
+  await goals.click();
+  await page.route('**' + current, route => route.abort('failed'), { times: 1 });
+  await action.click();
+  const reload = page.getByRole('button', { name: 'Reload saved week', exact: true });
+  await expect(reload).toBeVisible();
+  await updates.click();
+  await expect(reload).toBeVisible();
+  await expect(note).toBeDisabled();
+  await reload.click();
+  await expect(note).toBeEditable();
+  await expect(note).toHaveValue(message);
+  await expect(blocked).toBeChecked();
+});
+
+test('a stale carry-over can reload the changed plan and the goal limit preserves the published update', async t => {
   const now = new Date('2026-11-30T10:00:00+13:00');
   const { f, page, context } = await weeklyBrowser(t, 'weekly-goal-import=on,weekly-publishing=off', () => now);
   await context.clock.install({ time: now });
   const previous = '/api/weeks/2026-11-23', current = '/api/weeks/2026-11-30';
   const source: WeekRecord = await (await f.request('member', previous + '/plans', 'POST', {
-    version: 0, goals: [{ text: 'Carry the rollout', links: [] }],
+    version: 0, goals: Array.from({ length: 5 }, (_, index) => ({ text: 'Rollout check ' + (index + 1), links: [] })),
   })).json();
   const initial: WeekRecord = await (await f.request('member', current + '/plans', 'POST', {
     version: 0, goals: [{ text: 'Keep the release moving', links: [] }],
@@ -214,9 +356,9 @@ test('a stale import can reload the changed plan and the goal limit preserves th
   const update = page.getByRole('textbox', { name: 'Daily update', exact: true });
   await expect(update).toHaveValue('The release is underway.');
   await page.getByRole('tab', { name: 'Goals', exact: true }).click();
-  const action = page.getByRole('button', { name: importLabel, exact: true });
+  const action = page.getByRole('button', { name: carryOverLabel, exact: true });
   await expect(action).toBeEnabled();
-  const otherWindow = Array.from({ length: 8 }, (_, index) => ({ text: 'Manual goal ' + (index + 1), links: [] }));
+  const otherWindow = Array.from({ length: 4 }, (_, index) => ({ text: 'Manual goal ' + (index + 1), links: [] }));
   assert.equal((await f.request('member', current + '/plans', 'POST', { version: 1, goals: [existing, ...otherWindow] })).status, 201);
 
   await action.click();
@@ -226,11 +368,12 @@ test('a stale import can reload the changed plan and the goal limit preserves th
   await expect(reload).toBeVisible();
   await reload.click();
   const fields = page.getByRole('textbox', { name: /^Weekly goal / });
-  await expect(fields).toHaveCount(9);
-  await expect(fields.last()).toHaveValue('Manual goal 8');
+  await expect(fields).toHaveCount(5);
+  await expect(fields.last()).toHaveValue('Manual goal 4');
   await action.click();
   await expect(fields).toHaveCount(10);
-  await expect(fields.last()).toHaveValue('Carry the rollout');
+  await expect(fields.last()).toHaveValue('Rollout check 5');
+  await expect(page.getByRole('status')).toContainText(/carried over 5 unfinished goals/i);
   await expect(page.getByRole('radio', { name: 'On track', checked: true })).toHaveCount(1);
 
   assert.equal((await f.request('member', previous + '/plans', 'POST', {
@@ -244,5 +387,5 @@ test('a stale import can reload the changed plan and the goal limit preserves th
   await page.getByRole('tab', { name: 'Updates', exact: true }).click();
   await expect(update).toHaveValue('The release is underway.');
   const after: WeekRecord = await (await f.request('member', current)).json();
-  assert.deepEqual(after.updates, before.updates, 'Import keeps the original published snapshot');
+  assert.deepEqual(after.updates, before.updates, 'Carry-over keeps the original published snapshot');
 });
