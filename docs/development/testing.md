@@ -44,29 +44,36 @@ Use TDD and a focused test while changing behavior; run typecheck, build and the
 
 Local browser tests largely use Vite/HTTP. Release integration tests additionally exercise built assets, HTTPS smoke and restricted database roles locally. These do not establish hosted networking/configuration or real Jesus Film interaction.
 
-## Recheck last week’s goals at Auckland midnight
+## Recheck unfinished goal carry-over at Auckland midnight
 
 Use a disposable container and synthetic active members in the same department.
 Set the app and browser clocks to 23:59 on Sunday 29 November 2026 in
 `Pacific/Auckland`. Enable `weekly-goal-import`, `weekly-goal-privacy` and
-`weekly-publishing` for the member. Import is hidden in production until released.
+`weekly-publishing` for the member. Carry-over is hidden in production until released.
 
-1. In **My week → Goals**, save two goals. Give one **Only me** visibility, add details and a link, and then revise its title. In **Updates**, mark it **Done** and post a Sunday message. Note the posting place and points in **My team**. Give a second member a different goal in the same week.
-2. Advance both clocks to 00:01 on Monday 30 November. Reopen **My week**. The new week has an empty writing row in **Goals** and an empty message in **Updates**. Save a Monday goal, then select **Import last week’s goals** in **Goals**.
-3. Reload. Monday’s goal stays first, followed by the two Sunday goals in their saved order. Check the revised title, details, link and private visibility. Both copies start incomplete with all statuses clear. The other member’s goal stays out. In the previous week, check Sunday’s original status, post, place and points. Monday has no post or award from the import.
-4. Edit one copy and delete the other. Import again and reload. Exactly two goals remain, including the edited copy. In a fresh plan, manually enter one source goal with the same wording, details, links and visibility and repeat the import. That goal appears only once.
-5. With fresh synthetic data, try nine current goals and two unmatched prior goals. All nine originals should remain after the refusal. Remove one current goal and retry to reach exactly ten. With an empty preceding week, an older goal stays in its original week. In a fresh run, block the import request in the browser, reload to check the saved plan, then unblock it and retry.
+1. On Sunday save seven goals in **My week → Goals**. Mark two **Done**. On a third, save **Done**, then reopen it as **Blocked**. Give that goal **Only me** visibility, details and a link, then revise its title. Leave one other goal without a status. Post a Sunday update. Check that **Goals** shows five active and two completed, and note the posting place and points in **My team**. Give a second member a distinct goal of their own.
+2. Advance both clocks to 00:01 on Monday 30 November and reopen **My week**. The unplanned week has an empty writing row in **Goals** and an empty message in **Updates**. Save one Monday goal. In the current week’s **Goals** tab select **Carry over unfinished goals**.
+3. Reload and count **six Monday goals**. Monday’s original is first. The five Sunday goals that ended unfinished follow in saved order, including the reopened goal and the one without a status. Verify the revised wording, details, link and private visibility. Each copy starts with all statuses clear. The two Done goals and the other member’s work stay out. Visit the previous week and verify Sunday’s original statuses, post, place and points. Monday has no post or points from carry-over.
+4. Return to this week and repeat the action. The count stays at six. Edit one copy and delete another, then repeat and reload. Five goals remain, including the edit. With fresh data, manually enter an eligible goal with matching wording, details, links and visibility. Carry it over and verify it appears once. Change the manual goal’s visibility, then its wording, then remove it. Save and retry after each change. Earlier saved revisions protect the privacy change, edit and removal.
+
+Use fresh synthetic data for the following checks.
+
+- **Capacity.** With nine current goals and two unmatched unfinished goals, the action leaves all nine originals intact. Mark one of the two prior goals Done in the Sunday fixture and retry on Monday. Exactly ten goals now fit.
+- **Eligibility.** Try a previous week with no goals, then one with all goals Done. Both leave Monday intact, even if an older week has unfinished work. With legacy goals that have no saved daily status, carry forward only those whose saved completion flag is false or absent. A later **On track**, **At risk** or **Blocked** status overrides earlier completion.
+- **Request failure.** Block the request before it reaches the server. Reload and verify the original Monday goal is still alone. In a fresh seven-goal run, let the server save but drop the reply. Retry and reload. Monday shows exactly six goals.
 
 Check the control is absent in past and future weeks and when
 `weekly-goal-import` is off. With the flag off, the session route returns 404.
 In a fresh run with `weekly-publishing` on, post a Monday update, then save a
-private edit and a status for an existing Monday goal. Import and reload.
+private edit and a status for an existing Monday goal. Carry over and reload.
 **Updates** retains the edited text and status. **My team** shows the original
 post until the member chooses **Update**. Then it shows the edited text under
-the original posting place.
+the original posting place. Repeat with a private draft that was already stale
+before carry-over. It must still require a new save before publishing.
 If `weekly-goal-privacy` is off, a copied private goal still stays hidden
 from teammates. If an eligible goal links to an objective or SMART goal and
-`weekly-focus-links` is off, the entire import must leave the saved plan intact.
+`weekly-focus-links` is off, the route returns 400 and the saved plan stays intact.
+Use a stale target version with an eligible goal left to copy to check for 409.
 See the [issue and recording requirement](https://github.com/JesusFilm/lantern/issues/279).
 
 ## Deployed staging journey

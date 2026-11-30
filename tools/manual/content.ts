@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import type { WeekRecord } from "../../shared/weekly.js";
 import { allShots, isSupplied, type Chapter, type Shot, type Supplied } from "./manual.js";
 
 /**
@@ -24,6 +25,40 @@ const draft = (ids: { draftFocus: string }) => "/?focus=" + ids.draftFocus;
 const longPage = { kind: "frames", crop: ".workspace", maxFrames: 3 } as const;
 const dialog = { crop: "role=dialog", cropPadding: 0 } as const;
 const confirmed = (ids: { confirmedFocus: string }) => "/?focus=" + ids.confirmedFocus;
+
+const carryOverAction = "Carry over unfinished goals";
+const reopenedGoal = "Rehearse rollback";
+const finishedGoal = "Publish release notes";
+
+async function openCarryOverExample(page: Page) {
+  const origin = new URL(page.url()).origin;
+  const source = origin + "/api/weeks/2026-10-26";
+  const headers = { Origin: origin };
+  const saved = await page.request.post(source + "/plans", {
+    headers, data: { version: 0, goals: [
+      { text: reopenedGoal, description: "Check the steps with the release lead.", visibility: "private",
+        links: [{ kind: "other", label: "Rollback checklist", url: "https://example.test/rollback" }] },
+      { text: finishedGoal, links: [] },
+    ] },
+  });
+  if (!saved.ok()) throw new Error(`Could not seed the previous week's goals (HTTP ${saved.status()})`);
+  const record: WeekRecord = await saved.json();
+  const plan = record.plans[0]!;
+  const [rehearsal, notes] = plan.goals;
+  for (const [date, body, rehearsalStatus, notesStatus] of [
+    ["2026-10-30", "The first rehearsal is complete.", "done", "on-track"],
+    ["2026-11-01", "The release notes are ready. The rehearsal needs a second check.", "blocked", "done"],
+  ] as const) {
+    const update = await page.request.post(source + "/updates", {
+      headers, data: { date, body, planVersion: plan.version, goalStatuses: [
+        { goalId: rehearsal!.id, status: rehearsalStatus }, { goalId: notes!.id, status: notesStatus },
+      ] },
+    });
+    if (!update.ok()) throw new Error(`Could not seed the ${date} goal statuses (HTTP ${update.status()})`);
+  }
+  await page.reload();
+  await page.getByRole("tab", { name: "Goals", exact: true }).click();
+}
 
 const jesusFilmSignIn: Supplied = {
   id: "jesusfilm-sign-in",
@@ -192,53 +227,49 @@ export const chapters: Chapter[] = [
         check:["Completed goals appear last and cannot be reordered.","Arrow keys switch tabs; drafts stay intact.","Titles and statuses retain failed edits for retry.","Save details applies; Cancel discards detail edits."],
         shots:[{id:"weekly-goal-management",persona:"member",path:"/?page=week&week=2026-11-02",act:async(p)=>{await p.getByRole("tab",{name:"Goals",exact:true}).click();},ready:(p)=>p.getByRole("tabpanel",{name:"Goals",exact:true}),caption:"Manage work on the Goals tab"}]},
       {
-        kind: "feature", title: "Import last week’s goals", roles: ["Member"],
-        summary: "Import into the current Auckland week with weekly-goal-import. The feature is hidden in production until released.",
+        kind: "feature", title: "Carry over unfinished goals", roles: ["Member"],
+        summary: "Carry unfinished goals into the current Auckland week with weekly-goal-import. This action is hidden in production until released.",
         tryIt: [
-          "On Sunday, save a goal with details, a link and Only me visibility. Mark it Done.",
-          "On Monday, open **My week → Goals** and save a goal for this week.",
-          "Select **Import last week’s goals**. Reload, import again and compare the goal count.",
+          "On Sunday, finish one goal. Reopen another by changing Done to Blocked.",
+          "On Monday, save one goal in **My week → Goals**. Select **Carry over unfinished goals**.",
+          "If the reply is lost, retry and reload. Monday still has two goals.",
         ],
         check: [
-          "An unplanned week starts empty. Your Monday goal stays first.",
-          "Copies keep wording, details, links and visibility. Their status starts blank.",
-          "Last week keeps its Done status, posts and points.",
-          "A repeat adds no duplicates. An empty source, failure or total over ten adds nothing.",
+          "Monday’s own goal stays first. The reopened goal follows with no status.",
+          "Copies keep wording, details, links and visibility.",
+          "Sunday keeps its Done goal, updates and points. Monday keeps its private draft.",
+          "Empty or all-Done weeks add nothing. Above ten total, Monday’s whole plan stays intact.",
         ],
         shots: [{
-          id: "weekly-goal-import", persona: "peer", path: "/?page=week&week=2026-11-02", mutates: true,
+          id: "weekly-carry-over-source", persona: "peer", device: "phone", path: "/?page=week&week=2026-10-26", mutates: true,
           act: async (page) => {
-            const origin = new URL(page.url()).origin;
-            const source = origin + "/api/weeks/2026-10-26";
-            const title = "Walk through the rollback checklist";
-            const plan = await page.request.post(source + "/plans", {
-              headers: { Origin: origin },
-              data: { version: 0, goals: [{
-                text: title, description: "Check the recovery steps with the release lead.", visibility: "private",
-                links: [{ kind: "other", label: "Rollback checklist", url: "https://example.test/rollback" }],
-              }] },
-            });
-            await expect(plan).toBeOK();
-            const { plans } = await plan.json();
-            const update = await page.request.post(source + "/updates", {
-              headers: { Origin: origin },
-              data: { date: "2026-11-01", body: "The walkthrough is complete.", planVersion: plans[0].version,
-                goalStatuses: [{ goalId: plans[0].goals[0].id, status: "done" }] },
-            });
-            await expect(update).toBeOK();
-
-            await page.getByRole("tab", { name: "Goals", exact: true }).click();
+            const { expect } = await import("@playwright/test");
+            await openCarryOverExample(page);
+            await expect(page.getByRole("textbox", { name: "Weekly goal 1", exact: true })).toHaveValue(reopenedGoal);
+            await expect(page.getByRole("textbox", { name: "Weekly goal 2", exact: true })).toHaveValue(finishedGoal);
+            await expect(page.getByRole("button", { name: carryOverAction, exact: true })).toHaveCount(0);
+          },
+          ready: (page) => page.getByRole("heading", { name: "Completed", exact: true }),
+          mode: { kind: "element", target: ".my-week", padding: 8 },
+          caption: "Sunday’s final goals",
+        }, {
+          id: "weekly-goal-import", persona: "peer", device: "phone", path: "/?page=week&week=2026-11-02", mutates: true,
+          act: async (page) => {
+            const { expect } = await import("@playwright/test");
+            await openCarryOverExample(page);
+            await expect(page.getByRole("button", { name: "Previous week", exact: true })).toBeEnabled();
+            await page.getByRole("button", { name: carryOverAction, exact: true }).click();
+            await expect(page.getByRole("textbox", { name: "Weekly goal 2", exact: true })).toHaveValue(reopenedGoal);
+            await expect(page.getByRole("textbox", { name: /^Weekly goal \d+$/ })).toHaveCount(2);
             await expect(page.getByRole("textbox", { name: "Weekly goal 1", exact: true })).toHaveValue("Review the recovery guide");
-            await page.getByRole("button", { name: "Import last week’s goals", exact: true }).click();
-            await expect(page.getByRole("textbox", { name: "Weekly goal 2", exact: true })).toHaveValue(title);
-            const status = page.getByRole("group", { name: "Status for " + title, exact: true });
+            const status = page.getByRole("group", { name: "Status for " + reopenedGoal, exact: true });
             await expect(status.getByRole("radio")).toHaveCount(4);
             await expect(status.getByRole("radio", { checked: true })).toHaveCount(0);
             await expect(page.getByRole("button", { name: "Visibility for goal 2: Only me", exact: true })).toBeVisible();
           },
           ready: (page) => page.getByText("Rollback checklist", { exact: true }),
           mode: { kind: "element", target: ".my-week", padding: 8 },
-          caption: "Monday’s own goal followed by the imported goal and its link",
+          caption: "Monday’s original and carried goal",
         }],
       },
       {kind:"feature",title:"Read previous daily updates",roles:["Member"],summary:"Previous updates sits below today’s entry in Updates. Open a date to read its saved message and goal-status snapshot.",
@@ -258,11 +289,12 @@ export const chapters: Chapter[] = [
           },ready:(p)=>p.getByRole("heading",{name:"Previous updates",exact:true}),mode:{kind:"viewport",crop:".workspace"},caption:"Read the last two saved daily updates"}]},
       {kind:"feature",title:"Plan ahead",roles:["Member"],summary:"A new week is never prefilled. You can save future goals before that week begins.",
         tryIt:["Use Next week to plan ahead.","Open **Goals** and enter a goal.","Open the help icon beside **Weekly goals**.","Pause, then reload to check autosave."],
-        check:["An unplanned week opens with an empty writing row.","Goals persist in their own week.","Future weeks have no import or daily status controls."],
+        check:["An unplanned week opens with an empty writing row.","Goals persist in their own week.","Future weeks have no carry-over or daily status controls."],
         shots:[{id:"weekly-empty-phone",persona:"member",device:"phone",path:"/?page=week&week=2026-11-09",act:async(p)=>{
+          const { expect } = await import("@playwright/test");
           await p.getByRole("tab",{name:"Goals",exact:true}).click();
           await expect(p.getByRole("textbox",{name:"Weekly goal 1",exact:true})).toHaveValue("");
-          await expect(p.getByRole("button",{name:"Import last week’s goals",exact:true})).toHaveCount(0);
+          await expect(p.getByRole("button",{name:carryOverAction,exact:true})).toHaveCount(0);
         },ready:role("textbox","Weekly goal 1"),caption:"Empty future week"}]},
       {kind:"feature",title:"Choose weekly goal visibility",roles:["Member","Career lead"],summary:"Flag: weekly-goal-privacy. Team is the default; published daily updates go to the team and TV.",
         tryIt:["Open **Goals**; click the visibility icon.","Choose Team, Me and my career lead, or Only me.","Reload; compare My team as a peer and lead.","Keep private details out of daily update text."],
