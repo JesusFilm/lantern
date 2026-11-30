@@ -1,0 +1,10 @@
+{
+  "mode": "off",
+  "engineerId": "REPLACE_WITH_LANTERN_MEMBER_ID",
+  "lantern": { "url": "https://ds-lantern.jesusfilm.org", "token": "REPLACE_PRIVATELY" },
+  "slack": { "url": "https://slack.com/api", "token": "REPLACE_PRIVATELY", "channel": "C0B9WP4DTE0" },
+  "model": { "url": "https://gateway.example.com", "key": "REPLACE_PRIVATELY", "model": "coding" },
+  "recipients": [
+    { "memberId": "REPLACE_WITH_LANTERN_MEMBER_ID", "slackId": "REPLACE_WITH_SLACK_USER_ID", "timezone": "Pacific/Auckland", "workdays": [0, 1, 2, 3, 4] }
+  ]
+}

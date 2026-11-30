@@ -115,6 +115,7 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 | WK-8 | Save a private daily-update draft | C U | Member, `weekly-publishing` flag | UI | `POST /api/weeks/:week/drafts` | — | wanted | Text and statuses autosave privately. Earlier-date retries preserve input after rollover; future dates are rejected. |
 | WK-9 | Publish a saved daily-update draft | C U | Member, `weekly-publishing` flag | UI | `POST /api/weeks/:week/publish` | — | wanted | Only today's latest nonempty draft can be published. First publication fixes Auckland daily place and points; later updates preserve the award. |
 | WK-10 | Read the daily podium and daily/weekly points | R | Active member; integration, `weekly-publishing` flag | UI, Integration | `GET /api/team-points`; `GET /api/v1/team-points` | v1 | wanted | Optional `date` defaults to today in Pacific/Auckland. Department-scoped; bearer access also requires `team-api`. Weekly API totals include Monday–Sunday. |
+| WK-11 | Deliver scheduled Slack reminders and a daily team digest | R | Operator-configured integration, department-scoped team API credential | Integration | `python3 tools/notifications/worker.py` | Uses WK-6 | — | Independent worker; delivery modes `off`, `engineer`, `team`. AI receives only exact-date daily messages. No update-writing authority. See [pilot operations](../../tools/notifications/README.md). |
 
 ## Department changelog
 

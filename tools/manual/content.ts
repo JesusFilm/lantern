@@ -237,6 +237,12 @@ export const chapters: Chapter[] = [
         tryIt:["Open **Account → Team API access**.","Name and create a token; copy its one-time value privately.","Use it from the integration backend, then revoke it."],
         check:["Reload hides the full token; its name remains listed.","Revocation, expiry and ended membership stop access.","The token cannot edit data or read another department."],
         shots:[{id:"team-api-access",persona:"member",path:"/?page=account",ready:(p)=>p.getByRole("region",{name:"Team API access",exact:true}),mode:{kind:"element",target:"role=region[name=\"Team API access\"]"},caption:"Read-only integration tokens"}]},
+      {kind:"feature",title:"Slack notification pilot",roles:["Member"],
+      summary:"Modes: off (default), engineer, team. Operators set timezones/workdays. Member settings and Slack update entry are planned.",
+      tryIt:["Enable engineer mode; send the immediate test.","Check the Lantern bot DM, then save today's update in Lantern.","After acceptance, check team delivery in #engineering-team."],
+      check:["Hourly reminders: 10 am–4 pm on workdays; stop after today’s update.","Weekday digest: 4:15 pm Auckland; attributed excerpts and source link.","Exclude private goals and other dates/departments; reject invented text.","Restarting does not repeat a delivered reminder or digest."],
+      shots:[{id:"slack-notifications",file:"slack-notifications.png",sources:["tools/notifications/worker.py"],caption:"Engineer pilot: Lantern bot reminder and daily digest",instructions:"Use synthetic daily updates in the engineer pilot. Capture the Lantern bot DM showing the labelled test reminder and digest; exclude real personnel data and credentials."}]
+      },
     ],
   },
   {

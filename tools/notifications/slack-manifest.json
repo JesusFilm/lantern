@@ -1,0 +1,10 @@
+{
+  "display_information": {
+    "name": "Lantern",
+    "description": "Daily update reminders and team digests",
+    "background_color": "#173b4a"
+  },
+  "features": { "bot_user": { "display_name": "Lantern", "always_online": false } },
+  "oauth_config": { "scopes": { "bot": ["chat:write", "im:write"] } },
+  "settings": { "org_deploy_enabled": false, "socket_mode_enabled": false, "token_rotation_enabled": false }
+}
