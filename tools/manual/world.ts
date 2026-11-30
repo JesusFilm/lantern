@@ -84,6 +84,7 @@ export interface ManualWorld {
   /** Session cookie value for a persona, or undefined for a signed-out visitor. */
   session(persona: Persona | "anonymous"): string | undefined;
   ids: Record<Persona, string> & { draftFocus: string; reviewFocus: string; confirmedFocus: string; leadOwnRequestedFocus: string; incompleteFocus: string; missingContributionFocus: string; staleReviewFocus: string };
+  publishing(enabled: boolean, history?: boolean): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -114,7 +115,11 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
     const address = server.address();
     assert.ok(address && typeof address !== "string");
     const origin = `http://127.0.0.1:${address.port}`;
-    const app = createApp(fixture.runtime, { origin, discoverPullRequests: async () => ({ status: "complete", links: [{ title: "Improve caption contrast", url: "https://github.com/JesusFilm/library/pull/12" }] }), provider: signInOnly, flagOwnerEmail: people.lead.email, coach: fakeCoach(() => firstInitiative), features: resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on,sidebar-collapse=on,focus-progress=on,weekly-goal-privacy=on,weekly-focus-links=on,review-activity=on,team-api=on,changelog=on" }, "production") });
+    const features = resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on,sidebar-collapse=on,focus-progress=on,weekly-goal-privacy=on,weekly-focus-links=on,review-activity=on,team-api=on,changelog=on" }, "production");
+    const publishingStates = new Map(features.states);
+    let publishingNow = manualNow;
+    const app = createApp(fixture.runtime, { origin, now: () => new Date(publishingNow),
+      discoverPullRequests: async () => ({ status: "complete", links: [{ title: "Improve caption contrast", url: "https://github.com/JesusFilm/library/pull/12" }] }), provider: signInOnly, flagOwnerEmail: people.lead.email, coach: fakeCoach(() => firstInitiative), features: {...features,states:publishingStates} });
     app.use(express.static(resolve(clientDirectory)));
     server.on("request", app);
 
@@ -273,9 +278,33 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
     for (const subject of ['manual:legacy-alex', 'jesusfilm:manual-alex']) {
       await fixture.admin.query("INSERT INTO users(id,google_sub,email,name) VALUES($1,$2,'alex.taylor@example.test','Alex Taylor')", [randomUUID(), subject]);
     }
+    await call("peer", "/api/weeks/2026-11-02/plans", "POST", {version:0,goals:[{text:"Review the recovery guide",links:[]}]});
+    publishingStates.set('weekly-publishing','on');
+    const publishedDraft=await call("member", "/api/weeks/2026-11-02/drafts", "POST", {date:"2026-11-02",body:"The recovery guide is ready for feedback.",planVersion:1,goalStatuses:[{goalId:weekly.plans[0].goals[0].id,status:"on-track"}]});
+    await call("member", "/api/weeks/2026-11-02/publish", "POST", {draftId:publishedDraft.drafts[0].id});
+    await call("member", "/api/weeks/2026-11-02/drafts", "POST", {date:"2026-11-02",body:"The guide is published. I am drafting tomorrow’s handoff.",planVersion:1,goalStatuses:[{goalId:weekly.plans[0].goals[0].id,status:"on-track"}]});
+    await call("peer", "/api/weeks/2026-11-02/drafts", "POST", {date:"2026-11-02",body:"I have reviewed the recovery steps.",planVersion:1,goalStatuses:[]});
+    publishingStates.set('weekly-publishing','off');
     await pinTimestamps(fixture.bootstrap);
     return {
       origin,
+      async publishing(enabled, history = false) {
+        publishingStates.set('weekly-publishing',enabled ? 'on' : 'off');
+        if (!history) return;
+        for (const [date, order] of [
+          ['2026-11-03',['peer','member']],
+          ['2026-11-04',['peer','lead','member']],
+          ['2026-11-05',['peer','member']],
+        ] as const) {
+          publishingNow = date + 'T10:00:00+13:00';
+          for (const person of order) {
+            let record = await call(person,'/api/weeks/2026-11-02');
+            if (!record.plans.length) record = await call(person,'/api/weeks/2026-11-02/plans','POST',{version:0,goals:[{text:'Review the recovery guide',links:[]}]});
+            const saved = await call(person,'/api/weeks/2026-11-02/drafts','POST',{date,body:date==='2026-11-05'?'The recovery guide is ready for the team walkthrough.':'Checked the recovery steps and shared progress with the team.',planVersion:record.plans.at(-1).version,goalStatuses:[]});
+            await call(person,'/api/weeks/2026-11-02/publish','POST',{draftId:saved.drafts.find((entry:{date:string})=>entry.date===date).id});
+          }
+        }
+      },
       session: (persona) => (persona === "anonymous" ? undefined : persona),
       ids: { ...ids, draftFocus: draft.id, reviewFocus: review.id, confirmedFocus: confirmed.id, leadOwnRequestedFocus: leadOwnRequested.id, incompleteFocus: incomplete.id, missingContributionFocus: missingContribution.id, staleReviewFocus: staleReview.id },
       async close() {
@@ -312,7 +341,11 @@ async function pinTimestamps(pool: import("pg").Pool) {
        FROM (SELECT id, row_number() OVER (ORDER BY updated_at, id) AS n FROM lantern.position_focuses) o WHERE o.id = f.id`,
       [base],
     );
-    await owner.query("UPDATE lantern.daily_updates SET created_at = (update_date + time '09:00:00') AT TIME ZONE 'Pacific/Auckland'");
+    await owner.query(`UPDATE lantern.daily_updates u SET created_at =
+      ((u.update_date + time '09:00:00') AT TIME ZONE 'Pacific/Auckland') + (ordered.position - ordered.total) * interval '1 second'
+      FROM (SELECT id, row_number() OVER (PARTITION BY user_id,department_id,update_date ORDER BY created_at,id) AS position,
+        count(*) OVER (PARTITION BY user_id,department_id,update_date) AS total FROM lantern.daily_updates) ordered
+      WHERE ordered.id=u.id`);
     await owner.query("UPDATE lantern.focus_progress_notes SET created_at = '2026-10-29T15:30:00+13:00'");
     await owner.query("UPDATE lantern.position_focuses SET confirmed_at = '2026-10-29T15:30:00+13:00' WHERE confirmed_at IS NOT NULL");
   } finally {

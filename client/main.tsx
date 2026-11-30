@@ -194,9 +194,9 @@ function App() {
               ) : page === "changelog" ? (
                 <Changelog userId={session.user.id} />
               ) : page === "team" ? (
-                <MyTeam />
+                <MyTeam pointsEnabled={session.features.includes("weekly-publishing")} />
               ) : page === "week" ? (
-                <MyWeek targetEnabled={session.features.includes("weekly-focus-links")} privacyEnabled={session.features.includes("weekly-goal-privacy")} />
+                <MyWeek publishingEnabled={session.features.includes("weekly-publishing")} targetEnabled={session.features.includes("weekly-focus-links")} privacyEnabled={session.features.includes("weekly-goal-privacy")} />
               ) : page === "focuses" ||
                 (page === "department" &&
                   session.department.role !== "career-lead") ? (

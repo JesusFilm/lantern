@@ -23,6 +23,8 @@ export interface Shot {
   caption: string;
   /** Saves data; the world is rebuilt afterwards so later shots are unaffected. */
   mutates?: boolean;
+  publishing?: boolean;
+  publishingHistory?: boolean;
 }
 
 /** A screenshot a person takes, for steps the synthetic world cannot reach. */

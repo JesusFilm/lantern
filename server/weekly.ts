@@ -1,12 +1,13 @@
+import { teamCalendarDay } from '../shared/team-points.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import type { DailyUpdate, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoal, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
+import type { DailyUpdate, SavedDailyUpdateDraft, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoal, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
 import { coachStore } from './coach-store.js';
 import { readOwnedFocus } from './focus.js';
 import { AccessError, membership, membershipWrite } from './membership.js';
 
 /** Each operation rechecks active membership under the same lock as membership changes. */
-export function weeklyStore(db: Pool) {
+export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
   async function owned<T>(userId: string, work: (client: PoolClient, departmentId: string) => Promise<T>) {
     return membershipWrite(db, async client => {
       const department = await membership(client, userId);
@@ -22,7 +23,16 @@ export function weeklyStore(db: Pool) {
     const updates = await client.query<DailyUpdate>(`SELECT DISTINCT ON (update_date) id, to_char(update_date,'YYYY-MM-DD') AS date, body,
       plan_version AS "planVersion", goal_statuses AS "goalStatuses", created_at AS "createdAt" FROM daily_updates
       WHERE user_id=$1 AND department_id=$2 AND week_start=$3 ORDER BY update_date,created_at DESC,id DESC`, keys);
-    return { week, plans: plans.rows, updates: updates.rows };
+    const awards = await client.query<{date:string;rank:number;points:number;postedAt:string}>(`SELECT to_char(update_date,'YYYY-MM-DD') AS date,rank,points,posted_at AS "postedAt" FROM daily_update_points WHERE user_id=$1 AND department_id=$2 AND update_date>=$3::date AND update_date<$3::date+7`, keys);
+    const drafts = await client.query<SavedDailyUpdateDraft>(`SELECT DISTINCT ON(d.update_date) d.id,to_char(d.update_date,'YYYY-MM-DD') AS date,d.body,
+      d.plan_version AS "planVersion",d.goal_statuses AS "goalStatuses",d.created_at AS "createdAt",
+      EXISTS(SELECT 1 FROM daily_updates u WHERE u.user_id=d.user_id AND u.department_id=d.department_id AND u.update_date=d.update_date
+        AND u.id<>d.id AND u.created_at>=d.created_at) AS "supersededByPublication"
+      FROM daily_update_drafts d WHERE d.user_id=$1 AND d.department_id=$2 AND d.week_start=$3 ORDER BY d.update_date,d.created_at DESC,d.id DESC`, keys);
+    return { week, plans: plans.rows, updates: updates.rows.map(update => {
+      const award=awards.rows.find(award=>award.date===update.date);
+      return award ? {...update,rank:award.rank,points:award.points,postedAt:award.postedAt} : update;
+    }), ...(drafts.rows.length ? {drafts:drafts.rows} : {}) };
   }
   return {
     linkedWork: (userId:string,focusId:string):Promise<FocusWeeklyWork> => owned(userId,async(client,department)=>{
@@ -71,7 +81,26 @@ export function weeklyStore(db: Pool) {
         [userId, department, week, current + 1, JSON.stringify(goals)]);
       return read(client, userId, department, week);
     }),
-    addUpdate: (userId: string, week: string, draft: DailyUpdateDraft) => owned(userId, async (client, department) => {
+    publish: (userId: string, week: string, draftId: string) => owned(userId, async (client, department) => {
+      const record=await read(client,userId,department,week);
+      const draft=record.drafts?.find(draft=>draft.id===draftId);
+      if(!draft) throw new AccessError(404,'Daily draft not found.');
+      if(draft.date!==teamCalendarDay(now())) throw new AccessError(400,'Only today’s update can be posted. The team day uses Pacific/Auckland.');
+      const published=record.updates.find(update=>update.date===draft.date);
+      if(published?.id===draft.id) return record;
+      if(draft.supersededByPublication)
+        throw new AccessError(409,'Your published update changed. Save a new draft before posting.');
+      if(draft.planVersion!==record.plans.at(-1)?.version) throw new AccessError(409,'Your weekly goals changed. Reload and check your update before posting.');
+      if(!draft.body.trim() && !draft.goalStatuses.length) throw new AccessError(400,'Write an update or choose a goal status before posting.');
+      await client.query(`INSERT INTO daily_update_points(user_id,department_id,update_date,rank,points)
+        SELECT $1,$2,$3,next_rank,CASE next_rank WHEN 1 THEN 5 WHEN 2 THEN 3 WHEN 3 THEN 2 ELSE 1 END
+        FROM (SELECT coalesce(max(rank),0)+1 AS next_rank FROM daily_update_points WHERE department_id=$2 AND update_date=$3) ranks
+        ON CONFLICT(user_id,department_id,update_date) DO NOTHING`,[userId,department,draft.date]);
+      await client.query(`INSERT INTO daily_updates(id,user_id,department_id,week_start,plan_version,update_date,body,goal_statuses,created_at)
+        SELECT id,user_id,department_id,week_start,plan_version,update_date,body,goal_statuses,clock_timestamp() FROM daily_update_drafts WHERE id=$1`,[draft.id]);
+      return read(client,userId,department,week);
+    }),
+    addUpdate: (userId: string, week: string, draft: DailyUpdateDraft, saveDraft = false) => owned(userId, async (client, department) => {
       const current = (await read(client, userId, department, week)).plans.at(-1);
       if (!current) throw new AccessError(409, 'Save your weekly goals before adding an update.');
       if (draft.planVersion !== current.version) throw new AccessError(409, 'Your weekly goals changed. Reload the saved week and check their statuses before posting.');
@@ -79,7 +108,7 @@ export function weeklyStore(db: Pool) {
       if (supplied.size !== draft.goalStatuses.length || draft.goalStatuses.some(item => !current.goals.some(goal => goal.id === item.goalId)))
         throw new AccessError(400, 'Choose each current weekly goal only once.');
       const goalStatuses = current.goals.filter(goal => supplied.has(goal.id)).map(goal => ({ goalId: goal.id, status: supplied.get(goal.id)! }));
-      await client.query(`INSERT INTO daily_updates(id,user_id,department_id,week_start,plan_version,update_date,body,goal_statuses,created_at)
+      await client.query(`INSERT INTO ${saveDraft ? 'daily_update_drafts' : 'daily_updates'}(id,user_id,department_id,week_start,plan_version,update_date,body,goal_statuses,created_at)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp())`, [randomUUID(), userId, department, week, current.version, draft.date, draft.body, JSON.stringify(goalStatuses)]);
       return read(client, userId, department, week);
     }),
