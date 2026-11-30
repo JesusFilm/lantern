@@ -10,7 +10,7 @@ const importPath = current + '/import-last-week';
 const monday = new Date('2026-11-30T00:01:00+13:00');
 const goal = (text: string) => ({ text, links: [] });
 
-test('on Monday a member imports the latest goals with fresh progress and keeps both weeks’ history', async t => {
+test('on Monday a member carries over only unfinished and reopened work with fresh progress', async t => {
   let now = new Date('2026-11-29T23:59:00+13:00');
   const f = await coachingFixture(undefined, resolveFeatureConfig({}, 'local'), { now: () => now });
   t.after(() => f.close());
@@ -18,11 +18,13 @@ test('on Monday a member imports the latest goals with fresh progress and keeps 
   const content = { text: 'Verify the weekly plan', description: 'Include the mobile layout.', visibility: 'private', links: [link] };
   await f.request('member', previous + '/plans', 'POST', { version: 0, goals: [goal('Retired goal')] });
   const source = await (await f.request('member', previous + '/plans', 'POST', {
-    version: 1, goals: [{ ...content, completed: true }, goal('Discuss the results')],
+    version: 1, goals: [{ ...content, completed: true }, goal('Discuss the results'),
+      goal('Finished on Sunday'), { ...goal('Previously checked off'), completed: true }],
   })).json() as WeekRecord;
   const sourceGoals = source.plans[1]!.goals;
   const draft = await (await f.request('member', previous + '/drafts', 'POST', {
-    date: '2026-11-29', body: 'Sunday summary', planVersion: 2, goalStatuses: [{ goalId: sourceGoals[0]!.id, status: 'done' }],
+    date: '2026-11-29', body: 'Sunday summary', planVersion: 2,
+    goalStatuses: [{ goalId: sourceGoals[0]!.id, status: 'blocked' }, { goalId: sourceGoals[2]!.id, status: 'done' }],
   })).json() as WeekRecord;
   const history = await (await f.request('member', previous + '/publish', 'POST', { draftId: draft.drafts![0]!.id })).json() as WeekRecord;
   assert.equal(history.updates[0]!.points, 5);
@@ -37,6 +39,7 @@ test('on Monday a member imports the latest goals with fresh progress and keeps 
   assert.equal(result.imported, 2);
   const record: WeekRecord = result.record;
   const imported = record.plans[1]!.goals;
+  assert.deepEqual(imported.map(item => item.text), ['Already planned for Monday', content.text, 'Discuss the results']);
   assert.deepEqual(record.plans[0], target.plans[0]);
   assert.deepEqual(imported[0], target.plans[0]!.goals[0]);
   assert.equal(imported[2]!.text, 'Discuss the results');
@@ -216,4 +219,65 @@ test('import keeps Monday’s private draft publishable while preserving its las
   assert.equal(again.imported, 1);
   assert.deepEqual(again.record.drafts, published.drafts);
   assert.deepEqual(again.record.updates, published.updates);
+});
+
+test('a fully finished week is a no-op and a later private reopening carries only that goal into the last slot', async t => {
+  let now = new Date('2026-11-27T12:00:00+13:00');
+  const config = resolveFeatureConfig({}, 'local');
+  const states = new Map(config.states);
+  const f = await coachingFixture(undefined, { ...config, states }, { now: () => now });
+  t.after(() => f.close());
+  const source = await (await f.request('member', previous + '/plans', 'POST', {
+    version: 0, goals: [goal('Completed on Friday'), goal('Reopened on Sunday')],
+  })).json() as WeekRecord;
+  const [first, second] = source.plans[0]!.goals;
+  const friday = await (await f.request('member', previous + '/drafts', 'POST', {
+    date: '2026-11-27', planVersion: 1, body: 'Finished both', goalStatuses: [first!, second!].map(goal => ({ goalId: goal.id, status: 'done' })),
+  })).json() as WeekRecord;
+  assert.equal((await f.request('member', previous + '/publish', 'POST', { draftId: friday.drafts![0]!.id })).status, 201);
+  now = monday;
+  const target = await (await f.request('member', current + '/plans', 'POST', {
+    version: 0, goals: Array.from({ length: 9 }, (_, i) => goal('Monday goal ' + i)),
+  })).json() as WeekRecord;
+  const carryOver = () => f.request('member', importPath, 'POST', { version: 1 });
+  const expected = { record: target, imported: 0, outcome: 'empty' };
+  assert.deepEqual(await (await carryOver()).json(), expected);
+  const sunday = await f.request('member', previous + '/drafts', 'POST', {
+    date: '2026-11-29', planVersion: 1, body: '', goalStatuses: [{ goalId: second!.id, status: 'at-risk' }],
+  });
+  assert.equal(sunday.status, 201);
+  states.set('weekly-publishing', 'off');
+  assert.deepEqual(await (await carryOver()).json(), expected);
+  states.set('weekly-publishing', 'on');
+  const result = await (await carryOver()).json();
+  assert.equal(result.imported, 1);
+  assert.equal(result.record.plans[1].goals.length, 10);
+  assert.equal(result.record.plans[1].goals[9].text, 'Reopened on Sunday');
+  assert.deepEqual(result.record.updates, []);
+  assert.deepEqual(result.record.drafts ?? [], []);
+});
+
+test('a manually matched goal stays private after an edit and stays removed on a later retry', async t => {
+  const f = await coachingFixture(undefined, resolveFeatureConfig({}, 'local'), { now: () => monday });
+  t.after(() => f.close());
+  const agenda = goal('Prepare the agenda');
+  await f.request('member', previous + '/plans', 'POST', {
+    version: 0, goals: [agenda, agenda, goal('Follow up')],
+  });
+  const save = async (version: number, goals: unknown[]) => {
+    const response = await f.request('member', current + '/plans', 'POST', { version, goals });
+    assert.equal(response.status, 201);
+    return await response.json() as WeekRecord;
+  };
+  await save(0, [agenda]);
+  const carryOver = (version: number) => f.request('member', importPath, 'POST', { version });
+  const first = await (await carryOver(1)).json();
+  assert.equal(first.imported, 2);
+  const [manual, ...others] = (first.record as WeekRecord).plans.at(-1)!.goals;
+  const privatePlan = await save(2, [{ ...manual, visibility: 'private' }, ...others]);
+  const retry = await carryOver(3);
+  assert.equal(retry.status, 200);
+  assert.deepEqual(await retry.json(), { record: privatePlan, outcome: 'already-imported', imported: 0 });
+  const removed = await save(3, others);
+  assert.deepEqual(await (await carryOver(4)).json(), { record: removed, outcome: 'already-imported', imported: 0 });
 });

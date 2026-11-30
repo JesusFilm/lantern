@@ -18,3 +18,9 @@ export function inWeek(day: string, monday: string) {
   const elapsed = Date.parse(day) - Date.parse(monday);
   return elapsed >= 0 && elapsed < 7 * 86_400_000;
 }
+
+export function previousMonday(monday: string) {
+  const date = new Date(monday);
+  date.setUTCDate(date.getUTCDate() - 7);
+  return date.toISOString().slice(0, 10);
+}

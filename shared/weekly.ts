@@ -9,7 +9,7 @@ export type WeeklyGoalLink =
   | { kind: 'focus'; focusId: string; title: string; target?: SavedFocusWorkTarget }
   | { kind: ExternalWorkKind; label: string; url: string };
 export function weeklyLinkDraft(link: WeeklyGoalLinkDraft): WeeklyGoalLinkDraft {
-  if (link.kind !== 'focus') return link;
+  if (link.kind !== 'focus') return { kind: link.kind, label: link.label, url: link.url };
   const { focusId, target } = link;
   return { kind: 'focus', focusId, ...(target ? { target: { version: target.version, section: target.section, goal: target.goal } } : {}) };
 }
@@ -39,6 +39,18 @@ export interface WeekRecord {
   updates: DailyUpdate[];
   drafts?: SavedDailyUpdateDraft[];
 }
+export function latestGoalStatuses(record: WeekRecord | undefined, through: string, includeDrafts = false): Partial<Record<string, GoalStatus>> {
+  const drafts = includeDrafts ? record?.drafts?.filter(draft => !draft.supersededByPublication) ?? [] : [];
+  const entries = [...(record?.updates ?? []), ...drafts].filter(entry => entry.date <= through);
+  // A private draft follows its publication on the same day. Partial daily entries keep earlier statuses.
+  entries.sort((a, b) => a.date.localeCompare(b.date));
+  const statuses: Partial<Record<string, GoalStatus>> = {};
+  for (const entry of entries) {
+    for (const { goalId, status } of entry.goalStatuses) statuses[goalId] = status;
+  }
+  return statuses;
+}
+
 export interface WeeklyGoalImportResult {
   record: WeekRecord;
   imported: number;

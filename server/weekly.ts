@@ -2,7 +2,8 @@ import { teamCalendarDay } from '../shared/team-points.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { DailyUpdate, SavedDailyUpdateDraft, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoalImportResult, WeeklyGoalLinkDraft, WeeklyGoal, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
-import { inWeek } from './week-date.js';
+import { latestGoalStatuses } from '../shared/weekly.js';
+import { inWeek, previousMonday } from './week-date.js';
 import { goalsToImport } from './weekly-import.js';
 import { coachStore } from './coach-store.js';
 import { readOwnedFocus } from './focus.js';
@@ -104,19 +105,19 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
     }),
     importLastWeek: (userId: string, week: string, version: number, options: { focusTargets: boolean; publishing: boolean }): Promise<WeeklyGoalImportResult> => owned(userId, async (client, department) => {
       const today = teamCalendarDay(now());
-      if (!inWeek(today, week)) throw new AccessError(400, 'Open the current week to import last week’s goals.');
+      if (!inWeek(today, week)) throw new AccessError(400, 'Open the current week to carry over last week’s unfinished goals.');
       const record = await read(client, userId, department, week);
       const current = record.plans.at(-1);
-      const source = await client.query<{ goals: WeeklyGoal[] }>(`
-        SELECT goals FROM weekly_plans WHERE user_id=$1 AND department_id=$2 AND week_start=$3::date - 7
-        ORDER BY version DESC LIMIT 1`, [userId, department, week]);
-      const previous = source.rows[0]?.goals ?? [];
-      if (!previous.length) return { record, imported: 0, outcome: 'empty' };
-      const copies = goalsToImport(week, previous, record.plans);
+      const source = await read(client, userId, department, previousMonday(week));
+      const statuses = latestGoalStatuses(source, week, options.publishing);
+      const unfinished = (source.plans.at(-1)?.goals ?? []).filter(goal =>
+        statuses[goal.id] ? statuses[goal.id] !== 'done' : !goal.completed);
+      if (!unfinished.length) return { record, imported: 0, outcome: 'empty' };
+      const copies = goalsToImport(week, unfinished, record.plans);
       if (!copies.length) return { record, imported: 0, outcome: 'already-imported' };
       if (version !== (current?.version ?? 0)) throw new AccessError(409, 'Your weekly plan changed. Reload the saved week and try again.');
       const goals = [...(current?.goals ?? []), ...copies];
-      if (goals.length > 10) throw new AccessError(400, 'Importing would exceed the limit of 10 goals. Your plan is unchanged.');
+      if (goals.length > 10) throw new AccessError(400, 'Carrying these goals over would exceed the limit of 10 goals.');
       if (!options.focusTargets && copies.some(goal => goal.links.some(link => link.kind === 'focus' && link.target)))
         throw new AccessError(409, 'Last week’s goals include objective or SMART goal links that are unavailable this week.');
       for (const copy of copies) copy.links = await resolveGoalLinks(client, userId, department, copy.links);
