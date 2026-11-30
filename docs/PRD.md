@@ -139,7 +139,10 @@ Record successful administrative reads and writes and denied attempts in Postgre
 actor, action, target, outcome, time and calling client when available, without
 bearer tokens or request secrets. A successful mutation and its audit record commit
 together; record denials where possible. Retain records for 90 days using existing
-trusted database access. Audit and configurable rate limits are required for the later increment. The read-only staging list precedes them under the [slice 1 release decision](operations/releasing.md#owner-api-slice-1).
+trusted database access. Audit and configurable rate limits are required for
+the later department-creation increment. The first production rollout permits
+the linked owner department read before those controls land. See the
+[slice 1 release decision](operations/releasing.md#owner-api-slice-1).
 
 The agreed routes, technical boundaries, phases and verification requirements are
 in [owner administration API plan](plans/owner-administration-api.md).
