@@ -38,6 +38,12 @@ function compactRange(week: string) {
 
 type EditableGoal = WeeklyGoalDraft & { key: string };
 type RetainedUpdate = { payload: DailyUpdateDraft; error: string };
+type LocalNote = { date: string; body: string };
+type CarryOverRequest = { week: string; version: number; note?: LocalNote };
+type CarryOverRecovery = 'ambiguous' | 'stale';
+type CarryOverFeedback =
+  | { kind: 'pending' | 'success' | 'error'; message: string }
+  | { kind: 'unverified'; message: string; request: CarryOverRequest; recovery: CarryOverRecovery };
 const dailyDateLabel = (date: string) => new Date(date + 'T12:00:00').toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'short' });
 const editableGoal = (goal: WeeklyGoalDraft): EditableGoal => ({ ...goal, key: crypto.randomUUID() });
 const planGoals = (goals: WeeklyGoalDraft[]) => goals.map(goal => ({
@@ -107,7 +113,8 @@ export function MyWeek({ importEnabled = false, privacyEnabled = false, targetEn
   const [firstWeek, setFirstWeek] = useState<string | null>(null);
   const [goals, setGoals] = useState<EditableGoal[]>([editableGoal(emptyWeeklyGoal())]), [body, setBody] = useState('');
   const [updateBusy, setUpdateBusy] = useState(false), [error, setError] = useState('');
-  const [importFeedback, setImportFeedback] = useState<{ kind: 'pending' | 'success' | 'error' | 'unverified'; message: string; needsReload?: boolean }>();
+  const [importFeedback, setImportFeedback] = useState<CarryOverFeedback>();
+  const [conflictingNote, setConflictingNote] = useState<LocalNote>();
   const editsLocked = importFeedback?.kind === 'pending' || importFeedback?.kind === 'unverified';
   const busy = updateBusy || editsLocked;
   const [focuses, setFocuses] = useState<PositionFocus[]>(), [focusError, setFocusError] = useState(''), [focusReload, setFocusReload] = useState(0);
@@ -144,7 +151,8 @@ export function MyWeek({ importEnabled = false, privacyEnabled = false, targetEn
   const noteBeforePlan = record && !latest && body && dailyDate && !goalDirty && !importNeedsGoal && !retainedUpdates.length
     ? { date: dailyDate, body } : undefined;
   const dirty = goalDirty || updateDirty || retainedUpdates.length > 0 || !!noteBeforePlan;
-  const importDisabled = busy || planSaving || (dirty && !noteBeforePlan) || importNeedsGoal || dailyDate !== today || importFeedback?.needsReload;
+  const unsavedOnLeave = dirty || !!conflictingNote;
+  const importDisabled = busy || planSaving || (dirty && !noteBeforePlan) || importNeedsGoal || dailyDate !== today;
   function changeGoals(change: (values: EditableGoal[]) => EditableGoal[]) {
     if (editsLocked) return;
     setPlanError(''); setUpdateError(''); setGoals(change);
@@ -156,15 +164,18 @@ export function MyWeek({ importEnabled = false, privacyEnabled = false, targetEn
     const carried = latestGoalStatuses(saved, date, publishingEnabled);
     const flags = Object.fromEntries((plan?.goals ?? []).filter(goal => carried[goal.id]).map(goal => [goal.id, carried[goal.id]]));
     editedDailyStatuses.current.clear();
-    setBody(unsavedBody ?? previous?.body ?? ''); setStatuses(flags); setDailyDate(date); setUpdateError('');
+    if (unsavedBody !== undefined && previous && previous.body !== unsavedBody) {
+      setConflictingNote({ date, body: unsavedBody });
+    }
+    setBody(previous?.body ?? unsavedBody ?? ''); setStatuses(flags); setDailyDate(date); setUpdateError('');
     setSavedUpdate(JSON.stringify(dailyDraft(plan, date, previous?.body ?? '', flags)));
   }
-  function showSavedWeek(saved: WeekRecord, date: string) {
+  function showSavedWeek(saved: WeekRecord, date: string, localNote?: LocalNote) {
     const plan = saved.plans.at(-1);
     setToday(date);
     setRecord(saved);
     setGoals((plan?.goals.map(weeklyGoalDraft) ?? [emptyWeeklyGoal()]).map(editableGoal));
-    const note = record?.week === saved.week ? noteBeforePlan : undefined;
+    const note = localNote && monday(localNote.date) === saved.week ? localNote : undefined;
     restoreDaily(saved, note?.date ?? date, note?.body);
   }
   useEffect(() => {
@@ -253,8 +264,8 @@ export function MyWeek({ importEnabled = false, privacyEnabled = false, targetEn
   }, [record, latest, updateDirty, updateSignature, goalDirty, busy, planSaving, updateError, week, today]);
 
   useEffect(() => {
-    const before = (event: BeforeUnloadEvent) => { if (dirty || navigationBusy) { event.preventDefault(); event.returnValue = ''; } };
-    const leave = (event: Event) => { if (navigationBusy || (dirty && !window.confirm('Leave without saving your weekly goals or update?'))) event.preventDefault(); };
+    const before = (event: BeforeUnloadEvent) => { if (unsavedOnLeave || navigationBusy) { event.preventDefault(); event.returnValue = ''; } };
+    const leave = (event: Event) => { if (navigationBusy || (unsavedOnLeave && !window.confirm('Leave without saving your weekly goals or update?'))) event.preventDefault(); };
     const pop = (event: Event) => {
       const destination = workspaceHistoryIndex();
       if (restoringHistory.current) { restoringHistory.current = false; event.preventDefault(); return; }
@@ -271,7 +282,7 @@ export function MyWeek({ importEnabled = false, privacyEnabled = false, targetEn
     };
     window.addEventListener('beforeunload', before); window.addEventListener('lantern-coach-leave', leave); window.addEventListener('lantern-focus-history', pop);
     return () => { window.removeEventListener('beforeunload', before); window.removeEventListener('lantern-coach-leave', leave); window.removeEventListener('lantern-focus-history', pop); };
-  }, [dirty, navigationBusy]);
+  }, [unsavedOnLeave, navigationBusy]);
   useEffect(() => {
     const controller = new AbortController(); setFocusError('');
     void api<PositionFocus[]>('/api/focuses', 'GET', undefined, controller.signal)
@@ -316,41 +327,54 @@ export function MyWeek({ importEnabled = false, privacyEnabled = false, targetEn
     } catch (error) { if (current === generation.current) setPublishError((error as Error).message); }
     finally { if (current === generation.current) setUpdateBusy(false); }
   }
-  async function checkCarryOver() {
+  async function runCarryOver(request: CarryOverRequest, recovery?: CarryOverRecovery) {
     const current = generation.current;
-    setImportFeedback({ kind: 'pending', message: 'Checking your saved week…' });
-    try {
-      const saved = await api<WeekRecord>('/api/weeks/' + week);
-      if (current !== generation.current) return;
-      showSavedWeek(saved, calendarDay());
-      setImportFeedback({ kind: 'error', message: 'Couldn’t confirm whether your unfinished goals were carried over. Your saved week is up to date. You can safely try again.' });
-    } catch {
-      if (current === generation.current) setImportFeedback({ kind: 'unverified', message: 'Couldn’t check whether your unfinished goals were carried over. Reload the saved week before editing or trying again.' });
+    const path = '/api/weeks/' + request.week;
+    const retryMessage = 'Couldn’t check the saved week. Reload it before editing or trying again.';
+    if (recovery) {
+      setImportFeedback({ kind: 'pending', message: 'Checking your saved week…' });
+      try {
+        const saved = await api<WeekRecord>(path);
+        if (current !== generation.current) return;
+        if (recovery === 'stale' || (saved.plans.at(-1)?.version ?? 0) > request.version) {
+          showSavedWeek(saved, calendarDay(), request.note);
+          setImportFeedback(recovery === 'stale' ? undefined : { kind: 'error', message: 'Couldn’t confirm whether your unfinished goals were carried over. Your saved week is up to date. You can safely try again.' });
+          return;
+        }
+        // An unchanged version can still be followed by the original transaction. Replay its exact request once.
+      } catch {
+        if (current === generation.current) setImportFeedback({ kind: 'unverified', request, recovery, message: retryMessage });
+        return;
+      }
     }
-  }
-  async function importLastWeek() {
-    if (!showImport || importDisabled) return;
-    const teamWeek = monday(teamCalendarDay());
-    if (week !== teamWeek) { setCarryOverWeek(teamWeek); return; }
-    const current = generation.current;
     setImportFeedback({ kind: 'pending', message: 'Carrying over unfinished goals…' });
     try {
       const { record: saved, imported, outcome } = await api<WeeklyGoalImportResult>(
-        `/api/weeks/${week}/import-last-week`, 'POST', { version: latest?.version ?? 0 });
+        path + '/import-last-week', 'POST', { version: request.version });
       if (generation.current !== current) return;
-      showSavedWeek(saved, calendarDay());
+      showSavedWeek(saved, calendarDay(), request.note);
       const message = outcome === 'empty' ? 'Last week had no unfinished goals to carry over.'
         : outcome === 'already-imported' ? 'Last week’s unfinished goals have already been entered or carried over.'
         : `Carried over ${imported} unfinished ${imported === 1 ? 'goal' : 'goals'} from last week.`;
       setImportFeedback({ kind: 'success', message });
     } catch (error) {
       if (generation.current !== current) return;
-      if (error instanceof ApiError && error.status < 500 && error.status !== 408) {
-        setImportFeedback({ kind: 'error', needsReload: error.status === 409, message: error.message });
+      if (error instanceof ApiError && error.status === 409) {
+        setImportFeedback({ kind: 'unverified', request, recovery: 'stale', message: error.message });
+      } else if (recovery) {
+        setImportFeedback({ kind: 'unverified', request, recovery, message: error instanceof ApiError ? error.message + ' Reload the saved week to try again.' : retryMessage });
+      } else if (error instanceof ApiError && error.status < 500 && error.status !== 408) {
+        setImportFeedback({ kind: 'error', message: error.message });
       } else {
-        await checkCarryOver();
+        await runCarryOver(request, 'ambiguous');
       }
     }
+  }
+  function importLastWeek() {
+    if (!showImport || importDisabled) return;
+    const teamWeek = monday(teamCalendarDay());
+    if (week !== teamWeek) { setCarryOverWeek(teamWeek); return; }
+    void runCarryOver({ week, version: latest?.version ?? 0, note: noteBeforePlan });
   }
   function addGoal() {
     const goal = editableGoal(emptyWeeklyGoal());
@@ -359,8 +383,9 @@ export function MyWeek({ importEnabled = false, privacyEnabled = false, targetEn
   function chooseWeek(next: string) {
     if (navigationBusy || !next || !Number.isFinite(Date.parse(next))) return;
     next = monday(next);
-    if (next === week || (dirty && !window.confirm('Leave without saving your weekly goals or update?'))) return;
+    if (next === week || (unsavedOnLeave && !window.confirm('Leave without saving your weekly goals or update?'))) return;
     const url = new URL(location.href); url.searchParams.set('week', next); history.replaceState(history.state, '', url);
+    setConflictingNote(undefined);
     setWeek(next);
   }
   const updateFeedback = updateError && <p role="alert">{updateError} <button type="button" onClick={() => setUpdateError('')}>Retry saving update</button></p>;
@@ -413,7 +438,13 @@ export function MyWeek({ importEnabled = false, privacyEnabled = false, targetEn
       </div>
     </header>
     {error && <p role="alert">{error} {reloadSavedWeek}</p>}
-    {importFeedback?.kind === 'unverified' && <p role="alert">{importFeedback.message} <button type="button" onClick={() => void checkCarryOver()}>Reload saved week</button></p>}
+    {importFeedback?.kind === 'unverified' && <p role="alert">{importFeedback.message} <button type="button" onClick={() => void runCarryOver(importFeedback.request, importFeedback.recovery)}>Reload saved week</button></p>}
+    {conflictingNote && <section className="week-card" aria-labelledby={`${tabsId}-unsaved-note`}>
+      <h2 id={`${tabsId}-unsaved-note`}>Unsaved note for {dailyDateLabel(conflictingNote.date)}</h2>
+      <p>This date already has a saved update. Select and copy any text you want to keep from this note before dismissing it.</p>
+      <textarea readOnly rows={2} aria-label="Unsaved note from this tab" value={conflictingNote.body} />
+      <button type="button" onClick={() => setConflictingNote(undefined)}>Dismiss unsaved note</button>
+    </section>}
     {!record ? (!error && <p role="status">Loading your week…</p>) : <>
       {view === 'updates' && <div role="tabpanel" id={`${tabsId}-updates-panel`} aria-labelledby={`${tabsId}-updates-tab`} tabIndex={0}><div className="week-daily-layout">
         {todayInWeek && <section className="week-today-section" aria-label="Daily update">
@@ -460,12 +491,12 @@ export function MyWeek({ importEnabled = false, privacyEnabled = false, targetEn
 
             <div className="week-header-actions">
               <button type="button" className="week-add" disabled={editsLocked || goals.length >= 10} onClick={addGoal}><Plus size={16} /> Add goal</button>
-              {showImport && <button type="button" className="week-add" disabled={importDisabled} onClick={() => void importLastWeek()}>Carry over unfinished goals</button>}
+              {showImport && <button type="button" className="week-add" disabled={importDisabled} onClick={importLastWeek}>Carry over unfinished goals</button>}
             </div>
           </div>
           {showImport && importNeedsGoal && <p className="muted">Finish the empty goal to save your changes before carrying over unfinished goals.</p>}
           {showImport && importFeedback && importFeedback.kind !== 'unverified' && <p role={importFeedback.kind === 'error' ? 'alert' : 'status'}>
-            {importFeedback.message} {importFeedback.needsReload && !planError && reloadSavedWeek}
+            {importFeedback.message}
           </p>}
           <fieldset disabled={editsLocked}>
             {renderGoalEditors(activeGoals)}

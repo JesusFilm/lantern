@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { rm } from 'node:fs/promises';
+import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -193,6 +194,182 @@ for (const publishing of ['on', 'off']) test(`a note written before the first go
   await expect(note).toHaveValue(message);
 });
 
+for (const recovery of ['lost response', 'stale plan reload']) test(`a note before the first plan keeps another tab’s saved update after ${recovery}`, async t => {
+  const now = new Date('2026-11-30T09:00:00+13:00');
+  const { f, page, context } = await weeklyBrowser(t, 'weekly-goal-import=on,weekly-publishing=on', () => now);
+  const current = '/api/weeks/2026-11-30';
+  const readWeek = async () => (await (await f.request('member', current)).json()) as WeekRecord;
+  const title = recovery === 'lost response' ? 'Review the guide' : 'Send the outline';
+  const localNote = 'I can review the diagrams.';
+  const otherNote = 'The outline has changed since this morning.';
+  assert.equal((await f.request('member', '/api/weeks/2026-11-23/plans', 'POST', {
+    version: 0, goals: [{ text: 'Review the guide', links: [] }],
+  })).status, 201);
+  await page.goto(f.origin + '/?page=week');
+  const composer = page.getByRole('textbox', { name: 'Daily update', exact: true });
+  await composer.fill(localNote);
+  await page.getByRole('tab', { name: 'Goals', exact: true }).click();
+  const action = page.getByRole('button', { name: carryOverLabel, exact: true });
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  if (recovery === 'lost response') {
+    await page.route('**/import-last-week', async route => {
+      await route.fetch();
+      await route.abort('failed');
+    }, { times: 1 });
+    await page.route('**' + current, async route => { await held; await route.continue(); }, { times: 1 });
+    const recoveryRead = page.waitForRequest(request => request.url() === f.origin + current);
+    await action.click();
+    await recoveryRead;
+  } else {
+    assert.equal((await f.request('member', current + '/plans', 'POST', { version: 0, goals: [{ text: title, links: [] }] })).status, 201);
+    await action.click();
+    await expect(page.getByRole('alert')).toContainText(/plan changed/i);
+  }
+  const otherTab = await context.newPage();
+  try {
+    await otherTab.goto(f.origin + '/?page=week');
+    await otherTab.getByRole('group', { name: 'Status for ' + title }).getByRole('radio', { name: 'Blocked' }).check();
+    await otherTab.getByRole('textbox', { name: 'Daily update', exact: true }).fill(otherNote);
+    await expect.poll(async () => (await readWeek()).drafts?.[0]?.body).toBe(otherNote);
+  } finally {
+    release();
+  }
+  const saved = (await readWeek()).drafts![0]!;
+  if (recovery === 'stale plan reload') await page.getByRole('button', { name: 'Reload saved week' }).click();
+  await page.getByRole('tab', { name: 'Updates', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Status for ' + title }).getByRole('radio', { name: 'Blocked' })).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Post update', exact: true })).toBeEnabled();
+  const recovered = await readWeek();
+  assert.equal(recovered.drafts![0]!.body, otherNote);
+  assert.deepEqual(recovered.drafts, [saved]);
+  assert.deepEqual(recovered.updates, []);
+  await expect(composer).toHaveValue(otherNote);
+  const retained = page.getByRole('region', { name: 'Unsaved note for Monday, 30 Nov', exact: true });
+  await expect(retained.getByRole('textbox')).toHaveValue(localNote);
+  await expect(retained.getByRole('textbox')).not.toBeEditable();
+  await expect(retained).toContainText(/copy/i);
+  if (recovery === 'lost response') {
+    const revised = otherNote + '\n' + await retained.getByRole('textbox').inputValue();
+    await composer.fill(revised);
+    await expect.poll(async () => (await readWeek()).drafts?.[0]?.body).toBe(revised);
+    const reused = (await readWeek()).drafts![0]!;
+    assert.equal(reused.date, saved.date);
+    assert.deepEqual(reused.goalStatuses, saved.goalStatuses);
+  }
+  await retained.getByRole('button', { name: 'Dismiss unsaved note' }).click();
+  await expect(retained).toHaveCount(0);
+  if (recovery === 'stale plan reload') assert.deepEqual((await readWeek()).drafts, [saved]);
+});
+
+test('a gateway timeout keeps the note locked until the same carry-over settles', async t => {
+  const { f, page } = await weeklyBrowser(t, 'weekly-goal-import=on,weekly-publishing=on', () => new Date('2026-11-30T09:00:00+13:00'));
+  const current = '/api/weeks/2026-11-30';
+  assert.equal((await f.request('member', '/api/weeks/2026-11-23/plans', 'POST', {
+    version: 0, goals: [{ text: 'Review the files', links: [] }],
+  })).status, 201);
+  await page.goto(f.origin + '/?page=week');
+  const composer = page.getByRole('textbox', { name: 'Daily update', exact: true });
+  const note = 'I have a question about the files.';
+  await composer.fill(note);
+  await page.getByRole('tab', { name: 'Goals', exact: true }).click();
+  const versions: number[] = [];
+  let originalStatus!: Promise<number>, release!: () => void;
+  await page.route('**/import-last-week', async route => {
+    const payload = route.request().postDataJSON();
+    versions.push(payload.version);
+    if (versions.length === 1) {
+      // Keep a real upstream POST in flight while the gateway returns its timeout.
+      const body = route.request().postData()!;
+      const headers = await route.request().allHeaders();
+      originalStatus = new Promise<number>((resolve, reject) => {
+        const upstream = httpRequest(route.request().url(), { method: 'POST', headers }, response => {
+          response.resume(); resolve(response.statusCode!);
+        });
+        upstream.on('error', reject);
+        upstream.write(body.slice(0, -1));
+        release = () => upstream.end(body.slice(-1));
+      });
+      await route.fulfill({ status: 504, json: { error: 'Gateway timeout' } });
+    } else if (versions.length === 2) {
+      await route.abort('failed');
+    } else {
+      await route.continue();
+    }
+  });
+  const read = page.waitForResponse(response => response.url() === f.origin + current);
+  await page.getByRole('button', { name: carryOverLabel }).click();
+  try {
+    assert.deepEqual((await (await read).json()).plans, []);
+    await expect.poll(() => versions).toEqual([0, 0]);
+    await page.getByRole('tab', { name: 'Updates', exact: true }).click();
+    await expect(composer).toHaveValue(note);
+    await expect(composer).toBeDisabled();
+    await page.getByRole('button', { name: 'Reload saved week' }).click();
+    await expect(composer).toBeEditable();
+    await expect(page.getByRole('group', { name: 'Status for Review the files' })).toBeVisible();
+  } finally {
+    release();
+    await originalStatus;
+  }
+  assert.equal(await originalStatus, 200);
+  assert.deepEqual(versions, [0, 0, 0]);
+  const readWeek = async () => (await (await f.request('member', current)).json()) as WeekRecord;
+  await expect.poll(async () => (await readWeek()).drafts?.[0]?.body).toBe(note);
+  const saved = await readWeek();
+  assert.equal(saved.plans.length, 1);
+  assert.deepEqual(saved.plans[0]!.goals.map(goal => goal.text), ['Review the files']);
+  assert.deepEqual(saved.updates, []);
+});
+
+test('a failed stale-plan reload retains the note for its original day across midnight', async t => {
+  let now = new Date('2026-11-30T23:55:00+13:00');
+  const { f, page, context } = await weeklyBrowser(t, 'weekly-goal-import=on,weekly-publishing=on', () => now);
+  const current = '/api/weeks/2026-11-30';
+  assert.equal((await f.request('member', '/api/weeks/2026-11-23/plans', 'POST', {
+    version: 0, goals: [{ text: 'Carry me', links: [] }],
+  })).status, 201);
+  await page.goto(f.origin + '/?page=week');
+  const composer = page.getByRole('textbox', { name: 'Daily update', exact: true });
+  const mondayNote = 'Monday’s note before the goals were ready.';
+  await composer.fill(mondayNote);
+  await page.getByRole('tab', { name: 'Goals', exact: true }).click();
+  const plan: WeekRecord = await (await f.request('member', current + '/plans', 'POST', {
+    version: 0, goals: [{ text: 'Prepare the guide', links: [] }],
+  })).json();
+  await page.getByRole('button', { name: carryOverLabel }).click();
+  await expect(page.getByRole('alert')).toContainText(/plan changed/i);
+  await page.route('**' + current, route => route.abort('failed'), { times: 1 });
+  const reload = page.getByRole('button', { name: 'Reload saved week' });
+  const failedRead = page.waitForEvent('requestfailed', request => request.url() === f.origin + current);
+  await reload.click();
+  await failedRead;
+  await expect(reload).toBeEnabled();
+  now = new Date('2026-12-01T00:02:00+13:00');
+  const tuesdayNote = 'Tuesday has a separate update.';
+  const flags = [{ goalId: plan.plans[0]!.goals[0]!.id, status: 'blocked' }];
+  assert.equal((await f.request('member', current + '/drafts', 'POST', {
+    date: '2026-12-01', planVersion: 1, body: tuesdayNote, goalStatuses: flags,
+  })).status, 201);
+  await context.clock.setFixedTime(now);
+  await page.evaluate('window.dispatchEvent(new Event("focus"))');
+  await reload.click();
+  await page.getByRole('tab', { name: 'Updates', exact: true }).click();
+  await expect(composer).toHaveValue(tuesdayNote);
+  const retained = page.getByRole('region', { name: 'Unsaved previous updates', exact: true });
+  await expect(retained).toContainText(mondayNote);
+  await retained.getByRole('button', { name: /Retry saving update for Monday/ }).click();
+  await expect(retained).toHaveCount(0);
+  const saved: WeekRecord = await (await f.request('member', current)).json();
+  const monday = saved.drafts?.find(draft => draft.date === '2026-11-30');
+  const tuesday = saved.drafts?.find(draft => draft.date === '2026-12-01');
+  assert.equal(monday?.body, mondayNote);
+  assert.deepEqual(monday.goalStatuses, []);
+  assert.equal(tuesday?.body, tuesdayNote);
+  assert.deepEqual(tuesday.goalStatuses, flags);
+  assert.deepEqual(saved.updates, []);
+});
+
 test('carry-over protects manual edits and the private update, including a retry after a lost response', async t => {
   const { f, page } = await weeklyBrowser(t, 'weekly-goal-import=on,weekly-publishing=on', () => new Date('2026-11-30T09:00:00+13:00'));
   assert.equal((await f.request('member', '/api/weeks/2026-11-23/plans', 'POST', {
@@ -331,6 +508,12 @@ test('daily edits use the saved plan after a lost carry-over response, with reco
   await updates.click();
   await expect(reload).toBeVisible();
   await expect(note).toBeDisabled();
+  const lostReplay = page.waitForEvent('requestfailed', request => request.url().endsWith('/import-last-week'));
+  await reload.click();
+  await lostReplay;
+  await expect(reload).toBeVisible();
+  await expect(note).toBeDisabled();
+  await page.unroute('**/import-last-week');
   await reload.click();
   await expect(note).toBeEditable();
   await expect(note).toHaveValue(message);
