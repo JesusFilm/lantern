@@ -191,8 +191,8 @@ Slack account. Connect admitted members automatically by exact verified email;
 owner-verified mappings cover explicit exceptions. Missing or conflicting matches
 do not grant access. New application interfaces use the `slack-updates` flag.
 
-Members choose an IANA timezone, workdays and whether to receive reminders in
-Account. The timezone controls reminder hours and the date used for writing and
+Members choose an IANA timezone and at least one Monday–Friday workday in
+Account. Personal reminders cannot be switched off. The timezone controls reminder hours and the date used for writing and
 publishing daily updates. Defaults are Pacific/Auckland and Monday–Friday; Ziwei
 and Esther initially use Monday–Tuesday. Send private reminders hourly from 10 am
 through 4 pm on workdays until that local date has a posted update. Private

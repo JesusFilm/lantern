@@ -14,10 +14,10 @@ export function validateSlackPreferences(input: SlackPreferences): SlackPreferen
     if (typeof input.timezone !== 'string' || input.timezone.length > 100 || !/[a-z]/i.test(input.timezone)) throw new Error();
     new Intl.DateTimeFormat('en', {timeZone: input.timezone}).format();
   } catch { throw new AccessError(400, 'Choose a valid IANA timezone.'); }
-  if (!Array.isArray(input.workdays) || input.workdays.length > 5 || new Set(input.workdays).size !== input.workdays.length
+  if (!Array.isArray(input.workdays) || input.workdays.length < 1 || input.workdays.length > 5 || new Set(input.workdays).size !== input.workdays.length
     || input.workdays.some(day => !Number.isInteger(day) || day < 0 || day > 4))
-    throw new AccessError(400, 'Choose Monday–Friday workdays, each at most once.');
-  if (typeof input.notificationsEnabled !== 'boolean') throw new AccessError(400, 'Choose whether to receive reminders.');
+    throw new AccessError(400, 'Choose at least one Monday–Friday workday, each at most once.');
+  if (input.notificationsEnabled !== true) throw new AccessError(400, 'Personal update reminders must stay enabled.');
   return {...input, workdays: [...input.workdays].sort((a,b) => a-b)};
 }
 

@@ -42,6 +42,8 @@ test('invalid settings, client ownership claims and inactive membership cannot c
  const f=await coachingFixture();
  try {
   for(const body of [
+   {timezone:'Pacific/Auckland',workdays:[],notificationsEnabled:true},
+   {timezone:'Pacific/Auckland',workdays:[0],notificationsEnabled:false},
    {timezone:'Not/AZone',workdays:[0],notificationsEnabled:true},
    {timezone:'Pacific/Auckland',workdays:[0,0],notificationsEnabled:true},
    {timezone:'Pacific/Auckland',workdays:[5],notificationsEnabled:true},
@@ -52,12 +54,12 @@ test('invalid settings, client ownership claims and inactive membership cannot c
    {timezone:'Pacific/Auckland',workdays:[0],notificationsEnabled:true,userId:f.ids.peer},
   ]) assert.equal((await f.request('member','/api/slack/preferences','PUT',body)).status,400);
   assert.deepEqual((await (await f.request('member','/api/slack/preferences')).json()).workdays,[0,1,2,3,4]);
-  assert.equal((await f.request('member','/api/slack/preferences','PUT',{timezone:'Pacific/Auckland',workdays:[],notificationsEnabled:false})).status,200);
+  assert.equal((await f.request('member','/api/slack/preferences','PUT',{timezone:'Pacific/Auckland',workdays:[0],notificationsEnabled:true})).status,200);
   await f.admin.query('UPDATE memberships SET deleted_at=now() WHERE user_id=$1',[f.ids.member]);
   assert.equal((await f.request('member','/api/slack/preferences')).status,403);
   assert.equal((await f.request('member','/api/slack/preferences','PUT',{timezone:'UTC',workdays:[0],notificationsEnabled:true})).status,403);
   await f.admin.query('UPDATE memberships SET deleted_at=NULL WHERE user_id=$1',[f.ids.member]);
-  assert.deepEqual(await (await f.request('member','/api/slack/preferences')).json(),{timezone:'Pacific/Auckland',workdays:[],notificationsEnabled:false,connected:false});
+  assert.deepEqual(await (await f.request('member','/api/slack/preferences')).json(),{timezone:'Pacific/Auckland',workdays:[0],notificationsEnabled:true,connected:false});
  } finally {await f.close();}
 });
 

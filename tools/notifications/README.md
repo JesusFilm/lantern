@@ -161,7 +161,8 @@ Export only reviewed `workspaceId`, `departmentId`, `engineerId`, `channelId`,
 `recipients` and sent `deliveries` into a private mode-600 JSON file. Never export
 Slack, Lantern or model credentials. Each recipient contains `memberId`,
 `slackId`, `matchedEmail`, `source` (`email`, or `owner` for an explicitly verified
-alias), `timezone` and `workdays`. `notificationsEnabled` defaults to true. The
+alias), `timezone` and `workdays`. `notificationsEnabled` defaults to true and must remain true. Each recipient
+needs at least one Monday–Friday workday. The
 configured owner is resolved from `LANTERN_FLAG_OWNER_EMAIL`, not from the file.
 
 Each sent receipt contains `job`, `channel`, `messageTs`, and `cutoff` for a

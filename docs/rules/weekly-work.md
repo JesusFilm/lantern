@@ -80,9 +80,10 @@ are author-only. Goal privacy rules still apply to published snapshots.
 A member’s configured IANA timezone determines both reminder hours and the date
 of today’s update. The default is Pacific/Auckland. Workdays default to
 Monday–Friday; Ziwei and Esther initially work Monday–Tuesday. Saturday and Sunday
-are never reminder workdays. Members can change
-these preferences in Account, pause reminders, or choose no workdays. Preserve
-saved preferences and dated history across timezone changes and ended membership.
+are never reminder workdays. Members can change their timezone and workdays in
+Account. There is no personal reminder on/off control; members must select at
+least one weekday and cannot disable reminders through the preferences API.
+Preserve saved preferences and dated history across timezone changes and ended membership.
 
 Remind active members privately each hour from 10 am through 4 pm inclusive on
 their workdays, only while that local date has no posted update. Private drafts
