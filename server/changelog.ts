@@ -18,10 +18,14 @@ async function department(db: Pool | PoolClient, user: string) {
   return current.id;
 }
 
-export async function discoverMemberPRs(db: Pool, user: string, week: unknown, zone: unknown = 'UTC', discover?: DiscoverPullRequests): Promise<DiscoveryResults> {
+export function validateTimeZone(zone: unknown): asserts zone is string {
   if (typeof zone !== 'string') throw new AccessError(400, 'Choose a valid time zone.');
   try { new Intl.DateTimeFormat('en', { timeZone: zone }); }
   catch { throw new AccessError(400, 'Choose a valid time zone.'); }
+}
+
+export async function discoverMemberPRs(db: Pool, user: string, week: unknown, zone: unknown = 'UTC', discover?: DiscoverPullRequests): Promise<DiscoveryResults> {
+  validateTimeZone(zone);
   const selectedWeek = weekOf(week);
   const scope = await department(db, user);
   const { username } = await githubProfileStore(db).get(user);

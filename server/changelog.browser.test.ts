@@ -203,13 +203,16 @@ test('member prepares an entry, retries verification and reads the published ent
 
 test('member saves a username, reviews grouped drafts and publishes linked goals together', async t => {
   const links = [11,12,13].map(n=>({url:'https://github.com/JesusFilm/library/pull/'+n,title:'Caption change '+n}));
-  let writes=0;
+  let writes=0, verificationAvailable=false;
   const f = await coachingFixture(undefined,undefined,{
     discoverPullRequests:async username => ({status:'complete',links:username==='caption-editor'?links:[]}),
     pullContext:async()=>({body:'Caption work',project:'Library',issues:[],partial:false}),
     writeChangelog:async()=>{writes++;return {entries:[{title:'Clear captions',changed:'Improved contrast.',benefit:'Easier reading.',changeType:'Fix',links:links.slice(0,2).map(p=>p.url)},
       {title:'Search translations',changed:'Added search.',benefit:'Find a language.',links:[links[2]!.url]}]};},
-    pullRequest:async(_repo,number)=>({title:'Caption change '+number,merged:true,base:'main',defaultBranch:'main'}),
+    pullRequest:async(_repo,number)=>{
+      if(number==='13' && !verificationAvailable) throw Error('Unavailable');
+      return {title:'Caption change '+number,merged:true,base:'main',defaultBranch:'main'};
+    },
   });
   t.after(()=>f.close());
   await f.request('member','/api/changelog/products','POST',{name:'Library'});
@@ -229,6 +232,11 @@ test('member saves a username, reviews grouped drafts and publishes linked goals
   await first.getByRole('checkbox',{name:'My caption goal'}).check();
   await expect(first.getByRole('link')).toHaveCount(2);
   await page.getByRole('group',{name:'Search translations',exact:true}).getByLabel('Product',{exact:true}).selectOption({label:'Library'});
+  await page.getByRole('button',{name:'Publish all'}).click();
+  await expect(page.getByRole('alert')).toContainText('verification is unavailable');
+  assert.deepEqual((await (await f.request('member','/api/changelog?week='+week)).json()).entries,[]);
+  await expect(first.getByRole('checkbox',{name:'My caption goal'})).toBeChecked();
+  verificationAvailable=true;
   await page.getByRole('button',{name:'Publish all'}).click();
   await expect(page.getByRole('heading',{name:'Clear captions'})).toBeVisible();
   await page.reload();

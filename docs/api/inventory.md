@@ -120,6 +120,8 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 
 The `changelog` flag guards all seven internal routes.
 
+Weekly AI drafting uses the same installation and membership boundary. For public repositories the drafting service can include PR descriptions, the repository description and readable linked issues. For private repositories it uses the discovered title and URL. A username preference does not establish a member’s access to additional private repository content. Drafting uses the primary Qwen endpoint only. Weekly goal selections are supplied at publication and excluded from model requests.
+
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CHG-1 | Read a week of entries and the product catalogue | R | Active department member | UI | `GET /api/changelog` | — | — | Team includes former members’ entries. Mine selects the reader’s entries. Each entry includes its edit revision. Goal links include the saved goal text and description only when the viewer is the owner or both the linked and latest goal revisions permit Team access. |

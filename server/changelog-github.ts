@@ -237,13 +237,18 @@ export function changelogGitHub(
     if (!match) throw new Error('Invalid discovered PR');
     const path = pullPath(match[1]!, match[2]!);
     const auth = await authorize(), signal = AbortSignal.timeout(15000);
-    const pr = await request<{body:string|null; base:{repo:{description:string|null}}}>(path,auth,signal);
+    const pr = await request<{body:string|null; base:{repo:{description:string|null; private:boolean}}}>(path,auth,signal);
+    if (pr.base.repo.private !== false) return {body:'',project:'',issues:[],partial:true};
     const body = pr.body ?? '';
     const numbers = [...new Set(Array.from(body.matchAll(/(?:^|\s)#([1-9]\d*)\b/g), m => m[1]!))];
+    for (const ref of body.matchAll(/https:\/\/github\.com\/JesusFilm\/([\w.-]+)\/issues\/([1-9]\d*)\b/gi)) {
+      if (ref[1]!.toLowerCase() === match[1]!.toLowerCase() && !numbers.includes(ref[2]!)) numbers.push(ref[2]!);
+    }
     let partial = numbers.length > 10 || body.length > 8000;
     const issues = await Promise.all(numbers.slice(0,10).map(async number => {
       try {
         const issue = await request<{title:string; body:string|null}>(path.replace(/\/pulls\/\d+$/, '/issues/'+number),auth,signal);
+        if ((issue.body?.length ?? 0) > 4000) partial = true;
         return issue.title+'\n'+(issue.body??'').slice(0,4000);
       } catch { partial=true; return ''; }
     }));

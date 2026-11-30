@@ -367,6 +367,7 @@ test('reviewed batches roll back together and can be corrected and replayed', as
   const second = {...first, title: 'Another change', publicationKey: randomUUID()};
   const publish = (entries: object[]) => f.request('member', path+'/batches', 'POST', {entries});
   const entries = async () => (await (await f.request('peer', path+'?week='+week)).json()).entries;
+  assert.equal((await publish([first,{...first, publicationKey:first.publicationKey.toUpperCase()}])).status,400);
   assert.equal((await publish([first, {...second, goalIds:[randomUUID()]}])).status, 400);
   assert.deepEqual(await entries(), []);
   assert.equal((await publish([first, second])).status, 201);
@@ -394,7 +395,48 @@ test('Qwen reassesses only omitted PRs and retains drafts when reassessment fail
   const result = events.at(-1);
   assert.equal(result.entries[0].title,'First change');
   assert.deepEqual(result.unassigned,[overlooked]);
+  assert.equal(result.reassessmentFailed,true);
   assert.equal(contexts.length,2);
   assert.ok(!contexts.join('').includes('Never send this goal'));
   assert.ok(!contexts[1]!.includes('"'+url+'"'));
+});
+
+test('empty discovery skips the model and model errors leave the feed empty', async t => {
+  let links: typeof input.links = [], calls=0;
+  const f=await coachingFixture(undefined,undefined,{
+    discoverPullRequests:async()=>({status:'complete',links:links.map(url=>({title:'A change',url}))}),
+    writeChangelog:async()=>{calls++;throw Error('offline');},
+  });
+  t.after(()=>f.close());
+  const run=async()=>{
+    const response=await f.request('member',path+'/drafts','POST',{week,timeZone:'UTC'});
+    return (await response.text()).trim().split('\n').map(line=>JSON.parse(line));
+  };
+  assert.equal((await f.request('member',path+'/drafts','POST',{week,timeZone:'invalid'})).status,400);
+  assert.equal((await run()).at(-1).status,'missing-username');
+  await f.request('member','/api/integrations/github/profile','PATCH',{username:'member'});
+  const empty=await run();
+  assert.equal(empty.at(-1).status,'complete');
+  assert.deepEqual(empty.at(-1).entries,[]);
+  assert.equal(calls,0);
+  links=[url];
+  assert.deepEqual((await run()).map(event=>event.stage),['discovery','context','writing','error']);
+  assert.equal(calls,1);
+  assert.deepEqual((await (await f.request('member',path+'?week='+week)).json()).entries,[]);
+});
+
+test('reassessment attaches a supporting PR to an existing change', async t => {
+  const links = [11,12,13].map(number=>({url:url.replace('/17','/'+number),title:'Work '+number}));
+  const entries = links.map(link=>({title:link.title,changed:'Change',benefit:'Benefit',links:[link.url]}));
+  const f=await coachingFixture(undefined,undefined,{
+    discoverPullRequests:async()=>({status:'complete',links}),
+    pullContext:async()=>({body:'',project:'Lantern',issues:[],partial:false}),
+    writeChangelog:async raw=>JSON.parse(raw).groups.length ? {entries:[{...entries[2],groupIndex:0}]} : {entries:entries.slice(0,2)},
+  });
+  t.after(()=>f.close());
+  await f.request('member','/api/integrations/github/profile','PATCH',{username:'member'});
+  const res=await f.request('member',path+'/drafts','POST',{week,timeZone:'UTC'});
+  const result=JSON.parse((await res.text()).trim().split('\n').at(-1)!);
+  assert.deepEqual(result.entries.map((entry:{links:string[]})=>entry.links),[[links[0]!.url,links[2]!.url],[links[1]!.url]]);
+  assert.deepEqual(result.unassigned,[]);
 });

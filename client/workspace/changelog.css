@@ -80,3 +80,9 @@
 .draft-title label:first-child { flex: 1 1 16rem; }
 .changelog-actions h1 { margin-inline-end: auto; }
 .changelog fieldset.read-section { margin-block: 1rem; padding: 1rem; }
+.changelog fieldset.read-section select {
+  width: fit-content;
+  border-radius: 2rem;
+  padding-inline: .85rem;
+}
+.draft-title input { font-size: 1.25rem; font-weight: 600; }

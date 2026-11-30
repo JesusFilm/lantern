@@ -1,5 +1,5 @@
 import { ProductDialog } from './ChangelogProductDialog.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   changeTypes,
   type EntryDraft,
@@ -33,6 +33,23 @@ export function ChangelogDrafts({
     [username, setUsername] = useState('');
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
+  const retained = useRef<Extract<DraftEvent, { stage: 'result' }>>(undefined);
+  const reviewed = useRef<string[]>([]);
+  const unassigned =
+    event.stage === 'result'
+      ? event.links.filter(
+          (pr) =>
+            !entries.some((entry) =>
+              entry.links.some((url) => url.trim() === pr.url),
+            ),
+        )
+      : [];
+  function retryDrafting() {
+    reviewed.current = entries.flatMap((entry) =>
+      entry.links.map((url) => url.trim()),
+    );
+    retry((n) => n + 1);
+  }
   useEffect(() => {
     const controller = new AbortController();
     async function run() {
@@ -43,6 +60,7 @@ export function ChangelogDrafts({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           week,
+          reviewed: reviewed.current,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         }),
         signal: controller.signal,
@@ -63,16 +81,28 @@ export function ChangelogDrafts({
         for (const line of lines) {
           const next: DraftEvent = JSON.parse(line);
           if (controller.signal.aborted) return;
-          setEvent(next);
+          if (next.stage === 'error' && retained.current) {
+            setError(next.message);
+            setEvent(retained.current);
+          } else setEvent(next);
           if (next.stage === 'error') finished = true;
           if (next.stage === 'result') {
             finished = true;
-            setEntries(
-              next.entries.map((entry) => ({
+            next.links = Array.from(
+              new Map(
+                [...(retained.current?.links ?? []), ...next.links].map(
+                  (pr) => [pr.url, pr],
+                ),
+              ).values(),
+            );
+            retained.current = next;
+            setEntries((previous) => [
+              ...previous,
+              ...next.entries.map((entry) => ({
                 ...entry,
                 publicationKey: crypto.randomUUID(),
               })),
-            );
+            ]);
           }
         }
       }
@@ -80,8 +110,12 @@ export function ChangelogDrafts({
         throw Error('The drafting connection ended. Please retry.');
     }
     void run().catch((e) => {
-      if (!controller.signal.aborted)
-        setEvent({ stage: 'error', message: e.message });
+      if (!controller.signal.aborted) {
+        if (retained.current) {
+          setEvent(retained.current);
+          setError(e.message);
+        } else setEvent({ stage: 'error', message: e.message });
+      }
     });
     return () => controller.abort();
   }, [week, attempt]);
@@ -130,7 +164,11 @@ export function ChangelogDrafts({
       >
         <div className="changelog-actions">
           <h1>Review weekly updates</h1>
-          <button disabled={busy || !entries.length}>Publish all</button>
+          <button
+            disabled={busy || !entries.length || event.stage !== 'result'}
+          >
+            Publish all
+          </button>
           <button type="button" disabled={busy} onClick={onClose}>
             Discard all
           </button>
@@ -171,11 +209,17 @@ export function ChangelogDrafts({
             {event.status === 'complete' && !event.links.length && (
               <p>No matching pull requests this week.</p>
             )}
-            {event.unassigned.length > 0 && (
+            {event.reassessmentFailed && (
+              <p role="status">
+                Qwen could not finish checking the remaining PRs. Your drafts
+                are available below.
+              </p>
+            )}
+            {unassigned.length > 0 && (
               <aside>
                 <h2>Pull requests still to assign</h2>
                 <p>Add a link to a related draft or write a separate entry.</p>
-                {event.unassigned.map((pr) => (
+                {unassigned.map((pr) => (
                   <p key={pr.url}>
                     <a href={pr.url}>{pr.title}</a>
                   </p>
@@ -187,11 +231,11 @@ export function ChangelogDrafts({
                 update(entry.publicationKey, patch);
               return (
                 <fieldset
+                  aria-label={entry.title}
                   className="read-section"
                   key={entry.publicationKey}
                   disabled={busy}
                 >
-                  <legend>{entry.title}</legend>
                   <div className="draft-title">
                     <label>
                       Title
@@ -229,7 +273,7 @@ export function ChangelogDrafts({
                       value={entry.productId}
                       onChange={(e) => edit({ productId: e.target.value })}
                     >
-                      <option value="">Choose a product</option>
+                      <option value="">Unassigned product</option>
                       {catalogue.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}
@@ -303,11 +347,13 @@ export function ChangelogDrafts({
             })}
           </>
         )}
-        {!entries.length &&
+        {(!entries.length ||
+          unassigned.length > 0 ||
+          (event.stage === 'result' && event.status === 'partial')) &&
           (event.stage === 'error' ||
             (event.stage === 'result' &&
               event.status !== 'missing-username')) && (
-            <button type="button" onClick={() => retry((n) => n + 1)}>
+            <button type="button" onClick={retryDrafting}>
               Retry drafting
             </button>
           )}
