@@ -202,6 +202,63 @@ test('MCP guides a signed-out client to JFP One and exposes the shared read to t
   assert.equal(f.jwksRequests(), 1, 'the published key set is reused between requests');
 });
 
+test('production exposes only the department read to a linked owner with a production token', async t => {
+  const f = await fixture('production', ownerSettings);
+  t.after(f.close);
+  await f.signIn('member');
+  await f.signIn('owner');
+
+  const metadata = await f.request('/.well-known/oauth-protected-resource');
+  assert.equal(metadata.status, 200);
+  assert.deepEqual(await metadata.json(), {
+    resource: f.appOrigin + '/mcp', authorization_servers: [issuer],
+    scopes_supported: ['lantern:admin'], bearer_methods_supported: ['header'],
+  });
+
+  const production = { 'https://jesusfilm.org/claims/environment': 'production' };
+  const member = bearer(await f.sign({ ...production, sub: 'member' }));
+  const initialize = rpc('initialize', { protocolVersion: '2025-11-25' });
+  for (const response of [
+    await f.request('/mcp', mcpRequest(initialize, member)),
+    await f.request('/api/v1/departments', { headers: member }),
+  ]) {
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: 'Lantern owner access is required.' });
+  }
+  for (const claims of [
+    { 'https://jesusfilm.org/claims/environment': 'staging' },
+    { ...production, aud: 'https://staging.example.test/mcp' },
+  ]) {
+    const token = bearer(await f.sign(claims));
+    assert.equal((await f.request('/mcp', mcpRequest(initialize, token))).status, 401);
+    assert.equal((await f.request('/api/v1/departments', { headers: token })).status, 401);
+  }
+
+  const owner = bearer(await f.sign(production));
+  const call = (method: string, params?: unknown) => f.request('/mcp', mcpRequest(rpc(method, params), owner));
+  const tools = await call('tools/list');
+  assert.equal(tools.status, 200);
+  const catalogue = await tools.json() as { result: { tools: { name: string }[] } };
+  assert.deepEqual(catalogue.result.tools.map(tool => tool.name), ['departments.list']);
+  const read = await call('tools/call', { name: 'departments.list' });
+  assert.equal(read.status, 200);
+  const message = await read.json() as { result: { structuredContent: unknown } };
+  assert.deepEqual(message.result.structuredContent, { departments });
+  const rest = await f.request('/api/v1/departments', { headers: owner });
+  assert.equal(rest.status, 200);
+  assert.deepEqual(await rest.json(), { departments });
+
+  const create = await f.request('/api/v1/departments', {
+    method: 'POST', headers: { ...owner, Origin: f.appOrigin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Unapproved department' }),
+  });
+  assert.equal(create.status, 404);
+  const refused = await call('tools/call', { name: 'departments.create', arguments: { name: 'Unapproved department' } });
+  assert.deepEqual(await refused.json(), {
+    jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'Use departments.list without arguments.' },
+  });
+});
+
 test('both owner adapters accept the Lantern resource alone or paired only with JFP One UserInfo', async t => {
   const f = await fixture('stage', ownerSettings);
   t.after(f.close);
@@ -331,16 +388,20 @@ test('the MCP endpoint validates origins, protocol versions and tool requests', 
 });
 
 test('flag-off requests on the canonical host return 404 before JWKS, origin checks or body parsing', async t => {
-  for (const environment of ['production', 'stage'] as const) {
-    const f = await fixture(environment, environment === 'stage'
-      ? { LANTERN_FEATURES: 'owner-api=off', LANTERN_ADMIN_API_OWNER_EMAILS: 'owner@example.test' }
-      : {}, environment === 'stage');
-    await t.test(environment, async check => {
+  const off = { LANTERN_FEATURES: 'owner-api=off', LANTERN_ADMIN_API_OWNER_EMAILS: 'owner@example.test' };
+  for (const [environment, settings, name] of [
+    ['production', {}, 'production default'],
+    ['production', off, 'production rollback with owner list retained'],
+    ['stage', off, 'staging off'],
+  ] as const) {
+    const f = await fixture(environment, settings, environment === 'stage');
+    await t.test(name, async check => {
       check.after(f.close);
       const health = await f.request('/health');
       assert.equal(health.status, 200);
       assert.equal(health.headers.get('x-lantern-schema'), '23');
-      for (const headers of [{}, bearer(await f.sign())]) {
+      const claim = environment === 'production' ? 'production' : 'staging';
+      for (const headers of [{}, bearer(await f.sign({ 'https://jesusfilm.org/claims/environment': claim }))]) {
         const attempts = [
           await f.request('/api/v1/departments', { headers }),
           await f.request('/mcp', { ...mcpRequest({}, headers), body: '{' }),

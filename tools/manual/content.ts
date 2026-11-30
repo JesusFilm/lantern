@@ -825,12 +825,12 @@ export const chapters: Chapter[] = [
       {
         kind: "checklist",
         title: "Owner department list from Codex on Mac",
-        lead: "On staging, ask Lantern for the active department list using two linked JFP One accounts. The owner-api flag must be on. The feature is hidden in production until release.",
+        lead: "Use two linked JFP One accounts in separate Mac browser profiles. Production access defaults to off. The environment owner follows issue #270 for activation.",
         items: [
-          { title: "Prepare staging", text: "Check the Lantern and Forge revisions. Link both accounts with the approved Lantern browser sign-in. The environment owner lists only the test owner." },
-          { title: "Owner reads departments", text: "On the Mac, sign in to the Lantern MCP server and consent. Ask Codex to call departments.list. Check that it returns active IDs and names only." },
-          { title: "Second account is denied", text: "Disconnect the owner and consent as the second linked account. Check that Lantern refuses access and returns no department data." },
-          { title: "Record the result", text: "Record both revisions, Mac and browser details and the two outcomes. Omit account details, actual department data, tokens and callback URLs." },
+          { title: "Prepare both accounts", text: "Check the Lantern and Forge revisions. Enable owner-api for the test with only the linked owner on the owner list." },
+          { title: "Check the non-owner first", text: "Sign in and consent as the second account. Expect HTTP 403 during MCP setup. Disable the production flag immediately if department data appears." },
+          { title: "Check the owner read", text: "Log Codex out, then sign in and consent as the owner. In a fresh chat, run departments.list. Check for active department IDs and names only." },
+          { title: "Record and clean up", text: "Record both revisions, the Codex version and the two outcomes. Record field names only. Sign out and retire temporary test access." },
         ],
       },
       {

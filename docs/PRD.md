@@ -87,7 +87,8 @@ Current work prioritizes reliable delivery and a usable hosted product. New prod
 ## Planned owner administration API
 
 The first slice lists active department IDs and names through a versioned HTTP
-API and MCP, behind `owner-api` on staging. The remaining increment covers
+API and MCP, with `owner-api` enabled explicitly per environment. The production
+rollout covers this read under [#270](https://github.com/JesusFilm/lantern/issues/270). The remaining increment covers
 department and career-lead setup, auditing, rate limiting and an OpenAPI
 description. An interactive API page, a full CLI, and member-facing focus
 operations are deferred. An agent may perform the requested administrative
@@ -138,7 +139,10 @@ Record successful administrative reads and writes and denied attempts in Postgre
 actor, action, target, outcome, time and calling client when available, without
 bearer tokens or request secrets. A successful mutation and its audit record commit
 together; record denials where possible. Retain records for 90 days using existing
-trusted database access. Audit and configurable rate limits are required for the later increment. The read-only staging list precedes them under the [slice 1 release decision](operations/releasing.md#owner-api-slice-1).
+trusted database access. Audit and configurable rate limits are required for
+the later department-creation increment. The first production rollout permits
+the linked owner department read before those controls land. See the
+[slice 1 release decision](operations/releasing.md#owner-api-slice-1).
 
 The agreed routes, technical boundaries, phases and verification requirements are
 in [owner administration API plan](plans/owner-administration-api.md).

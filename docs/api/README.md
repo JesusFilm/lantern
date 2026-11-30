@@ -18,8 +18,8 @@ Lantern moves toward API-first access gradually. In time, everything a person ca
 | --- | --- | --- | --- |
 | Lantern's browser app | Internal `/api/...` | Session cookie from JFP One sign-in | Live |
 | Unattended integration, such as the office TV | Team routes under `/api/v1` | Team API token | Live, behind the `team-api` flag |
-| An owner's app or agent | `GET /api/v1/departments` | JFP One access token | Staging behind `owner-api` |
-| An owner's agent | `POST /mcp` | JFP One access token | Staging behind `owner-api` |
+| An owner's app or agent | `GET /api/v1/departments` | JFP One access token | Opt-in per environment with `owner-api` |
+| An owner's agent | `POST /mcp` | JFP One access token | Opt-in per environment with `owner-api` |
 
 - **JFP One proves identity; Lantern grants authority.** JFP One establishes who is calling, through which client, and which Lantern scopes the person approved. Lantern's approvals, active membership, roles and owner list decide what that person may do. A credential never adds to that authority.
 - **Scopes say what a client asked for.** Lantern's scopes are registered in JFP One, and a person approves them when an agent or app signs in. The first is `lantern:admin` for owner administration ([ADR 0018](../adrs/0018-owner-administration-api.md)); scopes for members' own work and team data are designed in [#252](https://github.com/JesusFilm/lantern/issues/252).
@@ -30,7 +30,7 @@ Lantern moves toward API-first access gradually. In time, everything a person ca
 
 ## Owner department list
 
-Follow [owner onboarding](owner-onboarding.md) to configure staging, link an
+Follow [owner onboarding](owner-onboarding.md) to configure an environment, link an
 account and consent on a Mac. With `owner-api` enabled, a linked owner can call
 `GET /api/v1/departments` or the argument-free MCP tool `departments.list`. Both
 return the same collection of active departments in name order.

@@ -69,9 +69,18 @@ including the manual release procedure for any pending schema upgrade.
 The real two-account Mac journey on staging requires the Lantern revision and
 [Forge #3345](https://github.com/JesusFilm/forge/pull/3345), authorized staging
 configuration, and the [owner onboarding checks](../api/owner-onboarding.md).
-Production activation is a separate operation-level approval in
-[#270](https://github.com/JesusFilm/lantern/issues/270). Keep the production flag
-off and leave the production owner list unset.
+Before merging the production-capable revision, the environment owner checks
+privately that `owner-api` is off or unset. The earlier revision
+ignored this flag in production. Registration in Forge and activation in
+Lantern are separate changes. Follow the [production activation procedure](../api/owner-onboarding.md#production-activation-on-a-mac).
+
+The owner approved `GET /api/v1/departments` and the MCP tool `departments.list`
+for the first production rollout. Both return active department IDs and names.
+This rollout uses the existing schema and proceeds independently of the later
+department-create operation, operation audit store and configurable owner API
+rate limits. Department creation needs a separate activation control and
+operation-level approval. See [production rollout #270](https://github.com/JesusFilm/lantern/issues/270)
+and [department creation #256](https://github.com/JesusFilm/lantern/issues/256).
 
 ## Jesus Film Auth cutover
 

@@ -112,46 +112,54 @@ test('the optional flag-owner email is validated before deployment without loggi
  }
 });
 
-test('owner API preflight validates the stage owner list only when enabled and redacts invalid entries', () => {
+for (const [target, environmentName] of [['stage', 'staging'], ['production', 'production']]) {
+ const config = structuredClone(settings);
+ config.data.environment.name = environmentName;
+ const origin = `https://${target}.example.com`;
+ const runtimeRole = `lantern_${target}_runtime`;
+ const releaseEnv = { RELEASE_TARGET: target, APP_ORIGIN: origin, LANTERN_DB_RUNTIME_ROLE: runtimeRole };
+ const targetVariables = {
+  ...variables, LANTERN_ENV: target, APP_ORIGIN: origin, AUTH_CLIENT_ID: `jfp_lantern_${environmentName}`,
+  DATABASE_URL: `postgresql://${runtimeRole}:do-not-print-secret@postgres.railway.internal:5432/railway`,
+ };
  const invalid = 'private-owner@example.test,PRIVATE_INVALID_OWNER';
- for (const feature of ['on', 'preview']) {
-  const flags = { LANTERN_FEATURES: 'team-api=on, owner-api=' + feature, LANTERN_PREVIEW_EMAILS: 'preview@example.test' };
-  for (const list of [invalid, '*@example.test', 'owner@example.test,,second@example.test', null]) {
-   const result = run(settings, { ...variables, ...flags, LANTERN_ADMIN_API_OWNER_EMAILS: list });
-   assert.equal(result.status, 1);
-   assert.ok(!result.calls.some(call => call[0] === 'up'));
-   assert.doesNotMatch(result.stdout + result.stderr, /private-owner|PRIVATE_INVALID_OWNER|second@example\.test|do-not-print/);
-  }
-  const preflight = run(settings, {
-   ...variables, ...flags, LANTERN_ADMIN_API_OWNER_EMAILS: invalid,
-  }, {}, 'configuration.mjs');
-  assert.equal(preflight.status, 1);
-  assert.deepEqual(preflight.calls.map(call => call[0]), ['api', 'variables']);
-  assert.equal(preflight.stdout, '');
-  assert.equal(preflight.stderr.trim(), 'Deployment configuration check failed. Inspect target metadata and private variables; no deployment performed.');
+ const privateOutput = /private-owner|private_invalid_owner|first\.last|@example\.test|do-not-print|fixture-token/i;
+ for (const mode of ['on', 'preview']) {
+  const enabled = {
+   ...targetVariables, LANTERN_FEATURES: `team-api=on, owner-api=${mode}`, LANTERN_PREVIEW_EMAILS: 'preview@example.test',
+  };
+  test(`${target} owner API preflight rejects invalid owner lists before upload with owner-api=${mode}`, () => {
+   for (const list of [invalid, '*@example.test', 'owner@example.test,,second@example.test', null]) {
+    const result = run(config, { ...enabled, LANTERN_ADMIN_API_OWNER_EMAILS: list }, releaseEnv);
+    assert.equal(result.status, 1);
+    assert.ok(!result.calls.some(call => call[0] === 'up'));
+    assert.doesNotMatch(result.stdout + result.stderr, privateOutput);
+   }
+  });
 
-  for (const list of [undefined, '', '  ', ' First.Last+api@Example.test, SECOND@example.test ']) {
-   const result = run(settings, { ...variables, ...flags, LANTERN_ADMIN_API_OWNER_EMAILS: list }, {}, 'configuration.mjs');
+  test(`${target} standalone owner API preflight requires an empty or exact owner list with owner-api=${mode}`, () => {
+   const preflight = run(config, { ...enabled, LANTERN_ADMIN_API_OWNER_EMAILS: invalid }, releaseEnv, 'configuration.mjs');
+   assert.equal(preflight.status, 1);
+   assert.deepEqual(preflight.calls.map(call => call[0]), ['api', 'variables']);
+   assert.equal(preflight.stdout, '');
+   assert.equal(preflight.stderr.trim(), 'Deployment configuration check failed. Inspect target metadata and private variables; no deployment performed.');
+
+   for (const list of [undefined, '', '  ', ' First.Last+api@Example.test, SECOND@example.test ']) {
+    const result = run(config, { ...enabled, LANTERN_ADMIN_API_OWNER_EMAILS: list }, releaseEnv, 'configuration.mjs');
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(!result.calls.some(call => call[0] === 'up'));
+    assert.doesNotMatch(result.stdout + result.stderr, privateOutput);
+   }
+  });
+ }
+ test(`${target} owner API preflight ignores an invalid owner list when owner-api is off or unset`, () => {
+  for (const feature of [undefined, 'owner-api=off']) {
+   const result = run(config, {
+    ...targetVariables, LANTERN_FEATURES: feature, LANTERN_ADMIN_API_OWNER_EMAILS: invalid,
+   }, releaseEnv, 'configuration.mjs');
    assert.equal(result.status, 0, result.stderr);
    assert.ok(!result.calls.some(call => call[0] === 'up'));
-   assert.doesNotMatch(result.stdout + result.stderr, /first\.last|second@example\.test/i);
+   assert.doesNotMatch(result.stdout + result.stderr, privateOutput);
   }
- }
- for (const feature of [undefined, 'owner-api=off']) {
-  const result = run(settings, { ...variables, LANTERN_FEATURES: feature, LANTERN_ADMIN_API_OWNER_EMAILS: invalid }, {}, 'configuration.mjs');
-  assert.equal(result.status, 0, result.stderr);
-  assert.doesNotMatch(result.stdout + result.stderr, /private-owner|PRIVATE_INVALID_OWNER/);
- }
- const prod = structuredClone(settings);
- prod.data.environment.name = 'production';
- const prodVariables = {
-  ...variables, LANTERN_ENV: 'production', APP_ORIGIN: 'https://production.example.com',
-  DATABASE_URL: 'postgresql://lantern_production_runtime:do-not-print-secret@postgres.railway.internal:5432/railway',
-  LANTERN_FEATURES: 'owner-api=on', LANTERN_ADMIN_API_OWNER_EMAILS: invalid,
- };
- const result = run(prod, prodVariables, {
-  RELEASE_TARGET: 'production', APP_ORIGIN: prodVariables.APP_ORIGIN, LANTERN_DB_RUNTIME_ROLE: 'lantern_production_runtime',
- }, 'configuration.mjs');
- assert.equal(result.status, 0, result.stderr);
- assert.doesNotMatch(result.stdout + result.stderr, /private-owner|PRIVATE_INVALID_OWNER/);
-});
+ });
+}
