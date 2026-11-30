@@ -119,6 +119,8 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
     const publishingStates = new Map(features.states);
     let publishingNow = manualNow;
     const app = createApp(fixture.runtime, { origin, now: () => new Date(publishingNow),
+      pullRequest: async (repo, number) => repo === "library" && number === "12"
+        ? { title: "Improve caption contrast", merged: true, base: "main", defaultBranch: "main" } : null,
       discoverPullRequests: async () => ({ status: "complete", links: [{ title: "Improve caption contrast", url: "https://github.com/JesusFilm/library/pull/12" }] }), provider: signInOnly, flagOwnerEmail: people.lead.email, coach: fakeCoach(() => firstInitiative), features: {...features,states:publishingStates} });
     app.use(express.static(resolve(clientDirectory)));
     server.on("request", app);

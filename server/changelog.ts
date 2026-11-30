@@ -63,7 +63,23 @@ export async function readChangelog(
         FROM changelog_products p WHERE p.department_id=d.id ORDER BY lower(p.name)) AS products,
       ARRAY(SELECT json_build_object('id',e.id,'week',e.week,'title',e.title,
           'changed',e.changed,'benefit',e.benefit,'links',e.links,'authorId',u.id,
-          'revision',e.revision,'author',u.name,'productId',p.id,'product',p.name)
+          'goals',ARRAY(
+            SELECT jsonb_strip_nulls(jsonb_build_object('id',ref.id,'text',original->>'text',
+              'description',original->>'description','restricted',NOT access.team))
+            FROM ROWS FROM (jsonb_to_recordset(e.goal_refs) AS (id text, version int)) WITH ORDINALITY AS ref(id,version,position)
+            JOIN weekly_plans p0 ON p0.user_id=e.author_id AND p0.department_id=e.department_id
+              AND p0.week_start=e.week AND p0.version=ref.version
+            CROSS JOIN LATERAL jsonb_array_elements(p0.goals) original
+            JOIN LATERAL (
+              SELECT goal FROM weekly_plans p1 CROSS JOIN LATERAL jsonb_array_elements(p1.goals) goal
+              WHERE p1.user_id=e.author_id AND p1.department_id=e.department_id AND p1.week_start=e.week
+                AND goal->>'id'=ref.id ORDER BY p1.version DESC LIMIT 1
+            ) latest ON true
+            CROSS JOIN LATERAL (SELECT coalesce(original->>'visibility','team')='team'
+              AND coalesce(latest.goal->>'visibility','team')='team' AS team) access
+            WHERE original->>'id'=ref.id AND (e.author_id=$1 OR access.team)
+            ORDER BY ref.position
+          ),'revision',e.revision,'author',u.name,'productId',p.id,'product',p.name)
         FROM changelog_entries e JOIN users u ON u.id=e.author_id
         JOIN changelog_products p ON p.id=e.product_id
         WHERE e.department_id=d.id AND e.week=$2 AND (NOT $3 OR e.author_id=$1)
@@ -104,6 +120,32 @@ async function findPublication(
   return { id: prior.id };
 }
 
+interface GoalRef { id: string; version: number }
+
+async function resolveGoalRefs(
+  client: PoolClient, user: string, departmentId: string, week: string,
+  goalIds: string[] | undefined, entryId?: string,
+): Promise<GoalRef[]> {
+  if (goalIds?.length === 0) return [];
+  // A retained link keeps its original revision even if the weekly plan changed.
+  const retained: GoalRef[] = entryId ? (await client.query<{goal_refs: GoalRef[]}>(
+    'SELECT goal_refs FROM changelog_entries WHERE id=$1 AND week=$2 AND author_id=$3 AND department_id=$4',
+    [entryId, week, user, departmentId],
+  )).rows[0]?.goal_refs ?? [] : [];
+  if (!goalIds) return retained;
+  const plan = (await client.query<{version: number; goals: {id: string}[]}>(
+    'SELECT version,goals FROM weekly_plans WHERE user_id=$1 AND department_id=$2 AND week_start=$3 ORDER BY version DESC LIMIT 1',
+    [user, departmentId, week],
+  )).rows[0];
+  return goalIds.map(id => {
+    const existing = retained.find(ref => ref.id === id);
+    if (existing) return existing;
+    if (!plan?.goals.some(goal => goal.id === id))
+      throw new AccessError(400, 'Choose your own saved goals for the entry week.');
+    return {id, version: plan.version};
+  });
+}
+
 export type EntryOperation = { publicationKey: string } | { id: string; revision: number };
 
 export async function saveEntry(
@@ -127,6 +169,7 @@ export async function saveEntry(
     changed: required(body.changed, 'what changed'),
     benefit: required(body.benefit, 'why it helps'),
   };
+  if (body.goalIds?.length) draft.goalIds = body.goalIds;
   const scope = await department(db, user);
   // Hash the original draft so a replay remains identifiable after later edits.
   const publicationHash = createHash('sha256').update(JSON.stringify(draft)).digest('hex');
@@ -154,6 +197,8 @@ export async function saveEntry(
       ).rowCount
     )
       throw new AccessError(400, 'Choose a department product.');
+    const refs = await resolveGoalRefs(client, user, scope, draft.week, body.goalIds,
+      'id' in operation ? operation.id : undefined);
     const values = [
       'id' in operation ? operation.id : randomUUID(),
       scope,
@@ -164,12 +209,13 @@ export async function saveEntry(
       draft.changed,
       draft.benefit,
       JSON.stringify(links),
+      JSON.stringify(refs),
     ];
     if ('id' in operation) {
       const saved = await client.query(
         `UPDATE changelog_entries SET week=$4,product_id=$5,title=$6,changed=$7,
-           benefit=$8,links=$9,revision=revision+1
-         WHERE id=$1 AND department_id=$2 AND author_id=$3 AND revision=$10 RETURNING id`,
+           benefit=$8,links=$9,goal_refs=$10,revision=revision+1
+         WHERE id=$1 AND department_id=$2 AND author_id=$3 AND revision=$11 RETURNING id`,
         [...values, operation.revision],
       );
       if (!saved.rowCount) throw staleRevision();
@@ -177,8 +223,8 @@ export async function saveEntry(
     }
     const saved = await client.query(
       `INSERT INTO changelog_entries
-         (id,department_id,author_id,week,product_id,title,changed,benefit,links,publication_key,publication_hash)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+         (id,department_id,author_id,week,product_id,title,changed,benefit,links,goal_refs,publication_key,publication_hash)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
        ON CONFLICT (department_id,author_id,publication_key) DO NOTHING RETURNING id`,
       [...values, operation.publicationKey, publicationHash],
     );

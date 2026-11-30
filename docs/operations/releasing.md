@@ -163,8 +163,7 @@ awards. It is additive and compatible with the schema-20 application still
 serving: existing published updates stay in `daily_updates`, and older readers
 cannot see drafts. Apply through the manual schema-release process and verify
 health advertises schema 21. Retain both tables and earned history on rollback.
-The staging workflow expects schema 21; production derives its expected schema
-from the selected staging evidence.
+
 
 Keep `weekly-publishing` hidden in production until the owner previews and
 releases it. With the flag off, legacy daily autosave publishing remains
@@ -173,3 +172,10 @@ than the latest publication. Verify private draft reloads, explicit Post/Update,
 5 / 3 / 2 / 1 awards, stable places after edits, and the bearer
 `/api/v1/team-points` podium and daily/weekly counts. Daily boundaries use
 Pacific/Auckland. No awards are backfilled for earlier published history.
+
+### Schema 22 and changelog goal links
+
+Schema 22 adds goal references to changelog entries. Existing entries and inserts
+from the previous application default to an empty list. Keep the column on
+rollback. Use the manual schema release and verify that staging advertises 22.
+Production takes its expected schema from the selected staging evidence.

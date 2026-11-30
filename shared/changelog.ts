@@ -6,6 +6,12 @@ export interface PullLink {
   url: string;
   title: string;
 }
+export interface ChangelogGoal {
+  id: string;
+  text: string;
+  description?: string;
+  restricted: boolean;
+}
 export interface EntryDraft {
   week: string;
   productId: string;
@@ -13,10 +19,12 @@ export interface EntryDraft {
   changed: string;
   benefit: string;
   links: string[];
+  goalIds?: string[];
 }
-export interface ChangelogEntry extends Omit<EntryDraft, 'links'> {
+export interface ChangelogEntry extends Omit<EntryDraft, 'links' | 'goalIds'> {
   id: string;
   revision: number;
+  goals: ChangelogGoal[];
   authorId: string;
   author: string;
   product: string;

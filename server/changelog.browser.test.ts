@@ -52,7 +52,20 @@ test('member prepares an entry, retries verification and reads the published ent
   await page.getByRole('link', { name: 'Changelog', exact: true }).click();
   await expect(page.getByText('No entries for this week.')).toBeVisible();
   assert.equal(searches, 0);
+  const selectedWeek = (await page.getByText(/^Week of /).innerText()).slice(8);
+  const goal = 'Prepare captions for review';
+  const description = 'Review the captions with the translation team before Friday. '.repeat(100).trim();
+  assert.equal((await f.request('member', '/api/weeks/' + selectedWeek + '/plans', 'POST', {
+    version: 0, goals: [{ text: goal, description, visibility: 'private', links: [] }],
+  })).status, 201);
   await page.getByRole('button', { name: 'Write an entry' }).click();
+  const choice = page.getByRole('checkbox', { name: goal });
+  await choice.check();
+  await page.getByLabel('Week starting').fill('2020-01-06');
+  await expect(choice).toHaveCount(0);
+  await page.getByLabel('Week starting').fill(selectedWeek);
+  await expect(choice).not.toBeChecked();
+  await choice.check();
   await expect(page.getByText(/PR search is unavailable/)).toBeVisible();
   await page.getByLabel('Pull request links').fill('https://github.com/JesusFilm/library/pull/12');
   searchAvailable = true;
@@ -117,6 +130,18 @@ test('member prepares an entry, retries verification and reads the published ent
   await expect(
     page.getByRole('heading', { name: 'Clearer captions' }),
   ).toBeVisible();
+  const snippet = page.getByRole('button', { name: new RegExp(goal) });
+  await page.setViewportSize({ width:320, height:568 });
+  await snippet.focus();
+  await snippet.press('Enter');
+  const panel = page.getByRole('dialog', { name: 'Linked weekly goal' });
+  await expect(panel.getByText(description)).toBeVisible();
+  await expect(panel.getByText('Only you can see this goal link.')).toBeVisible();
+  await page.keyboard.press('End');
+  await expect.poll(() => panel.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(snippet).toBeFocused();
+  await page.setViewportSize({ width:1280, height:720 });
   await page.getByRole('button', { name: 'Previous week' }).click();
   await expect(
     page.getByRole('heading', { name: 'Clearer captions' }),
@@ -128,6 +153,7 @@ test('member prepares an entry, retries verification and reads the published ent
   const other = await context.newPage();
   await other.goto(page.url());
   await other.getByRole('button', { name: 'Edit entry' }).click();
+  await other.getByRole('checkbox', { name: goal }).uncheck();
   await other.getByLabel('Title', { exact: true }).fill('Revised captions');
   await other.getByRole('button', { name: 'Save changes' }).click();
   await expect(other.getByRole('heading', { name: 'Revised captions' })).toBeVisible();
@@ -137,6 +163,7 @@ test('member prepares an entry, retries verification and reads the published ent
   await expect(page.getByLabel('Why it helps')).toHaveValue('Benefit from the second tab');
   await other.reload();
   await expect(other.getByRole('heading', { name: 'Revised captions' })).toBeVisible();
+  await expect(other.getByRole('button', { name: new RegExp(goal) })).toHaveCount(0);
   await expect(other.getByText('Easier reading', { exact: true })).toBeVisible();
   available = false;
   await context.addCookies([
