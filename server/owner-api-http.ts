@@ -8,7 +8,7 @@ import { handleOwnerMcp } from './owner-mcp-http.js';
 import { AccessError } from './membership.js';
 
 export interface OwnerApiConfig {
-  environment: 'local' | 'staging';
+  environment: 'local' | 'staging' | 'production';
   ownerEmails: ReadonlySet<string>;
   fetch?: typeof fetch;
 }

@@ -87,7 +87,8 @@ Current work prioritizes reliable delivery and a usable hosted product. New prod
 ## Planned owner administration API
 
 The first slice lists active department IDs and names through a versioned HTTP
-API and MCP, behind `owner-api` on staging. The remaining increment covers
+API and MCP, with `owner-api` enabled explicitly per environment. The production
+rollout covers this read under [#270](https://github.com/JesusFilm/lantern/issues/270). The remaining increment covers
 department and career-lead setup, auditing, rate limiting and an OpenAPI
 description. An interactive API page, a full CLI, and member-facing focus
 operations are deferred. An agent may perform the requested administrative
