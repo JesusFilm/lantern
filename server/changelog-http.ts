@@ -58,13 +58,13 @@ export function changelogRoutes(
     if (!req.body || Object.keys(req.body).some(key => !['week','timeZone','reviewed'].includes(key)) || typeof req.body.timeZone !== 'string')
       throw new AccessError(400,'Supply a week and time zone.');
     const reviewed = req.body.reviewed ?? [];
-    if (!Array.isArray(reviewed) || reviewed.some(url => typeof url !== 'string')) throw new AccessError(400,'Supply reviewed PR URLs.');
+    if (!Array.isArray(reviewed) || reviewed.some(group => !Array.isArray(group) || group.some(url => typeof url !== 'string'))) throw new AccessError(400,'Supply reviewed PR URLs.');
     validateTimeZone(req.body.timeZone);
     const week = weekOf(req.body.week);
     res.set({'Content-Type':'application/x-ndjson','Cache-Control':'private, no-store'});
     try {
       await draftWeek(db,user,week,req.body.timeZone,discover,context,write,
-        event => { res.write(JSON.stringify(event)+'\n'); }, () => !res.destroyed, new Set(reviewed));
+        event => { res.write(JSON.stringify(event)+'\n'); }, () => !res.destroyed, reviewed);
     } catch (err) {
       if (!res.headersSent) throw err;
       res.write(JSON.stringify({stage:'error',message:'Drafting could not finish. Try again or write manually.'})+'\n');

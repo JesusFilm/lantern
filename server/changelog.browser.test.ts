@@ -234,6 +234,7 @@ test('member saves a username, reviews grouped drafts and publishes linked goals
   await expect(page.getByRole('status')).toContainText('could not be retrieved');
   await page.getByRole('button',{name:'Retry drafting'}).click();
   await expect(page.getByRole('alert')).toContainText('Drafting could not finish');
+  await expect(page.getByRole('link',{name:'Caption change 13'})).toBeVisible();
   await expect(first.getByRole('checkbox',{name:'My caption goal'})).toBeChecked();
   await page.getByRole('button',{name:'Retry drafting'}).click();
   await page.getByRole('group',{name:'Search translations',exact:true}).getByLabel('Product',{exact:true}).selectOption({label:'Library'});

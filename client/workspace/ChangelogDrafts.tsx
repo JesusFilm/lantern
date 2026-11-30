@@ -34,7 +34,7 @@ export function ChangelogDrafts({
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   const retained = useRef<Extract<DraftEvent, { stage: 'result' }>>(undefined);
-  const reviewed = useRef<string[]>([]);
+  const reviewed = useRef<string[][]>([]);
   const unassigned =
     event.stage === 'result'
       ? event.links.filter(
@@ -45,7 +45,7 @@ export function ChangelogDrafts({
         )
       : [];
   function retryDrafting() {
-    reviewed.current = entries.flatMap((entry) =>
+    reviewed.current = entries.map((entry) =>
       entry.links.map((url) => url.trim()),
     );
     retry((n) => n + 1);
@@ -95,9 +95,22 @@ export function ChangelogDrafts({
                 ),
               ).values(),
             );
+            const assigned = new Set(reviewed.current.flat());
+            next.incompleteContext.push(
+              ...(retained.current?.incompleteContext ?? []).filter((url) =>
+                assigned.has(url),
+              ),
+            );
+            if (next.writingFailed)
+              setError(
+                'Drafting could not finish. Try again or write manually.',
+              );
             retained.current = next;
             setEntries((previous) => [
-              ...previous,
+              ...previous.map((entry, index) => ({
+                ...entry,
+                links: [...entry.links, ...(next.attached[index] ?? [])],
+              })),
               ...next.entries.map((entry) => ({
                 ...entry,
                 publicationKey: crypto.randomUUID(),
@@ -198,7 +211,8 @@ export function ChangelogDrafts({
                 </button>
               </>
             )}
-            {event.status === 'partial' && (
+            {(event.status === 'partial' ||
+              event.incompleteContext.length > 0) && (
               <p role="status">
                 Some pull requests or supporting context could not be retrieved.
               </p>

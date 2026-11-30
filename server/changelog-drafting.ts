@@ -29,7 +29,7 @@ export async function draftWeek(
   write: WriteChangelog | undefined,
   emit: (event: DraftEvent) => void,
   active: () => boolean,
-  reviewed: Set<string>,
+  reviewed: string[][],
 ) {
   const scope = (await membership(db, user))?.id;
   async function checkAccess() {
@@ -42,8 +42,15 @@ export async function draftWeek(
   let status = found.status,
     reassessmentFailed = false;
   const drafts: EntryDraft[] = [];
+  const priorGroups = reviewed.map((urls) =>
+    found.links.filter((pr) => urls.includes(pr.url)),
+  );
+  const attached = priorGroups.map((): string[] => []);
+  const assigned = new Set(reviewed.flat());
+  const incompleteContext: string[] = [];
+  let writingFailed = false;
   const remaining = new Set(
-    found.links.map((p) => p.url).filter((url) => !reviewed.has(url)),
+    found.links.map((p) => p.url).filter((url) => !assigned.has(url)),
   );
   if (remaining.size) {
     emit({ stage: 'context' });
@@ -57,13 +64,16 @@ export async function draftWeek(
           .filter((pr) => remaining.has(pr.url))
           .map(async (pr) => {
             const details = await context?.(pr.url).catch(() => undefined);
-            if (!details || details.partial) status = 'partial';
+            if (!details || details.partial) {
+              status = 'partial';
+              incompleteContext.push(pr.url);
+            }
             return { ...pr, ...details };
           }),
       ),
     ]);
-    if (!write) throw new Error('Model unavailable');
-    for (let pass = 0; pass < 2 && remaining.size; pass++) {
+
+    for (let pass = 0; pass < 2 && remaining.size && !writingFailed; pass++) {
       const pending = pulls.filter((pr) => remaining.has(pr.url));
       // Keep replies within the provider's output limit and include prior group summaries across calls.
       for (let offset = 0; offset < pending.length; offset += 6) {
@@ -72,14 +82,21 @@ export async function draftWeek(
         await checkAccess();
         emit({ stage: 'writing' });
         try {
+          if (!write) throw new Error('Model unavailable');
           const result = await write(
             JSON.stringify({
               products: catalogue.rows,
-              groups: drafts.map(({ title, changed }, index) => ({
-                index,
-                title,
-                changed,
-              })),
+              groups: [
+                ...priorGroups.map((links, index) => ({
+                  index,
+                  titles: links.map((pr) => pr.title),
+                })),
+                ...drafts.map(({ title, changed }, index) => ({
+                  index: index + priorGroups.length,
+                  title,
+                  changed,
+                })),
+              ],
               pulls: batch,
             }),
           );
@@ -109,8 +126,15 @@ export async function draftWeek(
             )
               continue;
             for (const url of entry.links) remaining.delete(url);
+            if (
+              Number.isInteger(entry.groupIndex) &&
+              priorGroups[entry.groupIndex]?.length
+            ) {
+              attached[entry.groupIndex]!.push(...entry.links);
+              continue;
+            }
             const group = Number.isInteger(entry.groupIndex)
-              ? drafts[entry.groupIndex]
+              ? drafts[entry.groupIndex - priorGroups.length]
               : undefined;
             if (group) {
               group.links.push(...entry.links);
@@ -131,7 +155,10 @@ export async function draftWeek(
             });
           }
         } catch (err) {
-          if (!pass && pending.length <= 6) throw err;
+          if (!pass && pending.length <= 6) {
+            writingFailed = true;
+            break;
+          }
           reassessmentFailed = true;
         }
       }
@@ -141,6 +168,9 @@ export async function draftWeek(
   emit({
     stage: 'result',
     reassessmentFailed,
+    writingFailed,
+    incompleteContext,
+    attached,
     status,
     entries: drafts,
     links: found.links,

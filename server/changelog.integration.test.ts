@@ -420,7 +420,10 @@ test('empty discovery skips the model and model errors leave the feed empty', as
   assert.deepEqual(empty.at(-1).entries,[]);
   assert.equal(calls,0);
   links=[url];
-  assert.deepEqual((await run()).map(event=>event.stage),['discovery','context','writing','error']);
+  const failed=await run();
+  assert.deepEqual(failed.map(event=>event.stage),['discovery','context','writing','result']);
+  assert.equal(failed.at(-1).writingFailed,true);
+  assert.equal(failed.at(-1).unassigned[0].url,url);
   assert.equal(calls,1);
   assert.deepEqual((await (await f.request('member',path+'?week='+week)).json()).entries,[]);
 });
@@ -438,5 +441,25 @@ test('reassessment attaches a supporting PR to an existing change', async t => {
   const res=await f.request('member',path+'/drafts','POST',{week,timeZone:'UTC'});
   const result=JSON.parse((await res.text()).trim().split('\n').at(-1)!);
   assert.deepEqual(result.entries.map((entry:{links:string[]})=>entry.links),[[links[0]!.url,links[2]!.url],[links[1]!.url]]);
+  assert.deepEqual(result.unassigned,[]);
+});
+
+test('retry can attach supporting work to an edited group using only discovered titles as group context', async t => {
+  const first={title:'Add caption search',url}, second={title:'Index captions for search',url:url.replace('17','18')};
+  const f=await coachingFixture(undefined,undefined,{
+    discoverPullRequests:async()=>({status:'complete',links:[first,second]}),
+    pullContext:async()=>({project:'Library',body:'',issues:[],partial:false}),
+    writeChangelog:async raw=>{
+      assert.deepEqual(JSON.parse(raw).groups,[{index:0,titles:[first.title]}]);
+      assert.ok(!raw.includes('private goal'));
+      return {entries:[{title:'Caption search',changed:'Search captions.',benefit:'Find translations.',groupIndex:0,links:[second.url]}]};
+    },
+  });
+  t.after(()=>f.close());
+  await f.request('member','/api/integrations/github/profile','PATCH',{username:'caption-editor'});
+  const response=await f.request('member',path+'/drafts','POST',{week,timeZone:'UTC',reviewed:[[url,'private goal']]});
+  const result=JSON.parse((await response.text()).trim().split('\n').at(-1)!);
+  assert.deepEqual(result.entries,[]);
+  assert.deepEqual(result.attached,[[second.url]]);
   assert.deepEqual(result.unassigned,[]);
 });

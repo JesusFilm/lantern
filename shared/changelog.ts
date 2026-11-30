@@ -45,4 +45,4 @@ export interface DiscoveryResults {
 export type DraftEvent =
   | {stage: 'discovery' | 'context' | 'writing'}
   | {stage: 'error'; message: string}
-  | {stage: 'result'; reassessmentFailed: boolean; status: DiscoveryResults['status']; entries: EntryDraft[]; links: PullLink[]; unassigned: PullLink[]};
+  | {stage: 'result'; reassessmentFailed: boolean; writingFailed: boolean; incompleteContext: string[]; attached: string[][]; status: DiscoveryResults['status']; entries: EntryDraft[]; links: PullLink[]; unassigned: PullLink[]};
