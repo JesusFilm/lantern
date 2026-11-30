@@ -199,7 +199,7 @@ function App() {
               ) : page === "team" ? (
                 <MyTeam pointsEnabled={session.features.includes("weekly-publishing")} />
               ) : page === "week" ? (
-                <MyWeek timezone={session.timezone} publishingEnabled={session.features.includes("weekly-publishing")} targetEnabled={session.features.includes("weekly-focus-links")} privacyEnabled={session.features.includes("weekly-goal-privacy")} />
+                <MyWeek guidanceEnabled={session.features.includes("weekly-goal-guidance") && session.features.includes("slack-updates")} timezone={session.timezone} publishingEnabled={session.features.includes("weekly-publishing")} targetEnabled={session.features.includes("weekly-focus-links")} privacyEnabled={session.features.includes("weekly-goal-privacy")} />
               ) : page === "focuses" ||
                 (page === "department" &&
                   session.department.role !== "career-lead") ? (

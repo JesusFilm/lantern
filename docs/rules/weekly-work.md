@@ -148,3 +148,12 @@ members choose how to update goals in Lantern. Private and lead-only goals are
 excluded. Existing slack-updates access and paused/engineer/team delivery controls
 apply; coaching is not restricted to reminder hours or workdays. A superseded
 plan, changed mapping or lost access prevents delivery.
+
+With `weekly-goal-guidance` enabled, pilot members can also read saved questions
+in My week → Goals. Only the author can read their guidance, within their active
+department. Reads reuse the saved assessment and do not call the model. Display
+at most five questions across the current eligible goals; hide questions for
+changed wording/details, removed, restricted or completed goals. Existing
+pre-storage Slack messages are not backfilled or resent. New assessments persist
+with their goal fingerprints, including silent assessments, atomically with the
+bot's delivery reservation. History remains when membership ends; access ends.

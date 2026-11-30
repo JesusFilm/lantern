@@ -326,6 +326,18 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
         CHECK((submission_hash IS NULL)=(update_id IS NULL))
       ); INSERT INTO schema_migrations(version) VALUES(23);`);
     }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version=24')).rowCount) {
+      await client.query(`CREATE TABLE weekly_goal_assessments (
+        user_id uuid NOT NULL, department_id uuid NOT NULL, week_start date NOT NULL,
+        plan_version integer NOT NULL, goal_id text NOT NULL,
+        fingerprint text NOT NULL CHECK(fingerprint ~ '^[0-9a-f]{64}$'),
+        questions jsonb NOT NULL CHECK(jsonb_typeof(questions)='array' AND jsonb_array_length(questions)<=2),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY(user_id,department_id,week_start,goal_id,fingerprint),
+        FOREIGN KEY(user_id,department_id,week_start,plan_version)
+          REFERENCES weekly_plans(user_id,department_id,week_start,version)
+      ); INSERT INTO schema_migrations(version) VALUES(24);`);
+    }
     if (roles) await grantApplicationPrivileges(client, roles);
     await client.query('COMMIT');
   } catch (error) {
@@ -335,8 +347,9 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
 }
 
 export async function assertSchemaReady(database: Pool | PoolClient) {
-  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23)');
-  if (result.rowCount !== 23) throw new Error('Required migration is missing.');
+  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24)');
+  if (result.rowCount !== 24) throw new Error('Required migration is missing.');
+  await database.query('SELECT goal_id,fingerprint,questions FROM weekly_goal_assessments LIMIT 0');
   await database.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
   await database.query('SELECT timezone,workdays,notifications_enabled FROM slack_preferences LIMIT 0');
   await database.query('SELECT a.slack_user_id,b.mode,d.status,d.retry_after FROM slack_accounts a,slack_bot_settings b,slack_deliveries d LIMIT 0');

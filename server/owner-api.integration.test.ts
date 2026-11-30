@@ -399,7 +399,7 @@ test('flag-off requests on the canonical host return 404 before JWKS, origin che
       check.after(f.close);
       const health = await f.request('/health');
       assert.equal(health.status, 200);
-      assert.equal(health.headers.get('x-lantern-schema'), '23');
+      assert.equal(health.headers.get('x-lantern-schema'), '24');
       const claim = environment === 'production' ? 'production' : 'staging';
       for (const headers of [{}, bearer(await f.sign({ 'https://jesusfilm.org/claims/environment': claim }))]) {
         const attempts = [

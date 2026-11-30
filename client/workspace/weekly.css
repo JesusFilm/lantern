@@ -437,3 +437,9 @@ html .weekly-link-sources > button[aria-pressed="true"], html[data-theme="dark"]
 html[data-theme="dark"] .posting-place-1 { color: #efc66d; }
 html[data-theme="dark"] .posting-place-2 { color: #b9c8d5; }
 html[data-theme="dark"] .posting-place-3 { color: #dfa77f; }
+
+.week-goal-guidance { margin: 8px 0; padding: 12px 14px; border-left: 3px solid var(--border); background: var(--surface); border-radius: 4px; overflow-wrap: anywhere; }
+.week-goal-guidance p { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.week-goal-guidance p span { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.week-goal-guidance ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.week-goal-guidance li + li { margin-top: 6px; }

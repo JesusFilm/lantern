@@ -27,12 +27,27 @@ test('scheduled coaching waits for quiet edits, asks privately once and links to
   assert.equal(messages.length,1);assert.equal(messages[0]!.channel,'UMEMBER');
   assert.match(messages[0]!.text,/What decision/);assert.doesNotMatch(JSON.stringify(inputs),/PRIVATE|example.test|links/);
   assert.match(JSON.stringify(messages[0]!.blocks),/view=goals/);
+  const guidance=await f.request('member','/api/weeks/2026-11-30/goal-guidance');
+  assert.equal(guidance.status,200);
+  assert.ok((await(await f.request('member','/api/session')).json()).features.includes('weekly-goal-guidance'));
+  assert.ok(!(await(await f.request('peer','/api/session')).json()).features.includes('weekly-goal-guidance'));
+  assert.deepEqual((await guidance.json()).goals.map((g:{questions:string[]})=>g.questions),[['What decision should this report help someone make?']]);
+  for(const role of ['peer','lead','outsider']) {
+   const other=await f.request(role,'/api/weeks/2026-11-30/goal-guidance');
+   assert.equal(other.status,404);
+  }
   await bot().tick();assert.equal(messages.length,1);
+  const callsBeforeRemap=inputs.length;
+  await f.admin.query("UPDATE slack_accounts SET slack_user_id='UNEWMEMBER',source='owner' WHERE user_id=$1",[f.ids.member]);
+  await bot().tick();assert.equal(inputs.length,callsBeforeRemap,'a remap reuses the saved questions');
+  assert.equal(messages.at(-1)!.channel,'UNEWMEMBER');
+  assert.deepEqual((await(await f.request('member','/api/weeks/2026-11-30/goal-guidance')).json()).goals,[{goalId:(await(await f.request('member','/api/weeks/2026-11-30')).json()).plans[0].goals[0].id,text:'Make a report',description:'',questions:['What decision should this report help someone make?']}]);
   const record=await (await f.request('member','/api/weeks/2026-11-30')).json();
   await f.request('member','/api/weeks/2026-11-30/plans','POST',{version:1,goals:record.plans[0].goals.map((g:{text:string})=>({...g,text:g.text==='Make a report'?'Understand the report audience':g.text}))});
+  assert.deepEqual((await(await f.request('member','/api/weeks/2026-11-30/goal-guidance')).json()).goals,[]);
   await f.admin.query("UPDATE weekly_plans SET created_at='2026-11-30T07:01:00Z' WHERE version=2");
-  time=new Date('2026-11-30T07:05:00Z');await bot().tick();assert.equal(messages.length,1);
-  time=new Date('2026-11-30T07:06:00Z');await bot().tick();assert.equal(messages.length,2);
+  time=new Date('2026-11-30T07:05:00Z');await bot().tick();assert.equal(messages.length,2);
+  time=new Date('2026-11-30T07:06:00Z');await bot().tick();assert.equal(messages.length,3);
  } finally {await f.close();}
 });
 
@@ -134,4 +149,63 @@ test('slow goal inference cannot hold up due reminder delivery',async()=>{
   pending=createSlackBot({db:f.runtime,connection,origin:f.origin,features,now:()=>new Date('2026-11-29T21:00:00Z')}).tick();
   await started;assert.equal(messages.length,1,'the due reminder arrives before model completion');
  } finally {release();await pending;await f.close();}
+});
+
+test('saved guidance is private, flag guarded and filtered by current privacy, completion and membership',async()=>{
+ const features=resolveFeatureConfig({LANTERN_FEATURES:'weekly-publishing=off'},'local');
+ const states=new Map(features.states),configured={...features,states};
+ const connection:SlackConnection={workspaceId:'TWORK',appId:'AWORK',client:{
+  lookupUserByEmail:async email=>({id:'U'+email.split('@')[0]!.toUpperCase(),email,workspaceId:'TWORK'}),openView:async()=>{},postMessage:async()=>({channel:'DPRIVATE',ts:'1.1'}),
+ }};
+ const f=await coachingFixture(undefined,configured,{flagOwnerEmail:'member@example.test',slack:connection});
+ const path='/api/weeks/2026-11-30',guidance=path+'/goal-guidance';
+ try {
+  await f.request('member','/api/slack/bot','PUT',{mode:'team',channelId:'CTEAM',engineerId:f.ids.member});
+  const saved=await(await f.request('member',path+'/plans','POST',{version:0,goals:[{text:'Make a report',links:[]}]})).json();
+  const goal=saved.plans[0].goals[0];
+  await f.admin.query("UPDATE weekly_plans SET created_at='2026-11-30T06:50:00Z'");
+  connection.goalCoaching={memberIds:new Set(Object.values(f.ids)),assess:async input=>({questions:[{goalId:input.assessGoalIds[0],text:'What decision will the report support?'}]})};
+  await createSlackBot({db:f.runtime,connection,origin:f.origin,features:configured,now:()=>new Date('2026-11-30T07:00:00Z')}).tick();
+  const own=await(await f.request('member',guidance)).json();assert.equal(own.goals.length,1);
+  assert.equal((await f.request('member',guidance)).headers.get('cache-control'),'no-store');
+  for(const role of ['peer','lead','outsider'])assert.deepEqual(await(await f.request(role,guidance+'?userId='+f.ids.member)).json(),{goals:[]});
+  assert.equal((await f.request('anonymous',guidance)).status,401);
+  assert.equal((await f.request('member','/api/weeks/invalid/goal-guidance')).status,400);
+  for(const flag of ['weekly-goal-guidance','slack-updates']) {
+   states.set(flag,'off');assert.equal((await f.request('member',guidance)).status,404);states.set(flag,'on');
+  }
+  await f.request('member',path+'/plans','POST',{version:1,goals:[{...goal,visibility:'private'}]});
+  assert.deepEqual(await(await f.request('member',guidance)).json(),{goals:[]});
+  await f.request('member',path+'/plans','POST',{version:2,goals:[{...goal,visibility:'team'}]});
+  assert.deepEqual(await(await f.request('member',guidance)).json(),own,'restored wording reuses its assessment');
+  await f.request('member',path+'/updates','POST',{date:'2026-11-30',body:'Finished',planVersion:3,goalStatuses:[{goalId:goal.id,status:'done'}]});
+  assert.deepEqual(await(await f.request('member',guidance)).json(),{goals:[]});
+  await f.admin.query('UPDATE memberships SET deleted_at=now() WHERE user_id=$1',[f.ids.member]);
+  assert.equal((await f.request('member',guidance)).status,403);
+  const persisted=await f.admin.query('SELECT questions FROM weekly_goal_assessments WHERE user_id=$1',[f.ids.member]);
+  assert.equal(persisted.rows.length,1,'ending membership preserves history');
+ } finally {await f.close();}
+});
+
+test('assessment persistence failure rolls back the delivery claim and can retry safely',async()=>{
+ const messages:SlackMessage[]=[];
+ const connection:SlackConnection={workspaceId:'TWORK',appId:'AWORK',client:{
+  lookupUserByEmail:async email=>({id:'U'+email.split('@')[0]!.toUpperCase(),email,workspaceId:'TWORK'}),openView:async()=>{},
+  postMessage:async message=>{messages.push(message);return{channel:'DPRIVATE',ts:'1.1'};},
+ }};
+ const features=resolveFeatureConfig({LANTERN_FEATURES:'weekly-publishing=off'},'local');
+ const f=await coachingFixture(undefined,features,{flagOwnerEmail:'member@example.test',slack:connection});
+ try {
+  await f.request('member','/api/slack/bot','PUT',{mode:'engineer',channelId:'CTEAM',engineerId:f.ids.member});
+  await f.request('member','/api/weeks/2026-11-30/plans','POST',{version:0,goals:[{text:'Make a report',links:[]}]});
+  await f.admin.query("UPDATE weekly_plans SET created_at='2026-11-30T06:50:00Z'");
+  connection.goalCoaching={memberIds:new Set([f.ids.member]),assess:async input=>({questions:[{goalId:input.assessGoalIds[0],text:'What decision will the report support?'}]})};
+  const bot=createSlackBot({db:f.runtime,connection,origin:f.origin,features,now:()=>new Date('2026-11-30T07:00:00Z')});
+  await f.migration.query(`REVOKE INSERT ON weekly_goal_assessments FROM "${f.roles.runtime}"`);
+  assert.equal((await bot.tick()).failures,1);assert.equal(messages.length,0);
+  assert.deepEqual(await(await f.request('member','/api/weeks/2026-11-30/goal-guidance')).json(),{goals:[]});
+  await f.migration.query(`GRANT INSERT ON weekly_goal_assessments TO "${f.roles.runtime}"`);
+  assert.equal((await bot.tick()).failures,0);assert.equal(messages.length,1);
+  assert.equal((await(await f.request('member','/api/weeks/2026-11-30/goal-guidance')).json()).goals.length,1);
+ } finally {await f.close();}
 });

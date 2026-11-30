@@ -1,3 +1,4 @@
+import {useGoalGuidance} from './useGoalGuidance.js';
 import { PostingPlace } from './PostingPlace.js';
 import { WeeklyPointsRing } from './WeeklyPointsRing.js';
 import { localCalendarDay, teamCalendarDay } from '../../shared/team-points.js';
@@ -103,7 +104,7 @@ function WeeklyHelp({ title, children }: { title: string; children: ReactNode })
   </>;
 }
 
-export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishingEnabled = false, timezone }: { timezone?: string; publishingEnabled?: boolean; privacyEnabled?: boolean; targetEnabled?: boolean }) {
+export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishingEnabled = false, guidanceEnabled = false, timezone }: { guidanceEnabled?: boolean; timezone?: string; publishingEnabled?: boolean; privacyEnabled?: boolean; targetEnabled?: boolean }) {
   const calendarDay = useCallback(() => timezone ? localCalendarDay(new Date(),timezone) : publishingEnabled ? teamCalendarDay() : day(),[timezone,publishingEnabled]);
   const [view, setView] = useState<WeekView>(()=>new URLSearchParams(location.search).get('view')==='goals'?'goals':'updates');
   const tabsId = useId();
@@ -126,6 +127,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
     setStatuses(values => ({ ...values, [id]: status })); setUpdateError('');
   }
   const latest = record?.plans.at(-1);
+  const guidance=useGoalGuidance(week,latest?.version,guidanceEnabled && view==='goals');
   const goalDirty = !!record && JSON.stringify(planGoals(goals)) !== JSON.stringify(planGoals(latest?.goals.map(weeklyGoalDraft) ?? [emptyWeeklyGoal()]));
   const published = record?.updates.find(update => update.date === today);
   const latestDraft = record?.drafts?.find(update => update.date === today);
@@ -340,7 +342,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
       const [goal] = next.splice(from, 1); next.splice(index, 0, goal!);
       const keys = new Set(items.map(item => item.key)); let position = 0;
       return values.map(value => keys.has(value.key) ? next[position++]! : value);
-    }) : undefined}>{goal => <WeeklyGoalEditor goal={goal} privacyEnabled={privacyEnabled} targetEnabled={targetEnabled} number={goals.indexOf(goal) + 1} removable={goals.length > 1}
+    }) : undefined}>{goal => <WeeklyGoalEditor goal={goal} guidance={!isCompleted(goal) && (goal.visibility??'team')==='team' ? guidance.goals.find(item=>item.goalId===goal.id&&item.text===goal.text.trim()&&item.description===(goal.description??''))?.questions : undefined} privacyEnabled={privacyEnabled} targetEnabled={targetEnabled} number={goals.indexOf(goal) + 1} removable={goals.length > 1}
               onChange={next => changeGoals(values => values.map(value => value.key === goal.key ? { ...next, key: goal.key } : value))}
               onRemove={() => changeGoals(values => values.filter(value => value.key !== goal.key))}
               status={todayInWeek ? statuses[goal.id ?? goal.key] : undefined}
@@ -400,6 +402,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
       </div></div>}
       {view === 'goals' && <div role="tabpanel" id={`${tabsId}-goals-panel`} aria-labelledby={`${tabsId}-goals-tab`} tabIndex={0}>
         <section className="week-card week-goals-panel" aria-label="Weekly goals">
+          {guidance.failed && <p role="status">Goal guidance couldn’t be loaded. <button type="button" onClick={guidance.retry}>Retry guidance</button></p>}
           <div className="week-goals-heading">
             <div className="week-heading-title"><h2>Weekly goals</h2><WeeklyHelp title="What makes a useful weekly goal?">
             <p>Tasks are fine. Make the intended result clear, for example: “Run the pre-release smoke test and record the results.”</p>

@@ -117,6 +117,9 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
     WHERE slack_deliveries.status='retry' AND slack_deliveries.retry_after<=$4 RETURNING job_key`,[job,actor.departmentId,guard?.digestCutoff??null,now()]);
    if(claim.rowCount) {
     if(guard?.coaching) {
+     for(const assessment of guard.coaching.assessments)await client.query(`INSERT INTO weekly_goal_assessments
+      (user_id,department_id,week_start,plan_version,goal_id,fingerprint,questions) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
+      [actor.id,actor.departmentId,guard.coaching.week,guard.coaching.plan.version,assessment.goalId,assessment.fingerprint,JSON.stringify(assessment.questions)]);
      for(const key of guard.coaching.keys)await client.query("INSERT INTO slack_deliveries(job_key,department_id,status) VALUES($1,$2,'sent') ON CONFLICT DO NOTHING",[key,actor.departmentId]);
      if(guard.coaching.silent)await client.query("UPDATE slack_deliveries SET status='sent' WHERE job_key=$1",[job]);
     }

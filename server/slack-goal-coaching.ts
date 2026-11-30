@@ -1,14 +1,14 @@
 import {createHash} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
-import type {WeeklyGoal} from '../shared/weekly.js';
-import {AccessError} from './membership.js';
+import type {WeeklyGoal,WeeklyGoalGuidanceResponse} from '../shared/weekly.js';
+import {AccessError,membership,membershipWrite} from './membership.js';
 
 export interface CoachingGoal {goalId:string;text:string;description:string}
 export interface GoalAssessmentInput {goals:CoachingGoal[];assessGoalIds:string[]}
 export type GoalAssessor=(input:GoalAssessmentInput)=>Promise<unknown>;
 export interface GoalCoaching {memberIds:ReadonlySet<string>;assess:GoalAssessor}
 export interface CoachingPlan {version:number;createdAt:Date;goals:WeeklyGoal[]}
-export interface PreparedGoalCoaching {week:string;date:string;plan:CoachingPlan;keys:string[];job:string;text:string;silent:boolean}
+export interface PreparedGoalCoaching {week:string;date:string;plan:CoachingPlan;keys:string[];job:string;text:string;silent:boolean;assessments:Array<{goalId:string;fingerprint:string;questions:string[]}>}
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 /** Current wording and latest status revisions, scoped to one authoritative member. */
@@ -63,12 +63,45 @@ export async function prepareGoalCoaching(db:Pool,assess:GoalAssessor,person:{id
  const assessed=new Set(previous.rows.map(row=>row.key));
  const changed=goals.filter((_,i)=>!assessed.has(keys[i]!)).map(g=>g.goalId);
  if(!changed.length)return;
- const input={goals,assessGoalIds:changed};
+ // A remapped Slack account reuses the same saved assessment for this wording.
+ const cached=await db.query<{goalId:string;fingerprint:string;questions:string[]}>(
+  `SELECT goal_id AS "goalId",fingerprint,questions FROM weekly_goal_assessments
+   WHERE user_id=$1 AND department_id=$2 AND week_start=$3`,[person.id,person.departmentId,week]);
+ const savedFor=(goal:CoachingGoal)=>cached.rows.find(row=>row.goalId===goal.goalId&&row.fingerprint===hash(goal));
+ const missing=goals.filter(g=>changed.includes(g.goalId)&&!savedFor(g)).map(g=>g.goalId);
+ const input={goals,assessGoalIds:missing};
  if(JSON.stringify(input).length>80000)throw new AccessError(503,'Goal guidance input is too large.');
- const questions=goalQuestions(await assess(input),changed),lines:string[]=[];
+ const generated=missing.length?goalQuestions(await assess(input),missing):[];
+ const questions=goals.filter(g=>changed.includes(g.goalId)).flatMap(g=>{
+  const saved=savedFor(g);
+  return saved?saved.questions.map(text=>({goalId:g.goalId,text})):generated.filter(q=>q.goalId===g.goalId);
+ }).slice(0,5),lines:string[]=[];
  for(const goal of goals) {
   const own=questions.filter(q=>q.goalId===goal.goalId);if(!own.length)continue;
   lines.push(goal.text.replace(/\s+/g,' ').slice(0,140),...own.map(q=>'• '+q.text.replace(/\s+/g,' ')),'');
  }
- return{week,date,plan,keys:keys.filter(key=>!assessed.has(key)),job:`goal-coaching:${prefix}${hash(keys)}`,text:lines.join('\n').trim(),silent:!questions.length};
+ const assessments=goals.filter(g=>changed.includes(g.goalId)).map(g=>({goalId:g.goalId,fingerprint:hash(g),questions:questions.filter(q=>q.goalId===g.goalId).map(q=>q.text)}));
+ return{week,date,plan,assessments,keys:keys.filter(key=>!assessed.has(key)),job:`goal-coaching:${prefix}${hash(keys)}`,text:lines.join('\n').trim(),silent:!questions.length};
+}
+
+/** Reads only the caller's own, still-eligible goal wording under the membership lock. */
+export async function readGoalGuidance(db:Pool,userId:string,week:string):Promise<WeeklyGoalGuidanceResponse> {
+ return membershipWrite(db,async client=>{
+  const department=await membership(client,userId);
+  if(!department)throw new AccessError(403,'Active department membership is required.');
+  const plan=await coachingPlan(client,userId,department.id,week);
+  if(!plan)return{goals:[]};
+  const saved=await client.query<{goalId:string;fingerprint:string;questions:string[]}>(
+   `SELECT goal_id AS "goalId",fingerprint,questions FROM weekly_goal_assessments
+    WHERE user_id=$1 AND department_id=$2 AND week_start=$3`,[userId,department.id,week]);
+  let remaining=5;
+  const goals=plan.goals.filter(g=>!g.completed).flatMap(g=>{
+   const wording={goalId:g.id,text:g.text,description:g.description??''};
+   const assessment=saved.rows.find(a=>a.goalId===g.id&&a.fingerprint===hash(wording));
+   const questions=assessment?.questions.slice(0,remaining)??[];
+   remaining-=questions.length;
+   return questions.length?[{...wording,questions}]:[];
+  });
+  return{goals};
+ });
 }

@@ -1,3 +1,6 @@
+import {createSlackBot,type SlackConnection} from '../../server/slack-bot.js';
+import {slackBotSettingsStore} from '../../server/slack-bot-settings.js';
+import type {AccessConfig} from '../../server/access.js';
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
@@ -80,6 +83,7 @@ const signInOnly: IdentityProvider = {
 };
 
 export interface ManualWorld {
+  guidance(enabled:boolean):Promise<void>;
   origin: string;
   /** Session cookie value for a persona, or undefined for a signed-out visitor. */
   session(persona: Persona | "anonymous"): string | undefined;
@@ -118,10 +122,11 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
     const features = resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on,sidebar-collapse=on,focus-progress=on,weekly-goal-privacy=on,weekly-focus-links=on,review-activity=on,team-api=on,changelog=on,slack-updates=on" }, "production");
     const publishingStates = new Map(features.states);
     let publishingNow = manualNow;
-    const app = createApp(fixture.runtime, { origin, now: () => new Date(publishingNow),
+    const config:AccessConfig = { origin, now: () => new Date(publishingNow),
       pullRequest: async (repo, number) => repo === "library" && number === "12"
         ? { title: "Improve caption contrast", merged: true, base: "main", defaultBranch: "main" } : null,
-      discoverPullRequests: async () => ({ status: "complete", links: [{ title: "Improve caption contrast", url: "https://github.com/JesusFilm/library/pull/12" }] }), provider: signInOnly, flagOwnerEmail: people.lead.email, coach: fakeCoach(() => firstInitiative), features: {...features,states:publishingStates} });
+      discoverPullRequests: async () => ({ status: "complete", links: [{ title: "Improve caption contrast", url: "https://github.com/JesusFilm/library/pull/12" }] }), provider: signInOnly, flagOwnerEmail: people.lead.email, coach: fakeCoach(() => firstInitiative), features: {...features,states:publishingStates} };
+    const app=createApp(fixture.runtime,config);
     app.use(express.static(resolve(clientDirectory)));
     server.on("request", app);
 
@@ -290,6 +295,20 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
     await pinTimestamps(fixture.bootstrap);
     return {
       origin,
+      async guidance(enabled:boolean) {
+        publishingStates.set('weekly-goal-guidance',enabled?'on':'off');
+        if(!enabled){config.slack=undefined;return;}
+        const connection:SlackConnection={workspaceId:'TMANUAL',appId:'AMANUAL',client:{
+          lookupUserByEmail:async email=>({id:'UMANUAL',email,workspaceId:'TMANUAL'}),
+          openView:async()=>{},postMessage:async()=>({channel:'DMANUAL',ts:'1.1'}),
+        },goalCoaching:{memberIds:new Set([ids.member]),assess:async input=>({questions:[{
+          goalId:input.assessGoalIds[0],text:'What should the team be able to recover from using this guide by the end of the week?',
+        }]})}};
+        config.slack=connection;
+        await slackBotSettingsStore(fixture.runtime,people.lead.email).put(ids.lead,{mode:'engineer',engineerId:ids.member,channelId:'CMANUAL'});
+        await fixture.admin.query("UPDATE weekly_plans SET created_at='2026-11-02T09:50:00+13:00' WHERE user_id=$1",[ids.member]);
+        await createSlackBot({db:fixture.runtime,connection,origin,features:config.features,now:()=>new Date('2026-11-02T10:08:00+13:00')}).tick();
+      },
       async publishing(enabled, history = false) {
         publishingStates.set('weekly-publishing',enabled ? 'on' : 'off');
         if (!history) return;

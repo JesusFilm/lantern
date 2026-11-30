@@ -213,3 +213,23 @@ test('review migration rejects old-writer confirmation without a current request
     await f.close();
   }
 });
+
+test('schema 23 upgrades preserve Slack receipts and add empty private assessments without backfill',async()=>{
+ const admin=createDatabase(process.env.DATABASE_URL!);
+ const schema=`migration_${randomUUID().replaceAll('-','')}`;
+ await admin.query(`CREATE SCHEMA ${schema}`);
+ const url=new URL(process.env.DATABASE_URL!);url.searchParams.set('options',`-c search_path=${schema}`);
+ const db=createDatabase(url.href);
+ try {
+  await migrate(db);
+  await db.query('DROP TABLE weekly_goal_assessments');
+  await db.query('DELETE FROM schema_migrations WHERE version=24');
+  const department=randomUUID();
+  await db.query("INSERT INTO departments(id,name) VALUES($1,'Synthetic')",[department]);
+  await db.query("INSERT INTO slack_deliveries(job_key,department_id,status) VALUES('goal-assessment:preserved',$1,'sent')",[department]);
+  await assert.rejects(assertSchemaReady(db));
+  await migrate(db);await migrate(db);await assertSchemaReady(db);
+  assert.deepEqual((await db.query('SELECT job_key,status FROM slack_deliveries')).rows,[{job_key:'goal-assessment:preserved',status:'sent'}]);
+  assert.equal((await db.query('SELECT * FROM weekly_goal_assessments')).rowCount,0);
+ } finally {await db.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}
+});

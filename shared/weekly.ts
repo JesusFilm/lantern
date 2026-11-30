@@ -63,3 +63,12 @@ export interface TeamWeek {
   firstWeek: string | null;
   members: TeamDayMember[];
 }
+
+/** Private outcome questions for the current wording of one weekly goal. */
+export interface WeeklyGoalGuidance {
+  goalId: string;
+  text: string;
+  description: string;
+  questions: string[];
+}
+export interface WeeklyGoalGuidanceResponse { goals: WeeklyGoalGuidance[] }
