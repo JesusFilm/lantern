@@ -81,6 +81,8 @@ test('engineer-only reminders use local work hours, persist delivery, and stop a
 test('daily digest is private during engineer testing, grounded in exact-date team updates, and posted once', async () => {
   const f = await world();
   try {
+    assert.equal((await f.request('member', '/api/account', 'PATCH', { name: 'Jian Wei Chong' })).status, 200);
+    assert.equal((await f.request('peer', '/api/account', 'PATCH', { name: 'Siyang Cao' })).status, 200);
     for (const role of ['member', 'peer', 'outsider']) {
       assert.equal((await f.request(role, '/api/weeks/2026-11-30/plans', 'POST', { version: 0, goals: [{ text: 'Public goal', links: [] }, { text: 'SECRET private goal', links: [], visibility: 'private' }] })).status, 201);
       assert.equal((await f.request(role, '/api/weeks/2026-11-30/updates', 'POST', { date: '2026-11-30', body: role === 'outsider' ? 'SECRET outside department' : role === 'member' ? 'Released the search fix. Need help testing Safari.' : 'Blocked by unavailable staging.', planVersion: 1, goalStatuses: [] })).status, 201);
@@ -93,6 +95,12 @@ test('daily digest is private during engineer testing, grounded in exact-date te
     assert.match(f.messages[0].text, /Released the search fix/);
     assert.match(f.messages[0].text, /Blocked by unavailable staging/);
     assert.match(f.messages[0].text, /Need help testing Safari/);
+    const message = f.messages[0];
+    assert.match(message.text, /• Jian Wei: Released/);
+    assert.match(message.text, /• Siyang: Blocked/);
+    assert.doesNotMatch(JSON.stringify(message), /AI-selected|Original updates|Open Lantern|Jian Wei Chong|Siyang Cao/);
+    assert.deepEqual(message.blocks.filter((block: any) => block.text.type === 'mrkdwn').map((block: any) => block.text.text), ['*Progress*', '*Blockers*', '*Requests for help*']);
+    assert.ok(message.blocks.filter((block: any) => block.text.text.includes('•')).every((block: any) => block.text.type === 'plain_text'));
     assert.ok(!JSON.stringify(f.prompts).includes('SECRET'));
     assert.equal((await f.run('2026-11-30T03:16:00Z')).code, 0);
     assert.equal(f.messages.length, 1);

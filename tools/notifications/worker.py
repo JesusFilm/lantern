@@ -106,13 +106,31 @@ def deliver(db, config, job, destination, text):
     send_reserved(db, config, job, destination, text)
 
 
+def first_name(name):
+    parts = name.split()
+    if parts[:2] == ['Jian', 'Wei']:
+        return 'Jian Wei'
+    return parts[0][:100] if parts else 'Team member'
+
+
+def message_blocks(config, job, text):
+    if job.startswith('digest:') or job.endswith(':digest'):
+        # Only constant section headings use markup. Names and saved update
+        # excerpts remain plain text so they cannot inject links or mentions.
+        return [{'type': 'section', 'text': {
+            'type': 'mrkdwn' if line in ('Progress', 'Blockers', 'Requests for help') else 'plain_text',
+            'text': '*' + line + '*' if line in ('Progress', 'Blockers', 'Requests for help') else line,
+        }} for line in text.split('\n') if line.strip()]
+    return [{'type': 'section', 'text': {'type': 'plain_text', 'text': text[:2900]}},
+            {'type': 'actions', 'elements': [{'type': 'button', 'text': {'type': 'plain_text', 'text': 'Open Lantern'}, 'url': config['lantern']['url']}]}]
+
+
 def send_reserved(db, config, job, destination, text):
     try:
         result = request(config['slack']['url'] + '/chat.postMessage', config['slack']['token'], {
             'channel': destination, 'text': text, 'mrkdwn': False,
             'unfurl_links': False, 'unfurl_media': False,
-            'blocks': [{'type': 'section', 'text': {'type': 'plain_text', 'text': text[:2900]}},
-                       {'type': 'actions', 'elements': [{'type': 'button', 'text': {'type': 'plain_text', 'text': 'Open Lantern'}, 'url': config['lantern']['url']}]}],
+            'blocks': message_blocks(config, job, text),
         })
         if result.get('ok') is not True:
             db.execute("UPDATE deliveries SET status='rejected' WHERE job=?", (job,))
@@ -132,7 +150,7 @@ def digest_text(config, snapshot):
     if not sources:
         return heading + '\nNo updates posted for this date.'
     if not written:
-        return heading + '\nGoal statuses were saved, with no written updates. Open Lantern to see the statuses.'
+        return heading + '\nGoal statuses were saved, with no written updates.'
     context = [{'memberId': key, 'body': p['update']['body']} for key, p in written.items()]
     encoded = json.dumps(context)
     if len(encoded) > 80000:
@@ -155,7 +173,7 @@ def digest_text(config, snapshot):
     selected = json.loads(choice['message']['content'])
     if not isinstance(selected, dict) or set(selected) != {'progress', 'blockers', 'help'}:
         raise DeliveryError('invalid-digest')
-    lines, total = [heading, 'AI-selected highlights from saved updates.'], 0
+    lines, total = [heading], 0
     for category, label in [('progress', 'Progress'), ('blockers', 'Blockers'), ('help', 'Requests for help')]:
         entries = selected[category]
         if not isinstance(entries, list) or len(entries) > 5:
@@ -173,10 +191,9 @@ def digest_text(config, snapshot):
             if total > 10:
                 raise DeliveryError('digest-too-large')
             # plain_text Slack blocks prevent mentions, injected links or markup.
-            lines.append('• ' + person['name'].replace('\n', ' ')[:100] + ': ' + ' '.join(quote.split()))
+            lines.append('• ' + first_name(person['name']) + ': ' + ' '.join(quote.split()))
     if total == 0:
-        lines.append('\nNo highlights selected. Open Lantern to read the saved updates.')
-    lines.append('\nOriginal updates: ' + config['lantern']['url'])
+        lines.append('\nNo highlights selected.')
     text = '\n'.join(lines)
     if len(text) > 2900:
         raise DeliveryError('digest-too-large')

@@ -66,16 +66,18 @@ Only active members returned by that API receive reminders.
 The digest runs Monday–Friday at 4:15 pm `Pacific/Auckland`, with a 15-minute
 window. Daylight saving follows the IANA timezone database. It uses that exact
 date, never a previous day's update. With no daily updates, it says so without
-calling inference. With only status saves, it directs readers to Lantern.
+calling inference. With only status saves, it reports that there are no written updates.
 
 The AI selects compact, verbatim excerpts grouped as progress, blockers and
 requests for help. Every selected member and excerpt is validated against the
 input; invented wording fails without posting. Grouping can still be wrong and
-highlights may omit useful information, so each digest identifies itself as
-AI-selected and links to the original Lantern view. Only daily message bodies
+highlights may omit useful information. Digests use bold section headings and
+first names (preserving Jian Wei as a two-word first name), with no introductory
+AI label, source link or action button. Only daily message bodies
 and opaque member IDs go to the model. It receives no goals, private notes,
-emails, linked documents or Slack history. Slack uses plain-text blocks, so an
-update cannot trigger mentions or introduce an executable Slack link.
+emails, linked documents or Slack history. Only constant category headings use Slack markup; names and update excerpts
+use plain-text blocks, so an update cannot trigger mentions or introduce an
+executable Slack link.
 
 SQLite reserves delivery before posting and stores only job metadata, Slack
 message IDs and status, not update bodies or credentials. Share a single durable
