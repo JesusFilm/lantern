@@ -55,3 +55,27 @@ test('Slack directory lookup verifies signed user IDs using the same active huma
  assert.deepEqual(await client.lookupUserById('UMEMBER'),{id:'UMEMBER',workspaceId:'TWORK',email:'member@example.test'});
  assert.deepEqual(calls,['https://slack.com/api/users.info']);
 });
+
+test('Slack modal transport pushes the goal editor and refreshes its parent with stable input IDs',async()=>{
+ const calls:Array<{method:string;body:unknown}>=[];
+ let ok=true;
+ const client=createSlackClient({token:'fixture-token',workspaceId:'TWORK',fetch:async(url,init)=>{
+  assert.equal(new URL(String(url)).origin,'https://slack.com');assert.equal(init?.redirect,'error');
+  calls.push({method:new URL(String(url)).pathname,body:JSON.parse(String(init?.body))});
+  return Response.json({ok,error:ok?undefined:'private remote error'});
+ }});
+ const view={type:'modal',blocks:[{type:'input',block_id:'update',element:{type:'plain_text_input',action_id:'body'}}]};
+ await client.pushView!('trigger-1',view);await client.updateView!('VPARENT',view,'parent-hash');
+ assert.deepEqual(calls,[{method:'/api/views.push',body:{trigger_id:'trigger-1',view}},{method:'/api/views.update',body:{view_id:'VPARENT',view,hash:'parent-hash'}}]);
+ ok=false;
+ await assert.rejects(client.updateView!('VPARENT',view),error=>{assert.doesNotMatch(String(error),/private remote error|fixture-token/);return true;});
+});
+
+test('a delayed modal refresh accepts Slack’s hash conflict without overwriting or retrying the newer view',async()=>{
+ let calls=0;
+ const client=createSlackClient({token:'fixture-token',workspaceId:'TWORK',fetch:async(_url,init)=>{
+  calls++;assert.equal(JSON.parse(String(init?.body)).hash,'older-view-hash');
+  return Response.json({ok:false,error:'hash_conflict'});
+ }});
+ await client.updateView!('VPARENT',{type:'modal'},'older-view-hash');assert.equal(calls,1);
+});
