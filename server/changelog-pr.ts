@@ -33,8 +33,9 @@ export async function verifyPullRequests(
         503,
         'GitHub verification is unavailable. Your entry is still open. Try again later.',
       );
+    if (pr === null)
+      throw new AccessError(400, `Could not find ${repository}#${number}. Check the link and try again.`);
     if (
-      !pr ||
       pr.merged !== true ||
       !pr.defaultBranch ||
       pr.base !== pr.defaultBranch ||

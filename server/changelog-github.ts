@@ -27,6 +27,10 @@ interface Pull {
   base: { ref: string; repo: { default_branch: string } };
 }
 
+class GitHubRequestError extends Error {
+  constructor(readonly status: number) { super('GitHub request unavailable'); }
+}
+
 export function changelogGitHub(
   credentials: AppCredentials,
   transport: typeof fetch = fetch,
@@ -51,7 +55,7 @@ export function changelogGitHub(
       body: body ? JSON.stringify(body) : undefined,
     });
     if (response.status === 401 && token?.token === bearer) token = undefined;
-    if (!response.ok) throw new Error('GitHub request unavailable');
+    if (!response.ok) throw new GitHubRequestError(response.status);
     return response.json() as Promise<T>;
   }
 
@@ -95,11 +99,12 @@ export function changelogGitHub(
     return pr;
   }
   const pullRequest: PullRequestLookup = async (repository, number) => {
-    const pr = await getPull(
-      pullPath(repository, number),
-      await authorize(),
-      AbortSignal.timeout(10000),
-    );
+    const auth = await authorize();
+    const pr = await getPull(pullPath(repository, number), auth, AbortSignal.timeout(10000)).catch(error => {
+      if (error instanceof GitHubRequestError && error.status === 404) return null;
+      throw error;
+    });
+    if (!pr) return null;
     return {
       title: pr.title,
       merged: pr.merged,

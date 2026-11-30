@@ -7,6 +7,15 @@ const privateKey = generateKeyPairSync('rsa', { modulusLength: 2048 })
   .privateKey.export({ type: 'pkcs8', format: 'pem' })
   .toString();
 const config = { appId: '12', installationId: '34', privateKey };
+test('a missing PR can be corrected, while a missing installation is unavailable', async () => {
+  const app = changelogGitHub(config, async url => String(url).endsWith('/access_tokens')
+    ? Response.json({ token: 'installation', expires_at: new Date(Date.now() + 3600000).toISOString() })
+    : new Response(null, { status: 404 }));
+  assert.equal(await app.pullRequest('video', '99'), null);
+  const missingInstallation = changelogGitHub(config, async () => new Response(null, { status: 404 }));
+  await assert.rejects(missingInstallation.pullRequest('video', '99'));
+});
+
 test('the hosted app verifies merges and discovers authored and commit-contributed default-branch work', async () => {
   const transport: typeof fetch = async (input, init) => {
     const url = new URL(String(input));

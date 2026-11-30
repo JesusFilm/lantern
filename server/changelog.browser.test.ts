@@ -22,6 +22,7 @@ test('member prepares an entry, retries verification and reads the published ent
       },
       pullRequest: async (_repository, number) => {
         if (!available) throw Error('unavailable');
+        if (number === '99') return null;
         return {
           title: number === '11' ? 'Update captions' : 'Improve captions',
           merged: true,
@@ -77,6 +78,12 @@ test('member prepares an entry, retries verification and reads the published ent
   );
   const week = await page.getByLabel('Week starting').inputValue();
   available = true;
+  const links = page.getByLabel('Pull request links');
+  const originalLinks = await links.inputValue();
+  await links.fill(originalLinks + '\nhttps://github.com/JesusFilm/library/pull/99');
+  await publish.click();
+  await expect(page.getByRole('alert')).toContainText(/check the link/i);
+  await links.fill(originalLinks);
   await f.migration.query(
     'ALTER TABLE changelog_entries ADD CONSTRAINT simulate_save_failure CHECK(false)',
   );
