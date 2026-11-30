@@ -111,3 +111,21 @@ These tests establish scheduling, persistence, privacy and failure behavior.
 They do not establish live Slack permissions, hosted API access, actual notification
 push behavior, or the usefulness of model-selected highlights. Verify those with
 the engineer pilot before enabling team delivery.
+
+## Production replacement (not yet cut over)
+
+The flagged application now has personal schedules and configured-owner bot
+controls under Account, automatic exact-email matching, PostgreSQL delivery
+claims and interval digest selection. Its scheduler starts only when the full
+server configuration is present; department delivery settings default to paused.
+Signed Slack update input and the reviewed production cutover are still pending.
+The independent pilot remains live until those checks and receipt import finish.
+
+Set these only in the web service’s private runtime configuration:
+`SLACK_BOT_TOKEN`, `SLACK_WORKSPACE_ID`, `SLACK_APP_ID`, `SLACK_SIGNING_SECRET`,
+`SLACK_DIGEST_BASE_URL`, `SLACK_DIGEST_API_KEY`, `SLACK_DIGEST_MODEL` and the
+existing `LANTERN_FLAG_OWNER_EMAIL`. All seven Slack settings are required
+together; the digest base URL requires HTTPS and uses a dedicated inference key.
+The model transport receives only published bodies and opaque update IDs.
+Enable `slack-updates` for the intended accounts only after staging verification.
+Do not copy credentials into browser configuration or QA screenshots.

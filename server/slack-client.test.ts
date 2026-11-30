@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {createServer} from 'node:http';
+import {createSlackClient} from './slack-client.js';
+
+test('Slack transport uses bounded authenticated requests and accepts only active human accounts in its workspace',async()=>{
+ const calls:Array<{path:string;authorization:string|undefined;body:unknown}>=[];
+ let output:unknown={ok:true,user:{id:'UMEMBER',team_id:'TWORK',deleted:false,is_bot:false,profile:{email:'member@example.test'}}};
+ const server=createServer(async(req,res)=>{
+  let raw='';for await(const chunk of req)raw+=chunk;
+  calls.push({path:req.url!,authorization:req.headers.authorization,body:req.headers['content-type']==='application/x-www-form-urlencoded'?Object.fromEntries(new URLSearchParams(raw)):JSON.parse(raw)});
+  res.setHeader('content-type','application/json');res.end(JSON.stringify(output));
+ });
+ await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const address=server.address();assert.ok(address&&typeof address!=='string');
+ const client=createSlackClient({token:'fixture-token',workspaceId:'TWORK',fetch:(url,init)=>{
+  assert.equal(init?.redirect,'error');assert.ok(init?.signal);
+  return fetch(`http://127.0.0.1:${address.port}`+new URL(String(url)).pathname,init);
+ }});
+ try {
+  assert.deepEqual(await client.lookupUserByEmail('member@example.test'),{id:'UMEMBER',workspaceId:'TWORK',email:'member@example.test'});
+  assert.deepEqual(calls[0],{path:'/api/users.lookupByEmail',authorization:'Bearer fixture-token',body:{email:'member@example.test'}});
+  for(const change of [{deleted:true},{is_bot:true},{is_app_user:true},{team_id:'TOTHER'}]) {
+   output={ok:true,user:{id:'UMEMBER',team_id:'TWORK',profile:{email:'member@example.test'},...change}};
+   assert.equal(await client.lookupUserByEmail('member@example.test'),null);
+  }
+  output={ok:false,error:'users_not_found'};assert.equal(await client.lookupUserByEmail('missing@example.test'),null);
+  output={ok:true,channel:'DENGINEER',ts:'123.456'};
+  assert.deepEqual(await client.postMessage({channel:'UMEMBER',text:'Reminder'}),{channel:'DENGINEER',ts:'123.456'});
+  output={ok:false,error:'invalid_auth',detail:'fixture-token'};
+  await assert.rejects(client.postMessage({channel:'UMEMBER',text:'Reminder'}),error=>{
+   assert.doesNotMatch(String(error),/fixture-token|invalid_auth/);return true;
+  });
+ } finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
+});

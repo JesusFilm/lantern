@@ -1,0 +1,16 @@
+.slack-settings { margin-top: 24px; }
+.slack-settings h2 { margin-top: 0; }
+.slack-settings form > label:first-of-type { display: block; margin: 16px 0 6px; font-weight: 600; }
+.slack-settings select { width: min(100%, 420px); min-height: 42px; padding: 8px 12px; }
+.slack-settings fieldset { padding: 0; border: 0; margin: 20px 0; }
+.slack-settings legend { font-weight: 600; margin-bottom: 10px; }
+.slack-workdays { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.slack-workdays label, .slack-enable { display: flex; align-items: center; gap: 8px; }
+.slack-enable { margin-bottom: 20px; }
+.slack-bot-control fieldset > label { display: block; margin: 16px 0 6px; font-weight: 600; }
+.slack-bot-control input { width: min(100%, 420px); min-height: 42px; padding: 8px 12px; }
+.slack-controls { display: flex; flex-wrap: wrap; gap: 12px; }
+.slack-workdays label, .slack-enable { width: fit-content; min-height: 44px; margin: 0; }
+.slack-settings input[type="checkbox"] { flex: 0 0 18px; width: 18px; height: 18px; margin: 0; padding: 0; }
+.slack-settings .slack-enable { margin: 12px 0 20px; }
+.slack-workdays { gap: 6px 20px; }

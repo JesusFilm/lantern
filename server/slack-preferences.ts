@@ -1,0 +1,50 @@
+import type {Pool, PoolClient} from 'pg';
+import type {SlackAccountSettings, SlackPreferences} from '../shared/slack.js';
+import {AccessError, membership, membershipWrite} from './membership.js';
+import {localCalendarDay} from '../shared/team-points.js';
+
+export async function memberCalendarDay(db: Pool | PoolClient, userId: string, now: Date): Promise<string> {
+  const result = await db.query<{timezone:string}>(`SELECT p.timezone FROM slack_preferences p JOIN memberships m
+    ON m.user_id=p.user_id AND m.department_id=p.department_id AND m.deleted_at IS NULL WHERE p.user_id=$1`,[userId]);
+  return localCalendarDay(now,result.rows[0]?.timezone ?? 'Pacific/Auckland');
+}
+
+function validate(input: SlackPreferences): SlackPreferences {
+  try {
+    if (typeof input.timezone !== 'string' || input.timezone.length > 100 || !/[a-z]/i.test(input.timezone)) throw new Error();
+    new Intl.DateTimeFormat('en', {timeZone: input.timezone}).format();
+  } catch { throw new AccessError(400, 'Choose a valid IANA timezone.'); }
+  if (!Array.isArray(input.workdays) || input.workdays.length > 7 || new Set(input.workdays).size !== input.workdays.length
+    || input.workdays.some(day => !Number.isInteger(day) || day < 0 || day > 6))
+    throw new AccessError(400, 'Choose each workday at most once.');
+  if (typeof input.notificationsEnabled !== 'boolean') throw new AccessError(400, 'Choose whether to receive reminders.');
+  return {...input, workdays: [...input.workdays].sort((a,b) => a-b)};
+}
+
+/** The caller supplies a resolved principal; membership and department remain authoritative. */
+export function slackPreferencesStore(db: Pool) {
+  async function owned<T>(userId: string, work: (client: PoolClient, departmentId: string) => Promise<T>) {
+    return membershipWrite(db, async client => {
+      const department = await membership(client, userId);
+      if (!department) throw new AccessError(403, 'Active department membership is required.');
+      return work(client, department.id);
+    });
+  }
+  async function read(client: PoolClient, userId: string, departmentId: string): Promise<SlackAccountSettings> {
+    const result = await client.query<SlackPreferences>(`SELECT timezone,workdays,notifications_enabled AS "notificationsEnabled"
+      FROM slack_preferences WHERE user_id=$1 AND department_id=$2`, [userId,departmentId]);
+    const account=await client.query('SELECT 1 FROM slack_accounts WHERE user_id=$1',[userId]);
+    return {...(result.rows[0] ?? {timezone:'Pacific/Auckland',workdays:[0,1,2,3,4],notificationsEnabled:true}),connected:!!account.rowCount};
+  }
+  return {
+    get: (userId: string) => owned(userId, (client,department) => read(client,userId,department)),
+    put: (userId: string, input: SlackPreferences) => owned(userId, async(client,department) => {
+      const value = validate(input);
+      await client.query(`INSERT INTO slack_preferences(user_id,department_id,timezone,workdays,notifications_enabled)
+        VALUES($1,$2,$3,$4,$5) ON CONFLICT(user_id,department_id) DO UPDATE
+        SET timezone=EXCLUDED.timezone,workdays=EXCLUDED.workdays,notifications_enabled=EXCLUDED.notifications_enabled`,
+      [userId,department,value.timezone,JSON.stringify(value.workdays),value.notificationsEnabled]);
+      return read(client,userId,department);
+    }),
+  };
+}

@@ -1,0 +1,155 @@
+import {localCalendarDay} from '../shared/team-points.js';
+import {featureEnabled,resolveFeatureConfig,type FeatureConfig} from './features.js';
+import {slackPreferencesStore} from './slack-preferences.js';
+import type {Pool,PoolClient} from 'pg';
+import {AccessError,membership,membershipWrite} from './membership.js';
+import {isAdmitted,normalizeEmail} from './admission.js';
+import {memberCalendarDay} from './slack-preferences.js';
+import {slackBotSettingsStore} from './slack-bot-settings.js';
+import {prepareDigest,type DigestSelector} from './slack-digest.js';
+
+export interface SlackUser {id:string;email:string;workspaceId:string}
+export interface SlackMessage {channel:string;text:string;blocks?:Array<Record<string,unknown>>}
+export interface SlackClient {
+ lookupUserByEmail(email:string):Promise<SlackUser|null>;
+ postMessage(message:SlackMessage):Promise<{channel:string;ts:string}>;
+ openView(triggerId:string,view:Record<string,unknown>):Promise<void>;
+}
+export interface SlackConnection {workspaceId:string;appId:string;client:SlackClient;signingSecret?:string;digest?:DigestSelector}
+interface Member {id:string;email:string;departmentId:string}
+
+/** Owns matching and delivery; transport receives no Lantern credential or SQL access. */
+export function createSlackBot(options:{db:Pool;connection:SlackConnection;origin:string;ownerEmail?:string;features?:FeatureConfig;now?:()=>Date}) {
+ const {db,connection,origin}=options,now=options.now??(()=>new Date());
+ async function member(client:Pool|PoolClient,userId:string):Promise<Member> {
+  const user=await client.query<{id:string;email:string}>('SELECT id,email FROM users WHERE id=$1',[userId]);
+  const person=user.rows[0],department=await membership(client,userId);
+  if(!person||!department||!await isAdmitted(client,person))throw new AccessError(403,'Active approved membership is required.');
+  return {...person,departmentId:department.id};
+ }
+ async function connect(userId:string):Promise<{person:Member;slackId:string}> {
+  const person=await member(db,userId);
+  const existing=await db.query<{slackId:string;email:string;source:string}>(`SELECT slack_user_id AS "slackId",matched_email AS email,source
+   FROM slack_accounts WHERE user_id=$1 AND workspace_id=$2`,[userId,connection.workspaceId]);
+  const saved=existing.rows[0];
+  if(saved && (saved.source==='owner'||saved.email===normalizeEmail(person.email)))return{person,slackId:saved.slackId};
+  const duplicate=await db.query('SELECT id FROM users WHERE lower(btrim(email))=$1',[normalizeEmail(person.email)]);
+  if(duplicate.rowCount!==1)throw new AccessError(409,'This account needs an owner to resolve its Slack mapping.');
+  const remote=await connection.client.lookupUserByEmail(normalizeEmail(person.email));
+  if(!remote||remote.workspaceId!==connection.workspaceId||normalizeEmail(remote.email)!==normalizeEmail(person.email)||!/^U[A-Z0-9]+$/.test(remote.id))
+   throw new AccessError(409,'No matching Slack account was found. Ask the owner to check the account email.');
+  try {
+   return await membershipWrite(db,async client=>{
+    const current=await member(client,userId);
+    if(normalizeEmail(current.email)!==normalizeEmail(person.email)||current.departmentId!==person.departmentId)
+     throw new AccessError(409,'Your account changed. Try again.');
+    const unique=await client.query('SELECT id FROM users WHERE lower(btrim(email))=$1',[normalizeEmail(current.email)]);
+    if(unique.rowCount!==1)throw new AccessError(409,'This account needs an owner to resolve its Slack mapping.');
+    await client.query(`INSERT INTO slack_accounts(user_id,workspace_id,slack_user_id,matched_email,source)
+     VALUES($1,$2,$3,$4,'email') ON CONFLICT(user_id) DO UPDATE SET workspace_id=EXCLUDED.workspace_id,
+     slack_user_id=EXCLUDED.slack_user_id,matched_email=EXCLUDED.matched_email,source='email'`,
+    [userId,connection.workspaceId,remote.id,normalizeEmail(current.email)]);
+    return{person:current,slackId:remote.id};
+   });
+  } catch(error) {
+   if(error&&typeof error==='object'&&'code' in error&&error.code==='23505')throw new AccessError(409,'This Slack account is already connected. Ask the owner to resolve the conflict.');
+   throw error;
+  }
+ }
+ async function deliver(job:string,actor:Member,destination:string,text:string,guard?:{mode:string;engineerId:string;channelId:string;date?:string;digestCutoff?:Date},blocks?:Array<Record<string,unknown>>,sourceIds:string[]=[]) {
+  const claimed=await membershipWrite(db,async client=>{
+   const current=await member(client,actor.id);
+   if(current.departmentId!==actor.departmentId)throw new AccessError(403,'Your department changed.');
+   if(guard) {
+    const setting=await client.query<{mode:string;engineerId:string;channelId:string}>(`SELECT mode,engineer_id AS "engineerId",channel_id AS "channelId" FROM slack_bot_settings WHERE department_id=$1`,[actor.departmentId]);
+    const active=setting.rows[0];
+    if(!active||active.mode!==guard.mode||active.engineerId!==guard.engineerId||active.channelId!==guard.channelId)return false;
+    if(guard.date && (await client.query('SELECT 1 FROM daily_updates WHERE user_id=$1 AND department_id=$2 AND update_date=$3 LIMIT 1',[actor.id,actor.departmentId,guard.date])).rowCount)return false;
+   }
+   if(sourceIds.length) {
+    const allowed=await client.query(`SELECT d.id FROM daily_updates d JOIN users u ON u.id=d.user_id
+     JOIN memberships m ON m.user_id=d.user_id AND m.department_id=d.department_id AND m.deleted_at IS NULL
+     JOIN approved_emails a ON a.email=lower(btrim(u.email))
+     WHERE d.department_id=$1 AND d.id=ANY($2::uuid[])`,[actor.departmentId,sourceIds]);
+    if(allowed.rowCount!==sourceIds.length)throw new AccessError(409,'Team access changed while preparing the digest.');
+   }
+   const claim=await client.query(`INSERT INTO slack_deliveries(job_key,department_id,status,digest_cutoff) VALUES($1,$2,'sending',$3) ON CONFLICT DO NOTHING RETURNING job_key`,[job,actor.departmentId,guard?.digestCutoff??null]);
+   if(claim.rowCount)return true;
+   const previous=await client.query<{status:string}>('SELECT status FROM slack_deliveries WHERE job_key=$1',[job]);
+   if(previous.rows[0]?.status!=='sent')throw new AccessError(503,'A previous delivery needs reconciliation before retrying.');
+   return false;
+  });
+  if(!claimed)return;
+  try {
+   const result=await connection.client.postMessage({channel:destination,text,blocks:blocks??[{type:'section',text:{type:'plain_text',text}},
+    {type:'actions',elements:[{type:'button',text:{type:'plain_text',text:'Open Lantern'},url:origin}]}]});
+   await db.query("UPDATE slack_deliveries SET status='sent',channel_id=$2,message_ts=$3 WHERE job_key=$1",[job,result.channel,result.ts]);
+  } catch {
+   await db.query("UPDATE slack_deliveries SET status='uncertain' WHERE job_key=$1",[job]);
+   throw new AccessError(503,'Slack delivery could not be confirmed. Check the delivery before retrying.');
+  }
+ }
+ async function scheduledDigest(setting:{departmentId:string;mode:string;engineerId:string;channelId:string}) {
+  const instant=now(),date=localCalendarDay(instant,'Pacific/Auckland');
+  const weekday=new Date(date+'T12:00:00Z').getUTCDay();
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Pacific/Auckland',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(instant);
+  const hour=Number(parts.find(part=>part.type==='hour')!.value),minute=Number(parts.find(part=>part.type==='minute')!.value);
+  if(weekday===0||weekday===6||hour!==16||minute<15||minute>=30)return;
+  const actor=await member(db,setting.engineerId);
+  if(actor.departmentId!==setting.departmentId||!featureEnabled(options.features??resolveFeatureConfig({},'production'),'slack-updates',actor.email))return;
+  const destination=setting.mode==='engineer'?(await connect(actor.id)).slackId:setting.channelId;
+  const job=`digest:${setting.departmentId}:${date}`;
+  const existing=await db.query<{status:string}>('SELECT status FROM slack_deliveries WHERE job_key=$1',[job]);
+  if(existing.rows[0]?.status==='sent')return;
+  const unresolved=await db.query("SELECT 1 FROM slack_deliveries WHERE department_id=$1 AND job_key LIKE 'digest:%' AND status<>'sent' LIMIT 1",[setting.departmentId]);
+  if(unresolved.rowCount)throw new AccessError(503,'A previous digest needs delivery reconciliation.');
+  const previous=await db.query<{cutoff:Date}>("SELECT max(digest_cutoff) AS cutoff FROM slack_deliveries WHERE department_id=$1 AND job_key LIKE 'digest:%' AND status='sent'",[setting.departmentId]);
+  const start=previous.rows[0]?.cutoff??new Date(instant.getTime()-86400000);
+  const content=await prepareDigest(db,setting.departmentId,start,instant,date,connection.digest);
+  await deliver(job,actor,destination,content.text,{...setting,digestCutoff:instant},content.blocks,content.sourceIds);
+ }
+ const unmatched=new Map<string,number>();
+ return {
+  async tick() {
+   const features=options.features??resolveFeatureConfig({},'production');
+   const settings=await db.query<{departmentId:string;mode:'engineer'|'team';engineerId:string;channelId:string}>(`SELECT b.department_id AS "departmentId",b.mode,b.engineer_id AS "engineerId",b.channel_id AS "channelId"
+    FROM slack_bot_settings b JOIN departments d ON d.id=b.department_id AND d.deleted_at IS NULL WHERE b.mode<>'off'`);
+   let failures=0;
+   for(const setting of settings.rows) {
+    const people=await db.query<{id:string;email:string}>(`SELECT u.id,u.email FROM users u JOIN memberships m ON m.user_id=u.id
+     JOIN approved_emails a ON a.email=lower(btrim(u.email)) WHERE m.department_id=$1 AND m.deleted_at IS NULL
+     AND ($2='team' OR u.id=$3) ORDER BY u.id`,[setting.departmentId,setting.mode,setting.engineerId]);
+    for(const person of people.rows) {
+     if(!featureEnabled(features,'slack-updates',person.email))continue;
+     const cacheKey=person.id+':'+person.email;
+     if((unmatched.get(cacheKey)??0)>now().getTime())continue;
+     try {
+      const linked=await connect(person.id);
+      const preferences=await slackPreferencesStore(db).get(person.id);
+      const instant=now(),date=localCalendarDay(instant,preferences.timezone);
+      const weekday=(new Date(date+'T12:00:00Z').getUTCDay()+6)%7;
+      const parts=new Intl.DateTimeFormat('en-GB',{timeZone:preferences.timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(instant);
+      const hour=Number(parts.find(part=>part.type==='hour')!.value),minute=Number(parts.find(part=>part.type==='minute')!.value);
+      if(!preferences.notificationsEnabled||!preferences.workdays.includes(weekday)||hour<10||hour>16||minute>=5)continue;
+      await deliver(`reminder:${person.id}:${date}:${hour}:${linked.slackId}`,linked.person,linked.slackId,
+       "A reminder to post today's update in Lantern. Reminders stop once today's update is posted.",{...setting,date});
+     } catch(error) {
+      failures++;
+      if(error instanceof AccessError && (error.status===409||error.status===403))unmatched.set(cacheKey,now().getTime()+3600000);
+     }
+    }
+    try {await scheduledDigest(setting);}catch {failures++;}
+   }
+   return {failures};
+  },
+  async test(actorId:string) {
+   await slackBotSettingsStore(db,options.ownerEmail).get(actorId);
+   const {person,slackId}=await connect(actorId),date=await memberCalendarDay(db,actorId,now());
+   const prefix='test:'+actorId+':'+date;
+   await deliver(prefix+':reminder',person,slackId,'Lantern bot test. Reminders run hourly from 10 am through 4 pm on your workdays and stop once today’s update is posted.');
+   const content=await prepareDigest(db,person.departmentId,new Date(now().getTime()-86400000),now(),date,connection.digest);
+   await deliver(prefix+':digest',person,slackId,'ENGINEER TEST — '+content.text,undefined,content.blocks,content.sourceIds);
+   return {status:'sent' as const};
+  },
+ };
+}

@@ -173,3 +173,21 @@ than the latest publication. Verify private draft reloads, explicit Post/Update,
 5 / 3 / 2 / 1 awards, stable places after edits, and the bearer
 `/api/v1/team-points` podium and daily/weekly counts. Daily boundaries use
 Pacific/Auckland. No awards are backfilled for earlier published history.
+
+### Schema 22 and production Slack control
+
+Schema 22 adds personal Slack preferences, department bot settings, verified
+account mappings and delivery receipts. The migration is additive and compatible
+with the schema-21 application still serving. Apply through the manual schema
+release and verify health advertises schema 22; staging expects 22 and production
+derives its expectation from staging evidence. Retain settings and receipts on
+rollback. An ambiguous `sending` or `uncertain` digest requires reconciliation
+with Slack before scheduling can resume; do not delete its receipt to retry.
+
+Keep `slack-updates` hidden until production transports and signed input are
+configured and staging journeys pass. The existing independent pilot remains
+responsible for live delivery until the replacement is verified. Import verified
+account mappings (including the owner-confirmed alias), personal schedules and
+sent receipts with their digest cutoff, stop the pilot timer, then enable
+application delivery. Verify the engineer DM before selecting team delivery.
+Never run both schedulers for the same department during cutover.

@@ -77,3 +77,13 @@ test('owner API is opt-in for local and staging and cannot be configured in prod
     assert.equal(resolveRuntime({ ...stage, LANTERN_ADMIN_API_OWNER_EMAILS: invalid }).ownerApi, undefined);
   }
 });
+
+test('Slack runtime credentials are complete, private and require a dedicated HTTPS digest gateway',()=>{
+ assert.equal(resolveRuntime(hosted).slack,undefined);
+ const settings={SLACK_BOT_TOKEN:'xoxb-fixture',SLACK_WORKSPACE_ID:'TWORK',SLACK_APP_ID:'AWORK',SLACK_SIGNING_SECRET:'a'.repeat(32),SLACK_DIGEST_BASE_URL:'https://gateway.example.test',SLACK_DIGEST_API_KEY:'digest-fixture',SLACK_DIGEST_MODEL:'coding'};
+ assert.equal(resolveRuntime({...hosted,...settings}).slack?.workspaceId,'TWORK');
+ for(const patch of [{SLACK_BOT_TOKEN:''},{SLACK_WORKSPACE_ID:'other'},{SLACK_SIGNING_SECRET:'bad'},{SLACK_DIGEST_BASE_URL:'http://gateway.example.test'},{SLACK_DIGEST_BASE_URL:'https://user:password@gateway.example.test'},{SLACK_DIGEST_API_KEY:''}]) {
+  assert.throws(()=>resolveRuntime({...hosted,...settings,...patch}),/Slack configuration/i);
+ }
+ assert.throws(()=>resolveRuntime({...hosted,SLACK_BOT_TOKEN:'xoxb-fixture'}),/Slack configuration/i);
+});

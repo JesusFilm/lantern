@@ -1,4 +1,4 @@
-import { teamCalendarDay } from '../shared/team-points.js';
+import { memberCalendarDay } from './slack-preferences.js';
 import { Router, type Request } from 'express';
 import type { Pool } from 'pg';
 import { featureEnabled, requireFeature, type FeatureConfig } from './features.js';
@@ -111,7 +111,7 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
     object(body, ['date', 'body', 'planVersion', 'goalStatuses']);
     if (!date(body.date) || body.date < week || Date.parse(body.date) - Date.parse(week) >= 7 * 86400000)
       throw new AccessError(400, 'Choose an update date within this week.');
-    if(saveDraft && body.date>teamCalendarDay(now())) throw new AccessError(400,'Future drafts cannot be saved. The team day uses Pacific/Auckland.');
+    if(saveDraft && body.date>await memberCalendarDay(db,id,now())) throw new AccessError(400,'Future drafts cannot be saved. Check your timezone in Account.');
     if (typeof body.body !== 'string' || body.body.length > 4000)
       throw new AccessError(400, 'Enter an update of up to 4,000 characters.');
     if (!Number.isSafeInteger(body.planVersion) || Number(body.planVersion) < 0)

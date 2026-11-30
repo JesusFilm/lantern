@@ -1,4 +1,4 @@
-import { teamCalendarDay } from '../shared/team-points.js';
+import { memberCalendarDay } from './slack-preferences.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { DailyUpdate, SavedDailyUpdateDraft, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoal, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
@@ -85,7 +85,7 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
       const record=await read(client,userId,department,week);
       const draft=record.drafts?.find(draft=>draft.id===draftId);
       if(!draft) throw new AccessError(404,'Daily draft not found.');
-      if(draft.date!==teamCalendarDay(now())) throw new AccessError(400,'Only today’s update can be posted. The team day uses Pacific/Auckland.');
+      if(draft.date!==await memberCalendarDay(client,userId,now())) throw new AccessError(400,'Only today’s update can be posted. Check your timezone in Account.');
       const published=record.updates.find(update=>update.date===draft.date);
       if(published?.id===draft.id) return record;
       if(draft.supersededByPublication)

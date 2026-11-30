@@ -1,8 +1,9 @@
 # Independent read-only Slack notification worker
 
 Date: 2026-11-30
-Status: Notification pilot authorized by the owner in the 30 November chat;
-broader Slack update entry and member settings remain proposed.
+Status: Live pilot. Superseded for the production design by
+[ADR 0024](0024-production-slack-bot.md), accepted 2026-11-30. Retire this worker
+after verified production cutover.
 
 ## Decision
 
