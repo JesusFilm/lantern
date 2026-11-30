@@ -25,7 +25,7 @@ export function Account({
   teamAPIEnabled?: boolean;
   slackEnabled?: boolean;
   slackBotOwner?: boolean;
-  onSlackSaved?: () => void;
+  onSlackSaved?: (timezone:string) => void;
 }) {
   return (
     <>

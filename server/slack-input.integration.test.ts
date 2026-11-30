@@ -17,6 +17,7 @@ async function world(publishing=true) {
  let time=new Date('2026-11-30T03:30:00Z');
  const slack={workspaceId:'TWORK',appId:'AWORK',signingSecret:secret,client:{
   lookupUserByEmail:async(email:string)=>({id:'UMEMBER',email,workspaceId:'TWORK'}),
+  lookupUserById:async(id:string)=>id==='UMEMBER'?{id,email:'member@example.test',workspaceId:'TWORK'}:null,
   postMessage:async(message:{channel:string})=>({channel:message.channel,ts:'123.456'}),
   openView:async(_trigger:string,view:Record<string,unknown>)=>{views.push(view);},
  }};
@@ -39,7 +40,7 @@ async function world(publishing=true) {
  const submit=(value:ReturnType<typeof payload>)=>signed('/integrations/slack/actions',{payload:JSON.stringify(value)});
  assert.equal((await f.request('member','/api/slack/bot/test','POST',{})).status,200);
  assert.equal((await f.request('member','/api/weeks/2026-11-30/plans','POST',{version:0,goals:[{text:'Release search',links:[]}]})).status,201);
- return {...f,views,features,command,signed,open,payload,submit,setTime:(value:string)=>{time=new Date(value);}};
+ return {...f,views,features,command,signed,open,payload,submit,slackClient:slack.client,setTime:(value:string)=>{time=new Date(value);}};
 }
 
 test('signed Slack forms post only for their linked member and replay without duplicate points',async()=>{
@@ -146,4 +147,64 @@ test('the reminder action opens the same private posting form without leaving Sl
   assert.deepEqual(await (await f.submit(f.payload(f.views[0]!))).json(),{});
   assert.equal((await f.admin.query('SELECT 1 FROM daily_updates')).rowCount,1);
  } finally {await f.close();}
+});
+
+test('Slack offers only supported input lengths and preserves longer saved updates in a read-only modal',async()=>{
+ const f=await world();
+ try {
+  const view=await f.open();assert.equal(view.blocks[1].element.max_length,3000);
+  const rejected=await formError(await f.submit(f.payload(view,'x'.repeat(3001))));assert.match(rejected.errors.update,/3,000/);
+  const body='Saved detail. '.repeat(250);
+  assert.ok(body.length>3000&&body.length<=4000);
+  assert.equal((await f.request('member','/api/weeks/2026-11-30/drafts','POST',{date:'2026-11-30',body,planVersion:1,goalStatuses:[]})).status,201);
+  const count=(await f.admin.query('SELECT 1 FROM slack_update_forms')).rowCount;
+  const longer=await f.open();assert.equal(longer.submit,undefined);assert.ok(longer.blocks.every((b:Record<string,unknown>)=>b.type!=='input'));
+  assert.match(longer.blocks[0].text.text,/Lantern/);assert.equal(longer.blocks.slice(1).map((b:any)=>b.text.text).join(''),body);
+  assert.equal((await f.admin.query('SELECT 1 FROM slack_update_forms')).rowCount,count);
+  const after=await (await f.request('member','/api/weeks/2026-11-30')).json();assert.equal(after.drafts[0].body,body);assert.equal(after.updates.length,0);
+ }finally{await f.close();}
+});
+
+test('Slack keeps statuses only for goals still present in the current weekly plan',async()=>{
+ const f=await world();
+ try {
+  const saved=await (await f.request('member','/api/weeks/2026-11-30')).json();
+  const goalId=saved.plans[0].goals[0].id;
+  const drafted=await (await f.request('member','/api/weeks/2026-11-30/drafts','POST',{date:'2026-11-30',body:'Earlier progress.',planVersion:1,goalStatuses:[{goalId,status:'done'}]})).json();
+  assert.equal((await f.request('member','/api/weeks/2026-11-30/publish','POST',{draftId:drafted.drafts[0].id})).status,201);
+  assert.equal((await f.request('member','/api/weeks/2026-11-30/plans','POST',{version:1,goals:[{text:'Replacement goal',links:[]}]})).status,201);
+  assert.deepEqual(await (await f.submit(f.payload(await f.open()))).json(),{});
+  const after=await (await f.request('member','/api/weeks/2026-11-30')).json();assert.deepEqual(after.updates[0].goalStatuses,[]);
+ }finally{await f.close();}
+});
+
+
+test('a signed first update connects the exact verified email while delivery is paused',async()=>{
+ const f=await world();
+ try{
+  assert.equal((await f.request('member','/api/slack/bot','PUT',{mode:'off',channelId:'CENGINEERING',engineerId:f.ids.member})).status,200);
+  await f.admin.query('DELETE FROM slack_accounts WHERE user_id=$1',[f.ids.member]);
+  assert.equal((await f.request('member','/api/slack/bot')).status,200);
+  const view=await f.open();assert.equal(view.type,'modal');
+  const account=await f.admin.query('SELECT user_id,slack_user_id,source FROM slack_accounts');
+  assert.deepEqual(account.rows,[{user_id:f.ids.member,slack_user_id:'UMEMBER',source:'email'}]);
+  assert.deepEqual(await (await f.submit(f.payload(view))).json(),{});
+  assert.equal((await f.admin.query('SELECT mode FROM slack_bot_settings')).rows[0].mode,'off');
+ }finally{await f.close();}
+});
+
+
+test('automatic signed linking rejects a foreign workspace, unverified email, hidden feature and inactive membership',async()=>{
+ const f=await world();
+ try{
+  await f.admin.query('DELETE FROM slack_accounts WHERE user_id=$1',[f.ids.member]);
+  for(const remote of [{id:'UMEMBER',email:'member@example.test',workspaceId:'TOTHER'},{id:'UMEMBER',email:'unknown@example.test',workspaceId:'TWORK'}]){
+   f.slackClient.lookupUserById=async()=>remote;assert.equal((await f.signed('/integrations/slack/commands',f.command)).status,403);
+  }
+  f.slackClient.lookupUserById=async()=>({id:'UMEMBER',email:'member@example.test',workspaceId:'TWORK'});
+  f.features.states.set('slack-updates','off');assert.equal((await f.signed('/integrations/slack/commands',f.command)).status,404);
+  f.features.states.set('slack-updates','on');await f.admin.query('UPDATE memberships SET deleted_at=now() WHERE user_id=$1',[f.ids.member]);
+  assert.equal((await f.signed('/integrations/slack/commands',f.command)).status,403);
+  assert.equal((await f.admin.query('SELECT 1 FROM slack_accounts')).rowCount,0);assert.equal((await f.admin.query('SELECT 1 FROM slack_update_forms')).rowCount,0);
+ }finally{await f.close();}
 });

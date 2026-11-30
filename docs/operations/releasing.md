@@ -192,8 +192,28 @@ with Slack before scheduling can resume; do not delete its receipt to retry.
 
 Keep `slack-updates` hidden until production transports and signed input are
 configured and staging journeys pass. The existing independent pilot remains
-responsible for live delivery until the replacement is verified. Use `npm run access:ops -- import-slack-pilot PRIVATE_JSON` to import verified
-account mappings (including the owner-confirmed alias), personal schedules and
-sent receipts with their digest cutoff, stop the pilot timer, then enable
-application delivery. Verify the engineer DM before selecting team delivery.
+responsible for live delivery until the replacement is verified. Stop the pilot timer and wait until its service is inactive. Export and reconcile the final sent receipts only after the pilot has stopped. Use `npm run access:ops -- import-slack-pilot PRIVATE_JSON` to import verified account mappings (including the owner-confirmed alias), personal schedules and final sent receipts with their digest cutoff, then enable application delivery. Verify the engineer DM before selecting team delivery.
 Never run both schedulers for the same department during cutover.
+
+### Reconcile an ambiguous Slack delivery
+
+Pause the affected department before inspecting a `sending` or `uncertain` row.
+Use the scoped operator connection to read its department, job key, creation time,
+channel/message receipt and saved `digest_cutoff`; keep this inventory private.
+In Slack, inspect the intended bot DM or digest channel around that time and
+verify the Lantern app attribution and message content. A missing local receipt
+or a timeout does not prove that Slack rejected the post. Do not broaden the
+bot's scopes to read channel history for this check.
+
+If the exact message is confirmed, record its actual channel and Slack message
+timestamp and mark that same row `sent` in one transaction, guarded by its
+department, job key and previous status. Preserve its original `digest_cutoff`;
+the later reconciliation time is not the source-window boundary.
+
+Only when Slack confirms non-delivery may the operator move that same row to
+`retry` and set `retry_after` to the approved retry time. Preserve the row and its
+cutoff; never delete it to retry. HTTP 429 is a confirmed rejection and the
+transport records a durable retry delay automatically. Unknown outcomes stay
+paused until resolved. Recheck the final row and destination before restoring
+engineer/team delivery. Keep tokens, personnel content and private identifiers
+out of GitHub evidence.

@@ -224,3 +224,15 @@ test('the pilot enriches reminders with scoped points and available places and r
   assert.equal(f.messages.length,2);assert.match(f.messages[1].text,/8 points this week/);
  } finally {await f.close();}
 });
+
+test('the pilot shares each dated source and score snapshot and skips completed jobs before upstream reads',async()=>{
+ const f=await world(true);let teams=0,scores=0;
+ const observe=(req:import('node:http').IncomingMessage)=>{if(req.url?.startsWith('/api/v1/team-updates'))teams++;if(req.url?.startsWith('/api/v1/team-points'))scores++;};f.server.on('request',observe);
+ try{
+  f.config.mode='team';
+  assert.equal((await f.run('2026-11-29T21:00:00Z')).code,0);assert.equal(f.messages.length,2);
+  assert.equal(teams,1);assert.equal(scores,1);
+  assert.equal((await f.run('2026-11-29T21:01:00Z')).code,0);assert.equal(f.messages.length,2);
+  assert.equal(teams,1);assert.equal(scores,1);
+ }finally{f.server.removeListener('request',observe);await f.close();}
+});

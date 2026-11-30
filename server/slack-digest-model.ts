@@ -19,7 +19,8 @@ export function createDigestSelector(config:DigestModelConfig&{fetch?:typeof fet
     body:JSON.stringify({model:config.model,temperature:0,max_tokens:1800,response_format:{type:'json_object'},
      messages:[{role:'system',content:instruction},{role:'user',content:JSON.stringify(sources)}]}),
    });
-   if(!response.ok||!response.body)throw new Error();
+   if(!response.ok){await response.body?.cancel();throw new Error();}
+   if(!response.body)throw new Error();
    const reader=response.body.getReader(),chunks:Uint8Array[]=[];let size=0;
    try {
     for(;;){const next=await reader.read();if(next.done)break;size+=next.value.length;if(size>64000)throw new Error();chunks.push(next.value);}

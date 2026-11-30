@@ -24,11 +24,11 @@ architecture.
 3. Apply the reviewed Slack manifest and reinstall the app for exact-email
    lookup and `/lantern`. Verify signed command and interaction callbacks in the
    engineer journey against the deployed service.
-4. Review and import the pilot’s mappings, personal schedules and sent receipts
+4. Stop the pilot timer and wait for its service to become inactive. Export the final receipt snapshot, then review and import the pilot’s mappings, personal schedules and sent receipts
    with production delivery paused. The pilot did not save an inference cutoff;
    explicitly review the initial interval boundary rather than claiming exact
    cutoff provenance.
-5. Stop and verify the pilot timer before enabling the replacement. Verify
+5. Keep the pilot stopped before enabling the replacement. Verify
    engineer reminders, Slack input, personal dates and interval digest selection,
    then restore the already-authorized team delivery to #engineering-team.
 6. Capture the deployed synthetic Slack form for the QA manual and hand off

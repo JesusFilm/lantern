@@ -58,7 +58,7 @@ function goalDraft(value: unknown): WeeklyGoalDraft {
     ...(typeof value.completed === 'boolean' ? { completed: value.completed } : {}), links: value.links.map(goalLink) };
 }
 export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promise<{ id: string; email: string }>, features: FeatureConfig, now: () => Date = () => new Date()) {
-  const router = Router(), store = weeklyStore(db, now);
+  const router = Router(), store = weeklyStore(db, now,undefined,features);
   async function owner(req: Request) {
     const user = await requireUser(req);
     const week = weekOf(req.params.week);
@@ -111,7 +111,7 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
     object(body, ['date', 'body', 'planVersion', 'goalStatuses']);
     if (!date(body.date) || body.date < week || Date.parse(body.date) - Date.parse(week) >= 7 * 86400000)
       throw new AccessError(400, 'Choose an update date within this week.');
-    if(saveDraft && body.date>await memberCalendarDay(db,id,now())) throw new AccessError(400,'Future drafts cannot be saved. Check your timezone in Account.');
+    if(saveDraft && body.date>await memberCalendarDay(db,id,now(),features)) throw new AccessError(400,'Future drafts cannot be saved. Check your timezone in Account.');
     if (typeof body.body !== 'string' || body.body.length > 4000)
       throw new AccessError(400, 'Enter an update of up to 4,000 characters.');
     if (!Number.isSafeInteger(body.planVersion) || Number(body.planVersion) < 0)

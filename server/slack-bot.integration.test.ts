@@ -1,4 +1,5 @@
 import {createSlackBot} from './slack-bot.js';
+import {SlackRateLimitError} from './slack-client.js';
 import {resolveFeatureConfig} from './features.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -16,7 +17,7 @@ function slack() {
 
 test('an owner test automatically connects the verified account and keeps both messages private in team mode',async()=>{
  const external=slack();
- const f=await coachingFixture(undefined,undefined,{flagOwnerEmail:'member@example.test',slack:external.connection});
+ const f=await coachingFixture(undefined,undefined,{flagOwnerEmail:'member@example.test',slack:external.connection,now:()=>new Date('2026-11-30T03:15:00Z')});
  try {
   assert.equal((await f.request('member','/api/slack/bot','PUT',{mode:'team',channelId:'CENGINEERING',engineerId:f.ids.peer})).status,200);
   const sent=await f.request('member','/api/slack/bot/test','POST',{});
@@ -172,4 +173,104 @@ test('reminders encourage actual weekly points and available places without recy
   assert.equal((await f.request('member','/api/slack/bot/test','POST',{})).status,200);
   assert.match(external.messages[2]!.text,/5 points this week/,'owner previews use the enabled scoring feature too');
  } finally {await f.close();}
+});
+
+test('a private digest rechecks its Slack mapping after inference and leaves a stale destination unclaimed',async()=>{
+ const external=slack();let change=async()=>{};
+ const connection={...external.connection,digest:async(sources:Array<{updateId:string;body:string}>)=>{
+  await change();return{progress:sources.map(source=>({updateId:source.updateId,quote:source.body})),blockers:[],help:[]};
+ }};
+ const features=resolveFeatureConfig({LANTERN_FEATURES:'weekly-publishing=off'},'local');
+ const f=await coachingFixture(undefined,features,{flagOwnerEmail:'member@example.test',slack:connection,now:()=>new Date('2026-11-30T03:15:00Z')});
+ try {
+  await f.request('member','/api/weeks/2026-11-30/plans','POST',{version:0,goals:[{text:'Ship',links:[]}]});
+  await f.request('member','/api/weeks/2026-11-30/updates','POST',{date:'2026-11-30',body:'Published update.',planVersion:1,goalStatuses:[]});
+  await f.admin.query("UPDATE daily_updates SET created_at='2026-11-30T01:00:00Z'");
+  change=async()=>{await f.admin.query("UPDATE slack_accounts SET slack_user_id='UREPLACEMENT' WHERE user_id=$1",[f.ids.member]);};
+  assert.equal((await f.request('member','/api/slack/bot/test','POST',{})).status,409);
+  assert.equal(external.messages.length,1,'the digest is not sent to the superseded private account');
+  assert.equal((await f.admin.query("SELECT 1 FROM slack_deliveries WHERE job_key LIKE '%:digest'")).rowCount,0);
+  change=async()=>{};
+  assert.equal((await f.request('member','/api/slack/bot/test','POST',{})).status,200);
+  assert.equal(external.messages.at(-1)!.channel,'UREPLACEMENT');
+ }finally{await f.close();}
+});
+
+test('a reminder waiting for scoring rechecks a saved calendar before claiming its old local slot',async()=>{
+ const external=slack(),features=resolveFeatureConfig({},'local');
+ const f=await coachingFixture(undefined,features,{flagOwnerEmail:'member@example.test',slack:external.connection});
+ const blocker=await f.migration.connect();
+ async function waiting(fragment:string) {
+  for(let attempt=0;attempt<100;attempt++) {
+   const active=await f.runtime.query("SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE $1",['%'+fragment+'%']);
+   if(active.rowCount)return;
+   await new Promise(resolve=>setTimeout(resolve,10));
+  }
+  assert.fail('expected the fixture database lock wait: '+fragment);
+ }
+ try {
+  await f.request('member','/api/slack/bot','PUT',{mode:'engineer',channelId:'CENGINEERING',engineerId:f.ids.member});
+  await blocker.query('BEGIN');await blocker.query('LOCK TABLE daily_update_points IN ACCESS EXCLUSIVE MODE');
+  const pending=createSlackBot({db:f.runtime,connection:external.connection,origin:f.origin,features,now:()=>new Date('2026-11-29T21:00:00Z')}).tick();
+  await waiting('AS "nextPlace"');
+  const saved=f.request('member','/api/slack/preferences','PUT',{timezone:'America/Los_Angeles',workdays:[0,1,2,3,4],notificationsEnabled:true});
+  await waiting('pg_advisory_xact_lock');
+  await blocker.query('COMMIT');assert.equal((await saved).status,200);await pending;
+  assert.equal(external.messages.length,0,'the old Monday Auckland slot is Sunday on the saved calendar');
+  assert.equal((await f.admin.query('SELECT 1 FROM slack_deliveries')).rowCount,0);
+ }finally{await blocker.query('ROLLBACK');blocker.release();await f.close();}
+});
+
+test('a confirmed Slack rate limit retains a durable retry deadline without blocking later digests',async()=>{
+ const external=slack();let attempts=0,time=new Date('2026-11-30T03:15:00Z');
+ const connection={...external.connection,client:{...external.connection.client,postMessage:async(message:{channel:string;text:string;blocks?:unknown[]})=>{
+  attempts++;if(attempts===1)throw new SlackRateLimitError(120);return external.connection.client.postMessage(message);
+ }}};
+ const features=resolveFeatureConfig({},'local');
+ const f=await coachingFixture(undefined,features,{flagOwnerEmail:'member@example.test',slack:connection});
+ const options={db:f.runtime,connection,origin:f.origin,features,now:()=>time};
+ try {
+  await f.request('member','/api/slack/bot','PUT',{mode:'engineer',channelId:'CENGINEERING',engineerId:f.ids.member});
+  assert.equal((await createSlackBot(options).tick()).failures,1);
+  const receipt=await f.admin.query('SELECT status,retry_after FROM slack_deliveries');
+  assert.equal(receipt.rows[0].status,'retry');assert.equal(receipt.rows[0].retry_after.toISOString(),'2026-11-30T03:17:00.000Z');
+  time=new Date('2026-11-30T03:16:00Z');await createSlackBot(options).tick();assert.equal(attempts,1,'a restarted scheduler respects Retry-After');
+  time=new Date('2026-11-30T03:17:00Z');await createSlackBot(options).tick();assert.equal(attempts,2);assert.equal(external.messages.length,1);
+  assert.equal((await f.admin.query('SELECT status FROM slack_deliveries')).rows[0].status,'sent');
+  time=new Date('2026-12-01T03:15:00Z');assert.equal((await createSlackBot(options).tick()).failures,0);assert.equal(external.messages.length,2);
+ }finally{await f.close();}
+});
+
+
+test('a large digest interval processes bounded model batches and advances its successful cutoff',async()=>{
+ const external=slack(),seen=new Set<string>();let calls=0,invalid=true,time=new Date('2026-11-30T03:15:00Z');
+ const connection={...external.connection,digest:async(sources:Array<{updateId:string;body:string}>)=>{
+  calls++;assert.ok(JSON.stringify(sources).length<=80000,'each inference request respects the input bound');
+  for(const source of sources)seen.add(source.updateId);
+  return{progress:sources.slice(0,5).map(source=>({updateId:source.updateId,quote:invalid&&calls===2?'Invented later-batch release.':source.body.slice(0,30)})),blockers:[],help:[]};
+ }};
+ const features=resolveFeatureConfig({LANTERN_FEATURES:'weekly-publishing=off'},'local');
+ const f=await coachingFixture(undefined,features,{flagOwnerEmail:'member@example.test',slack:connection});
+ const options={db:f.runtime,connection,origin:f.origin,features,now:()=>time};
+ try {
+  await f.request('member','/api/slack/bot','PUT',{mode:'engineer',channelId:'CENGINEERING',engineerId:f.ids.member});
+  await f.admin.query(`INSERT INTO weekly_plans(user_id,department_id,week_start,version,goals)
+   SELECT m.user_id,m.department_id,w::date,1,'[]'::jsonb FROM memberships m
+   CROSS JOIN generate_series('2026-11-09'::date,'2026-11-23'::date,interval '7 days') w WHERE m.user_id=$1`,[f.ids.member]);
+  await f.admin.query(`INSERT INTO daily_updates(id,user_id,department_id,week_start,plan_version,update_date,body,created_at)
+   SELECT gen_random_uuid(),p.user_id,p.department_id,p.week_start,1,p.week_start+n,
+   'Released '||(p.week_start+n)::text||' '||repeat('x',3980),'2026-11-30T01:00:00Z'
+   FROM weekly_plans p CROSS JOIN generate_series(0,6) n WHERE p.user_id=$1`,[f.ids.member]);
+  assert.equal((await createSlackBot(options).tick()).failures,1);
+  assert.equal(external.messages.length,0,'a later invalid batch prevents partial delivery');
+  assert.equal((await f.admin.query('SELECT 1 FROM slack_deliveries')).rowCount,0);
+  invalid=false;calls=0;seen.clear();
+  assert.equal((await createSlackBot(options).tick()).failures,0);
+  assert.equal(seen.size,21,'every published source is considered before advancing the cutoff');
+  assert.equal(calls,2);assert.equal(external.messages.length,1);
+  assert.match(external.messages[0]!.text,/2026-11-28/,'later batches can contribute highlights');
+  assert.ok(external.messages[0]!.text.length<=2900);
+  time=new Date('2026-12-01T03:15:00Z');assert.equal((await createSlackBot(options).tick()).failures,0);
+  assert.match(external.messages[1]!.text,/No updates posted/);assert.equal(calls,2);
+ }finally{await f.close();}
 });

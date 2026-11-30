@@ -8,12 +8,14 @@ import {AccessError,membership,membershipWrite} from './membership.js';
 import {isAdmitted,normalizeEmail} from './admission.js';
 import {memberCalendarDay} from './slack-preferences.js';
 import {slackBotSettingsStore} from './slack-bot-settings.js';
+import {SlackRateLimitError} from './slack-client.js';
 import {prepareDigest,type DigestSelector} from './slack-digest.js';
 
 export interface SlackUser {id:string;email:string;workspaceId:string}
 export interface SlackMessage {channel:string;text:string;blocks?:Array<Record<string,unknown>>}
 export interface SlackClient {
  lookupUserByEmail(email:string):Promise<SlackUser|null>;
+ lookupUserById?(slackId:string):Promise<SlackUser|null>;
  postMessage(message:SlackMessage):Promise<{channel:string;ts:string}>;
  openView(triggerId:string,view:Record<string,unknown>):Promise<void>;
 }
@@ -67,14 +69,30 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
   }
   return slackReminder(person.id,date,hour,score);
  }
- async function deliver(job:string,actor:Member,destination:string,text:string,guard?:{mode:string;engineerId:string;channelId:string;date?:string;digestCutoff?:Date},blocks?:Array<Record<string,unknown>>,sourceIds:string[]=[]) {
+ async function deliver(job:string,actor:Member,destination:string,text:string,guard?:{mode:string;engineerId:string;channelId:string;date?:string;hour?:number;digestCutoff?:Date},blocks?:Array<Record<string,unknown>>,sourceIds:string[]=[]) {
   const claimed=await membershipWrite(db,async client=>{
    const current=await member(client,actor.id);
    if(current.departmentId!==actor.departmentId)throw new AccessError(403,'Your department changed.');
+   if(/^[UW]/.test(destination)) {
+    const mapping=await client.query<{email:string;source:string}>(`SELECT matched_email AS email,source FROM slack_accounts
+     WHERE user_id=$1 AND workspace_id=$2 AND slack_user_id=$3`,[actor.id,connection.workspaceId,destination]);
+    const saved=mapping.rows[0];
+    if(!saved||saved.source!=='owner'&&saved.email!==normalizeEmail(current.email))
+     throw new AccessError(409,'Your Slack account changed while preparing delivery. Try again.');
+   }
    if(guard) {
     const setting=await client.query<{mode:string;engineerId:string;channelId:string}>(`SELECT mode,engineer_id AS "engineerId",channel_id AS "channelId" FROM slack_bot_settings WHERE department_id=$1`,[actor.departmentId]);
     const active=setting.rows[0];
     if(!active||active.mode!==guard.mode||active.engineerId!==guard.engineerId||active.channelId!==guard.channelId)return false;
+    if(guard.date&&guard.hour!==undefined) {
+     const saved=await client.query<{timezone:string;workdays:number[];enabled:boolean}>(`SELECT timezone,workdays,notifications_enabled AS enabled
+      FROM slack_preferences WHERE user_id=$1 AND department_id=$2`,[actor.id,actor.departmentId]);
+     const preferences=saved.rows[0]??{timezone:'Pacific/Auckland',workdays:[0,1,2,3,4],enabled:true};
+     const instant=now(),date=localCalendarDay(instant,preferences.timezone),weekday=(new Date(date+'T12:00:00Z').getUTCDay()+6)%7;
+     const parts=new Intl.DateTimeFormat('en-GB',{timeZone:preferences.timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(instant);
+     const hour=Number(parts.find(part=>part.type==='hour')!.value),minute=Number(parts.find(part=>part.type==='minute')!.value);
+     if(!preferences.enabled||weekday>4||!preferences.workdays.includes(weekday)||date!==guard.date||hour!==guard.hour||hour<10||hour>16||minute>=5)return false;
+    }
     if(guard.date && (await client.query('SELECT 1 FROM daily_updates WHERE user_id=$1 AND department_id=$2 AND update_date=$3 LIMIT 1',[actor.id,actor.departmentId,guard.date])).rowCount)return false;
    }
    if(sourceIds.length) {
@@ -84,10 +102,12 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
      WHERE d.department_id=$1 AND d.id=ANY($2::uuid[])`,[actor.departmentId,sourceIds]);
     if(allowed.rowCount!==sourceIds.length)throw new AccessError(409,'Team access changed while preparing the digest.');
    }
-   const claim=await client.query(`INSERT INTO slack_deliveries(job_key,department_id,status,digest_cutoff) VALUES($1,$2,'sending',$3) ON CONFLICT DO NOTHING RETURNING job_key`,[job,actor.departmentId,guard?.digestCutoff??null]);
+   const claim=await client.query(`INSERT INTO slack_deliveries(job_key,department_id,status,digest_cutoff) VALUES($1,$2,'sending',$3)
+    ON CONFLICT(job_key) DO UPDATE SET status='sending',retry_after=NULL,digest_cutoff=EXCLUDED.digest_cutoff
+    WHERE slack_deliveries.status='retry' AND slack_deliveries.retry_after<=$4 RETURNING job_key`,[job,actor.departmentId,guard?.digestCutoff??null,now()]);
    if(claim.rowCount)return true;
    const previous=await client.query<{status:string}>('SELECT status FROM slack_deliveries WHERE job_key=$1',[job]);
-   if(previous.rows[0]?.status!=='sent')throw new AccessError(503,'A previous delivery needs reconciliation before retrying.');
+   if(previous.rows[0]?.status!=='sent'&&previous.rows[0]?.status!=='retry')throw new AccessError(503,'A previous delivery needs reconciliation before retrying.');
    return false;
   });
   if(!claimed)return;
@@ -96,7 +116,11 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
     {type:'actions',elements:[{type:'button',action_id:'lantern-update',text:{type:'plain_text',text:'Post update'},style:'primary'},
      {type:'button',text:{type:'plain_text',text:'Open Lantern'},url:origin}]}]});
    await db.query("UPDATE slack_deliveries SET status='sent',channel_id=$2,message_ts=$3 WHERE job_key=$1",[job,result.channel,result.ts]);
-  } catch {
+  } catch(error) {
+   if(error instanceof SlackRateLimitError) {
+    await db.query("UPDATE slack_deliveries SET status='retry',retry_after=$2 WHERE job_key=$1",[job,new Date(now().getTime()+error.retryAfterSeconds*1000)]);
+    throw error;
+   }
    await db.query("UPDATE slack_deliveries SET status='uncertain' WHERE job_key=$1",[job]);
    throw new AccessError(503,'Slack delivery could not be confirmed. Check the delivery before retrying.');
   }
@@ -111,9 +135,10 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
   if(actor.departmentId!==setting.departmentId||!featureEnabled(options.features??resolveFeatureConfig({},'production'),'slack-updates',actor.email))return;
   const destination=setting.mode==='engineer'?(await connect(actor.id)).slackId:setting.channelId;
   const job=`digest:${setting.departmentId}:${date}`;
-  const existing=await db.query<{status:string}>('SELECT status FROM slack_deliveries WHERE job_key=$1',[job]);
+  const existing=await db.query<{status:string;retryAfter:Date|null}>('SELECT status,retry_after AS "retryAfter" FROM slack_deliveries WHERE job_key=$1',[job]);
   if(existing.rows[0]?.status==='sent')return;
-  const unresolved=await db.query("SELECT 1 FROM slack_deliveries WHERE department_id=$1 AND job_key LIKE 'digest:%' AND status<>'sent' LIMIT 1",[setting.departmentId]);
+  if(existing.rows[0]?.status==='retry'&&existing.rows[0].retryAfter&&existing.rows[0].retryAfter>instant)return;
+  const unresolved=await db.query("SELECT 1 FROM slack_deliveries WHERE department_id=$1 AND job_key LIKE 'digest:%' AND status IN ('sending','uncertain') LIMIT 1",[setting.departmentId]);
   if(unresolved.rowCount)throw new AccessError(503,'A previous digest needs delivery reconciliation.');
   const previous=await db.query<{cutoff:Date}>("SELECT max(digest_cutoff) AS cutoff FROM slack_deliveries WHERE department_id=$1 AND job_key LIKE 'digest:%' AND status='sent'",[setting.departmentId]);
   const start=previous.rows[0]?.cutoff??new Date(instant.getTime()-86400000);
@@ -144,7 +169,7 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
       const hour=Number(parts.find(part=>part.type==='hour')!.value),minute=Number(parts.find(part=>part.type==='minute')!.value);
       if(weekday>4||!preferences.notificationsEnabled||!preferences.workdays.includes(weekday)||hour<10||hour>16||minute>=5)continue;
       await deliver(`reminder:${person.id}:${date}:${hour}:${linked.slackId}`,linked.person,linked.slackId,
-       await reminder(linked.person,date,hour),{...setting,date});
+       await reminder(linked.person,date,hour),{...setting,date,hour});
      } catch(error) {
       failures++;
       if(error instanceof AccessError && (error.status===409||error.status===403))unmatched.set(cacheKey,now().getTime()+3600000);

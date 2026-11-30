@@ -89,3 +89,26 @@ test('only the configured owner can control the department bot',async()=>{
   assert.equal((await (await f.request('member','/api/slack/bot')).json()).mode,'off');
  } finally {await f.close();}
 });
+
+test('hidden Slack settings leave session, draft validation and publication on the default Auckland date',async()=>{
+ const {resolveFeatureConfig}=await import('./features.js');
+ const f=await coachingFixture(undefined,resolveFeatureConfig({LANTERN_FEATURES:'slack-updates=off'},'local'),{now:()=>new Date('2026-11-30T03:30:00Z')});
+ try{
+  await f.admin.query("INSERT INTO slack_preferences(user_id,department_id,timezone,workdays,notifications_enabled) SELECT $1,department_id,'America/Los_Angeles','[0,1,2,3,4]',true FROM memberships WHERE user_id=$1",[f.ids.member]);
+  assert.equal((await (await f.request('member','/api/session')).json()).timezone,undefined);
+  assert.equal((await f.request('member','/api/weeks/2026-11-30/plans','POST',{version:0,goals:[{text:'Monday',links:[]}]})).status,201);
+  const response=await f.request('member','/api/weeks/2026-11-30/drafts','POST',{date:'2026-11-30',body:'Monday progress.',planVersion:1,goalStatuses:[]});assert.equal(response.status,201);
+  const record=await response.json();assert.equal((await f.request('member','/api/weeks/2026-11-30/publish','POST',{draftId:record.drafts[0].id})).status,201);
+ }finally{await f.close();}
+});
+
+test('loading a signed-in session does not wait for an unrelated membership write lock',async()=>{
+ const f=await coachingFixture();const lock=await f.admin.connect();
+ try{
+  await lock.query('BEGIN');await lock.query('SELECT pg_advisory_xact_lock(603106)');
+  const response=await fetch(f.origin+'/api/session',{headers:{Cookie:'lantern-session=member'},signal:AbortSignal.timeout(1000)});
+  assert.equal(response.status,200);const session:unknown=await response.json();
+  assert.ok(session&&typeof session==='object'&&'user' in session);const user=session.user;
+  assert.ok(user&&typeof user==='object'&&'id' in user);assert.equal(user.id,f.ids.member);
+ }finally{await lock.query('ROLLBACK');lock.release();await f.close();}
+});

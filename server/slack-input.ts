@@ -62,7 +62,7 @@ export function slackInputRoutes(db:Pool,options:{slack?:SlackConnection;feature
    submission=true;
    const formId=field(payload,'view','private_metadata'),body=field(payload,'view','state','values','update','body','value');
    if(typeof formId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(formId))throw new AccessError(400,'Open a new update form with /lantern.');
-   if(typeof body!=='string')throw new AccessError(400,'Write an update using 1–4,000 characters.');
+   if(typeof body!=='string')throw new AccessError(400,'Write an update using 1–3,000 characters.');
    await forms!.submit(field(payload,'user','id'),formId,body);res.json({});
   } catch(error) {failure(res,error,submission);}
  });

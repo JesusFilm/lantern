@@ -1,12 +1,21 @@
+import {featureEnabled,type FeatureConfig} from './features.js';
 import type {Pool, PoolClient} from 'pg';
 import type {SlackAccountSettings, SlackPreferences} from '../shared/slack.js';
 import {AccessError, membership, membershipWrite} from './membership.js';
 import {localCalendarDay} from '../shared/team-points.js';
 
-export async function memberCalendarDay(db: Pool | PoolClient, userId: string, now: Date): Promise<string> {
+export async function memberTimezone(db: Pool | PoolClient, userId: string): Promise<string> {
   const result = await db.query<{timezone:string}>(`SELECT p.timezone FROM slack_preferences p JOIN memberships m
     ON m.user_id=p.user_id AND m.department_id=p.department_id AND m.deleted_at IS NULL WHERE p.user_id=$1`,[userId]);
-  return localCalendarDay(now,result.rows[0]?.timezone ?? 'Pacific/Auckland');
+  return result.rows[0]?.timezone ?? 'Pacific/Auckland';
+}
+
+export async function memberCalendarDay(db: Pool | PoolClient, userId: string, now: Date, features?:FeatureConfig): Promise<string> {
+ if(features) {
+  const user=await db.query<{email:string}>('SELECT email FROM users WHERE id=$1',[userId]);
+  if(!featureEnabled(features,'slack-updates',user.rows[0]?.email))return localCalendarDay(now,'Pacific/Auckland');
+ }
+ return localCalendarDay(now,await memberTimezone(db,userId));
 }
 
 export function validateSlackPreferences(input: SlackPreferences): SlackPreferences {

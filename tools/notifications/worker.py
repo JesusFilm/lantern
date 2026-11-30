@@ -35,11 +35,11 @@ def endpoint(value: str) -> str:
     return value.rstrip('/')
 
 
-def request(url: str, key: str, data=None):
+def request(url: str, key: str, data=None, timeout=45):
     headers = {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'User-Agent': 'LanternNotifications/1.0'}
     req = urllib.request.Request(url, data=None if data is None else json.dumps(data).encode(), headers=headers)
     try:
-        with urllib.request.build_opener(NoRedirect).open(req, timeout=45) as response:
+        with urllib.request.build_opener(NoRedirect).open(req, timeout=timeout) as response:
             raw = response.read(512001)
             if len(raw) > 512000:
                 raise DeliveryError('response-too-large')
@@ -248,10 +248,15 @@ def reminder_text(recipient, date, hour, score=None):
     return '\n\n'.join(lines)
 
 
-def reminder_score(config, recipient, date):
+def reminder_score(config, recipient, date, cache=None):
     # Optional enrichment must never block the reminder when points are unavailable.
     try:
-        value = request(config['lantern']['url'] + '/api/v1/team-points?date=' + date, config['lantern']['token'])
+        if cache is None:
+            cache = {}
+        if date not in cache:
+            cache[date] = None
+            cache[date] = request(config['lantern']['url'] + '/api/v1/team-points?date=' + date, config['lantern']['token'], timeout=2)
+        value = cache[date]
         if value.get('date') != date:
             return None
         person = next((p for p in value.get('members', []) if p['id'] == recipient['memberId']), None)
@@ -266,6 +271,7 @@ def reminder_score(config, recipient, date):
 def run(config, db, now):
     if config['mode'] == 'off':
         return
+    snapshots, scores = {}, {}
     for recipient in config['recipients']:
         if config['mode'] == 'engineer' and recipient['memberId'] != config['engineerId']:
             continue
@@ -273,12 +279,16 @@ def run(config, db, now):
         if local.weekday() not in recipient.get('workdays', [0, 1, 2, 3, 4]) or not 10 <= local.hour <= 16 or local.minute >= 5:
             continue
         date = local.date().isoformat()
-        snapshot = team(config, date)
+        job = f"reminder:{recipient['memberId']}:{date}:{local.hour}:{recipient['slackId']}"
+        if db.execute('SELECT 1 FROM deliveries WHERE job=?', (job,)).fetchone():
+            continue
+        if date not in snapshots:
+            snapshots[date] = team(config, date)
+        snapshot = snapshots[date]
         person = next((p for p in snapshot['members'] if p['id'] == recipient['memberId']), None)
         if person is None or person['update'] is not None:
             continue
-        job = f"reminder:{recipient['memberId']}:{date}:{local.hour}:{recipient['slackId']}"
-        deliver(db, config, job, recipient['slackId'], reminder_text(recipient, date, local.hour, reminder_score(config, recipient, date)))
+        deliver(db, config, job, recipient['slackId'], reminder_text(recipient, date, local.hour, reminder_score(config, recipient, date, scores)))
     digest(config, db, now)
 
 

@@ -171,7 +171,7 @@ function App() {
                 <Account
                   slackBotOwner={session.slackBotOwner}
                   slackEnabled={!!session.department && session.features.includes("slack-updates")}
-                  onSlackSaved={() => void refresh()}
+                  onSlackSaved={timezone => setSession(current => current ? {...current,timezone} : current)}
                   teamAPIEnabled={!!session.department && session.features.includes("team-api")}
                   githubEnabled={!!session.department}
                   appearance={appearance}

@@ -26,3 +26,10 @@ test('digest inference sends only published bodies and IDs through a bounded ded
   finish='length';await assert.rejects(selector([{updateId:'update-1',body:'Released search.'}]),/digest model/i);
  } finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });
+
+test('digest gateway cancels unread error response bodies',async()=>{
+ let cancelled=false;
+ const selector=createDigestSelector({url:'https://gateway.example.test',key:'fixture-model',model:'digest-model',fetch:async()=>new Response(new ReadableStream({cancel(){cancelled=true;}}),{status:503})});
+ await assert.rejects(selector([{updateId:'update-1',body:'Released search.'}]),/digest model/i);
+ assert.equal(cancelled,true);
+});

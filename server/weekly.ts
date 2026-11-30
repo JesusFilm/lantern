@@ -1,3 +1,4 @@
+import type {FeatureConfig} from './features.js';
 import { memberCalendarDay } from './slack-preferences.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
@@ -7,7 +8,7 @@ import { readOwnedFocus } from './focus.js';
 import { AccessError, membership, membershipWrite } from './membership.js';
 
 /** Each operation rechecks active membership under the same lock as membership changes. */
-export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transaction?: PoolClient) {
+export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transaction?: PoolClient, features?:FeatureConfig) {
   async function owned<T>(userId: string, work: (client: PoolClient, departmentId: string) => Promise<T>) {
     const operation = async (client: PoolClient) => {
       const department = await membership(client, userId);
@@ -86,7 +87,7 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transa
       const record=await read(client,userId,department,week);
       const draft=record.drafts?.find(draft=>draft.id===draftId);
       if(!draft) throw new AccessError(404,'Daily draft not found.');
-      if(draft.date!==await memberCalendarDay(client,userId,now())) throw new AccessError(400,'Only today’s update can be posted. Check your timezone in Account.');
+      if(draft.date!==await memberCalendarDay(client,userId,now(),features)) throw new AccessError(400,'Only today’s update can be posted. Check your timezone in Account.');
       const published=record.updates.find(update=>update.date===draft.date);
       if(published?.id===draft.id) return record;
       if(draft.supersededByPublication)

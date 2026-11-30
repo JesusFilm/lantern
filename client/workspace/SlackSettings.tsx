@@ -5,7 +5,7 @@ import './slack.css';
 
 const days=['Monday','Tuesday','Wednesday','Thursday','Friday'];
 const zones=['UTC',...Intl.supportedValuesOf('timeZone')];
-export function SlackSettings({onSaved}:{onSaved?:()=>void}) {
+export function SlackSettings({onSaved}:{onSaved?:(timezone:string)=>void}) {
  const [value,setValue]=useState<SlackAccountSettings>(),[error,setError]=useState(''),[busy,setBusy]=useState(false),[saved,setSaved]=useState(false),[retry,setRetry]=useState(0);
  useEffect(()=>{
   const controller=new AbortController();
@@ -17,7 +17,7 @@ export function SlackSettings({onSaved}:{onSaved?:()=>void}) {
   setBusy(true);setError('');setSaved(false);
   try {
    const persisted=await api<SlackAccountSettings>('/api/slack/preferences','PUT',{timezone:next.timezone,workdays:next.workdays,notificationsEnabled:true});
-   setValue(persisted);setSaved(true);onSaved?.();
+   setValue(persisted);setSaved(true);onSaved?.(persisted.timezone);
   } catch(e) {setError((e as Error).message);} finally {setBusy(false);}
  }
  return <section className="read-section slack-settings" aria-label="Slack updates">

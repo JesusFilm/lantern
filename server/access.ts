@@ -1,5 +1,5 @@
 import type {SlackConnection} from './slack-bot.js';
-import {slackPreferencesStore} from './slack-preferences.js';
+import {memberTimezone} from './slack-preferences.js';
 import {slackSettingsRoutes} from './slack-settings-http.js';
 import type {CoachProvider} from './coach-provider.js';
 import {changelogRoutes} from './changelog-http.js';
@@ -114,7 +114,7 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   router.get('/api/session', async (req, res) => {
     const user = await currentUser(req);
     const department = user ? await membership(db,user.id) : undefined;
-    const timezone = user && department ? (await slackPreferencesStore(db).get(user.id)).timezone : undefined;
+    const timezone = user && department && featureEnabled(features,'slack-updates',user.email) ? await memberTimezone(db,user.id) : undefined;
     const slackBotOwner = !!(user && department && config.flagOwnerEmail && normalizeEmail(user.email) === normalizeEmail(config.flagOwnerEmail));
     res.json({ timezone, slackBotOwner, coachAvailable: !!config.coach && featureEnabled(features, 'coach', user?.email), features: enabledFeatures(features, user?.email), user: user ?? null, department, signInAvailable: !config.hostingOnly && !!config.provider, localAccess: !!config.localUserId });
   });

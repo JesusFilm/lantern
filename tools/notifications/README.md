@@ -151,7 +151,8 @@ scopes are needed. See Slack’s [email lookup](https://docs.slack.dev/reference
 [slash-command](https://docs.slack.dev/interactivity/implementing-slash-commands/) contracts.
 
 A reminder’s Post update action and `/lantern` open the same private form. The
-member first needs a saved weekly plan. The form uses their local date, retains
+member first needs a saved weekly plan. Slack accepts up to 3,000 characters;
+longer saved updates open read-only without truncation and can be edited in Lantern. The form uses their local date, retains
 existing statuses and rejects newer browser edits or plan changes. Failed writes
 roll back the draft, publication, points and replay receipt together. A stale or
 expired form retains the text in Slack so it can be copied into a new form. No
@@ -181,10 +182,11 @@ Use the existing scoped operator environment:
 npm run access:ops -- import-slack-pilot PRIVATE_JSON
 ```
 
-The transaction checks approved membership, exact-email mappings and conflicts.
+Stop the pilot timer and wait for its service to become inactive before exporting
+and reconciling the final receipt snapshot. The transaction checks approved membership, exact-email mappings and conflicts.
 It preserves preferences already saved in Lantern, imports receipts once, and
-leaves department delivery paused. Stop and verify the pilot timer before
-enabling the new scheduler; test privately before selecting team delivery.
+leaves department delivery paused. Keep the pilot stopped while
+testing the new scheduler privately, then select team delivery.
 
 ### Reminder collection and score encouragement
 

@@ -23,8 +23,11 @@ for(const publishing of [true,false]) test(`Account saves personal Slack workday
   await expect(panel.getByRole('alert')).toContainText('Settings are temporarily unavailable.');
   await expect(panel.getByLabel('Timezone',{exact:true})).toHaveValue('America/Los_Angeles');
   await page.unroute('**/api/slack/preferences');
+  await page.route('**/api/session',route=>route.abort('failed'));
   await panel.getByRole('button',{name:'Retry',exact:true}).click();
   await expect(panel.getByRole('status')).toHaveText('Slack settings saved.');
+  await expect(panel.getByLabel('Timezone',{exact:true})).toHaveValue('America/Los_Angeles');
+  await page.unroute('**/api/session');
   await expect(panel.getByRole('checkbox',{name:'Receive update reminders',exact:true})).toHaveCount(0);
   await panel.getByRole('checkbox',{name:'Wednesday',exact:true}).uncheck();
   await expect(panel.getByRole('status')).toHaveText('Slack settings saved.');

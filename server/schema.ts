@@ -315,8 +315,8 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
       );
       CREATE TABLE slack_deliveries (
         job_key text PRIMARY KEY, department_id uuid NOT NULL REFERENCES departments(id),
-        status text NOT NULL CHECK(status IN ('sending','sent','uncertain')),
-        channel_id text, message_ts text, digest_cutoff timestamptz, created_at timestamptz NOT NULL DEFAULT now()
+        status text NOT NULL CHECK(status IN ('sending','sent','uncertain','retry')),
+        channel_id text, message_ts text, digest_cutoff timestamptz, retry_after timestamptz, created_at timestamptz NOT NULL DEFAULT now()
       );
       CREATE TABLE slack_update_forms (
         id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users(id), department_id uuid NOT NULL REFERENCES departments(id),
@@ -339,7 +339,7 @@ export async function assertSchemaReady(database: Pool | PoolClient) {
   if (result.rowCount !== 23) throw new Error('Required migration is missing.');
   await database.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
   await database.query('SELECT timezone,workdays,notifications_enabled FROM slack_preferences LIMIT 0');
-  await database.query('SELECT a.slack_user_id,b.mode,d.status FROM slack_accounts a,slack_bot_settings b,slack_deliveries d LIMIT 0');
+  await database.query('SELECT a.slack_user_id,b.mode,d.status,d.retry_after FROM slack_accounts a,slack_bot_settings b,slack_deliveries d LIMIT 0');
   const reviewGuard = await database.query(`SELECT 1 FROM pg_trigger WHERE tgrelid='position_focuses'::regclass
     AND tgname='guard_focus_review' AND tgenabled='O' AND tgfoid='guard_focus_review()'::regprocedure`);
   if (!reviewGuard.rowCount) throw new Error('Focus review guard is missing.');

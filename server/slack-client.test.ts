@@ -35,3 +35,23 @@ test('Slack transport uses bounded authenticated requests and accepts only activ
   });
  } finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });
+
+test('Slack preserves confirmed rate-limit delay and cancels rejected response bodies',async()=>{
+ let cancelled=false;
+ const client=createSlackClient({token:'fixture-token',workspaceId:'TWORK',fetch:async()=>new Response(new ReadableStream({cancel(){cancelled=true;}}),{status:429,headers:{'Retry-After':'120'}})});
+ await assert.rejects(client.postMessage({channel:'UMEMBER',text:'Reminder'}),error=>{
+  assert.ok(error&&typeof error==='object'&&'retryAfterSeconds' in error);assert.equal(error.retryAfterSeconds,120);return true;
+ });
+ assert.equal(cancelled,true);
+});
+
+test('Slack directory lookup verifies signed user IDs using the same active human workspace rules',async()=>{
+ const calls:string[]=[];
+ const client=createSlackClient({token:'fixture-token',workspaceId:'TWORK',fetch:async(url,init)=>{
+  calls.push(String(url));assert.deepEqual(JSON.parse(String(init?.body)),{user:'UMEMBER'});
+  return Response.json({ok:true,user:{id:'UMEMBER',team_id:'TWORK',profile:{email:'member@example.test'}}});
+ }});
+ assert.ok(client.lookupUserById);
+ assert.deepEqual(await client.lookupUserById('UMEMBER'),{id:'UMEMBER',workspaceId:'TWORK',email:'member@example.test'});
+ assert.deepEqual(calls,['https://slack.com/api/users.info']);
+});
