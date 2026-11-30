@@ -4,8 +4,8 @@ import {createServer} from 'vite';
 import {coachingFixture} from './coach-test-support.js';
 import {resolveFeatureConfig} from './features.js';
 
-test('Account saves personal Slack workdays and timezone, and My week uses that local date',async()=>{
- const f=await coachingFixture(undefined,resolveFeatureConfig({},'local'),{now:()=>new Date('2026-11-30T03:30:00Z')});
+for(const publishing of [true,false]) test(`Account saves personal Slack workdays and timezone, and My week uses that local date (publishing ${publishing})`,async()=>{
+ const f=await coachingFixture(undefined,resolveFeatureConfig({LANTERN_FEATURES:publishing?'':'weekly-publishing=off'},'local'),{now:()=>new Date('2026-11-30T03:30:00Z')});
  const vite=await createServer({server:{middlewareMode:{server:f.server},hmr:{server:f.server}},appType:'spa'});f.app.use(vite.middlewares);
  const browser=await chromium.launch();
  try {

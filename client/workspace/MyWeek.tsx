@@ -16,10 +16,10 @@ import { workspaceHistoryIndex } from './useDraftFocusWorkflow.js';
 import './weekly.css';
 
 import {day,monday,shift} from './week-dates.js';
-function initialWeek() {
+function initialWeek(today = day()) {
   const value = new URLSearchParams(location.search).get('week');
   return value && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
-    ? monday(value) : monday(day());
+    ? monday(value) : monday(today);
 }
 const labelDate = (value: string) => {
   const date = new Date(value + 'T12:00:00');
@@ -107,7 +107,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
   const calendarDay = useCallback(() => timezone ? localCalendarDay(new Date(),timezone) : publishingEnabled ? teamCalendarDay() : day(),[timezone,publishingEnabled]);
   const [view, setView] = useState<WeekView>('updates');
   const tabsId = useId();
-  const [week, setWeek] = useState(() => publishingEnabled && !new URLSearchParams(location.search).has('week') ? monday(calendarDay()) : initialWeek()), [reload, setReload] = useState(0);
+  const [week, setWeek] = useState(() => initialWeek(calendarDay())), [reload, setReload] = useState(0);
   const [record, setRecord] = useState<WeekRecord>();
   const [today, setToday] = useState(calendarDay), [dailyDate, setDailyDate] = useState<string>();
   const [firstWeek, setFirstWeek] = useState<string | null>(null);
