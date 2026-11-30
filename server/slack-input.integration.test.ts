@@ -386,3 +386,17 @@ test('Slack respects ten-goal and long-details limits without truncating saved d
   const after=await (await f.request('member','/api/weeks/2026-11-30')).json();assert.equal(after.plans.at(-1).goals[0].description.length,3001);assert.equal(after.plans.length,2);
  } finally {await f.close();}
 });
+
+test('Slack accepts the encoded source view for ten maximum-length Unicode goals while bounding oversized requests',async()=>{
+ const f=await world();
+ try {
+  const goals=Array.from({length:10},(_,i)=>({text:String(i)+'漢'.repeat(999),links:[]}));
+  const plan=await (await f.request('member','/api/weeks/2026-11-30/plans','POST',{version:1,goals})).json();
+  await f.request('member','/api/weeks/2026-11-30/drafts','POST',{date:'2026-11-30',body:'漢'.repeat(3000),planVersion:2,goalStatuses:[]});
+  const view=await f.open();view.state={values:{update:{body:{value:'漢'.repeat(3000)}}}};
+  assert.ok(Buffer.byteLength(new URLSearchParams({payload:JSON.stringify(view)}).toString())>65536);
+  assert.equal((await openGoal(f,view,plan.plans.at(-1).goals[0].id)).status,200);
+  assert.equal(f.pushed.at(-1)!.callback_id,'lantern-goal');
+  assert.equal((await f.signed('/integrations/slack/actions',{payload:'x'.repeat(270000)})).status,413);
+ } finally {await f.close();}
+});

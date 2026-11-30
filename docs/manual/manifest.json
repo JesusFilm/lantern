@@ -1,9 +1,9 @@
 {
-  "edition": 97,
+  "edition": 98,
   "editionDate": "2026-11-30",
-  "deck": "358e34fc7a504f1bde3be48d4bf29796e8116b140657a804a5ac1c69d46792c2",
+  "deck": "edbb796e0ff1e2ef63b85e4dfe4ac023cf285732018f4a415e762f896041766b",
   "sources": {
-    "fingerprint": "5a5724a71a59ad8fc5367ea87ad5e08920f19b0494c4813ef61657f187d0eed5",
+    "fingerprint": "d4ed5d3d6a19ee6bb6e8d22c9ea7c635fd1a5f69faf2500323bbee638867700b",
     "files": {
       ".env.example": "480b4bee9275779a95ce6abf46e15c68e66b2a6ead76f7c11d1d2340a0ef03a4",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -156,7 +156,7 @@
       "server/slack-config.ts": "260ad15018e1732d2ab0dbc34f5b122cf36bf2811f57564104c65eb144fe6684",
       "server/slack-digest-model.ts": "da34f09c7fd1f6d91711d7160706a30fa111d36571835d60e13dc400ba9f78f9",
       "server/slack-digest.ts": "3e98ec951271d7c4940ea643c9114911ab9473454a3209730216545010cfe5f9",
-      "server/slack-input.ts": "54aa4de7b720f7f60daa9482059a6fdd96a5f22f6462397dfa9a49a79120b412",
+      "server/slack-input.ts": "7371b45e3f3798c8739d67df5f7c571e3d49f624caeb154edc9dd6b5e2103e67",
       "server/slack-pilot-import.ts": "2bd4294eb2f50550cdfde42972af513fd8250ca6d731899ad0a3df67edcff9c1",
       "server/slack-preferences.ts": "a76cbd5125549c3d574b39e4b1f2190bde02c637b8046596ce44f9d54cd833ab",
       "server/slack-scheduler.ts": "a3b8340ea6f24ea87c860b8039c394804454fcab56b8eb616277af6cadd17ef5",
@@ -197,7 +197,7 @@
       "shared/weekly.ts": "8793172f07dad8b9ff74e37ec5dc4c59e5c248d1236bb4614250011af41c54a7",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "9166282ce1e0195428d0c7d30cc1a1063054090612bf624ce48c46bbcbd4e253",
+      "tools/manual/content.ts": "a34e3331f4b321b60cb73c4caa40735c1f06317ba4641cb1f2e249711f96b274",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "21494edeb542c4fc48695e91584169fd2e3dbe777a5292d3cd8aac643a6af748",
@@ -334,9 +334,9 @@
       }
     }
   },
-  "pdf": "3d0f5bb7a7099c950985329ec7ade2f89e48ee2a7e57528972d73984565dcee9",
+  "pdf": "885b66e15f348a30c6ded8ac16ace3b715858896a4a1ebf5016cc03a8dbd9a06",
   "verification": {
-    "generatedAt": "2026-11-30T09:47:46.277Z",
+    "generatedAt": "2026-11-30T10:11:49.150Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "480b4bee9275779a95ce6abf46e15c68e66b2a6ead76f7c11d1d2340a0ef03a4",
@@ -490,7 +490,7 @@
       "server/slack-config.ts": "260ad15018e1732d2ab0dbc34f5b122cf36bf2811f57564104c65eb144fe6684",
       "server/slack-digest-model.ts": "da34f09c7fd1f6d91711d7160706a30fa111d36571835d60e13dc400ba9f78f9",
       "server/slack-digest.ts": "3e98ec951271d7c4940ea643c9114911ab9473454a3209730216545010cfe5f9",
-      "server/slack-input.ts": "54aa4de7b720f7f60daa9482059a6fdd96a5f22f6462397dfa9a49a79120b412",
+      "server/slack-input.ts": "7371b45e3f3798c8739d67df5f7c571e3d49f624caeb154edc9dd6b5e2103e67",
       "server/slack-pilot-import.ts": "2bd4294eb2f50550cdfde42972af513fd8250ca6d731899ad0a3df67edcff9c1",
       "server/slack-preferences.ts": "a76cbd5125549c3d574b39e4b1f2190bde02c637b8046596ce44f9d54cd833ab",
       "server/slack-scheduler.ts": "a3b8340ea6f24ea87c860b8039c394804454fcab56b8eb616277af6cadd17ef5",
@@ -531,7 +531,7 @@
       "shared/weekly.ts": "8793172f07dad8b9ff74e37ec5dc4c59e5c248d1236bb4614250011af41c54a7",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "9166282ce1e0195428d0c7d30cc1a1063054090612bf624ce48c46bbcbd4e253",
+      "tools/manual/content.ts": "a34e3331f4b321b60cb73c4caa40735c1f06317ba4641cb1f2e249711f96b274",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "21494edeb542c4fc48695e91584169fd2e3dbe777a5292d3cd8aac643a6af748",

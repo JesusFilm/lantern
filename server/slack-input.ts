@@ -21,7 +21,7 @@ function field(value:unknown,...keys:string[]):unknown {
 export function slackInputRoutes(db:Pool,options:{slack?:SlackConnection;features?:FeatureConfig;now?:()=>Date}) {
  const router=Router(),connection=options.slack,now=options.now??(()=>new Date()),features=options.features??resolveFeatureConfig({},'production');
  const forms=connection?slackUpdateForms(db,connection,features,now):undefined;
- router.use('/integrations/slack',raw({type:'application/x-www-form-urlencoded',limit:'64kb'}));
+ router.use('/integrations/slack',raw({type:'application/x-www-form-urlencoded',limit:'256kb'}));
  function signed(req:Request) {
   if(!connection?.signingSecret)throw new AccessError(404,'Not found.');
   const timestamp=req.get('X-Slack-Request-Timestamp'),signature=req.get('X-Slack-Signature');
