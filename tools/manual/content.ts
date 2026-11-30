@@ -189,8 +189,39 @@ export const chapters: Chapter[] = [
         },ready:(p)=>p.getByRole("region",{name:"Unsaved previous updates",exact:true}),mode:{kind:"element",target:'role=region[name="Unsaved previous updates"]',padding:8},caption:"Recover an unfinished update under its original date"}]},
       {kind:"feature",title:"Manage weekly goals",roles:["Member"],summary:"Updates and Goals sit beside the date. Use Goals to manage weekly work; switching tabs retains drafts and background saving continues.",
         tryIt:["Select **Goals** beside the date.","Add or rename goals; drag active goals to reorder.","Use the three dots for links, details and deletion.","Change a status here; compare it in **Updates**."],
-        check:["Completed goals appear last and cannot be reordered.","Arrow keys switch tabs; drafts stay intact.","Titles and statuses retain failed edits for retry.","Save details applies; Cancel discards detail edits."],
+        check:["Completed goals appear last and cannot be reordered.","Arrow keys switch tabs; drafts stay intact.","Failed saves keep edited titles and statuses visible.","Save details applies; Cancel discards detail edits."],
         shots:[{id:"weekly-goal-management",persona:"member",path:"/?page=week&week=2026-11-02",act:async(p)=>{await p.getByRole("tab",{name:"Goals",exact:true}).click();},ready:(p)=>p.getByRole("tabpanel",{name:"Goals",exact:true}),caption:"Manage work on the Goals tab"}]},
+      {
+        kind: "feature", title: "Recover a weekly goal draft", roles: ["Member"],
+        summary: "**weekly-goal-recovery** defaults on locally and on staging. Hidden in production until #281 verification and owner rollout.",
+        tryIt: [
+          "Open the same week’s **Goals** in two tabs.",
+          "Rename a goal. Once it saves, rename it in the older tab.",
+          "Also try editing offline. After the save fails, reconnect and choose **Check saved plan again**.",
+        ],
+        check: [
+          "Autosave pauses. Compare the older tab’s draft with the first tab’s saved title.",
+          "An unchanged saved version allows **Retry saving goals**.",
+          "**Use saved goals** asks first. Cancel keeps the draft. Confirm replaces it.",
+          "With the flag off, the comparison is hidden.",
+        ],
+        shots: [{
+          id: "weekly-goal-recovery", persona: "peer", mutates: true, path: "/?page=week&week=2026-11-02&view=goals",
+          act: async (page) => {
+            const goal = page.getByRole("textbox", { name: "Weekly goal 1", exact: true });
+            await page.route("**/api/weeks/2026-11-02/plans", async route => {
+              const response = await route.fetch();
+              if (!response.ok()) return route.fulfill({ response });
+              await goal.fill("Review the release guide on Friday");
+              await route.abort("aborted");
+            }, { times: 1 });
+            await goal.fill("Review the release guide on Thursday");
+          },
+          ready: (page) => page.getByRole("region", { name: "Saved weekly plan", exact: true }).getByText("Review the release guide on Thursday", { exact: true }),
+          mode: { kind: "element", target: 'role=region[name="Weekly goals"]', padding: 8 },
+          caption: "After a lost reply, the saved title says Thursday. The draft still says Friday.",
+        }],
+      },
       {kind:"feature",title:"Read previous daily updates",roles:["Member"],summary:"Previous updates sits below today’s entry in Updates. Open a date to read its saved message and goal-status snapshot.",
         tryIt:["Open a week with saved daily updates.","Scroll to **Previous updates**.","Open and close a dated entry."],
         check:["Newest days come first.","Past messages and goal snapshots stay unchanged.","Today’s message remains editable at the top."],

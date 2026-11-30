@@ -74,7 +74,7 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transa
     savePlan: (userId: string, week: string, draft: WeeklyPlanDraft) => owned(userId, async (client, department) => {
       const previous = await read(client, userId, department, week);
       const current = previous.plans.at(-1)?.version ?? 0;
-      if (draft.version !== current) throw new AccessError(409, 'Your weekly plan changed in another window. Your edits are still here; reload the saved week before trying again.');
+      if (draft.version !== current) throw new AccessError(409, 'The saved weekly plan has a different revision. Review the saved goals before trying again.');
       const existing = new Set(previous.plans.at(-1)?.goals.map(goal => goal.id));
       const used = new Set<string>();
       const goals: WeeklyGoal[] = [];

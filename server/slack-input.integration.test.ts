@@ -250,8 +250,14 @@ test('Slack adds and edits goals alongside an unsaved update, preserves links an
   assert.ok(edit);
   assert.equal((await send(action(edit.value))).status,200);
   const editor=f.pushed.at(-1)!;assert.ok(editor);
+  const webPlans = (await (await f.request('member','/api/weeks/2026-11-30')).json()).plans;
+  const webBaseVersion = webPlans.at(-1).version;
   const submit={type:'view_submission',team:{id:'TWORK'},api_app_id:'AWORK',user:{id:'UMEMBER'},view:{callback_id:editor.callback_id,private_metadata:editor.private_metadata,state:{values:{'goal-text':{text:{value:'Ship improved search'}},'goal-description':{description:{value:'New details'}},'goal-visibility':{visibility:{selected_option:{value:'lead'}}}}}}};
   assert.deepEqual(await (await send(submit)).json(),{});
+  const staleWebSave = await f.request('member','/api/weeks/2026-11-30/plans','POST',{
+    version:webBaseVersion, goals:[{id:goal.id,text:'Edit from the open My week tab',links:[]}]
+  });
+  assert.equal(staleWebSave.status,409);
   assert.deepEqual(await (await send(submit)).json(),{});
   let saved=await (await f.request('member','/api/weeks/2026-11-30')).json();
   assert.equal(saved.plans.length,3);assert.equal(saved.updates.length,0);

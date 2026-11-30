@@ -52,6 +52,8 @@ test('weekly plans reject invalid and stale writes and isolate every member incl
     }
     const attempts = await Promise.all([f.request('member', path + '/plans', 'POST', draft), f.request('member', path + '/plans', 'POST', draft)]);
     assert.deepEqual(attempts.map(r => r.status).sort(), [201, 409]);
+    const stale = attempts.find(response => response.status === 409)!;
+    assert.equal((await stale.json()).error, 'The saved weekly plan has a different revision. Review the saved goals before trying again.');
     const saved = await (await f.request('member', path)).json();
     assert.deepEqual(saved.plans[0].goals.map((goal: WeeklyGoal) => goal.text), ['First goal']);
     for (const body of [{ date: '2026-11-15', body: 'Outside' }, { date: '2026-11-23', body: 'Outside' }, { date: '2026-02-30', body: 'Invalid' },

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { Dialog } from './Dialog.js';
 import { GoalStatusFooter } from './GoalStatusFooter.js';
 import type { PositionFocus } from '../../shared/focus.js';
-import type { GoalStatus, GoalVisibility, WeeklyGoal, WeeklyGoalDraft } from '../../shared/weekly.js';
+import type { GoalStatus, GoalVisibility, WeeklyGoal, WeeklyGoalDraft, WeeklyPlan } from '../../shared/weekly.js';
 
 import { WorkLinkIcon, workLinkLabel } from './WorkLinkIcon.js';
 import { WeeklyLinkDialog } from './WeeklyLinkDialog.js';
@@ -39,6 +39,14 @@ export function WeeklyGoalLinks({ goal, showDescription = true }: { goal: Weekly
     {goal.links.length ? <ul className="week-work-links">{goal.links.map((link, i) => <li key={i}>
     <a href={link.kind === 'focus' ? '/?focus=' + encodeURIComponent(link.focusId) : link.url} target="_blank" rel="noopener noreferrer">{workLabels[link.kind]}: {link.kind === 'focus' ? [link.title,link.target?.objective,link.target?.goalText].filter(Boolean).join(' · ') : link.label}</a>
   </li>)}</ul> : null}</>;
+}
+export function SavedWeeklyGoals({ plan, privacyEnabled }: { plan?: WeeklyPlan; privacyEnabled: boolean }) {
+  if (!plan) return <p>No weekly goals were saved when checked.</p>;
+  return <ol className="week-saved-goals">{plan.goals.map(goal => <li key={goal.id}>
+    <strong>{goal.text}</strong>
+    <div className="muted">{goal.completed ? 'Completed' : 'Open'}{privacyEnabled && ' · ' + goalVisibility[goal.visibility ?? 'team']}</div>
+    <WeeklyGoalLinks goal={goal} />
+  </li>)}</ol>;
 }
 export function WeeklyGoalEditor({ goal, number, privacyEnabled = false, targetEnabled = false, removable, onChange, onRemove, focuses, focusError, retryFocuses, saveError, onRetrySave, status, onStatusChange }: {
   goal: WeeklyGoalDraft; number: number; privacyEnabled?: boolean; targetEnabled?: boolean; removable: boolean; onChange: (goal: WeeklyGoalDraft) => void;

@@ -21,6 +21,11 @@
 .week-goals-summary li { overflow-wrap: anywhere; white-space: pre-wrap; padding: 4px 0; }
 .week-card { background: white; border: 1px solid #d8e1eb; border-radius: 8px; padding: 24px; min-width: 0; }
 .week-card h2 { margin-top: 0; }
+.week-plan-recovery { margin-bottom: 16px; }
+.week-plan-recovery h3 { margin-top: 0; }
+.week-saved-goals { max-height: 40vh; overflow: auto; overflow-wrap: anywhere; padding-left: 24px; }
+.week-saved-goals > li + li { margin-top: 12px; }
+.week-recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .week-card > p, .week-history > p { line-height: 1.6; color: #536984; }
 .week-card fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .week-card label { display: block; font-size: 14px; }
