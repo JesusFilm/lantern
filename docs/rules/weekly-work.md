@@ -109,8 +109,21 @@ Production Lantern controls the bot. Connect current verified accounts
 automatically, and match future onboarding by exact email rather than display
 name. A missing or conflicting match does not grant Slack input access. Signed
 Slack requests may post only for the resolved active member and department,
-following the same publication rules as the browser. Owner decisions:
-30 November 2026 conversation.
+following the same publication rules as the browser.
 
-The live pilot still selects the Auckland digest date’s published updates;
-production cutover must replace this with the successful-digest interval above.
+The private Slack form shows a readable personal date (for example, “Monday,
+30th of November”) and one of 20 reviewed encouraging messages directly beneath
+it. Encouragement is separate from the input and is never saved as update text.
+Show the daily update and weekly goals together, with a status selector for each
+goal and Add/Edit actions for goal text, details and visibility. Saving a goal
+changes the weekly plan immediately; keep unsaved update text and status choices
+when returning to the parent form. Preserve existing links, completion and saved
+focus snapshots. Members can create their first weekly goal from Slack. Require
+at least one goal before posting and reject an update with neither text nor a
+status. Slack accepts up to 3,000 characters in update text and goal details;
+longer saved content remains unchanged and must be edited in Lantern. Use the
+same ten-goal limit and privacy controls as Lantern. Goal edits and update posts
+must be safe to retry, and must reject newer browser work, expired forms, local
+date rollover and ended membership without overwriting work.
+
+Owner decisions: 30 November 2026 conversation and approved All together preview.

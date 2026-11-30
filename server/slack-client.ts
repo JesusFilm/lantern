@@ -65,6 +65,13 @@ export function createSlackClient(options:{token:string;workspaceId:string;fetch
    if(typeof value.channel!=='string'||typeof value.ts!=='string'||!/^\d+\.\d+$/.test(value.ts))throw new AccessError(503,'Slack returned an invalid delivery receipt.');
    return {channel:value.channel,ts:value.ts};
   },
+  async pushView(triggerId,view) {requireSuccess(await call('views.push',{trigger_id:triggerId,view}));},
+  async updateView(viewId,view,hash) {
+   const value=await call('views.update',{view_id:viewId,view,...(hash?{hash}:{})});
+   // A newer parent view already won; never replace it with a delayed retry.
+   if(hash&&value.ok===false&&value.error==='hash_conflict')return;
+   requireSuccess(value);
+  },
   async openView(triggerId,view) {requireSuccess(await call('views.open',{trigger_id:triggerId,view}));},
  };
 }

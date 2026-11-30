@@ -1,7 +1,7 @@
 # Production Lantern owns the Slack bot
 
 Date: 2026-11-30
-Status: Accepted direction from the repository owner in the 30 November conversation; implementation behind slack-updates; reviewed production cutover pending.
+Status: Accepted; production delivery is active behind slack-updates.
 
 ## Decision
 
@@ -14,10 +14,9 @@ The existing AI gateway supplies digest inference only; it holds no Lantern or
 Slack write credential.
 
 This replaces the long-term independent-worker approach in
-[ADR 0023](0023-independent-slack-notification-worker.md). Keep the live pilot
-running until the production replacement is verified, then disable its timer
-before enabling production scheduling and import its delivery receipts to avoid
-repeating the current slots.
+[ADR 0023](0023-independent-slack-notification-worker.md). The independent pilot
+timer is disabled; production owns scheduling and retains the imported delivery
+receipts. Do not run both schedulers.
 
 Automatically match active, admitted Lantern members to active human Slack
 accounts by exact normalized email in the configured workspace. The owner
@@ -34,6 +33,15 @@ opened plan/draft/publication versions. Recheck them on submission; stale forms
 retain their text. Make form submission idempotent inside the same database
 transaction as posting, including posting-point awards. A reused form with changed
 text must reopen rather than overwrite its earlier publication.
+Native child modals edit weekly goal fields through the same membership-scoped
+weekly store. Preserve saved links, focus snapshots and completion rather than
+re-resolve them during a text/detail/privacy edit. A generated goal ID and the
+append-only plan version identify retries without another storage table. Advance
+the parent nonce version in the same transaction as a goal save. Refresh the
+parent with stable input IDs so Slack retains unsaved update/status input; a
+failed refresh can be retried after the database commit. Include Slack’s parent
+view hash so a delayed retry cannot replace a newer view.
+
 Signed Slack ingress has its own raw-body verification and replay checks; it
 neither accepts session cookies as Slack proof nor extends Team API credentials.
 

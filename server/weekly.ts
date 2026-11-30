@@ -1,5 +1,6 @@
 import type {FeatureConfig} from './features.js';
 import { memberCalendarDay } from './slack-preferences.js';
+import {isDeepStrictEqual} from 'node:util';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { DailyUpdate, SavedDailyUpdateDraft, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoal, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
@@ -51,6 +52,25 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transa
       return result.rows[0]!;
     }),
     get: (userId: string, week: string) => owned(userId, (client, department) => read(client, userId, department, week)),
+    /** Edit only goal fields; retain saved focus snapshots, links and completion history. */
+    changeGoal: (userId:string,week:string,version:number,goalId:string,create:boolean,change:{text:string;description:string;visibility?:unknown}) => owned(userId,async(client,department)=>{
+      if(typeof change.text!=='string'||!change.text.trim()||change.text.trim().length>1000)throw new AccessError(400,'Enter a goal using 1–1,000 characters.');
+      if(typeof change.description!=='string'||change.description.length>3000)throw new AccessError(400,'Use up to 3,000 characters for goal details in Slack.');
+      if(change.visibility!==undefined&&(typeof change.visibility!=='string'||!['team','lead','private'].includes(change.visibility)))throw new AccessError(400,'Choose who can see this goal.');
+      const saved=await read(client,userId,department,week),plan=saved.plans.at(-1),goals=plan?.goals??[];
+      const prior=saved.plans.find(item=>item.version===version)?.goals??[],original=prior.find(goal=>goal.id===goalId);
+      if(create?!!original:!original)throw new AccessError(400,'Choose a current weekly goal.');
+      const edited:WeeklyGoal={...(original??{id:goalId,links:[]}),text:change.text.trim(),description:change.description,
+        ...(change.visibility!==undefined?{visibility:change.visibility as WeeklyGoal['visibility']}:{})};
+      const current=goals.find(goal=>goal.id===goalId);
+      // The new goal ID and append-only version are also the durable retry receipt.
+      if(plan?.version===version+1&&isDeepStrictEqual(current,edited))return saved;
+      if((plan?.version??0)!==version)throw new AccessError(409,'Your weekly goals changed. Cancel and reopen the goal.');
+      if(create&&goals.length>=10)throw new AccessError(400,'You can have up to ten weekly goals.');
+      const next=create?[...goals,edited]:goals.map(goal=>goal.id===goalId?edited:goal);
+      await client.query('INSERT INTO weekly_plans(user_id,department_id,week_start,version,goals) VALUES($1,$2,$3,$4,$5)',[userId,department,week,version+1,JSON.stringify(next)]);
+      return read(client,userId,department,week);
+    }),
     savePlan: (userId: string, week: string, draft: WeeklyPlanDraft) => owned(userId, async (client, department) => {
       const previous = await read(client, userId, department, week);
       const current = previous.plans.at(-1)?.version ?? 0;

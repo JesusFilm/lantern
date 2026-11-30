@@ -17,6 +17,8 @@ export interface SlackClient {
  lookupUserByEmail(email:string):Promise<SlackUser|null>;
  lookupUserById?(slackId:string):Promise<SlackUser|null>;
  postMessage(message:SlackMessage):Promise<{channel:string;ts:string}>;
+ pushView?(triggerId:string,view:Record<string,unknown>):Promise<void>;
+ updateView?(viewId:string,view:Record<string,unknown>,hash?:string):Promise<void>;
  openView(triggerId:string,view:Record<string,unknown>):Promise<void>;
 }
 export interface SlackConnection {workspaceId:string;appId:string;client:SlackClient;signingSecret?:string;digest?:DigestSelector}
