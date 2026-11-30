@@ -1,0 +1,10 @@
+[Unit]
+Description=Lantern Slack reminders and daily digest
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B %h/.local/lib/lantern-notifications/worker.py --config %h/.config/lantern-notifications/config.json --state %h/.local/state/lantern-notifications/delivery.sqlite
+UMask=0077
+NoNewPrivileges=true
+TimeoutStartSec=180

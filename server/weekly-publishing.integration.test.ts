@@ -46,6 +46,7 @@ test('the TV bearer API returns the daily podium and weekly points scoped to its
   const empty = await tv(); assert.equal(empty.status, 200);
   const initial = await empty.json() as TeamPoints;
   assert.equal(initial.date, today); assert.equal(initial.week, week); assert.equal(initial.timezone, 'Pacific/Auckland');
+  assert.equal(initial.nextPlace,1);
   assert.deepEqual(initial.podium, []); assert.equal(initial.members.length, 3);
   for (const actor of ['peer', 'lead', 'member', 'outsider']) {
     await f.request(actor, path + '/plans', 'POST', { version: 0, goals: [{ text: actor + ' work', links: [] }] });
@@ -58,6 +59,7 @@ test('the TV bearer API returns the daily podium and weekly points scoped to its
     assert.equal((await f.request(actor, path + '/publish', 'POST', { draftId: saved.drafts[0].id })).status, 201);
   }
   const points = await (await tv()).json() as TeamPoints;
+  assert.equal(points.nextPlace,4);
   assert.deepEqual(points.podium.map(m => [m.id,m.rank,m.dailyPoints]), [[f.ids.peer,1,5],[f.ids.lead,2,3],[f.ids.member,3,2]]);
   assert.equal(points.members.find(m=>m.id===f.ids.member)?.weeklyPoints, 2);
   assert.equal(points.members.some((m: {id:string})=>m.id===f.ids.outsider),false);

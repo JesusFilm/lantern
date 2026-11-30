@@ -56,8 +56,9 @@ private until Update publishes them. Weekly goals retain their existing autosave
 and visibility behavior. Publishing snapshots the saved plan and statuses;
 failed publishing keeps the draft and the last published update. Previous-day private drafts can be saved to recover edits after rollover; they cannot be published or earn points after their day has ended.
 
-The server assigns one posting place per member, department and calendar day in
-Pacific/Auckland. First, second and third receive 5, 3 and 2 points; later posters
+The server assigns one posting place per member, department and calendar date.
+A member’s timezone determines their update date (WW-08); places compare the
+same date labels, even when members have different local midnights. First, second and third receive 5, 3 and 2 points; later posters
 receive 1. Only today's nonempty text or selected statuses may be posted. Later
 publishing retains the first posting time, place and points. Concurrent first posts
 receive distinct places. Past posts are not awarded points retroactively.
@@ -82,3 +83,34 @@ each link. Other department members, including career leads, see a link only
 when both its linked goal revision and its latest visibility allow Team access.
 
 Owner decision on the chosen week, 30 November 2026. [Issue #263](https://github.com/JesusFilm/lantern/issues/263)
+
+
+## WW-08 — Personal calendar and Slack updates
+
+A member’s configured IANA timezone determines both reminder hours and the date
+of today’s update. The default is Pacific/Auckland. Workdays default to
+Monday–Friday; Ziwei and Esther initially work Monday–Tuesday. Saturday and Sunday
+are never reminder workdays. Members can change their timezone and workdays in
+Account. There is no personal reminder on/off control; members must select at
+least one weekday and cannot disable reminders through the preferences API.
+Preserve saved preferences and dated history across timezone changes and ended membership.
+
+Remind active members privately each hour from 10 am through 4 pm inclusive on
+their workdays, only while that local date has no posted update. Private drafts
+do not stop reminders. Do not backfill missed reminder slots. Rotate through 20 reviewed, encouraging messages rather than generate text during delivery. When posting points are enabled, optionally include the member’s actual Monday–Sunday weekly score and the next podium place (5/3/2 points), measured for their local update date. Retained awards still occupy places after membership ends; describe availability as a snapshot, never a guarantee. Omit podium encouragement after third place. Unavailable scoring in the pilot must not stop reminders. The weekday team
+digest runs at 4:15 pm Pacific/Auckland in #engineering-team. It includes
+published updates since the previous successful digest, even when a member’s
+local update date differs. It uses attributed excerpts under bold Progress,
+Blockers and Requests for help headings. Attribution uses the first space-delimited
+name, except Jian Wei keeps both words. Omit the AI introduction, original-update
+link and action button.
+
+Production Lantern controls the bot. Connect current verified accounts
+automatically, and match future onboarding by exact email rather than display
+name. A missing or conflicting match does not grant Slack input access. Signed
+Slack requests may post only for the resolved active member and department,
+following the same publication rules as the browser. Owner decisions:
+30 November 2026 conversation.
+
+The live pilot still selects the Auckland digest date’s published updates;
+production cutover must replace this with the successful-digest interval above.

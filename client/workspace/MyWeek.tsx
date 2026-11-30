@@ -1,7 +1,7 @@
 import { PostingPlace } from './PostingPlace.js';
 import { WeeklyPointsRing } from './WeeklyPointsRing.js';
-import { teamCalendarDay } from '../../shared/team-points.js';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { localCalendarDay, teamCalendarDay } from '../../shared/team-points.js';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, CircleHelp, Plus } from 'lucide-react';
 import type { DailyUpdateDraft, GoalStatus, WeekRecord, WeeklyGoalDraft, WeeklyPlan, WeeklyRange } from '../../shared/weekly.js';
 import { GoalStatusFooter } from './GoalStatusFooter.js';
@@ -16,10 +16,10 @@ import { workspaceHistoryIndex } from './useDraftFocusWorkflow.js';
 import './weekly.css';
 
 import {day,monday,shift} from './week-dates.js';
-function initialWeek() {
+function initialWeek(today = day()) {
   const value = new URLSearchParams(location.search).get('week');
   return value && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
-    ? monday(value) : monday(day());
+    ? monday(value) : monday(today);
 }
 const labelDate = (value: string) => {
   const date = new Date(value + 'T12:00:00');
@@ -103,11 +103,11 @@ function WeeklyHelp({ title, children }: { title: string; children: ReactNode })
   </>;
 }
 
-export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishingEnabled = false }: { publishingEnabled?: boolean; privacyEnabled?: boolean; targetEnabled?: boolean }) {
-  const calendarDay = publishingEnabled ? teamCalendarDay : day;
+export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishingEnabled = false, timezone }: { timezone?: string; publishingEnabled?: boolean; privacyEnabled?: boolean; targetEnabled?: boolean }) {
+  const calendarDay = useCallback(() => timezone ? localCalendarDay(new Date(),timezone) : publishingEnabled ? teamCalendarDay() : day(),[timezone,publishingEnabled]);
   const [view, setView] = useState<WeekView>('updates');
   const tabsId = useId();
-  const [week, setWeek] = useState(() => publishingEnabled && !new URLSearchParams(location.search).has('week') ? monday(calendarDay()) : initialWeek()), [reload, setReload] = useState(0);
+  const [week, setWeek] = useState(() => initialWeek(calendarDay())), [reload, setReload] = useState(0);
   const [record, setRecord] = useState<WeekRecord>();
   const [today, setToday] = useState(calendarDay), [dailyDate, setDailyDate] = useState<string>();
   const [firstWeek, setFirstWeek] = useState<string | null>(null);
@@ -164,7 +164,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
     refresh();
     window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh);
     return () => { clearTimeout(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
-  }, []);
+  }, [calendarDay]);
   useEffect(() => {
     if (!record || !dailyDate || dailyDate === today || busy || planSaving || goalDirty) return;
     const payload = dailyDraft(latest, dailyDate, body, statuses);

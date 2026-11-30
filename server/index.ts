@@ -1,3 +1,7 @@
+import {createSlackClient} from './slack-client.js';
+import {createDigestSelector} from './slack-digest-model.js';
+import {createSlackBot} from './slack-bot.js';
+import {startSlackScheduler} from './slack-scheduler.js';
 import { changelogGitHub } from './changelog-github.js';
 import { localGitHubApp } from './github.js';
 import { createHash } from 'node:crypto';
@@ -16,7 +20,7 @@ import { assertRuntimePrivileges } from './database-privileges.js';
 
 import { resolveRuntime } from './runtime.js';
 import { assertSchemaReady } from './schema.js';
-const { changelogApp, coach, features, flagOwnerEmail, ownerApi, environment, connectionString, port, host, localAccess, origin, clientId, hosted, hostingOnly } = resolveRuntime();
+const { slack: slackConfig, changelogApp, coach, features, flagOwnerEmail, ownerApi, environment, connectionString, port, host, localAccess, origin, clientId, hosted, hostingOnly } = resolveRuntime();
 if (features.unknown.length) console.warn('LANTERN_FEATURES names features this release does not have: ' + features.unknown.join(', ') + '.');
 if (process.env.COACH_ENABLED !== undefined) console.warn('COACH_ENABLED is no longer read. Set coach in LANTERN_FEATURES instead.');
 const database = createDatabase(connectionString);
@@ -36,7 +40,8 @@ catch (error) { await database.end(); throw error; }
 let revision: string | undefined;
 try { revision = JSON.parse(readFileSync('release.json', 'utf8')).sha; } catch { /* Local builds need no release stamp. */ }
 const github = localUserId ? { ownerId: localUserId, source: localGitHubApp(localUserId, origin, resolve(homedir(), '.local/state/lantern', 'github-' + createHash('sha256').update(process.cwd()).digest('hex').slice(0, 16) + '.json')) } : undefined;
-const app = createApp(database, { ...(changelogApp && changelogGitHub(changelogApp)), github, flagOwnerEmail, ownerApi, coach:coach ? createCoachProvider(coach):undefined, features, origin, hostingOnly, localUserId, provider: clientId ? jesusFilmProvider(clientId, origin) : undefined }, hosted ? { revision, deployment: process.env.RAILWAY_DEPLOYMENT_ID, canonicalRedirect: environment === 'production' } : undefined);
+const slack = slackConfig ? {workspaceId:slackConfig.workspaceId,appId:slackConfig.appId,signingSecret:slackConfig.signingSecret,client:createSlackClient(slackConfig),digest:createDigestSelector(slackConfig.digest)} : undefined;
+const app = createApp(database, { slack, ...(changelogApp && changelogGitHub(changelogApp)), github, flagOwnerEmail, ownerApi, coach:coach ? createCoachProvider(coach):undefined, features, origin, hostingOnly, localUserId, provider: clientId ? jesusFilmProvider(clientId, origin) : undefined }, hosted ? { revision, deployment: process.env.RAILWAY_DEPLOYMENT_ID, canonicalRedirect: environment === 'production' } : undefined);
 const server = createServer(app);
 const production = process.argv.includes('--production') || process.env.NODE_ENV === 'production';
 let closeFrontend: (() => Promise<void>) | undefined;
@@ -53,7 +58,9 @@ if (production) {
   closeFrontend = () => vite.close();
 }
 
+let stopSlack: (()=>Promise<void>) | undefined;
 server.listen(port, host, () => {
+  if(slack)stopSlack=startSlackScheduler(createSlackBot({db:database,connection:slack,origin,ownerEmail:flagOwnerEmail,features}),failures=>console.warn(`Slack scheduling: ${failures} operation(s) need attention.`));
   console.log(`Lantern: http://${host}:${port}`);
 });
 server.on('error', async () => {
@@ -69,6 +76,7 @@ async function shutdown() {
   shuttingDown = true;
   const deadline = setTimeout(() => process.exit(1), 10000);
   deadline.unref();
+  await stopSlack?.();
   await closeFrontend?.();
   await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
   await database.end();

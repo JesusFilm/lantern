@@ -339,7 +339,7 @@ test('flag-off requests on the canonical host return 404 before JWKS, origin che
       check.after(f.close);
       const health = await f.request('/health');
       assert.equal(health.status, 200);
-      assert.equal(health.headers.get('x-lantern-schema'), '22');
+      assert.equal(health.headers.get('x-lantern-schema'), '23');
       for (const headers of [{}, bearer(await f.sign())]) {
         const attempts = [
           await f.request('/api/v1/departments', { headers }),

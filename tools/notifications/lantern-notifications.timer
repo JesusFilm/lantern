@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the current Lantern notification slot each minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s
+Persistent=false
+Unit=lantern-notifications.service
+
+[Install]
+WantedBy=timers.target

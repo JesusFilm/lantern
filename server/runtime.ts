@@ -1,3 +1,4 @@
+import {resolveSlackConfig} from './slack-config.js';
 import { createPrivateKey } from 'node:crypto';
 import {resolveCoachConfig} from './coach-provider.js';
 import {resolveFeatureConfig} from './features.js';
@@ -63,5 +64,5 @@ export function resolveRuntime(env: NodeJS.ProcessEnv = process.env) {
       };
     } catch { throw new Error('LANTERN_ADMIN_API_OWNER_EMAILS must list exact email addresses, separated by commas.'); }
   }
-  return { changelogApp: changelogCredentials(env), coach, features, flagOwnerEmail, ownerApi, environment, hosted, connectionString, port, host, localAccess, origin, clientId, hostingOnly };
+  return { slack: resolveSlackConfig(env), changelogApp: changelogCredentials(env), coach, features, flagOwnerEmail, ownerApi, environment, hosted, connectionString, port, host, localAccess, origin, clientId, hostingOnly };
 }
