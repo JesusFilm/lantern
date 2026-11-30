@@ -55,9 +55,13 @@ test('member prepares an entry, retries verification and reads the published ent
   const selectedWeek = (await page.getByText(/^Week of /).innerText()).slice(8);
   const goal = 'Prepare captions for review';
   const description = 'Review the captions with the translation team before Friday. '.repeat(100).trim();
-  assert.equal((await f.request('member', '/api/weeks/' + selectedWeek + '/plans', 'POST', {
-    version: 0, goals: [{ text: goal, description, visibility: 'private', links: [] }],
-  })).status, 201);
+  const guideUrl = 'https://example.org/caption-guide';
+  const plansPath = '/api/weeks/' + selectedWeek + '/plans';
+  const initialPlan = await f.request('member', plansPath, 'POST', {
+    version: 0, goals: [{ text: goal, description: description + '\n\n[Caption guide](' + guideUrl + ')', visibility: 'private', links: [] }],
+  });
+  assert.equal(initialPlan.status, 201);
+  const [savedGoal] = (await initialPlan.json()).plans[0].goals;
   await page.getByRole('button', { name: 'Write an entry' }).click();
   const choice = page.getByRole('checkbox', { name: goal });
   await choice.check();
@@ -136,6 +140,7 @@ test('member prepares an entry, retries verification and reads the published ent
   await snippet.press('Enter');
   const panel = page.getByRole('dialog', { name: 'Linked weekly goal' });
   await expect(panel.getByText(description)).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Caption guide' })).toHaveAttribute('href', guideUrl);
   await expect(panel.getByText('Only you can see this goal link.')).toBeVisible();
   await page.keyboard.press('End');
   await expect.poll(() => panel.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
@@ -147,7 +152,13 @@ test('member prepares an entry, retries verification and reads the published ent
     page.getByRole('heading', { name: 'Clearer captions' }),
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Next week' }).click();
+  const newGoal = 'Check caption timing';
+  assert.equal((await f.request('member', plansPath, 'POST', {
+    version: 1, goals: [{ ...savedGoal, text: 'Revised caption goal' }, { text: newGoal, links: [] }],
+  })).status, 201);
   await page.getByRole('button', { name: 'Edit entry' }).click();
+  await expect(page.getByRole('checkbox', { name: newGoal })).toBeVisible();
+  await expect(choice).toBeChecked();
   await expect(page.getByLabel('Why it helps')).toHaveValue('Easier reading');
   available = true;
   const other = await context.newPage();

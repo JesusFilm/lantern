@@ -234,8 +234,8 @@ export const chapters: Chapter[] = [
         check:["Suggestions match your username and week. Retry partial searches. Correct missing PR links.","Only verified default-branch merges publish. Retrying publishes once. A stale edit keeps your draft.","Peers see PR titles and reuse products. Only authors edit. Former members’ entries stay."],
         shots:[{id:"changelog-editor",mutates:true,persona:"member",path:"/?page=changelog",act:async(p)=>{await p.request.patch(new URL("/api/integrations/github/profile",p.url()).href,{data:{username:"manual-member"},headers:{Origin:new URL(p.url()).origin}});await p.getByRole("button",{name:"Write an entry"}).click();await p.getByRole("checkbox",{name:"Publish the release recovery guide"}).check();await p.getByLabel("Title",{exact:true}).fill("Document caption recovery");await p.getByLabel("What changed").fill("Added steps to restore missing captions.");await p.getByLabel("Why it helps").fill("Editors can restore captions for viewers.");},ready:p=>p.getByRole("link",{name:"Improve caption contrast"}),mode:{kind:"tall",crop:".workspace"},caption:"Write a manual changelog entry"}]},
       {kind:"feature",title:"Link a changelog entry to weekly goals",roles:["Member","Career lead"],
-        summary:"Link your entry to a saved My Week goal. You can publish without a goal or unlink one later.",
-        tryIt:["Choose an entry week and check a goal from that week.","Publish and open the goal snippet. Press Escape to return.","Compare the entry as its author, a peer and a career lead."],
+        summary:"Weekly goal links are optional. The changelog flag is hidden in production until released.",
+        tryIt:["Choose an entry week and check a goal from that week.","Open the published snippet to read its formatted description. Press Escape to return.","Rename the goal in My Week. Edit the entry and check that it still shows the linked title.","Compare the entry as its author, a peer and a career lead."],
         check:["Only the author sees a restricted link and its lock.","Tightening privacy hides a historical link from peers and leads. Widening it keeps an originally restricted link private.","Unlinking leaves goal progress unchanged."],
         shots:[{id:"changelog-goal-panel",persona:"member",mutates:true,path:"/?page=changelog",act:async(p)=>{
           const post=async(path:string,data:unknown)=>{
@@ -244,7 +244,7 @@ export const chapters: Chapter[] = [
             return res.json();
           };
           const week="2026-11-02", text="Review caption recovery with the release team";
-          const plan=await post(`/api/weeks/${week}/plans`,{version:1,goals:[{text,visibility:"private",description:"Walk through the recovery steps and record any instructions that need clarification.",links:[]}]});
+          const plan=await post(`/api/weeks/${week}/plans`,{version:1,goals:[{text,visibility:"private",description:"Walk through the **recovery steps** and record any instructions that need clarification.",links:[]}]});
           const product=await post("/api/changelog/products",{name:"Film library"});
           await post("/api/changelog/entries",{publicationKey:"369c2125-00f4-4b21-80e2-f453bf65ee33",week,productId:product.id,title:"Document caption recovery",changed:"Added steps to restore missing captions.",benefit:"Editors can restore captions for viewers.",links:["https://github.com/JesusFilm/library/pull/12"],goalIds:[plan.plans.at(-1).goals[0].id]});
           await p.reload();
