@@ -138,7 +138,8 @@ Do not copy credentials into browser configuration or QA screenshots.
 
 ### Slack input and app setup
 
-The production manifest adds `users:read.email` for exact-email onboarding and
+The production manifest adds `users:read.email` for exact-email onboarding,
+its Slack-required `users:read` extension scope, and
 `commands` for `/lantern`; it retains the installed `chat:write` and `im:write`.
 The app must be reinstalled after the scope change. Configure its command URL as
 `APP_ORIGIN/integrations/slack/commands` and interactivity URL as
