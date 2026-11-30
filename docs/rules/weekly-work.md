@@ -57,7 +57,7 @@ and visibility behavior. Publishing snapshots the saved plan and statuses;
 failed publishing keeps the draft and the last published update. Previous-day private drafts can be saved to recover edits after rollover; they cannot be published or earn points after their day has ended.
 
 The server assigns one posting place per member, department and calendar date.
-A member’s timezone determines their update date (WW-07); places compare the
+A member’s timezone determines their update date (WW-08); places compare the
 same date labels, even when members have different local midnights. First, second and third receive 5, 3 and 2 points; later posters
 receive 1. Only today's nonempty text or selected statuses may be posted. Later
 publishing retains the first posting time, place and points. Concurrent first posts
@@ -74,8 +74,18 @@ WW-06 supersedes WW-02's automatic daily-body sharing only while this flag is
 enabled: published bodies remain team/TV visible, while draft bodies and statuses
 are author-only. Goal privacy rules still apply to published snapshots.
 
+## WW-07 — Changelog goal links
 
-## WW-07 — Personal calendar and Slack updates
+Status: agreed, behind `changelog`. The entry’s chosen week determines which of the author’s saved My Week goals
+they can link, including when PR discovery used a different week. Linking or
+unlinking leaves the weekly plan and progress intact. The owner can inspect
+each link. Other department members, including career leads, see a link only
+when both its linked goal revision and its latest visibility allow Team access.
+
+Owner decision on the chosen week, 30 November 2026. [Issue #263](https://github.com/JesusFilm/lantern/issues/263)
+
+
+## WW-08 — Personal calendar and Slack updates
 
 A member’s configured IANA timezone determines both reminder hours and the date
 of today’s update. The default is Pacific/Auckland. Workdays default to

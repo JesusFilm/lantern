@@ -8,7 +8,7 @@ Production Lantern owns personal schedules, automatic exact-email account
 matching, delivery controls, signed Slack update input and durable scheduling.
 The owner rejected a separate account-linking journey. See the current
 [decision](../adrs/0024-production-slack-bot.md),
-[weekly work rules](../rules/weekly-work.md#ww-07--personal-calendar-and-slack-updates),
+[weekly work rules](../rules/weekly-work.md#ww-08--personal-calendar-and-slack-updates),
 [operation inventory](../api/inventory.md) and
 [operations guide](../../tools/notifications/README.md#production-replacement-not-yet-cut-over).
 Those sources replace the earlier proposed linking flow and independent-worker
@@ -18,7 +18,7 @@ architecture.
 
 1. Review and merge the feature branch through a draft PR. Keep `slack-updates`
    hidden in production until the staged release checks pass.
-2. Release additive schema 22 and scoped runtime privileges using the
+2. Release additive schema 23 and scoped runtime privileges using the
    [release procedure](../operations/releasing.md). Configure the production
    scheduler and dedicated Slack/model credentials privately.
 3. Apply the reviewed Slack manifest and reinstall the app for exact-email

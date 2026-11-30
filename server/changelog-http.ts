@@ -44,7 +44,7 @@ export function changelogRoutes(
   }
   router.get('/api/changelog', async (req, res) => {
     const user = await actor(req);
-    res.json(
+    res.set('Cache-Control', 'private, no-store').json(
       await readChangelog(db, user, req.query.week, req.query.view === 'mine'),
     );
   });
@@ -77,11 +77,15 @@ export function changelogRoutes(
             'changed',
             'benefit',
             'links',
+            'goalIds',
           ].includes(key),
       )
     )
       throw new AccessError(400, 'Supply only entry fields.');
     if (!uuid(body.productId)) throw new AccessError(400, 'Choose a department product.');
+    if (body.goalIds !== undefined && (!Array.isArray(body.goalIds) ||
+        !body.goalIds.every(uuid) || new Set(body.goalIds).size !== body.goalIds.length))
+      throw new AccessError(400, 'Choose each weekly goal only once.');
     const operation = entryOperation(req.params.id, body);
     const saved = await saveEntry(db, user, body, operation, lookup);
     res.status('id' in operation ? 200 : 201).json(saved);

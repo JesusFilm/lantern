@@ -291,6 +291,11 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
       INSERT INTO schema_migrations(version) VALUES(21);`);
     }
     if (!(await client.query('SELECT version FROM schema_migrations WHERE version=22')).rowCount) {
+      await client.query(`ALTER TABLE changelog_entries
+        ADD COLUMN goal_refs jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(goal_refs)='array');
+        INSERT INTO schema_migrations(version) VALUES(22);`);
+    }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version=23')).rowCount) {
       await client.query(`CREATE TABLE slack_preferences (
         user_id uuid NOT NULL REFERENCES users(id), department_id uuid NOT NULL REFERENCES departments(id),
         timezone text NOT NULL CHECK(length(timezone) BETWEEN 1 AND 100),
@@ -319,7 +324,7 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
         plan_version integer NOT NULL, base_draft_id uuid, base_publication_id uuid, explicit_publishing boolean NOT NULL,
         expires_at timestamptz NOT NULL, submission_hash text, update_id uuid REFERENCES daily_updates(id),
         CHECK((submission_hash IS NULL)=(update_id IS NULL))
-      ); INSERT INTO schema_migrations(version) VALUES(22);`);
+      ); INSERT INTO schema_migrations(version) VALUES(23);`);
     }
     if (roles) await grantApplicationPrivileges(client, roles);
     await client.query('COMMIT');
@@ -330,8 +335,8 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
 }
 
 export async function assertSchemaReady(database: Pool | PoolClient) {
-  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22)');
-  if (result.rowCount !== 22) throw new Error('Required migration is missing.');
+  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23)');
+  if (result.rowCount !== 23) throw new Error('Required migration is missing.');
   await database.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
   await database.query('SELECT timezone,workdays,notifications_enabled FROM slack_preferences LIMIT 0');
   await database.query('SELECT a.slack_user_id,b.mode,d.status FROM slack_accounts a,slack_bot_settings b,slack_deliveries d LIMIT 0');
@@ -343,7 +348,7 @@ export async function assertSchemaReady(database: Pool | PoolClient) {
   if (!identityGuard.rowCount) throw new Error('Membership identity guard is missing.');
   await database.query('SELECT subject,email,verified_at FROM auth_identity_candidates LIMIT 0');
   await database.query('SELECT token_hash,revoked_at,expires_at FROM team_api_tokens LIMIT 0');
-  await database.query('SELECT e.links,e.revision,e.publication_key,e.publication_hash,p.name FROM changelog_entries e,changelog_products p LIMIT 0');
+  await database.query('SELECT e.links,e.goal_refs,e.revision,e.publication_key,e.publication_hash,p.name FROM changelog_entries e,changelog_products p LIMIT 0');
   await database.query('SELECT request_id,user_id FROM focus_request_reads LIMIT 0');
   await database.query('SELECT id FROM daily_update_drafts LIMIT 0');
   await database.query('SELECT rank,points,posted_at FROM daily_update_points LIMIT 0');

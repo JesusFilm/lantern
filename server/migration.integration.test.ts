@@ -27,6 +27,27 @@ test('empty schema is unready; concurrent and repeated migrations preserve opera
   } finally { await db.end(); await admin.query(`DROP SCHEMA ${schema} CASCADE`); await admin.end(); }
 });
 
+test('schema 22 changelog installations gain Slack schema 23 without rewriting changelog goal references',async()=>{
+ const admin=createDatabase(process.env.DATABASE_URL!);
+ const schema=`migration_${randomUUID().replaceAll('-','')}`;
+ await admin.query(`CREATE SCHEMA ${schema}`);
+ const url=new URL(process.env.DATABASE_URL!);url.searchParams.set('options',`-c search_path=${schema}`);
+ const db=createDatabase(url.href);
+ try {
+  await migrate(db);
+  await db.query('DROP TABLE slack_update_forms,slack_deliveries,slack_accounts,slack_bot_settings,slack_preferences');
+  await db.query('DELETE FROM schema_migrations WHERE version=23');
+  await approveEmail(db,'preserved@example.test');
+  await assert.rejects(assertSchemaReady(db));
+  await Promise.all([migrate(db),migrate(db)]);
+  await assertSchemaReady(db);
+  assert.equal((await db.query('SELECT version FROM schema_migrations WHERE version IN (22,23)')).rowCount,2);
+  assert.deepEqual((await db.query('SELECT email FROM approved_emails')).rows,[{email:'preserved@example.test'}]);
+  await db.query('SELECT goal_refs FROM changelog_entries LIMIT 0');
+  await db.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
+ } finally {await db.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}
+});
+
 test('failed migration rolls back partial DDL and a blocked migrator fails within the database timeout', { timeout: 15000 }, async () => {
   const admin = createDatabase(process.env.DATABASE_URL!);
   const schema = `migration_${randomUUID().replaceAll('-', '')}`;

@@ -163,8 +163,7 @@ awards. It is additive and compatible with the schema-20 application still
 serving: existing published updates stay in `daily_updates`, and older readers
 cannot see drafts. Apply through the manual schema-release process and verify
 health advertises schema 21. Retain both tables and earned history on rollback.
-The staging workflow expects schema 21; production derives its expected schema
-from the selected staging evidence.
+
 
 Keep `weekly-publishing` hidden in production until the owner previews and
 releases it. With the flag off, legacy daily autosave publishing remains
@@ -174,12 +173,19 @@ than the latest publication. Verify private draft reloads, explicit Post/Update,
 `/api/v1/team-points` podium and daily/weekly counts. Daily boundaries use
 Pacific/Auckland. No awards are backfilled for earlier published history.
 
-### Schema 22 and production Slack control
+### Schema 22 and changelog goal links
 
-Schema 22 adds personal Slack preferences, department bot settings, verified
+Schema 22 adds goal references to changelog entries. Existing entries and inserts
+from the previous application default to an empty list. Keep the column on
+rollback. Use the manual schema release and verify that staging advertises 22.
+Production takes its expected schema from the selected staging evidence.
+
+### Schema 23 and production Slack control
+
+Schema 23 adds personal Slack preferences, department bot settings, verified
 account mappings and delivery receipts. The migration is additive and compatible
-with the schema-21 application still serving. Apply through the manual schema
-release and verify health advertises schema 22; staging expects 22 and production
+with the schema-22 application still serving. Apply through the manual schema
+release and verify health advertises schema 23; staging expects 23 and production
 derives its expectation from staging evidence. Retain settings and receipts on
 rollback. An ambiguous `sending` or `uncertain` digest requires reconciliation
 with Slack before scheduling can resume; do not delete its receipt to retry.
