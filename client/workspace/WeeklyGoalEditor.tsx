@@ -5,6 +5,7 @@ import { Dialog } from './Dialog.js';
 import { GoalStatusFooter } from './GoalStatusFooter.js';
 import type { PositionFocus } from '../../shared/focus.js';
 import type { GoalStatus, GoalVisibility, WeeklyGoal, WeeklyGoalDraft } from '../../shared/weekly.js';
+import { weeklyLinkDraft } from '../../shared/weekly.js';
 
 import { WorkLinkIcon, workLinkLabel } from './WorkLinkIcon.js';
 import { WeeklyLinkDialog } from './WeeklyLinkDialog.js';
@@ -32,7 +33,7 @@ function TeamVisibilityIcon() {
 
 export const emptyWeeklyGoal = (): WeeklyGoalDraft => ({ text: '', links: [] });
 export function weeklyGoalDraft(goal: WeeklyGoal): WeeklyGoalDraft {
-  return { id: goal.id, text: goal.text, visibility: goal.visibility, description: goal.description ?? '', completed: goal.completed ?? false, links: goal.links.map(link => link.kind === 'focus' ? { kind: 'focus', focusId: link.focusId, ...(link.target ? {target:{version:link.target.version,section:link.target.section,goal:link.target.goal}} : {}) } : link) };
+  return { id: goal.id, text: goal.text, visibility: goal.visibility, description: goal.description ?? '', completed: goal.completed ?? false, links: goal.links.map(weeklyLinkDraft) };
 }
 export function WeeklyGoalLinks({ goal, showDescription = true }: { goal: WeeklyGoal; showDescription?: boolean }) {
   return <>{showDescription && goal.description?.trim() && <details className="week-history-description"><summary>Description</summary><GoalMarkdown text={goal.description} /></details>}

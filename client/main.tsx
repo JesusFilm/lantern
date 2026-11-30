@@ -196,7 +196,12 @@ function App() {
               ) : page === "team" ? (
                 <MyTeam pointsEnabled={session.features.includes("weekly-publishing")} />
               ) : page === "week" ? (
-                <MyWeek publishingEnabled={session.features.includes("weekly-publishing")} targetEnabled={session.features.includes("weekly-focus-links")} privacyEnabled={session.features.includes("weekly-goal-privacy")} />
+                <MyWeek
+                  importEnabled={session.features.includes("weekly-goal-import")}
+                  publishingEnabled={session.features.includes("weekly-publishing")}
+                  targetEnabled={session.features.includes("weekly-focus-links")}
+                  privacyEnabled={session.features.includes("weekly-goal-privacy")}
+                />
               ) : page === "focuses" ||
                 (page === "department" &&
                   session.department.role !== "career-lead") ? (

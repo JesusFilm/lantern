@@ -3,23 +3,23 @@ import { WeeklyPointsRing } from './WeeklyPointsRing.js';
 import { teamCalendarDay } from '../../shared/team-points.js';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, CircleHelp, Plus } from 'lucide-react';
-import type { DailyUpdateDraft, GoalStatus, WeekRecord, WeeklyGoalDraft, WeeklyPlan, WeeklyRange } from '../../shared/weekly.js';
+import type { DailyUpdateDraft, GoalStatus, WeekRecord, WeeklyGoalDraft, WeeklyGoalImportResult, WeeklyPlan, WeeklyRange } from '../../shared/weekly.js';
 import { GoalStatusFooter } from './GoalStatusFooter.js';
 import type { PositionFocus } from '../../shared/focus.js';
 import { WeeklyGoalEditor, emptyWeeklyGoal, weeklyGoalDraft } from './WeeklyGoalEditor.js';
-import { api } from './api.js';
+import { api, ApiError } from './api.js';
 import { DailyEntries } from './DailyEntries.js';
 import { WeekTabs, type WeekView } from './WeekTabs.js';
-import { goalStatusLabels } from '../../shared/weekly.js';
+import { goalStatusLabels, weeklyLinkDraft } from '../../shared/weekly.js';
 import { GoalOrder } from './GoalOrder.js';
 import { workspaceHistoryIndex } from './useDraftFocusWorkflow.js';
 import './weekly.css';
 
 import {day,monday,shift} from './week-dates.js';
-function initialWeek() {
+function initialWeek(currentWeek: string) {
   const value = new URLSearchParams(location.search).get('week');
   return value && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
-    ? monday(value) : monday(day());
+    ? monday(value) : currentWeek;
 }
 const labelDate = (value: string) => {
   const date = new Date(value + 'T12:00:00');
@@ -42,8 +42,7 @@ const dailyDateLabel = (date: string) => new Date(date + 'T12:00:00').toLocaleDa
 const editableGoal = (goal: WeeklyGoalDraft): EditableGoal => ({ ...goal, key: crypto.randomUUID() });
 const planGoals = (goals: WeeklyGoalDraft[]) => goals.map(goal => ({
   ...(goal.id ? { id: goal.id } : {}), text: goal.text.trim(), ...(goal.visibility ? { visibility: goal.visibility } : {}), description: goal.description ?? '', completed: goal.completed ?? false,
-  links: goal.links.map(link => link.kind === 'focus' ? { kind: link.kind, focusId: link.focusId, ...(link.target ? {target:link.target} : {}) }
-    : { kind: link.kind, label: link.label, url: link.url }),
+  links: goal.links.map(weeklyLinkDraft),
 }));
 
 function latestGoalStatuses(record: WeekRecord | undefined, date: string, includeDrafts = false): Partial<Record<string, GoalStatus>> {
@@ -103,16 +102,23 @@ function WeeklyHelp({ title, children }: { title: string; children: ReactNode })
   </>;
 }
 
-export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishingEnabled = false }: { publishingEnabled?: boolean; privacyEnabled?: boolean; targetEnabled?: boolean }) {
+export function MyWeek({ importEnabled = false, privacyEnabled = false, targetEnabled = false, publishingEnabled = false }: {
+  importEnabled?: boolean; publishingEnabled?: boolean; privacyEnabled?: boolean; targetEnabled?: boolean;
+}) {
   const calendarDay = publishingEnabled ? teamCalendarDay : day;
+  const weekDay = importEnabled ? teamCalendarDay : calendarDay;
   const [view, setView] = useState<WeekView>('updates');
   const tabsId = useId();
-  const [week, setWeek] = useState(() => publishingEnabled && !new URLSearchParams(location.search).has('week') ? monday(calendarDay()) : initialWeek()), [reload, setReload] = useState(0);
+  const [currentWeek, setCurrentWeek] = useState(() => monday(weekDay()));
+  const [week, setWeek] = useState(() => initialWeek(currentWeek)), [reload, setReload] = useState(0);
   const [record, setRecord] = useState<WeekRecord>();
   const [today, setToday] = useState(calendarDay), [dailyDate, setDailyDate] = useState<string>();
   const [firstWeek, setFirstWeek] = useState<string | null>(null);
   const [goals, setGoals] = useState<EditableGoal[]>([editableGoal(emptyWeeklyGoal())]), [body, setBody] = useState('');
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [updateBusy, setUpdateBusy] = useState(false), [error, setError] = useState('');
+  const [importFeedback, setImportFeedback] = useState<{ kind: 'pending' | 'success' | 'error'; message: string; needsReload?: boolean }>();
+  const importing = importFeedback?.kind === 'pending';
+  const busy = updateBusy || importing;
   const [focuses, setFocuses] = useState<PositionFocus[]>(), [focusError, setFocusError] = useState(''), [focusReload, setFocusReload] = useState(0);
   const historyIndex = useRef(workspaceHistoryIndex()), restoringHistory = useRef(false);
   const [planSaving, setPlanSaving] = useState(false), [planError, setPlanError] = useState('');
@@ -122,6 +128,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
   const generation = useRef(0);
   const editedDailyStatuses = useRef(new Set<string>());
   function changeStatus(id: string, status: GoalStatus) {
+    if (importing) return;
     editedDailyStatuses.current.add(id);
     setStatuses(values => ({ ...values, [id]: status })); setUpdateError('');
   }
@@ -132,7 +139,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
   const savedDraft = latestDraft && !latestDraft.supersededByPublication ? latestDraft : undefined;
   const [publishError, setPublishError] = useState('');
   const completeGoals = goals.every(goal => goal.text.trim().length > 0);
-  const currentWeek = monday(today);
+  const showImport = importEnabled && week === currentWeek && record?.week === week;
   const oldestWeek = firstWeek && firstWeek < currentWeek ? firstWeek : currentWeek;
   const todayInWeek = today >= week && today <= shift(week, 6);
   const previousStatuses = latestGoalStatuses(record, shift(today, -1), publishingEnabled);
@@ -140,7 +147,10 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
   const updateSignature = JSON.stringify(updatePayload);
   const updateDirty = !!record && dailyDate === today && todayInWeek && updateSignature !== savedUpdate && (!!body || Object.keys(statuses).length > 0 || record.updates.some(update => update.date === today));
   const dirty = goalDirty || updateDirty || retainedUpdates.length > 0;
+  const importNeedsGoal = !completeGoals && (dirty || goals.some(goal => statuses[goal.key]));
+  const importDisabled = busy || planSaving || dirty || importNeedsGoal || dailyDate !== today || importFeedback?.needsReload;
   function changeGoals(change: (values: EditableGoal[]) => EditableGoal[]) {
+    if (importing) return;
     setPlanError(''); setUpdateError(''); setGoals(change);
   }
   function restoreDaily(saved: WeekRecord, date: string) {
@@ -153,18 +163,25 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
     setBody(previous?.body ?? ''); setStatuses(flags); setDailyDate(date); setUpdateError('');
     setSavedUpdate(JSON.stringify(dailyDraft(plan, date, previous?.body ?? '', flags)));
   }
+  function showSavedWeek(saved: WeekRecord, date: string) {
+    const plan = saved.plans.at(-1);
+    setToday(date);
+    setRecord(saved);
+    setGoals((plan?.goals.map(weeklyGoalDraft) ?? [emptyWeeklyGoal()]).map(editableGoal));
+    restoreDaily(saved, date);
+  }
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     function refresh() {
       clearTimeout(timer);
       setToday(calendarDay());
-      const midnight = new Date(); midnight.setHours(24, 0, 0, 0);
-      timer = setTimeout(refresh, Math.min(60_000, midnight.getTime() - Date.now() + 25));
+      setCurrentWeek(monday(weekDay()));
+      timer = setTimeout(refresh, 60_000 - Date.now() % 60_000 + 25);
     }
     refresh();
     window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh);
     return () => { clearTimeout(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
-  }, []);
+  }, [calendarDay, weekDay]);
   useEffect(() => {
     if (!record || !dailyDate || dailyDate === today || busy || planSaving || goalDirty) return;
     const payload = dailyDraft(latest, dailyDate, body, statuses);
@@ -179,14 +196,11 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
   useEffect(() => {
     const controller = new AbortController();
     const current = ++generation.current;
-    setPublishError(''); setRecord(undefined); setError(''); setUpdateError(''); setPlanError(''); setPlanSaving(false); setRetainedUpdates([]);
+    setImportFeedback(undefined); setPublishError(''); setRecord(undefined); setError(''); setUpdateError(''); setPlanError(''); setPlanSaving(false); setRetainedUpdates([]);
     void Promise.all([api<WeekRecord>('/api/weeks/' + week, 'GET', undefined, controller.signal), api<WeeklyRange>('/api/weeks', 'GET', undefined, controller.signal)]).then(([saved, range]) => {
       if (controller.signal.aborted || generation.current !== current) return;
       setFirstWeek(range.firstWeek);
-      const plan = saved.plans.at(-1), date = calendarDay();
-      const drafts = (plan?.goals.map(weeklyGoalDraft) ?? [emptyWeeklyGoal()]).map(editableGoal);
-      setRecord(saved); setGoals(drafts); setToday(date);
-      restoreDaily(saved, date);
+      showSavedWeek(saved, calendarDay());
     }).catch(e => { if (!controller.signal.aborted) setError((e as Error).message); });
     return () => { controller.abort(); generation.current++; };
   }, [week, reload]);
@@ -228,7 +242,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
       const current = generation.current;
       const payload: DailyUpdateDraft = JSON.parse(updateSignature);
       if (calendarDay() !== payload.date) { setToday(calendarDay()); return; }
-      setBusy(true);
+      setUpdateBusy(true);
       void api<WeekRecord>(`/api/weeks/${week}/${publishingEnabled ? 'drafts' : 'updates'}`, 'POST', payload)
         .then(saved => {
           if (generation.current !== current) return;
@@ -236,7 +250,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
           setSavedUpdate(updateSignature);
         })
         .catch(e => { if (generation.current === current) setUpdateError((e as Error).message); })
-        .finally(() => { if (generation.current === current) setBusy(false); });
+        .finally(() => { if (generation.current === current) setUpdateBusy(false); });
     }, 600);
     return () => window.clearTimeout(timer);
   }, [record, latest, updateDirty, updateSignature, goalDirty, busy, planSaving, updateError, week, today]);
@@ -273,7 +287,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
     const payload = { ...original, planVersion: latest.version, goalStatuses: original.goalStatuses.filter(flag => ids.has(flag.goalId)) };
     const current = generation.current;
     const previous = latestGoalStatuses(record, today, publishingEnabled);
-    setBusy(true);
+    setUpdateBusy(true);
     try {
       const saved = await api<WeekRecord>(`/api/weeks/${week}/${publishingEnabled ? 'drafts' : 'updates'}`, 'POST', payload);
       if (generation.current !== current) return;
@@ -292,18 +306,41 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
     } catch (error) {
       if (generation.current === current) setRetainedUpdates(values => values.map(value => value.payload.date === payload.date ? { ...value, error: (error as Error).message } : value));
     } finally {
-      if (generation.current === current) setBusy(false);
+      if (generation.current === current) setUpdateBusy(false);
     }
   }
   async function publish() {
     if (!savedDraft || busy || planSaving || dirty) return;
     const current = generation.current;
-    setBusy(true); setPublishError('');
+    setUpdateBusy(true); setPublishError('');
     try {
       const saved = await api<WeekRecord>(`/api/weeks/${week}/publish`, 'POST', { draftId: savedDraft.id });
       if (current === generation.current) setRecord(saved);
     } catch (error) { if (current === generation.current) setPublishError((error as Error).message); }
-    finally { if (current === generation.current) setBusy(false); }
+    finally { if (current === generation.current) setUpdateBusy(false); }
+  }
+  async function importLastWeek() {
+    if (!showImport || importDisabled) return;
+    const teamWeek = monday(teamCalendarDay());
+    if (week !== teamWeek) { setCurrentWeek(teamWeek); return; }
+    const current = generation.current;
+    setImportFeedback({ kind: 'pending', message: 'Importing goals…' });
+    try {
+      const { record: saved, imported, outcome } = await api<WeeklyGoalImportResult>(
+        `/api/weeks/${week}/import-last-week`, 'POST', { version: latest?.version ?? 0 });
+      if (generation.current !== current) return;
+      showSavedWeek(saved, calendarDay());
+      const message = outcome === 'empty' ? 'Last week had no goals to import.'
+        : outcome === 'already-imported' ? 'Last week’s goals have already been imported.'
+        : `Imported ${imported} ${imported === 1 ? 'goal' : 'goals'} from last week.`;
+      setImportFeedback({ kind: 'success', message });
+    } catch (error) {
+      if (generation.current !== current) return;
+      setImportFeedback({
+        kind: 'error', needsReload: error instanceof ApiError && error.status === 409,
+        message: error instanceof ApiError ? error.message : 'Couldn’t confirm the import. You can safely try importing again.',
+      });
+    }
   }
   function addGoal() {
     const goal = editableGoal(emptyWeeklyGoal());
@@ -317,6 +354,9 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
     setWeek(next);
   }
   const updateFeedback = updateError && <p role="alert">{updateError} <button type="button" onClick={() => setUpdateError('')}>Retry saving update</button></p>;
+  const reloadSavedWeek = <button type="button" disabled={busy || planSaving} onClick={() => {
+    if (!dirty || window.confirm('Reload the saved week and discard your unsaved changes?')) setReload(value => value + 1);
+  }}>Reload saved week</button>;
   const savedStatuses = latestGoalStatuses(record, shift(week, 6), publishingEnabled);
   const isCompleted = (goal: EditableGoal) => {
     const status = todayInWeek ? statuses[goal.id ?? goal.key] : savedStatuses[goal.id ?? goal.key];
@@ -329,7 +369,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
             const index = goals.indexOf(goal);
             const status = statuses[goal.id ?? goal.key];
             return <li key={goal.key}><span className={`week-today-goal-title${status === 'done' ? ' is-done' : ''}`}>{goal.text || `Goal ${index + 1}`}</span>
-              <GoalStatusFooter disabled={dailyDate !== today} name={goal.id ?? goal.key} title={goal.text || `goal ${index + 1}`} status={status}
+              <GoalStatusFooter disabled={importing || dailyDate !== today} name={goal.id ?? goal.key} title={goal.text || `goal ${index + 1}`} status={status}
                 onChange={next => changeStatus(goal.id ?? goal.key, next)} />
             </li>;
           })}</ul>;
@@ -361,7 +401,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
       <WeekTabs value={view} onChange={setView} id={tabsId} />
       </div>
     </header>
-    {error && <p role="alert">{error} <button disabled={busy || planSaving} onClick={() => { if (!dirty || window.confirm('Reload the saved week and discard your unsaved changes?')) setReload(value => value + 1); }}>Reload saved week</button></p>}
+    {error && <p role="alert">{error} {reloadSavedWeek}</p>}
     {!record ? (!error && <p role="status">Loading your week…</p>) : <>
       {view === 'updates' && <div role="tabpanel" id={`${tabsId}-updates-panel`} aria-labelledby={`${tabsId}-updates-tab`} tabIndex={0}><div className="week-daily-layout">
         {todayInWeek && <section className="week-today-section" aria-label="Daily update">
@@ -379,7 +419,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
           {dailyDate !== today && <p role="status">Finish saving your goals and previous update to start today’s update.</p>}
           <div className="week-update-prompt-row"><p id="daily-update-prompt" className="week-update-prompt">What moved forward today? Anything blocking you?</p>{publishingEnabled && <PostingPlace rank={published?.rank} />}</div>
           <div className="week-update-notes">
-            <textarea disabled={dailyDate !== today} aria-label="Daily update" aria-describedby="daily-update-prompt" maxLength={4000} rows={2} value={body} onChange={e => { setBody(e.target.value); setUpdateError(''); }} placeholder="Write your daily update…" />
+            <textarea disabled={importing || dailyDate !== today} aria-label="Daily update" aria-describedby="daily-update-prompt" maxLength={4000} rows={2} value={body} onChange={e => { setBody(e.target.value); setUpdateError(''); }} placeholder="Write your daily update…" />
           </div>
           {renderDailyGoals(activeGoals, "Today's goal statuses")}
           {completedToday.length > 0 && <><h3 className="week-completed-heading">Completed</h3>{renderDailyGoals(completedToday, "Today's completed goals")}</>}
@@ -403,17 +443,24 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
           <div className="week-goals-heading">
             <div className="week-heading-title"><h2>Weekly goals</h2><WeeklyHelp title="What makes a useful weekly goal?">
             <p>Tasks are fine. Make the intended result clear, for example: “Run the pre-release smoke test and record the results.”</p>
-            <p>Goals stay in their own week and do not repeat automatically. Add recurring work again for each week.</p>
+            <p>{importEnabled ? 'Each week starts with its own plan. In the current week, you can import last week’s goals.' : 'Goals stay in their own week and do not repeat automatically. Add recurring work again for each week.'}</p>
           </WeeklyHelp></div>
 
-            <div className="week-header-actions"><button type="button" className="week-add" disabled={goals.length >= 10} onClick={addGoal}><Plus size={16} /> Add goal</button></div>
+            <div className="week-header-actions">
+              <button type="button" className="week-add" disabled={importing || goals.length >= 10} onClick={addGoal}><Plus size={16} /> Add goal</button>
+              {showImport && <button type="button" className="week-add" disabled={importDisabled} onClick={() => void importLastWeek()}>Import last week’s goals</button>}
+            </div>
           </div>
-          <form onSubmit={e => e.preventDefault()}>
+          {showImport && importNeedsGoal && <p className="muted">Finish the empty goal to save your changes before importing.</p>}
+          {showImport && importFeedback && <p role={importFeedback.kind === 'error' ? 'alert' : 'status'}>
+            {importFeedback.message} {importFeedback.needsReload && !planError && reloadSavedWeek}
+          </p>}
+          <fieldset disabled={importing}>
             {renderGoalEditors(activeGoals)}
             {completedGoals.length > 0 && <><h3 className="week-completed-heading">Completed</h3>{renderGoalEditors(completedGoals, false)}</>}
             {updateFeedback}
-            {planError && <p role="alert">{planError} <button type="button" onClick={() => setPlanError('')}>Retry saving goals</button><button type="button" disabled={busy || planSaving} onClick={() => { if (window.confirm('Reload the saved week and discard your unsaved changes?')) setReload(value => value + 1); }}>Reload saved week</button></p>}
-          </form>
+            {planError && <p role="alert">{planError} <button type="button" onClick={() => setPlanError('')}>Retry saving goals</button> {reloadSavedWeek}</p>}
+          </fieldset>
         </section>
       </div>}
       {retainedUpdates.length > 0 && <section className="week-day-entries" aria-label="Unsaved previous updates">
