@@ -105,7 +105,7 @@ function WeeklyHelp({ title, children }: { title: string; children: ReactNode })
 
 export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishingEnabled = false, timezone }: { timezone?: string; publishingEnabled?: boolean; privacyEnabled?: boolean; targetEnabled?: boolean }) {
   const calendarDay = useCallback(() => timezone ? localCalendarDay(new Date(),timezone) : publishingEnabled ? teamCalendarDay() : day(),[timezone,publishingEnabled]);
-  const [view, setView] = useState<WeekView>('updates');
+  const [view, setView] = useState<WeekView>(()=>new URLSearchParams(location.search).get('view')==='goals'?'goals':'updates');
   const tabsId = useId();
   const [week, setWeek] = useState(() => initialWeek(calendarDay())), [reload, setReload] = useState(0);
   const [record, setRecord] = useState<WeekRecord>();

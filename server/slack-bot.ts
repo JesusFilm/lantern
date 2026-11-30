@@ -1,3 +1,4 @@
+import {coachingPlan,prepareGoalCoaching,type GoalCoaching,type PreparedGoalCoaching} from './slack-goal-coaching.js';
 import {slackReminder,type ReminderScore} from '../shared/slack-reminders.js';
 import {teamPointsStore} from './team-points.js';
 import {localCalendarDay} from '../shared/team-points.js';
@@ -21,7 +22,7 @@ export interface SlackClient {
  updateView?(viewId:string,view:Record<string,unknown>,hash?:string):Promise<void>;
  openView(triggerId:string,view:Record<string,unknown>):Promise<void>;
 }
-export interface SlackConnection {workspaceId:string;appId:string;client:SlackClient;signingSecret?:string;digest?:DigestSelector}
+export interface SlackConnection {workspaceId:string;appId:string;client:SlackClient;signingSecret?:string;digest?:DigestSelector;goalCoaching?:GoalCoaching}
 interface Member {id:string;email:string;departmentId:string}
 
 /** Owns matching and delivery; transport receives no Lantern credential or SQL access. */
@@ -71,7 +72,7 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
   }
   return slackReminder(person.id,date,hour,score);
  }
- async function deliver(job:string,actor:Member,destination:string,text:string,guard?:{mode:string;engineerId:string;channelId:string;date?:string;hour?:number;digestCutoff?:Date},blocks?:Array<Record<string,unknown>>,sourceIds:string[]=[]) {
+ async function deliver(job:string,actor:Member,destination:string,text:string,guard?:{mode:string;engineerId:string;channelId:string;date?:string;hour?:number;digestCutoff?:Date;coaching?:PreparedGoalCoaching},blocks?:Array<Record<string,unknown>>,sourceIds:string[]=[]) {
   const claimed=await membershipWrite(db,async client=>{
    const current=await member(client,actor.id);
    if(current.departmentId!==actor.departmentId)throw new AccessError(403,'Your department changed.');
@@ -86,6 +87,13 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
     const setting=await client.query<{mode:string;engineerId:string;channelId:string}>(`SELECT mode,engineer_id AS "engineerId",channel_id AS "channelId" FROM slack_bot_settings WHERE department_id=$1`,[actor.departmentId]);
     const active=setting.rows[0];
     if(!active||active.mode!==guard.mode||active.engineerId!==guard.engineerId||active.channelId!==guard.channelId)return false;
+    if(guard.coaching) {
+     if(!connection.goalCoaching?.memberIds.has(actor.id)||!featureEnabled(options.features??resolveFeatureConfig({},'production'),'slack-updates',current.email))return false;
+     const preferences=await client.query('SELECT notifications_enabled,timezone FROM slack_preferences WHERE user_id=$1 AND department_id=$2',[actor.id,actor.departmentId]);
+     if(preferences.rows[0]?.notifications_enabled===false||localCalendarDay(now(),preferences.rows[0]?.timezone??'Pacific/Auckland')!==guard.coaching.date)return false;
+     const latest=await coachingPlan(client,actor.id,actor.departmentId,guard.coaching.week);
+     if(JSON.stringify(latest)!==JSON.stringify(guard.coaching.plan)||!latest||now().getTime()-latest.createdAt.getTime()<300000)return false;
+    }
     if(guard.date&&guard.hour!==undefined) {
      const saved=await client.query<{timezone:string;workdays:number[];enabled:boolean}>(`SELECT timezone,workdays,notifications_enabled AS enabled
       FROM slack_preferences WHERE user_id=$1 AND department_id=$2`,[actor.id,actor.departmentId]);
@@ -107,12 +115,18 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
    const claim=await client.query(`INSERT INTO slack_deliveries(job_key,department_id,status,digest_cutoff) VALUES($1,$2,'sending',$3)
     ON CONFLICT(job_key) DO UPDATE SET status='sending',retry_after=NULL,digest_cutoff=EXCLUDED.digest_cutoff
     WHERE slack_deliveries.status='retry' AND slack_deliveries.retry_after<=$4 RETURNING job_key`,[job,actor.departmentId,guard?.digestCutoff??null,now()]);
-   if(claim.rowCount)return true;
+   if(claim.rowCount) {
+    if(guard?.coaching) {
+     for(const key of guard.coaching.keys)await client.query("INSERT INTO slack_deliveries(job_key,department_id,status) VALUES($1,$2,'sent') ON CONFLICT DO NOTHING",[key,actor.departmentId]);
+     if(guard.coaching.silent)await client.query("UPDATE slack_deliveries SET status='sent' WHERE job_key=$1",[job]);
+    }
+    return true;
+   }
    const previous=await client.query<{status:string}>('SELECT status FROM slack_deliveries WHERE job_key=$1',[job]);
    if(previous.rows[0]?.status!=='sent'&&previous.rows[0]?.status!=='retry')throw new AccessError(503,'A previous delivery needs reconciliation before retrying.');
    return false;
   });
-  if(!claimed)return;
+  if(!claimed||guard?.coaching?.silent)return;
   try {
    const result=await connection.client.postMessage({channel:destination,text,blocks:blocks??[{type:'section',text:{type:'plain_text',text}},
     {type:'actions',elements:[{type:'button',action_id:'lantern-update',text:{type:'plain_text',text:'Post update'},style:'primary'},
@@ -154,6 +168,7 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
    const settings=await db.query<{departmentId:string;mode:'engineer'|'team';engineerId:string;channelId:string}>(`SELECT b.department_id AS "departmentId",b.mode,b.engineer_id AS "engineerId",b.channel_id AS "channelId"
     FROM slack_bot_settings b JOIN departments d ON d.id=b.department_id AND d.deleted_at IS NULL WHERE b.mode<>'off'`);
    let failures=0;
+   const coachingWork:Array<()=>Promise<void>>=[];
    for(const setting of settings.rows) {
     const people=await db.query<{id:string;email:string}>(`SELECT u.id,u.email FROM users u JOIN memberships m ON m.user_id=u.id
      JOIN approved_emails a ON a.email=lower(btrim(u.email)) WHERE m.department_id=$1 AND m.deleted_at IS NULL
@@ -169,6 +184,19 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
       const weekday=(new Date(date+'T12:00:00Z').getUTCDay()+6)%7;
       const parts=new Intl.DateTimeFormat('en-GB',{timeZone:preferences.timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(instant);
       const hour=Number(parts.find(part=>part.type==='hour')!.value),minute=Number(parts.find(part=>part.type==='minute')!.value);
+      if(preferences.notificationsEnabled&&connection.goalCoaching?.memberIds.has(person.id)) {
+       const assess=connection.goalCoaching.assess;
+       coachingWork.push(async()=>{
+        const coaching=await prepareGoalCoaching(db,assess,linked.person,linked.slackId,date,now());
+        if(coaching) {
+         const url=origin+'/?page=week&week='+coaching.week+'&view=goals';
+         await deliver(coaching.job,linked.person,linked.slackId,coaching.text,{...setting,coaching},[
+          {type:'section',text:{type:'plain_text',text:coaching.text||'Review goals in Lantern.'}},
+          {type:'actions',elements:[{type:'button',text:{type:'plain_text',text:'Review goals in Lantern'},url}]},
+         ]);
+        }
+       });
+      }
       if(weekday>4||!preferences.notificationsEnabled||!preferences.workdays.includes(weekday)||hour<10||hour>16||minute>=5)continue;
       await deliver(`reminder:${person.id}:${date}:${hour}:${linked.slackId}`,linked.person,linked.slackId,
        await reminder(linked.person,date,hour),{...setting,date,hour});
@@ -179,6 +207,7 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
     }
     try {await scheduledDigest(setting);}catch {failures++;}
    }
+   for(const work of coachingWork)try {await work();}catch {failures++;}
    return {failures};
   },
   async test(actorId:string) {
