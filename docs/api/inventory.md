@@ -106,7 +106,7 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | WK-1 | List the weeks with own plans or updates | R | Member | UI | `GET /api/weeks` | — | wanted | |
-| WK-2 | Read own week: plans, plan history and daily updates | R | Member | UI | `GET /api/weeks/:week` | — | wanted | Carrying over unfinished goals is a separate write (WK-11). |
+| WK-2 | Read own week: plans, plan history and daily updates | R | Member | UI | `GET /api/weeks/:week` | — | wanted | The owner’s weekly record includes final goal statuses across partial saves. Daily entries retain their original snapshots. Carrying over unfinished goals is a separate write (WK-11). |
 | WK-3 | Save weekly goals with links and visibility | C | Member | UI | `POST /api/weeks/:week/plans` | — | wanted | Each save adds a plan version. Focus targets and visibility have flags: `weekly-focus-links`, `weekly-goal-privacy`. |
 | WK-4 | Save an update and goal statuses with legacy autosave publication | C U | Member, `weekly-publishing` off | UI | `POST /api/weeks/:week/updates` | — | wanted | Keeps one displayed entry per day; rejected while explicit publishing is enabled. |
 | WK-5 | Read weekly work linked to a focus | R | Member or career lead, `weekly-focus-links` flag | UI | `GET /api/focuses/:id/weekly-work` | — | candidate | |

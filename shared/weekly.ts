@@ -38,6 +38,7 @@ export interface WeekRecord {
   plans: WeeklyPlan[];
   updates: DailyUpdate[];
   drafts?: SavedDailyUpdateDraft[];
+  finalGoalStatuses?: Partial<Record<string, GoalStatus>>;
 }
 export function latestGoalStatuses(record: WeekRecord | undefined, through: string, includeDrafts = false): Partial<Record<string, GoalStatus>> {
   const drafts = includeDrafts ? record?.drafts?.filter(draft => !draft.supersededByPublication) ?? [] : [];

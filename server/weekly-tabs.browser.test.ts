@@ -380,3 +380,35 @@ for (const view of ['Updates','Goals']) for (const timing of ['before','during']
     await expect.poll(async()=>(await(await f.request('member',path)).json()).updates.find((update:{date:string})=>update.date==='2026-11-20')?.goalStatuses[0]?.status).toBe('on-track');
   } finally {release();await browser.close();await vite.close();await f.close();}
 });
+
+test('the previous week’s Goals tab agrees with carry-over after two partial saves on Sunday', async t => {
+  const now = new Date('2026-11-30T09:00:00+13:00');
+  const f = await coachingFixture(undefined, undefined, { now: () => now });
+  const vite = await createServer({ server: { middlewareMode: { server: f.server }, hmr: { server: f.server } }, appType: 'spa' });
+  f.app.use(vite.middlewares);
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); await vite.close(); await f.close(); });
+  const previous = '/api/weeks/2026-11-23';
+  const goals = ['Finished Sunday', 'Reopened Sunday', 'Finished later'].map((text, i) => ({ text, completed: i === 1, links: [] }));
+  const saved = await (await f.request('member', previous + '/plans', 'POST', { version: 0, goals })).json();
+  const [first, second, third] = saved.plans[0].goals;
+  for (const goalStatuses of [[{ goalId: first.id, status: 'done' }, { goalId: second.id, status: 'blocked' }], [{ goalId: third.id, status: 'done' }]]) {
+    assert.equal((await f.request('member', previous + '/updates', 'POST', { date: '2026-11-29', body: 'Sunday note', planVersion: 1, goalStatuses })).status, 201);
+  }
+  const context = await browser.newContext({ timezoneId: 'Pacific/Auckland' });
+  await context.clock.setFixedTime(now);
+  await context.addCookies([{ name: 'lantern-session', value: 'member', url: f.origin }]);
+  const page = await context.newPage();
+  await page.goto(f.origin + '/?page=week&week=2026-11-23');
+  const tab = page.getByRole('tab', { name: 'Goals', exact: true });
+  await tab.click();
+  const titles = page.locator('input.week-goal-text');
+  await expect(titles.nth(0)).toHaveValue('Reopened Sunday');
+  await expect(titles.nth(1)).toHaveValue('Finished Sunday');
+  await expect(titles.nth(2)).toHaveValue('Finished later');
+  await page.getByRole('button', { name: 'Go to this week' }).click();
+  await tab.click();
+  await page.getByRole('button', { name: 'Carry over unfinished goals' }).click();
+  await expect(titles).toHaveCount(1);
+  await expect(titles.first()).toHaveValue('Reopened Sunday');
+});

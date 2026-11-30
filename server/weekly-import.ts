@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
-import { weeklyLinkDraft, type GoalStatus, type WeeklyGoal } from '../shared/weekly.js';
+import { weeklyLinkDraft, type WeeklyGoal } from '../shared/weekly.js';
 import { previousMonday } from './week-date.js';
+import { finalGoalStatuses } from './weekly-goal-statuses.js';
 
 interface GoalMatch { sourceId: string; targetId: string }
 
@@ -13,23 +14,13 @@ function sameWork(a: WeeklyGoal, b: WeeklyGoal) {
 }
 
 export async function unfinishedGoals(client: PoolClient, userId: string, department: string, week: string) {
-  const keys = [userId, department, previousMonday(week)];
+  const previous = previousMonday(week);
   const plan = await client.query<{ goals: WeeklyGoal[] }>(`SELECT goals FROM weekly_plans
-    WHERE user_id=$1 AND department_id=$2 AND week_start=$3 ORDER BY version DESC LIMIT 1`, keys);
+    WHERE user_id=$1 AND department_id=$2 AND week_start=$3 ORDER BY version DESC LIMIT 1`, [userId, department, previous]);
   if (!plan.rows.length) return [];
-  // Daily entries may be partial, even on the same day. Only the owner's most recent
-  // explicit status for each goal determines eligibility. Draft bodies never leave storage.
-  const result = await client.query<{ id: string; status: GoalStatus }>(`
-    SELECT DISTINCT ON (flag->>'goalId') flag->>'goalId' AS id, flag->>'status' AS status
-    FROM (
-      SELECT update_date,created_at,id,goal_statuses FROM daily_updates WHERE user_id=$1 AND department_id=$2 AND week_start=$3
-      UNION ALL
-      SELECT update_date,created_at,id,goal_statuses FROM daily_update_drafts WHERE user_id=$1 AND department_id=$2 AND week_start=$3
-    ) revisions CROSS JOIN LATERAL jsonb_array_elements(goal_statuses) flag
-    ORDER BY flag->>'goalId',update_date DESC,created_at DESC,revisions.id DESC`, keys);
-  const statuses = new Map(result.rows.map(row => [row.id, row.status]));
+  const statuses = await finalGoalStatuses(client, userId, department, previous);
   return plan.rows[0]!.goals.filter(goal => {
-    const status = statuses.get(goal.id);
+    const status = statuses[goal.id];
     return status ? status !== 'done' : !goal.completed;
   });
 }

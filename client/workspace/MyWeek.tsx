@@ -367,7 +367,8 @@ export function MyWeek({ importEnabled = false, privacyEnabled = false, targetEn
   const reloadSavedWeek = <button type="button" disabled={busy || planSaving} onClick={() => {
     if (!dirty || noteBeforePlan || window.confirm('Reload the saved week and discard your unsaved changes?')) setReload(value => value + 1);
   }}>Reload saved week</button>;
-  const savedStatuses = latestGoalStatuses(record, shift(week, 6), publishingEnabled);
+  const savedStatuses = importEnabled && week < carryOverWeek && record?.finalGoalStatuses
+    ? record.finalGoalStatuses : latestGoalStatuses(record, shift(week, 6), publishingEnabled);
   const isCompleted = (goal: EditableGoal) => {
     const status = todayInWeek ? statuses[goal.id ?? goal.key] : savedStatuses[goal.id ?? goal.key];
     return status ? status === 'done' : !!goal.completed;

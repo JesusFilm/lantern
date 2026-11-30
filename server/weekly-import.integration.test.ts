@@ -351,6 +351,8 @@ for (const publishing of [false, true]) test(`carry-over uses each goal’s last
   });
   assert.equal((await save([{ goalId: finished!.id, status: 'done' }, { goalId: reopened!.id, status: 'blocked' }])).status, 201);
   assert.equal((await save([{ goalId: late!.id, status: 'at-risk' }])).status, 201);
+  const archived = await (await f.request('member', previous)).json();
+  assert.deepEqual(archived.finalGoalStatuses, { [finished!.id]: 'done', [reopened!.id]: 'blocked', [late!.id]: 'at-risk' });
   const carry = await f.request('member', importPath, 'POST', { version: 0 });
   assert.equal(carry.status, 201);
   const result = await carry.json();

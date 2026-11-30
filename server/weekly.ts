@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { DailyUpdate, SavedDailyUpdateDraft, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoalImportResult, WeeklyGoalLinkDraft, WeeklyGoal, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
 import { inWeek } from './week-date.js';
 import { matchGoals, saveMatches, unfinishedGoals } from './weekly-import.js';
+import { finalGoalStatuses } from './weekly-goal-statuses.js';
 import { coachStore } from './coach-store.js';
 import { readOwnedFocus } from './focus.js';
 import { AccessError, membership, membershipWrite } from './membership.js';
@@ -55,7 +56,8 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
       EXISTS(SELECT 1 FROM daily_updates u WHERE u.user_id=d.user_id AND u.department_id=d.department_id AND u.update_date=d.update_date
         AND u.id<>d.id AND u.created_at>=d.created_at) AS "supersededByPublication"
       FROM daily_update_drafts d WHERE d.user_id=$1 AND d.department_id=$2 AND d.week_start=$3 ORDER BY d.update_date,d.created_at DESC,d.id DESC`, keys);
-    return { week, plans: plans.rows, updates: updates.rows.map(update => {
+    const statuses = (updates.rowCount || drafts.rowCount) ? await finalGoalStatuses(client, userId, departmentId, week) : undefined;
+    return { week, plans: plans.rows, ...(statuses ? { finalGoalStatuses: statuses } : {}), updates: updates.rows.map(update => {
       const award=awards.rows.find(award=>award.date===update.date);
       return award ? {...update,rank:award.rank,points:award.points,postedAt:award.postedAt} : update;
     }), ...(drafts.rows.length ? {drafts:drafts.rows} : {}) };
