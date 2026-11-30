@@ -197,13 +197,13 @@ export const chapters: Chapter[] = [
         tryIt: [
           "On Sunday, save a goal with details, a link and Only me visibility. Mark it Done.",
           "On Monday, open **My week → Goals** and save a goal for this week.",
-          "Select **Import last week’s goals**. Reload and try the action again.",
+          "Select **Import last week’s goals**. Reload, import again and compare the goal count.",
         ],
         check: [
           "An unplanned week starts empty. Your Monday goal stays first.",
           "Copies keep wording, details, links and visibility. Their status starts blank.",
           "Last week keeps its Done status, posts and points.",
-          "Retry keeps edits and deletions. An empty source, failure or total over ten adds nothing.",
+          "A repeat adds no duplicates. An empty source, failure or total over ten adds nothing.",
         ],
         shots: [{
           id: "weekly-goal-import", persona: "peer", path: "/?page=week&week=2026-11-02", mutates: true,

@@ -188,7 +188,7 @@ figcaption { height: 28px; padding-top: 6px; font-size: 11.5px; color: #4d625c; 
 .cover .label { text-transform: uppercase; letter-spacing: .08em; font-size: 11px !important; color: #6fd3c9 !important; font-weight: 700 }
 .mono { font-family: ui-monospace, monospace }
 .contents h2 { margin-bottom: 20px }
-.contents ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px }
+.contents ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px }
 .contents a { display: flex; gap: 14px; align-items: flex-start; text-decoration: none; color: inherit; background: #fff; border: 1px solid #dfe3dc; border-radius: 14px; padding: 12px 16px; height: 100% }
 .contents .n { font-size: 26px; font-weight: 800; color: #087f8c; width: 28px }
 .contents .t { flex: 1; font-weight: 700; font-size: 17px; color: #0b2442 }

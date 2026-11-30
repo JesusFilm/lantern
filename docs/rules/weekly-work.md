@@ -89,7 +89,10 @@ Import appends the source goals in their saved order after goals already in the
 current plan. Each copy keeps its wording, details, links and visibility, gets a
 fresh identity and starts incomplete with no daily status. Both weeks retain
 their earlier plan versions. Daily updates, drafts, completion and posting
-points stay with the week in which they were recorded.
+points stay with the week in which they were recorded. With
+`weekly-publishing` enabled, a saved current-week draft keeps its text and
+existing goal statuses and can still be published. The last published snapshot
+remains visible until the member posts the draft.
 
 A goal the member entered by hand counts as one match when its wording, details,
 links and visibility all match a source goal. Repeating the import preserves
