@@ -193,3 +193,34 @@ testing the new scheduler privately, then select team delivery.
 The 20 reviewed messages in `shared/slack-reminders.json` rotate by member, local date and due hour. Retries keep the same message; scheduled delivery remains deduplicated. The worker and production bot share that collection. No model is called for reminders.
 
 When `weekly-publishing` points are available, reminders can include the member’s actual Monday–Sunday weekly total and the next available first/second/third place (5/3/2 points) for their local update date. The API’s `nextPlace` includes awards retained by former members. Treat availability as a snapshot, not a guarantee. An older API without `nextPlace` supplies no podium claim; unavailable scoring falls back to the encouraging message. This does not change scoring or scheduling.
+
+## Production weekly goal guidance
+
+The production bot owns goal coaching; keep the retired independent timer stopped.
+Set `SLACK_GOAL_COACHING_MEMBER_IDS` on the web service to comma-separated,
+verified immutable Lantern member UUIDs. Unset/empty enables nobody. The six-person
+pilot is Tataihono, Jaco, Sharon, Sushma, Esther and Edmond. Resolve names against
+existing verified Slack mappings before setting IDs; never use display-name matching.
+Existing `slack-updates` access and paused/engineer/team controls remain authoritative.
+The existing dedicated Slack inference gateway/key/model supplies coaching too;
+no extra Slack scopes, external API or schema migration is needed.
+
+The scheduler checks every minute, assessing after five minutes without a saved
+weekly-plan edit, including edits from Slack. It uses the recipient's local current
+week, without reminder-hour/workday restrictions. Only unfinished team-visible
+goals go to inference, as IDs, text and descriptions. Latest saved statuses,
+including private draft statuses, suppress Done goals; no daily text, links,
+profiles or other people's goals go to the model. Output is validated against
+changed goal IDs, two questions per goal, five overall and 240 characters each.
+Clear outcomes may produce no message. A message links directly to the selected
+week's Goals tab in Lantern, where the member chooses their changes.
+
+Recheck access, mapping, delivery settings, calendar and the plan after inference.
+Silent assessments and hashed goal fingerprints use `goal-assessment:` receipts;
+`goal-coaching:` receipts reserve messages before Slack. No goal/question text is
+stored there. Inference failures retry; any reserved, uncertain or rate-limited
+coaching send requires operator reconciliation before repeating unchanged content.
+Do not delete receipts to test delivery. Test model usefulness with synthetic goals,
+then verify the engineer's private DM before activating the other pilot IDs.
+Remove an ID to stop coaching for that person, or unset the variable to stop all
+coaching while preserving the existing bot and delivery history.

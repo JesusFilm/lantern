@@ -127,3 +127,24 @@ must be safe to retry, and must reject newer browser work, expired forms, local
 date rollover and ended membership without overwriting work.
 
 Owner decisions: 30 November 2026 conversation and approved All together preview.
+
+## WW-09 — Private Slack goal guidance
+
+Status: agreed; owner decisions in the 30 November–1 December 2026 goal-coaching
+conversation. The initial pilot covers Tataihono, Jaco, Sharon, Sushma, Esther
+and Edmond through an explicit operator allowlist of verified member IDs.
+Five minutes without a weekly-plan save triggers assessment of unfinished,
+team-visible goals in the member's current local week. Every plan save resets
+the delay; completed statuses in private drafts also suppress coaching.
+Where useful, a private Slack message asks at most two questions per goal and
+five overall, without an introductory sentence, and opens that week's Goals tab.
+Clear outcomes need no questions and no message. Later edits can trigger another
+assessment; unchanged wording receives no repeated guidance.
+
+Questions clarify intended change, purpose, evidence and weekly scope without
+inventing insights, targets, beneficiaries or commitments. Operational and
+learning outcomes are valid. Coaching never rewrites or carries goals forward;
+members choose how to update goals in Lantern. Private and lead-only goals are
+excluded. Existing slack-updates access and paused/engineer/team delivery controls
+apply; coaching is not restricted to reminder hours or workdays. A superseded
+plan, changed mapping or lost access prevents delivery.

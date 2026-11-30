@@ -10,14 +10,18 @@ const instruction='Select short highlights from these published daily updates. T
 
 /** Uses a dedicated inference credential, with no Slack or Lantern write access. */
 export function createDigestSelector(config:DigestModelConfig&{fetch?:typeof fetch}):DigestSelector {
+ return createSlackInference(config,instruction,'The digest model is temporarily unavailable.');
+}
+
+export function createSlackInference(config:DigestModelConfig&{fetch?:typeof fetch},prompt:string,errorMessage:string):(input:unknown)=>Promise<unknown> {
  const request=config.fetch??fetch;
- return async sources=>{
+ return async (sources:unknown)=>{
   try {
    const response=await request(config.url+'/v1/chat/completions',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(45000),
     headers:{Authorization:'Bearer '+config.key,'Content-Type':'application/json'},
     body:JSON.stringify({model:config.model,temperature:0,max_tokens:1800,response_format:{type:'json_object'},
-     messages:[{role:'system',content:instruction},{role:'user',content:JSON.stringify(sources)}]}),
+     messages:[{role:'system',content:prompt},{role:'user',content:JSON.stringify(sources)}]}),
    });
    if(!response.ok){await response.body?.cancel();throw new Error();}
    if(!response.body)throw new Error();
@@ -29,6 +33,6 @@ export function createDigestSelector(config:DigestModelConfig&{fetch?:typeof fet
    const choice=result?.choices?.[0];
    if(choice?.finish_reason!=='stop'||typeof choice.message?.content!=='string')throw new Error();
    return JSON.parse(choice.message.content);
-  } catch {throw new AccessError(503,'The digest model is temporarily unavailable.');}
+  } catch {throw new AccessError(503,errorMessage);}
  };
 }

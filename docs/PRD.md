@@ -220,6 +220,17 @@ Behind `weekly-goal-privacy`, each goal has a visibility icon beside its three-d
 
 Saved focus drafts, including Personal development and Leadership objectives, are visible to the member and career lead for discussion of work in progress. Personal development means the member's own growth, not private goals. It may extend beyond immediate work tasks, but happens in work time and should support career development, so the career lead provides input and agrees these goals as part of whole-focus review and confirmation. See [RC-16](rules/review-and-confirmation.md#rc-16-development-objectives-are-shared-and-agreed-with-the-whole-focus) and the owner decision in [#206](https://github.com/JesusFilm/lantern/issues/206#issuecomment-7142997453).
 
+### Private Slack goal guidance
+
+The production bot can assess explicitly selected pilot members' unfinished,
+team-visible weekly goals after five minutes without a saved plan edit. Useful
+follow-up questions clarify outcomes, purpose, evidence and weekly scope; clear
+outcomes need no message. Messages have no introductory sentence, ask at most two
+questions per goal and five overall, and link directly to the relevant Goals tab.
+Unchanged wording is not repeatedly assessed. Members edit in Lantern; coaching
+never rewrites or copies goals. Private/lead goals are excluded. Existing Slack
+access and delivery controls apply. See [WW-09](rules/weekly-work.md#ww-09--private-slack-goal-guidance).
+
 ### Team weekly view
 
 My team opens on the browser’s current week. A joined Monday–Friday date range provides previous/next-week navigation; the centre returns to the current week. Forward navigation stops at the current week and backward navigation stops at the earliest saved plan or update from the active team. Each member card shows their name and avatar (initials when unlinked or unavailable), with time since their last saved update beneath the name instead of their GitHub handle. Members are sorted by the latest update timestamp first; members without updates appear last, ordered by name. Each card shows only the latest update within the selected Monday–Sunday week. It does not carry updates forward from earlier weeks. Goal wording and status pills come from the plan version saved with that update, with current visibility restrictions still enforced. Members without an update show their latest plan for the selected week and “No update yet” in the left-hand update area. The view has no editing or membership controls. Loading failures offer a retry. Within each teammate’s card, active goals appear first and completed goals appear last under **Completed**, preserving saved order within each group. The saved update status determines completion, falling back to the goal’s saved completion flag when there is no status. Desktop cards show the update on the left and goals with supporting work links on the right; narrower screens stack the update above the goals. The separate TV API continues to return only the selected date’s snapshots.

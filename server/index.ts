@@ -1,3 +1,4 @@
+import {createGoalAssessor} from './slack-goal-model.js';
 import {createSlackClient} from './slack-client.js';
 import {createDigestSelector} from './slack-digest-model.js';
 import {createSlackBot} from './slack-bot.js';
@@ -40,7 +41,7 @@ catch (error) { await database.end(); throw error; }
 let revision: string | undefined;
 try { revision = JSON.parse(readFileSync('release.json', 'utf8')).sha; } catch { /* Local builds need no release stamp. */ }
 const github = localUserId ? { ownerId: localUserId, source: localGitHubApp(localUserId, origin, resolve(homedir(), '.local/state/lantern', 'github-' + createHash('sha256').update(process.cwd()).digest('hex').slice(0, 16) + '.json')) } : undefined;
-const slack = slackConfig ? {workspaceId:slackConfig.workspaceId,appId:slackConfig.appId,signingSecret:slackConfig.signingSecret,client:createSlackClient(slackConfig),digest:createDigestSelector(slackConfig.digest)} : undefined;
+const slack = slackConfig ? {workspaceId:slackConfig.workspaceId,appId:slackConfig.appId,signingSecret:slackConfig.signingSecret,client:createSlackClient(slackConfig),digest:createDigestSelector(slackConfig.digest),goalCoaching:{memberIds:slackConfig.goalCoachingMemberIds,assess:createGoalAssessor(slackConfig.digest)}} : undefined;
 const app = createApp(database, { slack, ...(changelogApp && changelogGitHub(changelogApp)), github, flagOwnerEmail, ownerApi, coach:coach ? createCoachProvider(coach):undefined, features, origin, hostingOnly, localUserId, provider: clientId ? jesusFilmProvider(clientId, origin) : undefined }, hosted ? { revision, deployment: process.env.RAILWAY_DEPLOYMENT_ID, canonicalRedirect: environment === 'production' } : undefined);
 const server = createServer(app);
 const production = process.argv.includes('--production') || process.env.NODE_ENV === 'production';
