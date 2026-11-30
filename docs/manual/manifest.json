@@ -1,9 +1,9 @@
 {
-  "edition": 95,
+  "edition": 96,
   "editionDate": "2026-11-30",
-  "deck": "f19d6ae9a55f699bef9eddfe5b5d8e9b80d49fc43e650b4a71dcd19cc3457b8d",
+  "deck": "55545bd27e2133eb87af2d2f3a823bdafa24234fef1e1ba19155ca0784a3b250",
   "sources": {
-    "fingerprint": "ae1a1d2510615c7b7f760e3ab1c70cefdab18d434483a1cc907729fde3279dff",
+    "fingerprint": "23aeecee150afe92023aa67ccbcecf0ef74444c361f6ddb59aa26edf7bc1f31e",
     "files": {
       ".env.example": "480b4bee9275779a95ce6abf46e15c68e66b2a6ead76f7c11d1d2340a0ef03a4",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -19,7 +19,7 @@
       "client/style.css": "cf9c9dbcfc34cf5f143cd5366c2db06538eb4359fb8d8905a49bbbff2631ef92",
       "client/workspace/Account.tsx": "282b84b9d511e4a2ca9e363c96fa73375c3101435d59c782f1bf8fda80c8e745",
       "client/workspace/Changelog.tsx": "78ce60e740819e0fea77790f908d90c4b6c951286dc47a1550a5b617001a0c91",
-      "client/workspace/ChangelogDrafts.tsx": "64c3d71e1e84039149dc97372ba722c263d37cb98b5adb4637d35e04d578589b",
+      "client/workspace/ChangelogDrafts.tsx": "565f14754f12ea056b5fa0ed70c8ba9b7271384050a509a98cdd5a91fbedfbd0",
       "client/workspace/ChangelogGoals.tsx": "9913baaf97f8da05e4f4546a2026bbb3dcddd126cd45f65e2198f37f58562e06",
       "client/workspace/ChangelogPicker.tsx": "6513a39f4d5ac18bcded83a2522a3f41cf54ea54fe1084132c963dc392e8583e",
       "client/workspace/ChangelogProductDialog.tsx": "97d5c59f034cce0838d51eae8e9880d3e71d54bf72f1d54221c6775b9dcf106f",
@@ -180,7 +180,7 @@
       "shared/weekly.ts": "8793172f07dad8b9ff74e37ec5dc4c59e5c248d1236bb4614250011af41c54a7",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "264d5513dc87d26e7298472bcac73507906bd3612ff3dfc2398eaa7a7c0379a6",
+      "tools/manual/content.ts": "f58474adf750090041c1a47ddbd8f42da928154a85571ca3bf879fc068997a38",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "21494edeb542c4fc48695e91584169fd2e3dbe777a5292d3cd8aac643a6af748",
@@ -302,9 +302,9 @@
       }
     }
   },
-  "pdf": "6f0eb8be7cffcdaf3fde5c4edb0357240fe183c32844cf77368b38e91e67cfff",
+  "pdf": "bb91424428879c606368eb1ef7f536adf865c1b6a425ecfc14576f407127ce2f",
   "verification": {
-    "generatedAt": "2026-11-30T05:03:22.176Z",
+    "generatedAt": "2026-11-30T10:11:46.725Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "480b4bee9275779a95ce6abf46e15c68e66b2a6ead76f7c11d1d2340a0ef03a4",
@@ -321,7 +321,7 @@
       "client/style.css": "cf9c9dbcfc34cf5f143cd5366c2db06538eb4359fb8d8905a49bbbff2631ef92",
       "client/workspace/Account.tsx": "282b84b9d511e4a2ca9e363c96fa73375c3101435d59c782f1bf8fda80c8e745",
       "client/workspace/Changelog.tsx": "78ce60e740819e0fea77790f908d90c4b6c951286dc47a1550a5b617001a0c91",
-      "client/workspace/ChangelogDrafts.tsx": "64c3d71e1e84039149dc97372ba722c263d37cb98b5adb4637d35e04d578589b",
+      "client/workspace/ChangelogDrafts.tsx": "565f14754f12ea056b5fa0ed70c8ba9b7271384050a509a98cdd5a91fbedfbd0",
       "client/workspace/ChangelogGoals.tsx": "9913baaf97f8da05e4f4546a2026bbb3dcddd126cd45f65e2198f37f58562e06",
       "client/workspace/ChangelogPicker.tsx": "6513a39f4d5ac18bcded83a2522a3f41cf54ea54fe1084132c963dc392e8583e",
       "client/workspace/ChangelogProductDialog.tsx": "97d5c59f034cce0838d51eae8e9880d3e71d54bf72f1d54221c6775b9dcf106f",
@@ -482,7 +482,7 @@
       "shared/weekly.ts": "8793172f07dad8b9ff74e37ec5dc4c59e5c248d1236bb4614250011af41c54a7",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "264d5513dc87d26e7298472bcac73507906bd3612ff3dfc2398eaa7a7c0379a6",
+      "tools/manual/content.ts": "f58474adf750090041c1a47ddbd8f42da928154a85571ca3bf879fc068997a38",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "21494edeb542c4fc48695e91584169fd2e3dbe777a5292d3cd8aac643a6af748",

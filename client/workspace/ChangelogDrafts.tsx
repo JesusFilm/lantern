@@ -235,7 +235,7 @@ export function ChangelogDrafts({
                 <p>Add a link to a related draft or write a separate entry.</p>
                 {unassigned.map((pr) => (
                   <p key={pr.url}>
-                    <a href={pr.url}>{pr.title}</a>
+                    <a href={pr.url} target="_blank" rel="noopener noreferrer">{pr.title}</a>
                   </p>
                 ))}
               </aside>
@@ -334,7 +334,7 @@ export function ChangelogDrafts({
                     .filter((pr) => entry.links.includes(pr.url))
                     .map((pr) => (
                       <p key={pr.url}>
-                        <a href={pr.url}>{pr.title}</a>
+                        <a href={pr.url} target="_blank" rel="noopener noreferrer">{pr.title}</a>
                       </p>
                     ))}
                   <label>
@@ -363,7 +363,8 @@ export function ChangelogDrafts({
         )}
         {(!entries.length ||
           unassigned.length > 0 ||
-          (event.stage === 'result' && event.status === 'partial')) &&
+          (event.stage === 'result' &&
+            (event.status === 'partial' || event.status === 'unavailable'))) &&
           (event.stage === 'error' ||
             (event.stage === 'result' &&
               event.status !== 'missing-username')) && (
