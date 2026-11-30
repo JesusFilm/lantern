@@ -52,7 +52,7 @@ export function verifyConfiguration(env){
  const previewEmails=typeof v.LANTERN_PREVIEW_EMAILS==='string' && v.LANTERN_PREVIEW_EMAILS.trim() ? v.LANTERN_PREVIEW_EMAILS.split(',').map(entry=>entry.trim().toLowerCase()) : [];
  requireSetting(!previewEmails.length || previewEmails.every(email=>exactEmail.test(email)),'LANTERN_PREVIEW_EMAILS must list exact email addresses');
  requireSetting(!features.some(entry=>entry.endsWith('=preview')) || previewEmails.length>0,'LANTERN_PREVIEW_EMAILS');
- if(target==='stage' && features.some(entry=>entry==='owner-api=on' || entry==='owner-api=preview')) {
+ if(features.some(entry=>entry==='owner-api=on' || entry==='owner-api=preview')) {
   const list=v.LANTERN_ADMIN_API_OWNER_EMAILS;
   requireSetting(list===undefined || (typeof list==='string' && (!list.trim() ||
    list.split(',').every(entry=>exactEmail.test(entry.trim().toLowerCase())))),

@@ -69,9 +69,18 @@ including the manual release procedure for any pending schema upgrade.
 The real two-account Mac journey on staging requires the Lantern revision and
 [Forge #3345](https://github.com/JesusFilm/forge/pull/3345), authorized staging
 configuration, and the [owner onboarding checks](../api/owner-onboarding.md).
-Production activation is a separate operation-level approval in
-[#270](https://github.com/JesusFilm/lantern/issues/270). Keep the production flag
-off and leave the production owner list unset.
+Before merging the production-capable revision, the environment owner checks
+privately that `owner-api` is off or unset. The earlier revision
+ignored this flag in production. Registration in Forge and activation in
+Lantern are separate changes. Follow the [production activation procedure](../api/owner-onboarding.md#production-activation-on-a-mac).
+
+The owner approved `GET /api/v1/departments` and the MCP tool `departments.list`
+for the first production rollout. Both return active department IDs and names.
+This rollout uses the existing schema and proceeds independently of the later
+department-create operation, operation audit store and configurable owner API
+rate limits. Department creation needs a separate activation control and
+operation-level approval. See [production rollout #270](https://github.com/JesusFilm/lantern/issues/270)
+and [department creation #256](https://github.com/JesusFilm/lantern/issues/256).
 
 ## Jesus Film Auth cutover
 
@@ -179,3 +188,47 @@ Schema 22 adds goal references to changelog entries. Existing entries and insert
 from the previous application default to an empty list. Keep the column on
 rollback. Use the manual schema release and verify that staging advertises 22.
 Production takes its expected schema from the selected staging evidence.
+
+### Schema 23 and production Slack control
+
+Schema 23 adds personal Slack preferences, department bot settings, verified
+account mappings and delivery receipts. The migration is additive and compatible
+with the schema-22 application still serving. Apply through the manual schema
+release. Retain settings and receipts on
+rollback. An ambiguous `sending` or `uncertain` digest requires reconciliation
+with Slack before scheduling can resume; do not delete its receipt to retry.
+
+Keep `slack-updates` hidden until production transports and signed input are
+configured and staging journeys pass. The existing independent pilot remains
+responsible for live delivery until the replacement is verified. Stop the pilot timer and wait until its service is inactive. Export and reconcile the final sent receipts only after the pilot has stopped. Use `npm run access:ops -- import-slack-pilot PRIVATE_JSON` to import verified account mappings (including the owner-confirmed alias), personal schedules and final sent receipts with their digest cutoff, then enable application delivery. Verify the engineer DM before selecting team delivery.
+Never run both schedulers for the same department during cutover.
+
+### Schema 24 and changelog drafting
+
+Schema 24 adds an optional change type to changelog entries. Existing entries
+retain their links and goals. Use the manual schema release and verify that
+staging readiness advertises 24. Production uses the selected staging evidence.
+The schema-23 app can continue serving during migration. Retain the column on rollback.
+
+### Reconcile an ambiguous Slack delivery
+
+Pause the affected department before inspecting a `sending` or `uncertain` row.
+Use the scoped operator connection to read its department, job key, creation time,
+channel/message receipt and saved `digest_cutoff`; keep this inventory private.
+In Slack, inspect the intended bot DM or digest channel around that time and
+verify the Lantern app attribution and message content. A missing local receipt
+or a timeout does not prove that Slack rejected the post. Do not broaden the
+bot's scopes to read channel history for this check.
+
+If the exact message is confirmed, record its actual channel and Slack message
+timestamp and mark that same row `sent` in one transaction, guarded by its
+department, job key and previous status. Preserve its original `digest_cutoff`;
+the later reconciliation time is not the source-window boundary.
+
+Only when Slack confirms non-delivery may the operator move that same row to
+`retry` and set `retry_after` to the approved retry time. Preserve the row and its
+cutoff; never delete it to retry. HTTP 429 is a confirmed rejection and the
+transport records a durable retry delay automatically. Unknown outcomes stay
+paused until resolved. Recheck the final row and destination before restoring
+engineer/team delivery. Keep tokens, personnel content and private identifiers
+out of GitHub evidence.

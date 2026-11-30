@@ -2,6 +2,9 @@ export interface Department { id: string; name: string; role: 'member' | 'career
 export interface SessionView {
   user: { id: string; email: string; name: string } | null;
   department?: Department;
+  /** Member calendar used for daily writing and posting. */
+  timezone?: string;
+  slackBotOwner?: boolean;
   signInAvailable: boolean;
   localAccess?: boolean;
   coachAvailable?: boolean;

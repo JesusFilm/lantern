@@ -1,3 +1,4 @@
+import {resolveSlackConfig} from './slack-config.js';
 import { createPrivateKey } from 'node:crypto';
 import {resolveCoachConfig} from './coach-provider.js';
 import {resolveFeatureConfig} from './features.js';
@@ -54,14 +55,14 @@ export function resolveRuntime(env: NodeJS.ProcessEnv = process.env) {
     catch { throw new Error('LANTERN_FLAG_OWNER_EMAIL must be one valid email address.'); }
   }
   let ownerApi: OwnerApiConfig | undefined;
-  if (environment !== 'production' && !hostingOnly && features.states.get('owner-api') !== 'off') {
+  if (env.LANTERN_ENV !== undefined && !hostingOnly && features.states.get('owner-api') !== 'off') {
     const setting = env.LANTERN_ADMIN_API_OWNER_EMAILS?.trim();
     try {
       ownerApi = {
-        environment: environment === 'stage' ? 'staging' : 'local',
+        environment: environment === 'stage' ? 'staging' : environment,
         ownerEmails: new Set(setting ? setting.split(',').map(normalizeEmail) : []),
       };
     } catch { throw new Error('LANTERN_ADMIN_API_OWNER_EMAILS must list exact email addresses, separated by commas.'); }
   }
-  return { changelogApp: changelogCredentials(env), coach, features, flagOwnerEmail, ownerApi, environment, hosted, connectionString, port, host, localAccess, origin, clientId, hostingOnly };
+  return { slack: resolveSlackConfig(env), changelogApp: changelogCredentials(env), coach, features, flagOwnerEmail, ownerApi, environment, hosted, connectionString, port, host, localAccess, origin, clientId, hostingOnly };
 }

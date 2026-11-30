@@ -81,6 +81,10 @@ runner uses seeded sessions and cannot establish MCP OAuth consent. Verify
 that separately on a Mac after the Lantern and Forge revisions are deployed.
 Follow the [owner onboarding journey](../api/owner-onboarding.md#sign-in-with-codex-on-a-mac)
 and retain sanitized results for the linked owner and linked non-owner.
+The local production-mode fixture also checks the production resource and
+environment claim, owner and non-owner results, the tool catalogue and refusal
+of department creation. The [production checklist](https://github.com/JesusFilm/lantern/issues/270)
+exercises actual consent on the Mac and records deployment and cleanup evidence.
 
 When changing a checkpoint or coverage boundary, update this guide alongside its runner/tests. Keep test counts in run results, not as a coverage claim here.
 

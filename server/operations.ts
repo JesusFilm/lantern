@@ -1,3 +1,4 @@
+import {importSlackPilot} from './slack-pilot-import.js';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { planAuthRecovery, planAuthRecoveryByEmail, applyAuthRecovery, planAuthSessionCutover, applyAuthSessionCutover } from './auth-recovery.js';
 import { lanternEnvironment } from './runtime.js';
@@ -9,10 +10,10 @@ import { createDatabase } from './database.js';
 import { assertSchemaReady } from './schema.js';
 import { removeMember, setupDepartment } from './membership.js';
 
-async function privateJson(path: string) {
-  if ((await stat(path)).mode & 0o077) throw new Error('Recovery input must be a private file (mode 600).');
+async function privateJson(path: string, description = 'Recovery') {
+  if ((await stat(path)).mode & 0o077) throw new Error(description + ' input must be a private file (mode 600).');
   try { return JSON.parse(await readFile(path, 'utf8')) as unknown; }
-  catch { throw new Error('Recovery input must be valid JSON.'); }
+  catch { throw new Error(description + ' input must be valid JSON.'); }
 }
 async function writePlan(path: string, plan: unknown) {
   await writeFile(path, JSON.stringify(plan, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
@@ -42,8 +43,12 @@ try {
   else if (operation === 'link-auth' && args.length === 3) await linkJesusFilmIdentity(db, args[0]!, args[1]!, args[2]!);
   else if (operation === 'approve-email' && args.length === 1) await approveEmail(db, args[0]!);
   else if (operation === 'remove-approved-email' && args.length === 1) await revokeEmail(db, args[0]!);
+  else if (operation === 'import-slack-pilot' && args.length === 1) {
+    const result = await importSlackPilot(db, await privateJson(args[0]!, 'Pilot import'), process.env.LANTERN_FLAG_OWNER_EMAIL);
+    console.log(`Imported ${result.members} mappings and ${result.deliveries} receipts; delivery remains paused.`);
+  }
   else if (operation === 'list-approved-emails' && !args.length) console.log((await approvedEmails(db)).join('\n'));
-  else throw new Error('Usage: npm run access:ops -- local-account | setup DEPARTMENT REGISTERED_LEAD_EMAIL | remove-member USER_UUID | link-auth USER_UUID AUTH_SUBJECT VERIFIED_EMAIL | plan-auth-recovery-by-email EMAIL PLAN_JSON | plan-auth-recovery MAPPING_JSON PLAN_JSON | apply-auth-recovery PLAN_JSON | plan-auth-session-cutover PLAN_JSON | apply-auth-session-cutover PLAN_JSON | approve-email EMAIL | remove-approved-email EMAIL | list-approved-emails');
+  else throw new Error('Usage: npm run access:ops -- local-account | setup DEPARTMENT REGISTERED_LEAD_EMAIL | remove-member USER_UUID | link-auth USER_UUID AUTH_SUBJECT VERIFIED_EMAIL | plan-auth-recovery-by-email EMAIL PLAN_JSON | plan-auth-recovery MAPPING_JSON PLAN_JSON | apply-auth-recovery PLAN_JSON | plan-auth-session-cutover PLAN_JSON | apply-auth-session-cutover PLAN_JSON | approve-email EMAIL | remove-approved-email EMAIL | list-approved-emails | import-slack-pilot PRIVATE_JSON');
   console.log('Operation completed.');
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Operation failed.');

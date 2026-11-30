@@ -1,8 +1,9 @@
 # Set up Lantern owner API and MCP access
 
-The `owner-api` flag covers one staging operation: list active department IDs
-and names. Use the same JFP One account for Lantern browser sign-in and agent
-consent. Production activation is tracked in [#270](https://github.com/JesusFilm/lantern/issues/270).
+The `owner-api` flag enables a linked owner to list active department IDs and
+names. Use the same JFP One account for Lantern browser sign-in and agent consent.
+The production environment owner coordinates activation and verification in
+[#270](https://github.com/JesusFilm/lantern/issues/270).
 
 ## Environment owner setup
 
@@ -15,7 +16,7 @@ consent. Production activation is tracked in [#270](https://github.com/JesusFilm
    webapp's `LANTERN_FEATURES`, keeping its other entries. Set
    `LANTERN_ADMIN_API_OWNER_EMAILS` privately to the exact verified email
    addresses of its owners, comma-separated. Lantern trims and lowercases each
-   entry. Deployment preflight checks the list when the staging flag is enabled.
+   entry. Deployment preflight checks the list when the flag is enabled.
    An empty list grants nobody access. Leave
    `LANTERN_FLAG_OWNER_EMAIL` for the separate browser flag report.
 3. Link both test accounts in Lantern. If an account is new, approve its exact
@@ -61,6 +62,27 @@ follow-up.
 For a REST client, use an OAuth client authorized through JFP One for the same
 resource and scope, and send its access token in the `Authorization: Bearer`
 header to `GET /api/v1/departments`. See the [response contract](README.md#owner-department-list).
+
+## Production activation on a Mac
+
+The production resource is `https://ds-lantern.jesusfilm.org/mcp`. The
+environment owner verifies the reviewed Forge registration for this exact URL,
+the `lantern-mcp` app, the `production` token claim and the `lantern:admin`
+consent scope. Use a separate Codex entry named `lantern-production`.
+
+Before deploying the production-capable revision, check privately that
+`owner-api` is off or unset. Once the revision is serving, check for HTTP 404
+on the canonical `GET /api/v1/departments`, `POST /mcp` and
+`GET /.well-known/oauth-protected-resource`. Confirm the linked owner,
+the temporary linked non-owner and who can disable the flag.
+
+During activation, follow the [two-account checklist in #270](https://github.com/JesusFilm/lantern/issues/270).
+Start with the non-owner in a separate browser profile. Successful JFP One consent
+must be followed by HTTP 403 from MCP setup. Switch to the linked owner and
+check that `departments.list` returns only active department IDs and names.
+If the non-owner receives data, set only `owner-api=off` in `LANTERN_FEATURES`
+immediately. After the redeployment, repeat all three 404 checks. Finish the
+account and client cleanup in the checklist and record only sanitized outcomes.
 
 ## Troubleshoot
 

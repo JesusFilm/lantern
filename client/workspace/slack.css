@@ -1,0 +1,51 @@
+.read-section.slack-settings {
+  margin-top: var(--space-6);
+  padding: var(--panel-padding);
+}
+.read-section.slack-settings h2 {
+  margin: 0 0 var(--space-2);
+  color: var(--ink);
+  font-size: var(--text-section);
+}
+.slack-settings > p { max-width: 66ch; margin: 0 0 var(--space-6); }
+.slack-settings form { max-width: 640px; }
+.slack-settings form > p { margin: 0 0 var(--space-6); }
+.slack-settings form > label:first-of-type,
+.slack-bot-control fieldset > label {
+  display: block;
+  margin: var(--space-6) 0 var(--space-2);
+  font-weight: 600;
+}
+.slack-settings select,
+.slack-bot-control input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+}
+.slack-settings form > select + p,
+.slack-bot-control fieldset > p { margin: var(--space-2) 0 0; font-size: var(--text-small); }
+.slack-settings fieldset { padding: 0; border: 0; margin: var(--space-6) 0; }
+.slack-settings legend { font-weight: 600; margin-bottom: var(--space-3); }
+.slack-workdays { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.slack-workdays label,
+.slack-settings .slack-enable {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  min-height: 44px;
+  margin: 0;
+  font-weight: 500;
+}
+.slack-settings input[type="checkbox"] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.slack-settings .slack-enable { margin: var(--space-4) 0 var(--space-6); }
+.slack-controls { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-3); }
+.slack-bot-control fieldset > label:first-child { margin-top: 0; }
+.slack-settings [role="status"], .slack-settings [role="alert"] { margin-top: var(--space-4); }

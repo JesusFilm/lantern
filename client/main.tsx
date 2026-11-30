@@ -169,6 +169,9 @@ function App() {
                 <CoachWorkspace key={page} session={session} lead={page === "reviews"}/>
               ) : page === "account" ? (
                 <Account
+                  slackBotOwner={session.slackBotOwner}
+                  slackEnabled={!!session.department && session.features.includes("slack-updates")}
+                  onSlackSaved={timezone => setSession(current => current ? {...current,timezone} : current)}
                   teamAPIEnabled={!!session.department && session.features.includes("team-api")}
                   githubEnabled={!!session.department}
                   appearance={appearance}
@@ -196,7 +199,7 @@ function App() {
               ) : page === "team" ? (
                 <MyTeam pointsEnabled={session.features.includes("weekly-publishing")} />
               ) : page === "week" ? (
-                <MyWeek publishingEnabled={session.features.includes("weekly-publishing")} targetEnabled={session.features.includes("weekly-focus-links")} privacyEnabled={session.features.includes("weekly-goal-privacy")} />
+                <MyWeek timezone={session.timezone} publishingEnabled={session.features.includes("weekly-publishing")} targetEnabled={session.features.includes("weekly-focus-links")} privacyEnabled={session.features.includes("weekly-goal-privacy")} />
               ) : page === "focuses" ||
                 (page === "department" &&
                   session.department.role !== "career-lead") ? (
