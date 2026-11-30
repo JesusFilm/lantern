@@ -13,6 +13,10 @@ test('Account saves personal Slack workdays and timezone, and My week uses that 
   const page=await context.newPage();await page.clock.install({time:new Date('2026-11-30T03:30:00Z')});
   await page.goto(f.origin+'/?page=account');
   const panel=page.getByRole('region',{name:'Slack updates',exact:true});await expect(panel).toBeVisible();
+  await expect(panel.getByRole('checkbox',{name:'Saturday',exact:true})).toHaveCount(0);
+  await expect(panel.getByRole('checkbox',{name:'Sunday',exact:true})).toHaveCount(0);
+  await expect(panel.getByRole('checkbox',{name:'Saturday',exact:true})).toHaveCount(0);
+  await expect(panel.getByRole('checkbox',{name:'Sunday',exact:true})).toHaveCount(0);
   await panel.getByLabel('Timezone',{exact:true}).selectOption('America/Los_Angeles');
   await panel.getByRole('checkbox',{name:'Wednesday',exact:true}).uncheck();
   await panel.getByRole('button',{name:'Save Slack settings',exact:true}).click();

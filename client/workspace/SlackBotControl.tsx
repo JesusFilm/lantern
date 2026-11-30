@@ -40,7 +40,7 @@ export function SlackBotControl() {
     <input id="slack-channel" value={value.channelId} required={value.mode==='team'} maxLength={80} onChange={event=>change({channelId:event.target.value})}/>
     <p className="muted">Copy the channel ID from Slack’s channel details. Invite Lantern to that channel before enabling team delivery.</p>
    </fieldset>
-   <div className="slack-controls"><button type="submit" disabled={busy}>Save bot settings</button><button type="button" disabled={busy||!value.configured} onClick={()=>void act(true)}>Send test to me</button></div>
+   <div className="slack-controls"><button className="primary" type="submit" disabled={busy}>Save bot settings</button><button type="button" disabled={busy||!value.configured} onClick={()=>void act(true)}>Send test to me</button></div>
    <p className="muted">The test sends a reminder and digest privately to your own Slack account.</p>
   </form>:!error&&<p role="status">Loading bot settings…</p>}
   {status&&<p role="status">{status}</p>}

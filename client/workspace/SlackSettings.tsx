@@ -3,7 +3,7 @@ import type {SlackAccountSettings} from '../../shared/slack.js';
 import {api} from './api.js';
 import './slack.css';
 
-const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const days=['Monday','Tuesday','Wednesday','Thursday','Friday'];
 const zones=['UTC',...Intl.supportedValuesOf('timeZone')];
 export function SlackSettings({onSaved}:{onSaved?:()=>void}) {
  const [value,setValue]=useState<SlackAccountSettings>(),[error,setError]=useState(''),[busy,setBusy]=useState(false),[saved,setSaved]=useState(false),[retry,setRetry]=useState(0);
@@ -32,7 +32,7 @@ export function SlackSettings({onSaved}:{onSaved?:()=>void}) {
    <p className="muted">Sets your reminder hours and the date of your daily update.</p>
    <fieldset disabled={busy}><legend>Workdays</legend><div className="slack-workdays">{days.map((day,index)=><label key={day}><input type="checkbox" checked={value.workdays.includes(index)} onChange={event=>{setValue({...value,workdays:event.target.checked?[...value.workdays,index]:value.workdays.filter(item=>item!==index)});setSaved(false);}}/>{day}</label>)}</div></fieldset>
    <label className="slack-enable"><input type="checkbox" checked={value.notificationsEnabled} disabled={busy} onChange={event=>{setValue({...value,notificationsEnabled:event.target.checked});setSaved(false);}}/>Receive update reminders</label>
-   <button type="submit" disabled={busy}>{busy?'Saving…':'Save Slack settings'}</button>
+   <button className="primary" type="submit" disabled={busy}>{busy?'Saving…':'Save Slack settings'}</button>
    {saved&&<p role="status">Slack settings saved.</p>}
   </form> : !error&&<p role="status">Loading Slack settings…</p>}
   {error&&<p role="alert">{error} {!value&&<button onClick={()=>{setError('');setRetry(value=>value+1);}}>Retry</button>}</p>}

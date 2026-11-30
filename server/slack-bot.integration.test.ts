@@ -23,6 +23,7 @@ test('an owner test automatically connects the verified account and keeps both m
   assert.equal(sent.status,200);
   assert.equal(external.messages.length,2);
   assert.ok(external.messages.every(message=>message.channel==='UMEMBER'));
+  assert.ok(JSON.stringify(external.messages[0]!.blocks).includes('lantern-update'));
   assert.equal((await (await f.request('member','/api/slack/preferences')).json()).connected,true);
   assert.equal((await f.request('member','/api/slack/bot/test','POST',{})).status,200);
   assert.equal(external.messages.length,2,'the same dated test is not sent twice');

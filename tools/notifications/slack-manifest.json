@@ -4,7 +4,37 @@
     "description": "Daily update reminders and team digests",
     "background_color": "#173b4a"
   },
-  "features": { "bot_user": { "display_name": "Lantern", "always_online": false } },
-  "oauth_config": { "scopes": { "bot": ["chat:write", "im:write"] } },
-  "settings": { "org_deploy_enabled": false, "socket_mode_enabled": false, "token_rotation_enabled": false }
+  "features": {
+    "bot_user": {
+      "display_name": "Lantern",
+      "always_online": false
+    },
+    "slash_commands": [
+      {
+        "command": "/lantern",
+        "url": "https://ds-lantern.jesusfilm.org/integrations/slack/commands",
+        "description": "Post your daily update in Lantern",
+        "should_escape": false
+      }
+    ]
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "chat:write",
+        "im:write",
+        "users:read.email",
+        "commands"
+      ]
+    }
+  },
+  "settings": {
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false,
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "https://ds-lantern.jesusfilm.org/integrations/slack/actions"
+    }
+  }
 }

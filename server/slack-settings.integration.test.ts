@@ -44,6 +44,8 @@ test('invalid settings, client ownership claims and inactive membership cannot c
   for(const body of [
    {timezone:'Not/AZone',workdays:[0],notificationsEnabled:true},
    {timezone:'Pacific/Auckland',workdays:[0,0],notificationsEnabled:true},
+   {timezone:'Pacific/Auckland',workdays:[5],notificationsEnabled:true},
+   {timezone:'Pacific/Auckland',workdays:[6],notificationsEnabled:true},
    {timezone:'Pacific/Auckland',workdays:[7],notificationsEnabled:true},
    {timezone:'Pacific/Auckland',workdays:[true],notificationsEnabled:true},
    {timezone:'Pacific/Auckland',workdays:[],notificationsEnabled:'yes'},

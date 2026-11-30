@@ -7,13 +7,14 @@ import { readOwnedFocus } from './focus.js';
 import { AccessError, membership, membershipWrite } from './membership.js';
 
 /** Each operation rechecks active membership under the same lock as membership changes. */
-export function weeklyStore(db: Pool, now: () => Date = () => new Date()) {
+export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transaction?: PoolClient) {
   async function owned<T>(userId: string, work: (client: PoolClient, departmentId: string) => Promise<T>) {
-    return membershipWrite(db, async client => {
+    const operation = async (client: PoolClient) => {
       const department = await membership(client, userId);
       if (!department) throw new AccessError(403, 'Active department membership is required.');
       return work(client, department.id);
-    });
+    };
+    return transaction ? operation(transaction) : membershipWrite(db, operation);
   }
   async function read(client: PoolClient, userId: string, departmentId: string, week: string): Promise<WeekRecord> {
     const keys = [userId, departmentId, week];

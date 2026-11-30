@@ -36,7 +36,7 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
   const duplicate=await db.query('SELECT id FROM users WHERE lower(btrim(email))=$1',[normalizeEmail(person.email)]);
   if(duplicate.rowCount!==1)throw new AccessError(409,'This account needs an owner to resolve its Slack mapping.');
   const remote=await connection.client.lookupUserByEmail(normalizeEmail(person.email));
-  if(!remote||remote.workspaceId!==connection.workspaceId||normalizeEmail(remote.email)!==normalizeEmail(person.email)||!/^U[A-Z0-9]+$/.test(remote.id))
+  if(!remote||remote.workspaceId!==connection.workspaceId||normalizeEmail(remote.email)!==normalizeEmail(person.email)||!/^[UW][A-Z0-9]+$/.test(remote.id))
    throw new AccessError(409,'No matching Slack account was found. Ask the owner to check the account email.');
   try {
    return await membershipWrite(db,async client=>{
@@ -82,7 +82,8 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
   if(!claimed)return;
   try {
    const result=await connection.client.postMessage({channel:destination,text,blocks:blocks??[{type:'section',text:{type:'plain_text',text}},
-    {type:'actions',elements:[{type:'button',text:{type:'plain_text',text:'Open Lantern'},url:origin}]}]});
+    {type:'actions',elements:[{type:'button',action_id:'lantern-update',text:{type:'plain_text',text:'Post update'},style:'primary'},
+     {type:'button',text:{type:'plain_text',text:'Open Lantern'},url:origin}]}]});
    await db.query("UPDATE slack_deliveries SET status='sent',channel_id=$2,message_ts=$3 WHERE job_key=$1",[job,result.channel,result.ts]);
   } catch {
    await db.query("UPDATE slack_deliveries SET status='uncertain' WHERE job_key=$1",[job]);
@@ -130,7 +131,7 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
       const weekday=(new Date(date+'T12:00:00Z').getUTCDay()+6)%7;
       const parts=new Intl.DateTimeFormat('en-GB',{timeZone:preferences.timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(instant);
       const hour=Number(parts.find(part=>part.type==='hour')!.value),minute=Number(parts.find(part=>part.type==='minute')!.value);
-      if(!preferences.notificationsEnabled||!preferences.workdays.includes(weekday)||hour<10||hour>16||minute>=5)continue;
+      if(weekday>4||!preferences.notificationsEnabled||!preferences.workdays.includes(weekday)||hour<10||hour>16||minute>=5)continue;
       await deliver(`reminder:${person.id}:${date}:${hour}:${linked.slackId}`,linked.person,linked.slackId,
        "A reminder to post today's update in Lantern. Reminders stop once today's update is posted.",{...setting,date});
      } catch(error) {

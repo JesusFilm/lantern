@@ -2,8 +2,9 @@
 
 This independent Python 3.11+ worker uses Lantern's existing read-only Team API.
 It adds no web route, database migration, sign-in provider or GPU service.
-It does not yet provide Slack update entry or the requested Lantern Account
-notification settings; those remain in [the bot plan](../../docs/plans/slack-update-bot.md).
+The pilot does not provide Slack update entry or Lantern Account notification
+settings. The flagged production replacement below provides those interfaces;
+see [the cutover plan](../../docs/plans/slack-update-bot.md).
 
 Delivery is explicitly configured: `off` sends nothing; `engineer` sends reminders
 and the digest only to `engineerId`'s Slack DM; `team` enables mapped recipients
@@ -13,9 +14,11 @@ be on or preview-enabled for the member who issues the source credential.
 
 ## Setup
 
-1. Install [the minimal Slack manifest](slack-manifest.json) in the intended
+1. Install the Slack app in the intended
    workspace. Invite the bot to the private destination channel before team rollout.
-   The pilot asks only for `chat:write` and `im:write`; it reads no Slack history.
+   The pilot needs only `chat:write` and `im:write`; it reads no Slack history.
+   The [current manifest](slack-manifest.json) also includes the production
+   replacement’s email lookup and command scopes, described below.
 2. Issue a dedicated Team API token in Lantern Account, belonging to an approved
    active member of the intended department. Do not reuse the office TV's token.
    Record its 90-day expiry and keep token renewal on the operations calendar.
@@ -26,7 +29,7 @@ be on or preview-enabled for the member who issues the source credential.
    mode 0700. Supply the three credentials privately. Do not commit the completed
    file or paste credentials in chat. Model URL is the origin before `/v1`.
 5. Map immutable Lantern member IDs to verified Slack user IDs. Configure each
-   recipient's IANA timezone and workdays: Monday=0 through Sunday=6. Defaults
+   recipient's IANA timezone and workdays: Monday=0 through Friday=4. Do not configure weekend reminders. Defaults
    are `Pacific/Auckland` and `[0,1,2,3,4]`; an empty workday list disables reminders.
    Ziwei and Esther should receive `[0,1]` after their exact accounts are verified.
    Never infer the mapping or special defaults from display names.
@@ -118,7 +121,8 @@ The flagged application now has personal schedules and configured-owner bot
 controls under Account, automatic exact-email matching, PostgreSQL delivery
 claims and interval digest selection. Its scheduler starts only when the full
 server configuration is present; department delivery settings default to paused.
-Signed Slack update input and the reviewed production cutover are still pending.
+Signed Slack update input is implemented behind the flag; the reviewed
+production cutover is still pending.
 The independent pilot remains live until those checks and receipt import finish.
 
 Set these only in the web service’s private runtime configuration:
@@ -129,3 +133,52 @@ together; the digest base URL requires HTTPS and uses a dedicated inference key.
 The model transport receives only published bodies and opaque update IDs.
 Enable `slack-updates` for the intended accounts only after staging verification.
 Do not copy credentials into browser configuration or QA screenshots.
+
+
+### Slack input and app setup
+
+The production manifest adds `users:read.email` for exact-email onboarding and
+`commands` for `/lantern`; it retains the installed `chat:write` and `im:write`.
+The app must be reinstalled after the scope change. Configure its command URL as
+`APP_ORIGIN/integrations/slack/commands` and interactivity URL as
+`APP_ORIGIN/integrations/slack/actions`. Slack signs both raw request bodies;
+Lantern verifies the signing secret, five-minute timestamp window, workspace and
+app ID before resolving the account. No event subscriptions or message-history
+scopes are needed. See Slack’s [email lookup](https://docs.slack.dev/reference/methods/users.lookupByEmail/),
+[modal](https://docs.slack.dev/reference/methods/views.open/) and
+[slash-command](https://docs.slack.dev/interactivity/implementing-slash-commands/) contracts.
+
+A reminder’s Post update action and `/lantern` open the same private form. The
+member first needs a saved weekly plan. The form uses their local date, retains
+existing statuses and rejects newer browser edits or plan changes. Failed writes
+roll back the draft, publication, points and replay receipt together. A stale or
+expired form retains the text in Slack so it can be copied into a new form. No
+separate user linking step is required.
+
+### Pilot import before cutover
+
+Export only reviewed `workspaceId`, `departmentId`, `engineerId`, `channelId`,
+`recipients` and sent `deliveries` into a private mode-600 JSON file. Never export
+Slack, Lantern or model credentials. Each recipient contains `memberId`,
+`slackId`, `matchedEmail`, `source` (`email`, or `owner` for an explicitly verified
+alias), `timezone` and `workdays`. `notificationsEnabled` defaults to true. The
+configured owner is resolved from `LANTERN_FLAG_OWNER_EMAIL`, not from the file.
+
+Each sent receipt contains `job`, `channel`, `messageTs`, and `cutoff` for a
+digest. Reminder job keys retain the pilot’s `reminder:MEMBER:DATE:HOUR:SLACK_ID`;
+convert scheduled digest keys to `digest:DEPARTMENT:DATE`. Review the digest’s
+UTC cutoff against the saved source window; the old pilot did not persist an
+inference cutoff. Reconcile any reserved, rejected or ambiguous pilot jobs before
+cutover instead of importing them as sent. Immediate engineer test receipts are
+not scheduled delivery receipts.
+
+Use the existing scoped operator environment:
+
+```sh
+npm run access:ops -- import-slack-pilot PRIVATE_JSON
+```
+
+The transaction checks approved membership, exact-email mappings and conflicts.
+It preserves preferences already saved in Lantern, imports receipts once, and
+leaves department delivery paused. Stop and verify the pilot timer before
+enabling the new scheduler; test privately before selecting team delivery.

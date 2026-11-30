@@ -1,4 +1,5 @@
 import express from 'express';
+import {slackInputRoutes} from './slack-input.js';
 import type {Request,Response,NextFunction} from 'express';
 import { accessRoutes } from './access.js';
 import { ownerApiRoutes, type OwnerApiConfig } from './owner-api-http.js';
@@ -41,6 +42,7 @@ export function createApp(database: Pool, config: AccessConfig & { ownerApi?: Ow
   }
 
   app.use(ownerApiRoutes(database, config.origin, config.features, config.ownerApi));
+  app.use(slackInputRoutes(database,config));
   app.use(express.json({ limit: '1mb' }));
   app.use(accessRoutes(database, config));
   app.use('/api', (_request, response) => { response.status(404).json({ error: 'Not found.' }); });

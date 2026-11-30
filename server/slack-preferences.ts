@@ -9,14 +9,14 @@ export async function memberCalendarDay(db: Pool | PoolClient, userId: string, n
   return localCalendarDay(now,result.rows[0]?.timezone ?? 'Pacific/Auckland');
 }
 
-function validate(input: SlackPreferences): SlackPreferences {
+export function validateSlackPreferences(input: SlackPreferences): SlackPreferences {
   try {
     if (typeof input.timezone !== 'string' || input.timezone.length > 100 || !/[a-z]/i.test(input.timezone)) throw new Error();
     new Intl.DateTimeFormat('en', {timeZone: input.timezone}).format();
   } catch { throw new AccessError(400, 'Choose a valid IANA timezone.'); }
-  if (!Array.isArray(input.workdays) || input.workdays.length > 7 || new Set(input.workdays).size !== input.workdays.length
-    || input.workdays.some(day => !Number.isInteger(day) || day < 0 || day > 6))
-    throw new AccessError(400, 'Choose each workday at most once.');
+  if (!Array.isArray(input.workdays) || input.workdays.length > 5 || new Set(input.workdays).size !== input.workdays.length
+    || input.workdays.some(day => !Number.isInteger(day) || day < 0 || day > 4))
+    throw new AccessError(400, 'Choose Monday–Friday workdays, each at most once.');
   if (typeof input.notificationsEnabled !== 'boolean') throw new AccessError(400, 'Choose whether to receive reminders.');
   return {...input, workdays: [...input.workdays].sort((a,b) => a-b)};
 }
@@ -39,7 +39,7 @@ export function slackPreferencesStore(db: Pool) {
   return {
     get: (userId: string) => owned(userId, (client,department) => read(client,userId,department)),
     put: (userId: string, input: SlackPreferences) => owned(userId, async(client,department) => {
-      const value = validate(input);
+      const value = validateSlackPreferences(input);
       await client.query(`INSERT INTO slack_preferences(user_id,department_id,timezone,workdays,notifications_enabled)
         VALUES($1,$2,$3,$4,$5) ON CONFLICT(user_id,department_id) DO UPDATE
         SET timezone=EXCLUDED.timezone,workdays=EXCLUDED.workdays,notifications_enabled=EXCLUDED.notifications_enabled`,

@@ -36,7 +36,7 @@ export function createSlackClient(options:{token:string;workspaceId:string;fetch
    const user=value.user;
    if(!record(user)||!record(user.profile))throw new AccessError(503,'Slack returned an invalid account.');
    if(user.deleted||user.is_bot||user.is_app_user||user.team_id!==options.workspaceId)return null;
-   if(typeof user.id!=='string'||!/^U[A-Z0-9]+$/.test(user.id)||typeof user.profile.email!=='string')throw new AccessError(503,'Slack returned an invalid account.');
+   if(typeof user.id!=='string'||!/^[UW][A-Z0-9]+$/.test(user.id)||typeof user.profile.email!=='string')throw new AccessError(503,'Slack returned an invalid account.');
    return {id:user.id,email:user.profile.email,workspaceId:options.workspaceId};
   },
   async postMessage(message) {

@@ -1,7 +1,7 @@
 # Production Lantern owns the Slack bot
 
 Date: 2026-11-30
-Status: Accepted direction from the repository owner in the 30 November conversation; implementation and production cutover pending.
+Status: Accepted direction from the repository owner in the 30 November conversation; implementation behind slack-updates; reviewed production cutover pending.
 
 ## Decision
 
@@ -29,7 +29,11 @@ Recheck admission, membership, department and feature state for every operation.
 
 Use the existing weekly domain operations for Slack publication, with the same
 validation, private drafts, history, plan-version checks and posting points.
-Make form submission idempotent inside the same database transaction as posting.
+Use an expiring nonce bound to author, workspace, department, local date and the
+opened plan/draft/publication versions. Recheck them on submission; stale forms
+retain their text. Make form submission idempotent inside the same database
+transaction as posting, including posting-point awards. A reused form with changed
+text must reopen rather than overwrite its earlier publication.
 Signed Slack ingress has its own raw-body verification and replay checks; it
 neither accepts session cookies as Slack proof nor extends Team API credentials.
 

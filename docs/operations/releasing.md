@@ -186,7 +186,7 @@ with Slack before scheduling can resume; do not delete its receipt to retry.
 
 Keep `slack-updates` hidden until production transports and signed input are
 configured and staging journeys pass. The existing independent pilot remains
-responsible for live delivery until the replacement is verified. Import verified
+responsible for live delivery until the replacement is verified. Use `npm run access:ops -- import-slack-pilot PRIVATE_JSON` to import verified
 account mappings (including the owner-confirmed alias), personal schedules and
 sent receipts with their digest cutoff, stop the pilot timer, then enable
 application delivery. Verify the engineer DM before selecting team delivery.

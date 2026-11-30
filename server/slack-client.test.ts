@@ -20,6 +20,8 @@ test('Slack transport uses bounded authenticated requests and accepts only activ
  try {
   assert.deepEqual(await client.lookupUserByEmail('member@example.test'),{id:'UMEMBER',workspaceId:'TWORK',email:'member@example.test'});
   assert.deepEqual(calls[0],{path:'/api/users.lookupByEmail',authorization:'Bearer fixture-token',body:{email:'member@example.test'}});
+  output={ok:true,user:{id:'WMEMBER',team_id:'TWORK',profile:{email:'member@example.test'}}};
+  assert.equal((await client.lookupUserByEmail('member@example.test'))?.id,'WMEMBER');
   for(const change of [{deleted:true},{is_bot:true},{is_app_user:true},{team_id:'TOTHER'}]) {
    output={ok:true,user:{id:'UMEMBER',team_id:'TWORK',profile:{email:'member@example.test'},...change}};
    assert.equal(await client.lookupUserByEmail('member@example.test'),null);
