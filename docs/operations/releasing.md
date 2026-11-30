@@ -152,9 +152,9 @@ in JesusFilm with read-only Pull requests and Metadata. Disable webhooks.
 Verify staging with two flagged members who have saved GitHub usernames and
 known default-branch merges in the same week. Open both editors and check that
 each member sees their own matches. Check the three-minute freshness window
-against a new merge, then select a PR and publish to exercise fresh verification. Without the
-connection, members can prepare entries and add products, and publication waits
-for verification.
+against a new merge, then select a PR and publish to exercise fresh verification.
+Without the connection, members can prepare entries and add products, and
+publication waits for verification.
 
 ### Schema 21 and daily publishing
 
