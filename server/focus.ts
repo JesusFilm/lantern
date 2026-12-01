@@ -1,3 +1,4 @@
+import { validateGoalWording } from "./goal-wording.js";
 import { applyGoalCommand, calendarDate, retainTargetDates, validTargetDates, validTargetMoves, type GoalCommand } from "./goal-targets.js";
 import type { CoachCheckpoint } from "../shared/coach.js";
 import { randomUUID } from "node:crypto";
@@ -60,6 +61,7 @@ export function focusStore(db: Pool) {
           "This focus changed in another window. Close this dialog and reopen the focus before editing.",
         );
       const draft = change(current);
+      validateGoalWording(draft.sections, current.sections);
       const sections = await resolveAlignment(client, userId, draft.sections, current.sections);
       const result = await client.query(
         `UPDATE position_focuses SET title=$4,period_start=$5,period_end=$6,sections=$7,version=version+1,updated_at=now() WHERE user_id=$1 AND department_id=$2 AND id::text=$3 AND version=$8 AND status='draft' RETURNING ${columns}`,
@@ -106,6 +108,7 @@ export function focusStore(db: Pool) {
             403,
             "Active department membership is required.",
           );
+        validateGoalWording(draft.sections);
         const sections = await resolveAlignment(client, userId, draft.sections);
         const saved = (
           await client.query(

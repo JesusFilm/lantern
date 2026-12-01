@@ -691,11 +691,11 @@ test("mixed focus replacements retain dates by source position and update coachi
     const created = await (await save({ draft, checkpoint })).json();
     const path = "/api/focuses/" + created.focus.id;
     const record = async () => (await f.request("member", "/api/coach/focuses/" + created.focus.id)).json();
-    const append = (version: number, targetDate: string) => f.request("member", path + "/sections/0/goals", "POST", {
-      version, text: "Same wording", targetDate,
-    });
-    assert.equal((await append(1, draft.start)).status, 201);
-    assert.equal((await append(2, draft.end)).status, 201);
+    // This document predates duplicate-wording validation.
+    const historical = { ...created.focus.sections[0], goals: [checkpoint.goal, "Same wording", "Same wording"],
+      goalTargetDates: [{ goal: 1, targetDate: draft.start }, { goal: 2, targetDate: draft.end }] };
+    await f.admin.query("UPDATE position_focuses SET version=3, sections=$2 WHERE id=$1",
+      [created.focus.id, JSON.stringify([historical])]);
     const before = await record();
     assert.deepEqual(before.checkpoint, created.checkpoint);
     const plain = { ...draft, sections: [{ ...draft.sections[0], goals: [checkpoint.goal, "Same wording", "Same wording"] }] };
@@ -797,8 +797,9 @@ test("dated commands enforce ownership, version, period and confirmed status", a
     assert.equal((await patch({ version: frozen.version, text: "Late edit" })).status, 409);
     assert.deepEqual(await (await f.request("member", path)).json(), frozen);
     const full = await (await f.request("member", "/api/focuses", "POST", {
-      ...draft, sections: [{ ...draft.sections[0], goals: Array(100).fill("Existing goal") }],
+      ...draft, sections: [{ ...draft.sections[0], goals: Array.from({ length: 100 }, (_, i) => `Existing goal ${i + 1}`) }],
     })).json();
+    assert.equal(full.sections[0].goals.length, 100);
     assert.equal((await write(input, "member", "/api/focuses/" + full.id + "/sections/0/goals")).status, 400);
     assert.deepEqual(await (await f.request("member", "/api/focuses/" + full.id)).json(), full);
     const second = await create();

@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { checkpoint, coachingFixture, draft } from "./coach-test-support.js";
+
+test("draft and coach saves reject repeated wording within one objective", async () => {
+  const f = await coachingFixture();
+  try {
+    const section = { ...draft.sections[0]!, goals: ["Review  logs!"] };
+    const repeated = { ...draft, sections: [{ ...section, goals: [...section.goals, "  REVIEW\tlogs! "] }] };
+    const create = (body: unknown) => f.request("member", "/api/focuses", "POST", body);
+    const coach = (body: unknown) => f.request("member", "/api/coach/save", "POST", body);
+    const rejected = await create(repeated);
+    assert.equal(rejected.status, 400);
+    assert.match(await rejected.text(), /Goal 1/i);
+    assert.equal((await coach({ draft: repeated, checkpoint })).status, 400);
+    const distinct = { ...draft, sections: [section, { ...section, goals: ["Review  logs!", "Review logs"] }] };
+    const accepted = await create(distinct);
+    assert.equal(accepted.status, 201);
+    const saved = await accepted.json();
+    assert.deepEqual(saved.sections, distinct.sections);
+    const path = "/api/focuses/" + saved.id;
+    assert.equal((await f.request("member", path, "PUT", { ...repeated, version: saved.version })).status, 400);
+    assert.equal((await coach({ id: saved.id, version: saved.version, draft: repeated, checkpoint })).status, 400);
+    const record = await (await f.request("member", "/api/coach/focuses/" + saved.id)).json();
+    assert.deepEqual(record.focus, saved);
+    assert.equal(record.checkpoint, null);
+  } finally { await f.close(); }
+});
+
+test("older duplicate goals survive unrelated saves and removals without licensing another pair", async () => {
+  const f = await coachingFixture();
+  try {
+    const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const path = "/api/focuses/" + saved.id;
+    const original = [
+      { ...draft.sections[0]!, objective: "First", goals: [] },
+      { ...draft.sections[0]!, objective: "Repeated title", goals: ["Earlier", "Log failures", "LOG failures"] },
+      { ...draft.sections[0]!, objective: "Repeated title", goals: ["Log failures", "Discuss"] },
+    ];
+    await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [saved.id, JSON.stringify(original)]);
+    const update = (version: number, sections: typeof original) =>
+      f.request("member", path, "PUT", { ...draft, sections, version });
+    const shifted = original.slice(1);
+    assert.equal((await update(1, shifted)).status, 200);
+    const shortened = [{ ...shifted[0]!, goals: shifted[0]!.goals.slice(1) }, shifted[1]!];
+    assert.equal((await update(2, shortened)).status, 200);
+    const [old, other] = shortened;
+    const transferred = [{ ...old!, goals: ["Different"] }, { ...other!, goals: [...old!.goals] }];
+    for (const sections of [transferred, [{ ...transferred[0]!, objective: "Renamed" }, transferred[1]!],
+      [old!, { ...other!, goals: [...other!.goals, "LOG  FAILURES"] }],
+      [{ ...old!, objective: "First" }, { ...other!, objective: "Changed too" }]]) {
+      assert.equal((await update(3, sections)).status, 400);
+    }
+    const current = await (await f.request("member", path)).json();
+    assert.deepEqual(current.sections, shortened);
+    assert.equal(current.version, 3);
+    assert.equal((await update(2, transferred)).status, 409);
+    const sibling = { ...other!, objective: "Release notes", goals: ["Updated sibling"] };
+    assert.equal((await update(3, [old!, sibling])).status, 200);
+    // The existing pair stays put while independent goals in both named objectives change.
+    const revised = [{ ...old!, goals: [...old!.goals, "Share findings"] }, { ...sibling, goals: ["Publish notes"] }];
+    assert.equal((await update(4, revised)).status, 200);
+  } finally { await f.close(); }
+});
+
+test("changing the order of like-titled objectives cannot transfer an old pair to the other objective", async () => {
+  const f = await coachingFixture();
+  try {
+    const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const path = "/api/focuses/" + saved.id;
+    const first = { kind: "leadership", objective: "Training", goals: ["Review", "Review", "Lead a group"] };
+    const second = { kind: "personal-development", objective: "Training", goals: ["Review", "Practise", "Take a course"] };
+    const sections = [first, second];
+    await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [saved.id, JSON.stringify(sections)]);
+    const reordered = [{ ...second, goals: ["Review", "Review", "Take a course"] },
+      { ...first, goals: ["Review", "Lead a group"] }];
+    assert.equal((await f.request("member", path, "PUT", { ...draft, version: 1, sections: reordered })).status, 400);
+    const after = await (await f.request("member", path)).json();
+    assert.deepEqual(after.sections, sections);
+    assert.equal(after.version, 1);
+  } finally { await f.close(); }
+});
+
+test("dated edits compare with siblings, preserve original wording, and retain historical pairs on date-only saves", async () => {
+  const f = await coachingFixture();
+  try {
+    const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const goals = "/api/focuses/" + saved.id + "/sections/0/goals";
+    const text = "  Publish    Fridays! ";
+    const added = await f.request("member", goals, "POST", { version: 1, text, targetDate: draft.start });
+    assert.equal(added.status, 201);
+    const dated = await added.json();
+    assert.equal(dated.sections[0].goals[1], text.trim());
+    const edit = (version: number, changes: object) => f.request("member", goals + "/1", "PATCH", { version, ...changes });
+    assert.equal((await edit(2, { text: checkpoint.goal.toUpperCase(), targetDate: draft.end })).status, 400);
+    assert.deepEqual(await (await f.request("member", "/api/focuses/" + saved.id)).json(), dated);
+    assert.equal((await edit(2, { text: "Publish FRIDAYS!" })).status, 200);
+    const historical = { ...dated.sections[0], goals: [text, "Publish FRIDAYS!"] };
+    await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [saved.id, JSON.stringify([historical])]);
+    const changed = await edit(3, { targetDate: draft.end });
+    assert.equal(changed.status, 200);
+    assert.deepEqual((await changed.json()).sections, [{ ...historical, goalTargetDates: [{ goal: 1, targetDate: draft.end }] }]);
+  } finally { await f.close(); }
+});

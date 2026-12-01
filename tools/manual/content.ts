@@ -398,10 +398,10 @@ export const chapters: Chapter[] = [
         title: "Quick SMART goal edits",
         roles: ["Member"],
         summary: "**smart-goal-target-date** is hidden in production until released. With it enabled, the **+ Add SMART goal** shortcut requires a target date.",
-        tryIt: ["Add a goal from a draft objective. Try saving with the date blank or outside the focus period.", "Choose the first or last day of the period, save, then reload.", "Choose **Edit** beside the dated goal and change its wording."],
+        tryIt: ["Add a goal from a draft objective. Try saving with the date blank or outside the focus period.", "Choose the first or last day of the period, save, then reload.", "Try adding the same wording with different case, extra spaces and another date."],
         check: [
-          "An invalid date keeps the form open with your entries.",
-          "The saved date appears beside the wording and is prefilled on edit.",
+          "An invalid date or repeated wording keeps both entries in the dialog.",
+          "Edit the saved goal. Its date is prefilled and can change independently.",
           "Cancel discards edits. Older undated goals still allow wording edits.",
         ],
         shots: [{

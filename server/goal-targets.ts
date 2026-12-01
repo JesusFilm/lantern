@@ -93,6 +93,10 @@ function authoredSection({ kind, objective, goals, alignment }: FocusDraftSectio
     initiatives: alignment?.initiatives.map(choice => choice.id) ?? [] };
 }
 
+export function sameAuthoredSection(a: FocusDraftSection, b: FocusDraftSection) {
+  return isDeepStrictEqual(authoredSection(a), authoredSection(b));
+}
+
 // Resolve every date against the locked source version. Request metadata can
 // echo the result, but can never supply the value of a new or moved date.
 export function retainTargetDates(source: PositionFocus, draft: FocusDraft): FocusDraftSection[] {
@@ -120,9 +124,8 @@ export function retainTargetDates(source: PositionFocus, draft: FocusDraft): Foc
     }
     if (sources.size) throw new AccessError(400, "Map each dated source goal exactly once.");
     for (const entries of expected) entries?.sort((a, b) => a.goal - b.goal);
-  } else if (sources.size && !isDeepStrictEqual(
-    source.sections.map(authoredSection), draft.sections.map(authoredSection),
-  )) {
+  } else if (sources.size && (source.sections.length !== draft.sections.length ||
+    !source.sections.every((section, i) => sameAuthoredSection(section, draft.sections[i]!)))) {
     throw new AccessError(409, "This edit changes objectives with saved target dates. Reopen the focus to choose which goals to keep.");
   }
   return draft.sections.map(({ goalTargetDates, ...section }, i) => {

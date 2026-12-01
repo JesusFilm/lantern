@@ -24,7 +24,7 @@ const duplicate = "Log recent deploy failures to identify common causes";
 function variants(p: Period) {
   return [
     ["start", 201, p.start], ["end", 201, p.end], ["midpoint", 201, p.midpoint],
-    ["duplicate", 201, p.start], ["start-minus-one", 400, p.before], ["end-plus-one", 400, p.after],
+    ["duplicate", 400, p.start], ["start-minus-one", 400, p.before], ["end-plus-one", 400, p.after],
     ["omitted", 400, undefined], ["null", 400, null], ["empty", 400, ""],
     ["whitespace", 400, "   "], ["timestamp", 400, p.start + "T00:00:00Z"],
     ["integer", 400, Number(p.start.replaceAll("-", ""))], ["object", 400, { date: p.start }],
@@ -137,8 +137,8 @@ test("SMART goal target dates obey the preregistered 1,200-case calendar matrix"
         accepted: expected === 201 ? 60 : 0, rejected: expected === 400 ? 60 : 0, failed: 0,
       }, family);
     const totals = [...counts.values()];
-    assert.equal(totals.reduce((sum, count) => sum + count.accepted, 0), 240);
-    assert.equal(totals.reduce((sum, count) => sum + count.rejected, 0), 960);
+    assert.equal(totals.reduce((sum, count) => sum + count.accepted, 0), 180);
+    assert.equal(totals.reduce((sum, count) => sum + count.rejected, 0), 1020);
   } finally {
     await f.close();
   }

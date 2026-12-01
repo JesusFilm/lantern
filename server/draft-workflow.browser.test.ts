@@ -129,6 +129,14 @@ test(
           }
           await date.fill(source.start);
           await expect(page.getByRole("alert")).toHaveCount(0);
+          const duplicate = "DEPLOYMENT   reliability goal";
+          await text.fill(duplicate);
+          await save.click();
+          await expect(page.getByRole("dialog").getByRole("alert")).toContainText(/goal 1/i);
+          await expect(text).toHaveValue(duplicate);
+          await expect(date).toHaveValue(source.start);
+          assert.deepEqual(await (await context.request.get(path)).json(), source);
+          await text.fill(wording);
           await save.click();
           const row = page.locator(".read-goal").filter({ hasText: wording });
           await expect(row).toContainText("Target date · 1 January 2026");
