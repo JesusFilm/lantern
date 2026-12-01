@@ -5,6 +5,7 @@ export interface SessionView {
   /** Member calendar used for daily writing and posting. */
   timezone?: string;
   slackBotOwner?: boolean;
+  browserDiagnostics?: boolean;
   signInAvailable: boolean;
   localAccess?: boolean;
   coachAvailable?: boolean;

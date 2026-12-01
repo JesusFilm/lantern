@@ -1,3 +1,5 @@
+import { createLogging } from './logging.js';
+import {draftingPrompt} from './changelog-drafting.js';
 import {createGoalAssessor} from './slack-goal-model.js';
 import {createSlackClient} from './slack-client.js';
 import {createDigestSelector} from './slack-digest-model.js';
@@ -21,10 +23,15 @@ import { assertRuntimePrivileges } from './database-privileges.js';
 
 import { resolveRuntime } from './runtime.js';
 import { assertSchemaReady } from './schema.js';
-const { slack: slackConfig, changelogApp, coach, features, flagOwnerEmail, ownerApi, environment, connectionString, port, host, localAccess, origin, clientId, hosted, hostingOnly } = resolveRuntime();
+const { loggingEnvironment, slack: slackConfig, changelogApp, coach, features, flagOwnerEmail, ownerApi, environment, connectionString, port, host, localAccess, origin, clientId, hosted, hostingOnly } = resolveRuntime();
 if (features.unknown.length) console.warn('LANTERN_FEATURES names features this release does not have: ' + features.unknown.join(', ') + '.');
 if (process.env.COACH_ENABLED !== undefined) console.warn('COACH_ENABLED is no longer read. Set coach in LANTERN_FEATURES instead.');
+let revision: string | undefined;
+try { revision = JSON.parse(readFileSync('release.json', 'utf8')).sha; } catch { /* Local builds need no release stamp. */ }
+const logging = createLogging(loggingEnvironment, revision, process.env);
+const reportError = (operation: string) => { void logging?.emit('server.exception', operation); };
 const database = createDatabase(connectionString);
+database.on('error', () => reportError('database.idle_connection'));
 try {
   await assertSchemaReady(database);
   await assertRuntimePrivileges(database);
@@ -38,11 +45,10 @@ try {
   if (environment === 'local' && localUserId) await seedLocalInitiatives(database, localUserId);
 }
 catch (error) { await database.end(); throw error; }
-let revision: string | undefined;
-try { revision = JSON.parse(readFileSync('release.json', 'utf8')).sha; } catch { /* Local builds need no release stamp. */ }
 const github = localUserId ? { ownerId: localUserId, source: localGitHubApp(localUserId, origin, resolve(homedir(), '.local/state/lantern', 'github-' + createHash('sha256').update(process.cwd()).digest('hex').slice(0, 16) + '.json')) } : undefined;
 const slack = slackConfig ? {workspaceId:slackConfig.workspaceId,appId:slackConfig.appId,signingSecret:slackConfig.signingSecret,client:createSlackClient(slackConfig),digest:createDigestSelector(slackConfig.digest),goalCoaching:{memberIds:slackConfig.goalCoachingMemberIds,assess:createGoalAssessor(slackConfig.digest)}} : undefined;
-const app = createApp(database, { slack, ...(changelogApp && changelogGitHub(changelogApp)), github, flagOwnerEmail, ownerApi, coach:coach ? createCoachProvider(coach):undefined, features, origin, hostingOnly, localUserId, provider: clientId ? jesusFilmProvider(clientId, origin) : undefined }, hosted ? { revision, deployment: process.env.RAILWAY_DEPLOYMENT_ID, canonicalRedirect: environment === 'production' } : undefined);
+const model = coach ? createCoachProvider(coach) : undefined;
+const app = createApp(database, { logging, slack, ...(changelogApp && changelogGitHub(changelogApp)), github, flagOwnerEmail, ownerApi, coach:model, writeChangelog:model ? context => model.primaryOnly(draftingPrompt, context) : undefined, features, origin, hostingOnly, localUserId, provider: clientId ? jesusFilmProvider(clientId, origin) : undefined }, hosted ? { revision, deployment: process.env.RAILWAY_DEPLOYMENT_ID, canonicalRedirect: environment === 'production' } : undefined);
 const server = createServer(app);
 const production = process.argv.includes('--production') || process.env.NODE_ENV === 'production';
 let closeFrontend: (() => Promise<void>) | undefined;
@@ -61,7 +67,11 @@ if (production) {
 
 let stopSlack: (()=>Promise<void>) | undefined;
 server.listen(port, host, () => {
-  if(slack)stopSlack=startSlackScheduler(createSlackBot({db:database,connection:slack,origin,ownerEmail:flagOwnerEmail,features}),failures=>console.warn(`Slack scheduling: ${failures} operation(s) need attention.`));
+  if (slack) stopSlack = startSlackScheduler(
+    createSlackBot({db:database,connection:slack,origin,ownerEmail:flagOwnerEmail,features,onOperationError:reportError}),
+    failures => console.warn(`Slack scheduling: ${failures} operation(s) need attention.`),
+    () => reportError('slack.scheduler'),
+  );
   console.log(`Lantern: http://${host}:${port}`);
 });
 server.on('error', async () => {

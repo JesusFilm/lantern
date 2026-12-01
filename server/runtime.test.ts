@@ -10,6 +10,8 @@ test('hosting-only startup is explicit, credential-free and confined to stage', 
   }
 });
 test('environment identity defaults restrictively and validates hosted configuration before connecting', () => {
+  assert.equal(resolveRuntime(hosted).loggingEnvironment, 'production');
+  assert.equal(resolveRuntime({DATABASE_URL:'unused'}).loggingEnvironment, 'local');
   assert.equal(resolveRuntime(hosted).environment, 'production');
   assert.equal(resolveRuntime({ ...hosted, LANTERN_ENV: 'stage' }).environment, 'stage');
   for (const patch of [{ LANTERN_ENV: 'staging' }, { LANTERN_ENV: 'stage', NODE_ENV: 'development' }, { LOCAL_ACCESS: '1' }, { APP_ORIGIN: 'http://localhost:4391' }, { AUTH_CLIENT_ID: '' }, { PORT: 'abc' }]) {

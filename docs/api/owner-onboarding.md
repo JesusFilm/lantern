@@ -65,24 +65,109 @@ header to `GET /api/v1/departments`. See the [response contract](README.md#owner
 
 ## Production activation on a Mac
 
-The production resource is `https://ds-lantern.jesusfilm.org/mcp`. The
-environment owner verifies the reviewed Forge registration for this exact URL,
-the `lantern-mcp` app, the `production` token claim and the `lantern:admin`
-consent scope. Use a separate Codex entry named `lantern-production`.
+If production owner access is already enabled, go directly to
+[Codex CLI](#codex-cli) or [Claude Code](#claude-code) to connect a new Mac
+or reconnect an existing entry. The commands below cover Codex CLI 0.164.0
+and Claude Code 2.1.332 on macOS.
 
-Before deploying the production-capable revision, check privately that
-`owner-api` is off or unset. Once the revision is serving, check for HTTP 404
-on the canonical `GET /api/v1/departments`, `POST /mcp` and
-`GET /.well-known/oauth-protected-resource`. Confirm the linked owner,
-the temporary linked non-owner and who can disable the flag.
+For the initial rollout, keep `owner-api` off or unset while deploying the
+production-capable revision. Run these checks on the Mac. Each must return 404.
 
-During activation, follow the [two-account checklist in #270](https://github.com/JesusFilm/lantern/issues/270).
-Start with the non-owner in a separate browser profile. Successful JFP One consent
-must be followed by HTTP 403 from MCP setup. Switch to the linked owner and
-check that `departments.list` returns only active department IDs and names.
-If the non-owner receives data, set only `owner-api=off` in `LANTERN_FEATURES`
-immediately. After the redeployment, repeat all three 404 checks. Finish the
-account and client cleanup in the checklist and record only sanitized outcomes.
+```sh
+lantern_origin='https://ds-lantern.jesusfilm.org'
+curl -q -sS --max-time 20 -o /dev/null -w 'GET departments  %{http_code}\n' "$lantern_origin/api/v1/departments"
+curl -q -sS --max-time 20 -o /dev/null -w 'POST MCP  %{http_code}\n' -X POST "$lantern_origin/mcp"
+curl -q -sS --max-time 20 -o /dev/null -w 'GET discovery  %{http_code}\n' "$lantern_origin/.well-known/oauth-protected-resource"
+```
+
+Confirm the Forge registration for the exact production resource, the
+`lantern-mcp` app, the `production` token claim and the `lantern:admin` scope.
+Both test accounts must have signed in to Lantern through JFP One. Include
+only intended owners in `LANTERN_ADMIN_API_OWNER_EMAILS`. The linked non-owner
+can stay unassigned to a department.
+
+Confirm who can disable access. Compare every REST operation and MCP tool
+behind `owner-api` in the deployed revision with the set the owner approved.
+For this rollout the only data operation is the department read through
+`GET /api/v1/departments` and `departments.list`. If the flag also enables
+another operation, separate the controls before activation. Once the sets
+match, set `owner-api=on` in the production web service’s `LANTERN_FEATURES`,
+preserving the other entries. After redeployment, check discovery.
+
+```sh
+curl -q -fsS --max-time 20 -w '\n' "$lantern_origin/.well-known/oauth-protected-resource"
+```
+
+The public response advertises the resource `https://ds-lantern.jesusfilm.org/mcp`
+and scope `lantern:admin` to every account. Lantern checks owner access at MCP
+setup. For rollout verification, use the Codex steps below with the linked
+non-owner first. After successful consent, check for HTTP 403 during setup
+with `Lantern owner access is required.` and no department data. If the CLI
+reports only the status, record the denial reason as unconfirmed. For
+`insufficient_scope`, reconnect with `lantern:admin` and repeat the check.
+If any department data appears, immediately set
+`owner-api=off` and repeat the three 404 checks after redeployment. After
+the expected denial, log out and repeat with the owner in a separate browser
+profile. [Two-account checklist and cleanup in #270](https://github.com/JesusFilm/lantern/issues/270)
+
+### Codex CLI
+
+For first-time setup, add this entry once to `~/.codex/config.toml`.
+
+```toml
+[mcp_servers.lantern-production]
+url = "https://ds-lantern.jesusfilm.org/mcp"
+scopes = ["lantern:admin"]
+```
+
+Verify the URL with `codex mcp get lantern-production`. **To connect or
+reconnect an existing entry**, run the following command and approve
+**Administer Lantern** in the intended account’s browser profile.
+
+```sh
+codex mcp login lantern-production --oauth-client-registration dcr
+```
+
+After Terminal confirms login, start a fresh chat and call the tool.
+
+```sh
+codex 'Use only the lantern-production MCP server. Call departments.list with no arguments. Report the status or error and the department field names only. Omit department IDs and names.'
+```
+
+Exit the chat and run `codex mcp logout lantern-production` to disconnect or
+switch accounts. Keep the entry for the next login. To remove a test-only
+entry after logout, run `codex mcp remove lantern-production`.
+
+### Claude Code
+
+Add the HTTP server to your personal Claude Code configuration once.
+
+```sh
+claude mcp add --transport http --scope user lantern-production https://ds-lantern.jesusfilm.org/mcp
+```
+
+Connect or reconnect with the following command. Open the authorization link
+in the linked owner’s browser profile and approve **Administer Lantern**.
+
+```sh
+claude mcp login lantern-production
+```
+
+Once Terminal confirms login, start a fresh Claude session. If Claude asks
+for permission to call the tool, approve it once.
+
+```sh
+claude 'Use only the lantern-production MCP server. Call departments.list with no arguments. Report whether the call succeeded and the department field names only. Omit department IDs and names.'
+```
+
+The owner read returns active departments with `id` and `name` fields. Exit
+the session and log out. To remove the test connection, remove its user-scoped
+entry as well.
+
+```sh
+claude mcp logout lantern-production
+claude mcp remove --scope user lantern-production
+```
 
 ## Troubleshoot
 
@@ -90,6 +175,6 @@ account and client cleanup in the checklist and record only sanitized outcomes.
 | --- | --- |
 | `404` from MCP, REST or discovery | Confirm the deployed revision, canonical origin and that the environment owner enabled `owner-api`. A preview restricts access to accounts also in `LANTERN_PREVIEW_EMAILS`. |
 | `401` with a `WWW-Authenticate` challenge | Sign in again. Verify JFP One is serving the Forge registration and that the OAuth request targets the exact Lantern MCP URL for this environment. |
-| Consent never opens or JFP One refuses the request | Check the Forge deployment and dynamic client registration. Confirm Codex is running on the Mac and launching authorization in a browser there. |
+| Consent never opens or JFP One refuses the request | Check the Forge deployment and dynamic client registration. Confirm the CLI is running on the Mac and the intended browser profile is handling authorization. |
 | `403` for insufficient scope | Reconnect and consent to `lantern:admin`. |
 | `403` for owner access after consent | Confirm the browser sign-in linked the same JFP One subject, then check the exact account email against this environment's owner list. If another account shares the normalized email, or an active recovery receipt records a competing verified subject for it, follow the [identity recovery procedure](../operations/identity-cutover.md). |

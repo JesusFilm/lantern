@@ -18,10 +18,14 @@ async function department(db: Pool | PoolClient, user: string) {
   return current.id;
 }
 
-export async function discoverMemberPRs(db: Pool, user: string, week: unknown, zone: unknown = 'UTC', discover?: DiscoverPullRequests): Promise<DiscoveryResults> {
+export function validateTimeZone(zone: unknown): asserts zone is string {
   if (typeof zone !== 'string') throw new AccessError(400, 'Choose a valid time zone.');
   try { new Intl.DateTimeFormat('en', { timeZone: zone }); }
   catch { throw new AccessError(400, 'Choose a valid time zone.'); }
+}
+
+export async function discoverMemberPRs(db: Pool, user: string, week: unknown, zone: unknown = 'UTC', discover?: DiscoverPullRequests): Promise<DiscoveryResults> {
+  validateTimeZone(zone);
   const selectedWeek = weekOf(week);
   const scope = await department(db, user);
   const { username } = await githubProfileStore(db).get(user);
@@ -62,7 +66,7 @@ export async function readChangelog(
       ARRAY(SELECT json_build_object('id',p.id,'name',p.name)
         FROM changelog_products p WHERE p.department_id=d.id ORDER BY lower(p.name)) AS products,
       ARRAY(SELECT json_build_object('id',e.id,'week',e.week,'title',e.title,
-          'changed',e.changed,'benefit',e.benefit,'links',e.links,'authorId',u.id,
+          'changeType',e.change_type,'changed',e.changed,'benefit',e.benefit,'links',e.links,'authorId',u.id,
           'goals',ARRAY(
             SELECT jsonb_strip_nulls(jsonb_build_object('id',ref.id,'text',original->>'text',
               'description',original->>'description','restricted',NOT access.team))
@@ -148,7 +152,7 @@ async function resolveGoalRefs(
 
 export type EntryOperation = { publicationKey: string } | { id: string; revision: number };
 
-export async function saveEntry(
+async function prepareEntry(
   db: Pool,
   user: string,
   body: EntryDraft,
@@ -169,6 +173,7 @@ export async function saveEntry(
     changed: required(body.changed, 'what changed'),
     benefit: required(body.benefit, 'why it helps'),
   };
+  if (body.changeType) draft.changeType = body.changeType;
   if (body.goalIds?.length) draft.goalIds = body.goalIds;
   const scope = await department(db, user);
   // Hash the original draft so a replay remains identifiable after later edits.
@@ -182,10 +187,13 @@ export async function saveEntry(
     if (current.rows[0].revision !== operation.revision) throw staleRevision();
   } else {
     const prior = await findPublication(db, scope, user, operation.publicationKey, publicationHash);
-    if (prior) return prior;
+    if (prior) return async (client: PoolClient) => {
+      if ((await department(client, user)) !== scope) throw new AccessError(403, "Department membership changed.");
+      return prior;
+    };
   }
   const links = await verifyPullRequests(draft.links, lookup);
-  return membershipWrite(db, async (client) => {
+  return async (client: PoolClient) => {
     if ((await department(client, user)) !== scope)
       throw new AccessError(403, 'Department membership changed.');
     if (
@@ -210,21 +218,22 @@ export async function saveEntry(
       draft.benefit,
       JSON.stringify(links),
       JSON.stringify(refs),
+      draft.changeType ?? null,
     ];
     if ('id' in operation) {
       const saved = await client.query(
         `UPDATE changelog_entries SET week=$4,product_id=$5,title=$6,changed=$7,
-           benefit=$8,links=$9,goal_refs=$10,revision=revision+1
-         WHERE id=$1 AND department_id=$2 AND author_id=$3 AND revision=$11 RETURNING id`,
-        [...values, operation.revision],
+           benefit=$8,links=$9,goal_refs=$10,change_type=CASE WHEN $13 THEN $11 ELSE change_type END,revision=revision+1
+         WHERE id=$1 AND department_id=$2 AND author_id=$3 AND revision=$12 RETURNING id`,
+        [...values, operation.revision, body.changeType !== undefined],
       );
       if (!saved.rowCount) throw staleRevision();
       return saved.rows[0];
     }
     const saved = await client.query(
       `INSERT INTO changelog_entries
-         (id,department_id,author_id,week,product_id,title,changed,benefit,links,goal_refs,publication_key,publication_hash)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+         (id,department_id,author_id,week,product_id,title,changed,benefit,links,goal_refs,change_type,publication_key,publication_hash)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
        ON CONFLICT (department_id,author_id,publication_key) DO NOTHING RETURNING id`,
       [...values, operation.publicationKey, publicationHash],
     );
@@ -232,5 +241,20 @@ export async function saveEntry(
     const prior = await findPublication(client, scope, user, operation.publicationKey, publicationHash);
     if (!prior) throw new Error('Committed publication could not be read.');
     return prior;
+  };
+}
+
+export async function saveEntry(db: Pool, user: string, body: EntryDraft, operation: EntryOperation, lookup?: PullRequestLookup) {
+  const write = await prepareEntry(db, user, body, operation, lookup);
+  return membershipWrite(db, write);
+}
+
+export async function publishBatch(db: Pool, user: string, entries: (EntryDraft & {publicationKey: string})[], lookup?: PullRequestLookup) {
+  const writes: Awaited<ReturnType<typeof prepareEntry>>[] = [];
+  for (const entry of entries) writes.push(await prepareEntry(db, user, entry, {publicationKey: entry.publicationKey}, lookup));
+  return membershipWrite(db, async client => {
+    const results = [];
+    for (const write of writes) results.push(await write(client));
+    return results;
   });
 }

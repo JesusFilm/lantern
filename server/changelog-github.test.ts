@@ -30,8 +30,10 @@ test('throttled discovery retains known matches and shares the cooldown with pub
     if (throttled && !path.endsWith('/1')) return new Response(null, { status: 429, headers: { 'retry-after': '30' } });
     return Response.json(pull);
   });
-  const search = () => app.discoverPullRequests('alice', week, 'Pacific/Auckland');
+  let discoveryFailures = 0;
+  const search = () => app.discoverPullRequests('alice', week, 'Pacific/Auckland', () => { discoveryFailures++; });
   const partial = await search();
+  assert.equal(discoveryFailures, 1, 'one diagnostic for the impaired discovery operation');
   assert.equal(partial.status, 'partial');
   assert.equal(partial.links.length, 1);
   assert.ok(calls < 12, 'stop sending candidates after the in-flight batch');
@@ -223,4 +225,27 @@ test('retry renews a rejected installation token and reports a complete empty we
   const search = () => reader.discoverPullRequests('member', '2026-11-23', 'UTC');
   assert.deepEqual(await search(), { status: 'unavailable', links: [] });
   assert.deepEqual(await search(), { status: 'complete', links: [] });
+});
+
+test('draft context uses the discovered repository and reports unavailable linked issues', async () => {
+  const app = changelogGitHub(config, async input => {
+    const path = new URL(String(input)).pathname;
+    if(path.endsWith('/access_tokens')) return tokenReply();
+    if(path.endsWith('/pulls/1')) return Response.json({body:'Refs #12 and #13',base:{repo:{description:'Video library',private:false}}});
+    if(path.endsWith('/issues/12')) return Response.json({title:'Caption search',body:'Find a translation'});
+    return new Response(null,{status:403});
+  });
+  const details = await app.pullContext('https://github.com/JesusFilm/video/pull/1');
+  assert.equal(details.project,'Video library');
+  assert.deepEqual(details.issues,['Caption search\nFind a translation']);
+  assert.equal(details.partial,true);
+});
+
+test('private repository drafting uses only the approved discovered title and URL', async () => {
+  const app = changelogGitHub(config, async input => {
+    if(String(input).endsWith('/access_tokens')) return tokenReply();
+    return Response.json({body:'Confidential context #12',base:{repo:{private:true,description:'Restricted project'}}});
+  });
+  assert.deepEqual(await app.pullContext('https://github.com/JesusFilm/video/pull/1'),
+    {body:'',project:'',issues:[],partial:true});
 });

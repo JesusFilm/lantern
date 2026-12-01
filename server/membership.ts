@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 
 export class AccessError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, readonly expected = status < 500) { super(message); }
 }
 
 // All membership writes share this transaction lock, including backend operations.

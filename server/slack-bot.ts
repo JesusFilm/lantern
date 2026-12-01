@@ -26,7 +26,7 @@ export interface SlackConnection {workspaceId:string;appId:string;client:SlackCl
 interface Member {id:string;email:string;departmentId:string}
 
 /** Owns matching and delivery; transport receives no Lantern credential or SQL access. */
-export function createSlackBot(options:{db:Pool;connection:SlackConnection;origin:string;ownerEmail?:string;features?:FeatureConfig;now?:()=>Date}) {
+export function createSlackBot(options:{onOperationError?:(operation:string)=>void;db:Pool;connection:SlackConnection;origin:string;ownerEmail?:string;features?:FeatureConfig;now?:()=>Date}) {
  const {db,connection,origin}=options,now=options.now??(()=>new Date());
  async function member(client:Pool|PoolClient,userId:string):Promise<Member> {
   const user=await client.query<{id:string;email:string}>('SELECT id,email FROM users WHERE id=$1',[userId]);
@@ -171,6 +171,10 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
    const settings=await db.query<{departmentId:string;mode:'engineer'|'team';engineerId:string;channelId:string}>(`SELECT b.department_id AS "departmentId",b.mode,b.engineer_id AS "engineerId",b.channel_id AS "channelId"
     FROM slack_bot_settings b JOIN departments d ON d.id=b.department_id AND d.deleted_at IS NULL WHERE b.mode<>'off'`);
    let failures=0;
+   function failed(error:unknown, operation:string) {
+    failures++;
+    if (!(error instanceof AccessError) || error.status >= 500) options.onOperationError?.(operation);
+   }
    const coachingWork:Array<()=>Promise<void>>=[];
    for(const setting of settings.rows) {
     const people=await db.query<{id:string;email:string}>(`SELECT u.id,u.email FROM users u JOIN memberships m ON m.user_id=u.id
@@ -204,13 +208,13 @@ export function createSlackBot(options:{db:Pool;connection:SlackConnection;origi
       await deliver(`reminder:${person.id}:${date}:${hour}:${linked.slackId}`,linked.person,linked.slackId,
        await reminder(linked.person,date,hour),{...setting,date,hour});
      } catch(error) {
-      failures++;
+      failed(error, 'slack.reminder');
       if(error instanceof AccessError && (error.status===409||error.status===403))unmatched.set(cacheKey,now().getTime()+3600000);
      }
     }
-    try {await scheduledDigest(setting);}catch {failures++;}
+    try {await scheduledDigest(setting);}catch(error) {failed(error, 'slack.digest');}
    }
-   for(const work of coachingWork)try {await work();}catch {failures++;}
+   for(const work of coachingWork)try {await work();}catch(error) {failed(error, 'slack.goal_coaching');}
    return {failures};
   },
   async test(actorId:string) {

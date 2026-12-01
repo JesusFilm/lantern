@@ -6,7 +6,8 @@ import { resolveFeatureConfig } from './features.js';
 import { teamCalendarDay } from '../shared/team-points.js';
 
 test('a member autosaves privately, posts, and explicitly publishes later changes', async t => {
-  const f=await coachingFixture(undefined,resolveFeatureConfig({},'local'));
+  const events: string[] = [];
+  const f=await coachingFixture(undefined,resolveFeatureConfig({},'local'),{logging:{async emit(event){events.push(event);}}});
   const vite=await createServer({server:{middlewareMode:{server:f.server},hmr:{server:f.server}},appType:'spa'});
   f.app.use(vite.middlewares);
   const browser=await chromium.launch(); t.after(async()=>{await browser.close();await vite.close();await f.close();});
@@ -51,7 +52,8 @@ test('a member autosaves privately, posts, and explicitly publishes later change
   await page.route('**/publish',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Please retry publishing.'})}));
   await update.click(); await expect(page.getByRole('alert')).toContainText('Please retry publishing.');
   await expect(page.getByRole('textbox',{name:'Daily update',exact:true})).toHaveValue('Revised update');
-  await page.unroute('**/publish'); await update.click();
+  await page.unroute('**/publish');
+  await update.click();
   await expect.poll(async()=>(await team()).members.find((m:{id:string})=>m.id===f.ids.member).update.body).toBe('Revised update');
   await expect(ring).toHaveAttribute('aria-valuenow','5');
   if(process.env.LANTERN_UI_REVIEW) {
@@ -61,6 +63,16 @@ test('a member autosaves privately, posts, and explicitly publishes later change
       await page.screenshot({path:`/tmp/lantern-publishing-${width}.png`});
     }
   }
+  expect(events).toEqual([]);
+  await page.getByRole('textbox',{name:'Daily update',exact:true}).fill('Second revision');
+  await page.route('**/publish', async route => {
+    const committed = await route.fetch();
+    expect(committed.ok()).toBe(true);
+    await route.fulfill({response:committed,body:'malformed reply'});
+  }, {times:1});
+  await update.click();
+  await expect.poll(() => events).toEqual(['browser.exception']);
+  await expect.poll(async()=>(await team()).members.find((m:{id:string})=>m.id===f.ids.member).update.body).toBe('Second revision');
   await page.goto(f.origin+'/?page=team');
   await expect(page.getByRole('article',{name:'member',exact:true}).getByRole('img',{name:'5 points this week',exact:true})).toBeVisible();
   if(process.env.LANTERN_UI_REVIEW) {
@@ -95,7 +107,7 @@ test('My team shows weekly circles and today’s first three posting crowns, the
   }
   for(const [width,height] of [[320,740],[390,844],[844,390],[768,1024],[1440,900]] as const) {
     await page.setViewportSize({width,height});
-    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    expect(await page.evaluate('document.documentElement.scrollWidth<=window.innerWidth')).toBe(true);
     const card=page.getByRole('article',{name:'member',exact:true});
     const [name,points]=await Promise.all([card.getByRole('heading').boundingBox(),card.locator('.team-points').boundingBox()]);
     expect(name!.x+name!.width).toBeLessThanOrEqual(points!.x);

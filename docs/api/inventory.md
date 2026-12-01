@@ -22,7 +22,7 @@ Other operations wait for a need. The owner sets this order; record changes here
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | ACC-1 | Sign in with JFP One, creating or matching the account, and start a session | C R U | Approved person | UI | `GET /auth/jesusfilm`, `GET /auth/jesusfilm/callback` | — | n/a | Production aliases redirect with HTTP 308 to `APP_ORIGIN` before sign-in; paths and query strings are retained. API and MCP callers use JFP One access tokens instead. |
-| ACC-2 | Read own session: account, department, role and enabled features | R | Signed-in person | UI | `GET /api/session` | — | candidate | An agent needs this to know whose account and department it acts for. |
+| ACC-2 | Read own session: account, department, role, enabled features and the optional `browserDiagnostics` capability when signed in and application logging is enabled | R | Signed-in person | UI | `GET /api/session` | — | candidate | An agent needs this to know whose account and department it acts for. |
 | ACC-3 | Sign out | D | Signed-in person | UI | `POST /api/sign-out` | — | n/a | Deletes the session. |
 | ACC-4 | Change own display name | U | Signed-in person | UI | `PATCH /api/account` | — | — | |
 | ACC-5 | Read or save own GitHub username | R U | Member | UI | `GET` and `PATCH /api/integrations/github/profile` | — | — | |
@@ -107,7 +107,7 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | WK-1 | List the weeks with own plans or updates | R | Member | UI | `GET /api/weeks` | — | wanted | |
 | WK-2 | Read own week: plans, plan history and daily updates | R | Member | UI | `GET /api/weeks/:week` | — | wanted | **Copy last week's goals** reuses WK-2 and WK-3. |
-| WK-3 | Save weekly goals with links and visibility | C | Member | UI | `POST /api/weeks/:week/plans` | — | wanted | Each save adds a plan version. Focus targets and visibility have flags: `weekly-focus-links`, `weekly-goal-privacy`. |
+| WK-3 | Save weekly goals with links and visibility | C | Member | UI | `POST /api/weeks/:week/plans` | — | wanted | Each save adds a plan version. Repeating a save already stored as the next version returns it without adding another. Focus targets and visibility have flags: `weekly-focus-links`, `weekly-goal-privacy`. |
 | WK-4 | Save an update and goal statuses with legacy autosave publication | C U | Member, `weekly-publishing` off | UI | `POST /api/weeks/:week/updates` | — | wanted | Keeps one displayed entry per day; rejected while explicit publishing is enabled. |
 | WK-5 | Read weekly work linked to a focus | R | Member or career lead, `weekly-focus-links` flag | UI | `GET /api/focuses/:id/weekly-work` | — | candidate | |
 | WK-6 | Read the department's latest updates for a week or dated TV snapshots | R | Active member; integration | UI, Integration | `GET /api/team-updates`; `GET /api/v1/team-updates` | v1 | wanted | The session route accepts a Monday `week` and shows each member’s latest update within that week, sorted by latest save; the public route retains exact-date `date` snapshots and takes a team API token. MCP will use the member's own JFP One sign-in. |
@@ -129,7 +129,9 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 
 ## Department changelog
 
-The `changelog` flag guards all five internal routes.
+The `changelog` flag guards all seven internal routes.
+
+Weekly AI drafting uses the same installation and membership boundary. For public repositories the drafting service can include PR descriptions, the repository description and readable linked issues. For private repositories it uses the discovered title and URL. A username preference does not establish a member’s access to additional private repository content. Drafting uses the primary Qwen endpoint only. Weekly goal selections are supplied at publication and excluded from model requests.
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -138,6 +140,8 @@ The `changelog` flag guards all five internal routes.
 | CHG-3 | Publish an entry | C | Active department member | UI | `POST /api/changelog/entries` | — | — | Requires verified default-branch merges. Retry with the same UUID publicationKey and draft to receive the original ID. A new key publishes a separate entry. Optional goalIds select the author’s saved goals for the entry week. |
 | CHG-4 | Edit an entry | U | Author with active membership in the original department | UI | `PUT /api/changelog/entries/:id` | — | — | Supply the revision read. Rechecks each PR before saving. A stale revision returns 409 and leaves the newer entry intact. An empty goalIds array removes all links. Retained links keep their original goal revision. |
 | CHG-5 | Find merged PRs for manual entry | R | Active department member | UI | `GET /api/changelog/pull-requests` | — | — | Uses the session member’s saved GitHub username, selected Monday and time zone. Returns titles, URLs and search status. |
+| CHG-6 | Draft entries from a week of merged PRs | R | Active department member | UI | `POST /api/changelog/drafts` | — | — | Streams progress and ephemeral review entries. Sends discovered GitHub context and department products to Qwen. |
+| CHG-7 | Publish reviewed entries | C | Active department member | UI | `POST /api/changelog/batches` | — | — | Validates each entry and commits the batch together. Each entry has its own replay key. |
 
 ## Team API tokens
 
@@ -162,6 +166,7 @@ The `changelog` flag guards all five internal routes.
 | GDE-1 | Read the Guide | R | Member | UI | `GET /api/guide` | — | candidate | Static content; context for members' agents giving guidance. |
 | CFG-1 | Read feature flag states | R | Owner with active membership | UI | `GET /ops/feature-flags` | — | — | |
 | CFG-2 | Change flags, the owner email or provider settings | U | Operator | Config | `LANTERN_FEATURES`, `LANTERN_FLAG_OWNER_EMAIL` and other Railway variables | — | n/a | Deployment configuration. |
+| OBS-1 | Report a first-party browser exception | C | Signed-in participant | UI | `POST /api/diagnostics/browser-error` | — | n/a | Bodyless, same-origin, rate-limited diagnostic signal when application logging is enabled. See [ADR 0025](../adrs/0025-application-logging.md). |
 
 ## Outside the inventory
 

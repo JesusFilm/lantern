@@ -11,7 +11,7 @@ import { createApp } from './app.js';
 import { migrate } from './schema.js';
 import { setupDepartment, removeMember } from './membership.js';
 import type { RegisteredUser, SessionView } from '../shared/access.js';
-import type { IdentityProvider } from './identity.js';
+import { IdentityProviderUnavailable, type IdentityProvider } from './identity.js';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error('DATABASE_URL is required.');
@@ -28,6 +28,7 @@ test('OIDC boundary, persistent access, assignment restrictions and browser jour
     for (const name of ['lead', 'member', 'other']) await approveEmail(admin, `${name}@example.test`);
     let nextIdentity = 'lead';
     let authorizationPage: string | undefined;
+    const events: string[] = [];
     const provider: IdentityProvider = {
       authorizationUrl: (state, nonce, challenge) => {
         assert.ok(nonce); assert.ok(challenge);
@@ -36,6 +37,7 @@ test('OIDC boundary, persistent access, assignment restrictions and browser jour
       },
       exchange: async (code, verifier, nonce) => {
         assert.ok(verifier); assert.ok(nonce);
+        if (code === 'offline') throw new IdentityProviderUnavailable();
         if (code === 'invalid') throw new Error('Invalid token');
         if (code === 'browser-member') return { sub: code, name: 'Test browser-member', email: 'browser-member@gmail.com' };
         return { sub: code, name: `Test ${code}`, email: `${code}@example.test` };
@@ -44,7 +46,7 @@ test('OIDC boundary, persistent access, assignment restrictions and browser jour
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address(); assert.ok(address && typeof address !== 'string');
     const origin = `http://127.0.0.1:${address.port}`;
-    const app = createApp(db, { origin, provider });
+    const app = createApp(db, { origin, provider, logging: {async emit(name, operation) { events.push(name + ' ' + operation); }} });
     vite = await createViteServer({ server: { middlewareMode: {server}, hmr: {server} }, appType: 'spa' });
     app.use(vite.middlewares);
     server.on('request', app);
@@ -73,6 +75,9 @@ test('OIDC boundary, persistent access, assignment restrictions and browser jour
       for (const who of ['invalid', 'outsider']) {
         assert.equal((await login(who)).response.headers.get('location'), '/?signInError=1');
       }
+      assert.deepEqual(events, []);
+      assert.equal((await login('offline')).response.headers.get('location'), '/?signInError=1');
+      assert.deepEqual(events, ['server.exception GET /auth/jesusfilm/callback']);
       const rows = await admin.query('SELECT google_sub FROM users');
       assert.deepEqual(rows.rows.map((row) => row.google_sub), ['lead']);
     });

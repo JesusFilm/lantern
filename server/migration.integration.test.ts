@@ -27,7 +27,7 @@ test('empty schema is unready; concurrent and repeated migrations preserve opera
   } finally { await db.end(); await admin.query(`DROP SCHEMA ${schema} CASCADE`); await admin.end(); }
 });
 
-test('schema 22 changelog installations gain Slack schema 23 without rewriting changelog goal references',async()=>{
+test('schema 22 and Slack schema 23 installations upgrade to changelog schema 24',async()=>{
  const admin=createDatabase(process.env.DATABASE_URL!);
  const schema=`migration_${randomUUID().replaceAll('-','')}`;
  await admin.query(`CREATE SCHEMA ${schema}`);
@@ -35,8 +35,9 @@ test('schema 22 changelog installations gain Slack schema 23 without rewriting c
  const db=createDatabase(url.href);
  try {
   await migrate(db);
-  await db.query('DROP TABLE slack_update_forms,slack_deliveries,slack_accounts,slack_bot_settings,slack_preferences');
-  await db.query('DELETE FROM schema_migrations WHERE version=23');
+  await db.query('DROP TABLE weekly_goal_assessments,slack_update_forms,slack_deliveries,slack_accounts,slack_bot_settings,slack_preferences');
+  await db.query('ALTER TABLE changelog_entries DROP COLUMN change_type');
+  await db.query('DELETE FROM schema_migrations WHERE version IN (23,24,25)');
   await approveEmail(db,'preserved@example.test');
   await assert.rejects(assertSchemaReady(db));
   await Promise.all([migrate(db),migrate(db)]);
@@ -44,6 +45,15 @@ test('schema 22 changelog installations gain Slack schema 23 without rewriting c
   assert.equal((await db.query('SELECT version FROM schema_migrations WHERE version IN (22,23)')).rowCount,2);
   assert.deepEqual((await db.query('SELECT email FROM approved_emails')).rows,[{email:'preserved@example.test'}]);
   await db.query('SELECT goal_refs FROM changelog_entries LIMIT 0');
+  await db.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
+  // Reconstruct deployed Slack schema 23, then retry the changelog upgrade concurrently.
+  await db.query('ALTER TABLE changelog_entries DROP COLUMN change_type');
+  await db.query('DELETE FROM schema_migrations WHERE version=24');
+  await assert.rejects(assertSchemaReady(db));
+  await Promise.all([migrate(db),migrate(db)]);
+  await assertSchemaReady(db);
+  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25}]);
+  await db.query('SELECT change_type,goal_refs FROM changelog_entries LIMIT 0');
   await db.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
  } finally {await db.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}
 });
@@ -214,7 +224,7 @@ test('review migration rejects old-writer confirmation without a current request
   }
 });
 
-test('schema 23 upgrades preserve Slack receipts and add empty private assessments without backfill',async()=>{
+test('schema 24 upgrades preserve Slack receipts and add empty private assessments without backfill',async()=>{
  const admin=createDatabase(process.env.DATABASE_URL!);
  const schema=`migration_${randomUUID().replaceAll('-','')}`;
  await admin.query(`CREATE SCHEMA ${schema}`);
@@ -223,13 +233,17 @@ test('schema 23 upgrades preserve Slack receipts and add empty private assessmen
  try {
   await migrate(db);
   await db.query('DROP TABLE weekly_goal_assessments');
-  await db.query('DELETE FROM schema_migrations WHERE version=24');
-  const department=randomUUID();
+  await db.query('DELETE FROM schema_migrations WHERE version=25');
+  const department=randomUUID(),author=randomUUID(),product=randomUUID();
   await db.query("INSERT INTO departments(id,name) VALUES($1,'Synthetic')",[department]);
+  await db.query("INSERT INTO users(id,google_sub,email,name) VALUES($1,$2,'author@example.test','Author')",[author,author]);
+  await db.query("INSERT INTO changelog_products(id,department_id,name) VALUES($1,$2,'Synthetic')",[product,department]);
+  await db.query("INSERT INTO changelog_entries(id,department_id,author_id,product_id,week,title,changed,benefit,links,change_type) VALUES($1,$2,$3,$4,'2026-11-30','Preserved change','Readable captions','Easier viewing','[\"https://example.test/change\"]','Improvement')",[randomUUID(),department,author,product]);
   await db.query("INSERT INTO slack_deliveries(job_key,department_id,status) VALUES('goal-assessment:preserved',$1,'sent')",[department]);
   await assert.rejects(assertSchemaReady(db));
   await migrate(db);await migrate(db);await assertSchemaReady(db);
   assert.deepEqual((await db.query('SELECT job_key,status FROM slack_deliveries')).rows,[{job_key:'goal-assessment:preserved',status:'sent'}]);
   assert.equal((await db.query('SELECT * FROM weekly_goal_assessments')).rowCount,0);
+  assert.deepEqual((await db.query('SELECT title,change_type FROM changelog_entries')).rows,[{title:'Preserved change',change_type:'Improvement'}]);
  } finally {await db.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}
 });

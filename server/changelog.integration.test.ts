@@ -59,6 +59,7 @@ test('only verified work can be published or edited, and the department retains 
     { publicationKey: undefined },
     { publicationKey: 'invalid' },
     { benefit: ' ' },
+    { changeType: 'Release' },
     { week: '2026-11-24' },
     { week: '0000-01-03' },
     { productId: '' },
@@ -76,12 +77,14 @@ test('only verified work can be published or edited, and the department retains 
   assert.deepEqual(await read('member'), []);
   assert.equal((await save('outsider')).status, 400);
   const result = await save('member', {
+    changeType: 'Fix',
     links: [url, url.replace('17', '20')],
   });
   assert.equal(result.status, 201);
   const { id } = await result.json();
   const [published] = await read('member', '&view=mine');
   assert.equal(published.product, 'Lantern');
+  assert.equal(published.changeType, 'Fix');
   assert.equal(published.changed, input.changed);
   assert.equal(published.benefit, input.benefit);
   assert.deepEqual(
@@ -132,6 +135,8 @@ test('hidden routes return 404 and a missing hosted verifier prevents publicatio
     ['/products', 'POST', { name: 'Hidden' }],
     ['/pull-requests?week=' + week, 'GET', undefined],
     ['/entries', 'POST', draft],
+    ['/drafts', 'POST', {week,timeZone:'UTC'}],
+    ['/batches', 'POST', {entries:[draft]}],
     ['/entries/' + product.id, 'PUT', draft],
   ] as const)
     assert.equal(
@@ -294,8 +299,13 @@ test('schema 20 preserves existing publications and lets their authors edit from
 });
 
 test('PR discovery uses the session member preference and active membership', async t => {
+  const events: string[] = [];
+  let outage: 'unavailable' | 'throw' | undefined;
   const f = await coachingFixture(undefined, undefined, {
+    logging: {async emit(name, operation) { events.push(name + ' ' + operation); }},
     discoverPullRequests: async (username, selectedWeek) => {
+      if (outage === 'throw') throw new Error('private upstream detail');
+      if (outage) return {status:outage, links:[]};
       assert.equal(username, 'lantern-member');
       assert.equal(selectedWeek, week);
       return { status: 'partial', links: [{ title: 'Improve captions', url }] };
@@ -307,6 +317,11 @@ test('PR discovery uses the session member preference and active membership', as
   assert.deepEqual(await (await f.request('member', endpoint)).json(), { status: 'missing-username', links: [] });
   await f.admin.query('UPDATE users SET github_username=$2 WHERE id=$1', [f.ids.member, 'lantern-member']);
   assert.deepEqual(await (await f.request('member', endpoint)).json(), { status: 'partial', links: [{ title: 'Improve captions', url }] });
+  assert.deepEqual(events, []);
+  for (outage of ['unavailable', 'throw'] as const) {
+    assert.deepEqual(await (await f.request('member', endpoint)).json(), {status:'unavailable', links:[]});
+  }
+  assert.deepEqual(events, Array(2).fill('server.exception changelog.discover'));
   assert.equal((await f.request('member', endpoint + '&username=someone')).status, 400);
   await f.admin.query('UPDATE memberships SET deleted_at=now() WHERE user_id=$1', [f.ids.member]);
   assert.equal((await f.request('member', endpoint)).status, 403);
@@ -350,4 +365,114 @@ test('goal links preserve the linked revision and respect current privacy for ev
   assert.deepEqual(await links('peer'), []);
   assert.equal((await edit(2, [])).status, 200);
   assert.deepEqual(await links('member'), []);
+});
+
+test('reviewed batches roll back together and can be corrected and replayed', async t => {
+  const f = await coachingFixture(undefined, undefined, {
+    pullRequest: async () => ({title: 'Verified work', merged: true, base: 'main', defaultBranch: 'main'}),
+  });
+  t.after(() => f.close());
+  const {id: productId} = await (await f.request('member', path+'/products', 'POST', {name:'Lantern'})).json();
+  const first = {...input, productId, publicationKey: randomUUID()};
+  const second = {...first, title: 'Another change', publicationKey: randomUUID()};
+  const publish = (entries: object[]) => f.request('member', path+'/batches', 'POST', {entries});
+  const entries = async () => (await (await f.request('peer', path+'?week='+week)).json()).entries;
+  assert.equal((await publish([first,{...first, publicationKey:first.publicationKey.toUpperCase()}])).status,400);
+  assert.equal((await publish([first, {...second, goalIds:[randomUUID()]}])).status, 400);
+  assert.deepEqual(await entries(), []);
+  assert.equal((await publish([first, second])).status, 201);
+  assert.equal((await publish([first, second])).status, 201);
+  assert.equal((await entries()).length, 2);
+});
+
+test('Qwen reassesses only omitted PRs and retains drafts when reassessment fails', async t => {
+  const overlooked = {title:'Another team change', url:url.replace('17','18')};
+  const contexts: string[] = [];
+  const f = await coachingFixture(undefined, undefined, {
+    discoverPullRequests: async () => ({status:'complete',links:[{url,title:'First change'},overlooked]}),
+    writeChangelog: async context => {
+      contexts.push(context);
+      if (contexts.length > 1) throw Error('offline');
+      return {entries:[{title:'First change',changed:'Updated weekly plans.',benefit:'Simpler planning.',links:[url]}]};
+    },
+  });
+  t.after(() => f.close());
+  await f.request('member','/api/integrations/github/profile','PATCH',{username:'member'});
+  await f.request('member','/api/weeks/'+week+'/plans','POST',{version:0, goals:[{text:'Never send this goal',visibility:'private',links:[]}]});
+  const response = await f.request('member',path+'/drafts','POST',{week,timeZone:'UTC'});
+  assert.equal(response.status,200);
+  const events = (await response.text()).trim().split('\n').map(s => JSON.parse(s));
+  const result = events.at(-1);
+  assert.equal(result.entries[0].title,'First change');
+  assert.deepEqual(result.unassigned,[overlooked]);
+  assert.equal(result.reassessmentFailed,true);
+  assert.equal(contexts.length,2);
+  assert.ok(!contexts.join('').includes('Never send this goal'));
+  assert.ok(!contexts[1]!.includes('"'+url+'"'));
+});
+
+test('empty discovery skips the model and model errors leave the feed empty', async t => {
+  const errors:string[]=[];
+  let links: typeof input.links = [], calls=0;
+  const f=await coachingFixture(undefined,undefined,{
+    logging:{async emit(event){errors.push(event);}},
+    discoverPullRequests:async()=>({status:'complete',links:links.map(url=>({title:'A change',url}))}),
+    writeChangelog:async()=>{calls++;throw Error('offline');},
+  });
+  t.after(()=>f.close());
+  const run=async()=>{
+    const response=await f.request('member',path+'/drafts','POST',{week,timeZone:'UTC'});
+    return (await response.text()).trim().split('\n').map(line=>JSON.parse(line));
+  };
+  assert.equal((await f.request('member',path+'/drafts','POST',{week,timeZone:'invalid'})).status,400);
+  assert.equal((await run()).at(-1).status,'missing-username');
+  await f.request('member','/api/integrations/github/profile','PATCH',{username:'member'});
+  const empty=await run();
+  assert.equal(empty.at(-1).status,'complete');
+  assert.deepEqual(empty.at(-1).entries,[]);
+  assert.equal(calls,0);
+  links=[url];
+  const failed=await run();
+  assert.deepEqual(failed.map(event=>event.stage),['discovery','context','writing','result']);
+  assert.equal(failed.at(-1).writingFailed,true);
+  assert.deepEqual(errors,['server.exception']);
+  assert.equal(failed.at(-1).unassigned[0].url,url);
+  assert.equal(calls,1);
+  assert.deepEqual((await (await f.request('member',path+'?week='+week)).json()).entries,[]);
+});
+
+test('reassessment attaches a supporting PR to an existing change', async t => {
+  const links = [11,12,13].map(number=>({url:url.replace('/17','/'+number),title:'Work '+number}));
+  const entries = links.map(link=>({title:link.title,changed:'Change',benefit:'Benefit',links:[link.url]}));
+  const f=await coachingFixture(undefined,undefined,{
+    discoverPullRequests:async()=>({status:'complete',links}),
+    pullContext:async()=>({body:'',project:'Lantern',issues:[],partial:false}),
+    writeChangelog:async raw=>JSON.parse(raw).groups.length ? {entries:[{...entries[2],groupIndex:0}]} : {entries:entries.slice(0,2)},
+  });
+  t.after(()=>f.close());
+  await f.request('member','/api/integrations/github/profile','PATCH',{username:'member'});
+  const res=await f.request('member',path+'/drafts','POST',{week,timeZone:'UTC'});
+  const result=JSON.parse((await res.text()).trim().split('\n').at(-1)!);
+  assert.deepEqual(result.entries.map((entry:{links:string[]})=>entry.links),[[links[0]!.url,links[2]!.url],[links[1]!.url]]);
+  assert.deepEqual(result.unassigned,[]);
+});
+
+test('retry can attach supporting work to an edited group using only discovered titles as group context', async t => {
+  const first={title:'Add caption search',url}, second={title:'Index captions for search',url:url.replace('17','18')};
+  const f=await coachingFixture(undefined,undefined,{
+    discoverPullRequests:async()=>({status:'complete',links:[first,second]}),
+    pullContext:async()=>({project:'Library',body:'',issues:[],partial:false}),
+    writeChangelog:async raw=>{
+      assert.deepEqual(JSON.parse(raw).groups,[{index:0,titles:[first.title]}]);
+      assert.ok(!raw.includes('private goal'));
+      return {entries:[{title:'Caption search',changed:'Search captions.',benefit:'Find translations.',groupIndex:0,links:[second.url]}]};
+    },
+  });
+  t.after(()=>f.close());
+  await f.request('member','/api/integrations/github/profile','PATCH',{username:'caption-editor'});
+  const response=await f.request('member',path+'/drafts','POST',{week,timeZone:'UTC',reviewed:[[url,'private goal']]});
+  const result=JSON.parse((await response.text()).trim().split('\n').at(-1)!);
+  assert.deepEqual(result.entries,[]);
+  assert.deepEqual(result.attached,[[second.url]]);
+  assert.deepEqual(result.unassigned,[]);
 });

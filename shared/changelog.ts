@@ -12,7 +12,9 @@ export interface ChangelogGoal {
   description?: string;
   restricted: boolean;
 }
+export const changeTypes = ['Feature', 'Improvement', 'Fix'] as const;
 export interface EntryDraft {
+  changeType?: typeof changeTypes[number] | null;
   week: string;
   productId: string;
   title: string;
@@ -39,3 +41,8 @@ export interface DiscoveryResults {
   status: 'complete' | 'partial' | 'unavailable' | 'missing-username';
   links: PullLink[];
 }
+
+export type DraftEvent =
+  | {stage: 'discovery' | 'context' | 'writing'}
+  | {stage: 'error'; message: string}
+  | {stage: 'result'; reassessmentFailed: boolean; writingFailed: boolean; incompleteContext: string[]; attached: string[][]; status: DiscoveryResults['status']; entries: EntryDraft[]; links: PullLink[]; unassigned: PullLink[]};

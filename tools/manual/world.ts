@@ -123,6 +123,8 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
     const publishingStates = new Map(features.states);
     let publishingNow = manualNow;
     const config:AccessConfig = { origin, now: () => new Date(publishingNow),
+      pullContext: async () => ({body:"Increase contrast",project:"Film library",issues:[],partial:false}),
+      writeChangelog: async () => ({entries:[{title:"Clearer captions",changed:"Captions stand out against the video.",benefit:"People can read subtitles more easily.",changeType:"Improvement",links:["https://github.com/JesusFilm/library/pull/12"]}]}),
       pullRequest: async (repo, number) => repo === "library" && number === "12"
         ? { title: "Improve caption contrast", merged: true, base: "main", defaultBranch: "main" } : null,
       discoverPullRequests: async () => ({ status: "complete", links: [{ title: "Improve caption contrast", url: "https://github.com/JesusFilm/library/pull/12" }] }), provider: signInOnly, flagOwnerEmail: people.lead.email, coach: fakeCoach(() => firstInitiative), features: {...features,states:publishingStates} };
