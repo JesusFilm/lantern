@@ -208,6 +208,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
           catch (e) {
             if (e instanceof ApiError || generation.current !== current) throw e;
             await new Promise(resolve => window.setTimeout(resolve, delay));
+            if (generation.current !== current) throw e;
           }
         }
         return api<WeekRecord>(`/api/weeks/${week}/plans`, 'POST', body);

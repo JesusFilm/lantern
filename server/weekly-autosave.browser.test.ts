@@ -22,8 +22,9 @@ async function savedGoalsPage(t: TestContext) {
   await page.goto(f.origin + '/?page=week&week=2026-11-16&view=goals');
   const goal = page.getByRole('textbox', { name: 'Weekly goal 1', exact: true });
   await expect(goal).toHaveValue(original);
-  const savedTitles = async () => ((await (await f.request('member', path)).json()).plans as WeeklyPlan[]).map(plan => plan.goals[0]!.text);
-  return { page, goal, savedTitles };
+  const savedPlans = async (): Promise<WeeklyPlan[]> => (await (await f.request('member', path)).json()).plans;
+  const savedTitles = async () => (await savedPlans()).map(plan => plan.goals[0]!.text);
+  return { page, goal, savedPlans, savedTitles };
 }
 
 // Matches the QA steps in issue #299: the save is stored, but the page cannot read the reply.
@@ -58,6 +59,25 @@ test('when replies stay unreadable the member sees a plain message and Retry com
   await page.reload();
   await expect(goal).toHaveValue(friday);
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('after a gateway error on a stored save, newer typing resends that save first and the added goal keeps its identity', async t => {
+  const { page, savedPlans } = await savedGoalsPage(t);
+  await page.route('**/api/weeks/*/plans', async route => {
+    await route.fetch();
+    await route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'Bad gateway.' }) });
+  }, { times: 1 });
+  await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+  const added = page.getByRole('textbox', { name: 'Weekly goal 2', exact: true });
+  await added.fill('Tell the team');
+  await expect(page.getByRole('alert').filter({ hasText: 'Bad gateway.' })).toBeVisible();
+  await added.fill('Tell the whole team');
+  await expect.poll(async () => (await savedPlans()).map(plan => plan.goals.map(goal => goal.text))).toEqual([
+    [original], [original, 'Tell the team'], [original, 'Tell the whole team'],
+  ]);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const [, stored, edited] = await savedPlans();
+  assert.equal(edited!.goals[1]!.id, stored!.goals[1]!.id);
 });
 
 test('weekly goals autosave without replacing newer typing, retain failed edits and retry', async () => {
