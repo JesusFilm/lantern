@@ -441,19 +441,29 @@ test('empty discovery skips the model and model errors leave the feed empty', as
   assert.deepEqual((await (await f.request('member',path+'?week='+week)).json()).entries,[]);
 });
 
-test('reassessment attaches a supporting PR to an existing change', async t => {
-  const links = [11,12,13].map(number=>({url:url.replace('/17','/'+number),title:'Work '+number}));
-  const entries = links.map(link=>({title:link.title,changed:'Change',benefit:'Benefit',links:[link.url]}));
+test('reassessment updates the summary and type when a new capability joins a generated group', async t => {
+  const links = ['Correct captions', 'Repair downloads', 'Search captions'].map((title, index) =>
+    ({url:url.replace('/17','/'+(11+index)), title}));
+  const entries = links.map(link=>({title:link.title,changed:'Change',benefit:'Benefit',changeType:'Fix',links:[link.url]}));
+  const combined = { title:'Find and read captions', changed:'Corrected captions and added caption search.',
+    benefit:'Viewers can find the scene they need.', changeType:'Feature' };
   const f=await coachingFixture(undefined,undefined,{
     discoverPullRequests:async()=>({status:'complete',links}),
     pullContext:async()=>({body:'',project:'Lantern',issues:[],partial:false}),
-    writeChangelog:async raw=>JSON.parse(raw).groups.length ? {entries:[{...entries[2],groupIndex:0}]} : {entries:entries.slice(0,2)},
+    writeChangelog:async raw=>{
+      const {groups} = JSON.parse(raw);
+      if (!groups.length) return {entries:entries.slice(0,2)};
+      assert.deepEqual(groups[0], {index:0,title:'Correct captions',changed:'Change',benefit:'Benefit',changeType:'Fix'});
+      return {entries:[{...combined,links:[links[2]!.url],groupIndex:0}]};
+    },
   });
   t.after(()=>f.close());
   await f.request('member','/api/integrations/github/profile','PATCH',{username:'member'});
   const res=await f.request('member',path+'/drafts','POST',{week,timeZone:'UTC'});
   const result=JSON.parse((await res.text()).trim().split('\n').at(-1)!);
   assert.deepEqual(result.entries.map((entry:{links:string[]})=>entry.links),[[links[0]!.url,links[2]!.url],[links[1]!.url]]);
+  const { title, changed, benefit, changeType } = result.entries[0];
+  assert.deepEqual({title, changed, benefit, changeType}, combined);
   assert.deepEqual(result.unassigned,[]);
 });
 

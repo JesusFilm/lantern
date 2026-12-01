@@ -1,0 +1,16 @@
+{
+  "products": [],
+  "groups": [{
+    "index": 0,
+    "title": "Find all matches in caption search",
+    "changed": "Fixed caption search skipping matches near the end of a video.",
+    "benefit": "Viewers can find matching lines throughout a video.",
+    "changeType": "Fix"
+  }],
+  "pulls": [{
+    "title": "Support exact phrases in the same caption search",
+    "url": "https://github.com/example/library/pull/21",
+    "body": "This completes the caption search update for finding a specific line in a video. Viewers can search for a phrase in quotes for the first time.",
+    "project": "Video library", "issues": [], "partial": false
+  }]
+}

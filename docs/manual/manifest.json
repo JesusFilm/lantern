@@ -1,9 +1,9 @@
 {
-  "edition": 105,
+  "edition": 106,
   "editionDate": "2026-12-01",
-  "deck": "1fe20729925ac90a28159d514ab23e435920d1fdb2ec28fed66013fcb657a514",
+  "deck": "fdcbaf4c192ab385fedc8f2bc729ea7cea6474e39ddbe311e01e6fffe6d3c15d",
   "sources": {
-    "fingerprint": "e23c7a4424525e7bdc53ae2e2c1fd8ffc01a14f57b50527d9b57b21e044f1cfa",
+    "fingerprint": "1227f6e13d059e722df1fa80685342f915284d4452a1a9cddd48b17798170c35",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -93,7 +93,7 @@
       "docs/PRD.md": "2993328c4c0961ff76ab009e4ef9d4c49dc00a1f26e11b1304a7b5f87aa85bc2",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "d72ef06932d37e0aeafb97d9d59e767987b92ca793eb72d95183d478852fb12e",
-      "package.json": "cb6881cf4877db281d2ca56dda5d39a230ddf351cced000b845a3ccda745d47f",
+      "package.json": "fa98c207b6ef8e2ed2b4262ab569dab2be29cf55484242a1db4959384a57f0a4",
       "public/appearance.js": "bab973833cf6924356e32d9818eb4142294bbcde7d587cc6bf263268f456b8d4",
       "public/lantern.svg": "3525f31ec77634d4ed9bd979e916ca5b3639199c23cd25578089cb319b1b2d57",
       "public/mission-jesus-geometric.png": "831365bf853db1196611e59f298ba57a8ddae13029adff24fc83ee1172dda410",
@@ -105,7 +105,7 @@
       "server/auth-recovery.ts": "91b16ccb58d61de3331ed03cc769080ab03cc96e093a446c7ddfead184d660ee",
       "server/bootstrap-database.ts": "98068f7b5aecec50064fd7be1019adf1e55bb63a14b38b30f8e16a51c945ba86",
       "server/changelog-discovery-cache.ts": "d9d886d7eff3a429d7044c02f0fa8800030a505b8eef9688c814d83e66363762",
-      "server/changelog-drafting.ts": "9b72baa7b04089dffe3db42115e06662a37d39a99253f0396688bd537e1bf148",
+      "server/changelog-drafting.ts": "6cf2b4f53be74ca06d16a38ddb910e194625dd5b4ca3492d599a7574dd6fab65",
       "server/changelog-github-requests.ts": "81c749f66d65e833067848f267bf6c9e6f6d7700945d3849ed4cda88e1c90319",
       "server/changelog-github.ts": "bdb885d74c4ebe6acb81509c770188361e94186f70a1e886bf1ff235c26243d3",
       "server/changelog-http.ts": "5d6c73af5aa6af4bcab111a97b5dafa1b6c012489e9068c8210cf7f9b3c6233e",
@@ -206,7 +206,7 @@
       "shared/weekly.ts": "417308598cda8f0d72927da199e13a3c91573969c807f7f6b0bb68bcd3dfbf98",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "a1f0956de5ab330253b66169b2387d408b07e5903a92722dd8d56b79b848d468",
+      "tools/manual/content.ts": "ee768a5026c9c3546d1a65751b78e4802e7cbdf6a455d009690e26d47c808529",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "102f5d442a519d1391a79fa0b3bcf249208d7183a0502acc64c8ab49d612d31f",
@@ -353,9 +353,9 @@
       }
     }
   },
-  "pdf": "411b744c19df1089e5bb242cb10a65308459167e48d17f49da9e427c201da159",
+  "pdf": "c875256f60b698e8948782f3277876fe23f98d3c89d9786e9cc475d02c512338",
   "verification": {
-    "generatedAt": "2026-12-01T04:30:51.198Z",
+    "generatedAt": "2026-12-01T10:20:33.886Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -446,7 +446,7 @@
       "docs/PRD.md": "2993328c4c0961ff76ab009e4ef9d4c49dc00a1f26e11b1304a7b5f87aa85bc2",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "70a53649b32fbe257c275c1501a867c847253d15a211e2419b06a78aae4d199b",
-      "package.json": "d1af14cbbd02eb6fe32e5ecefb62f7f5657f49cf5259f4480602343df3ee23c7",
+      "package.json": "e47999167313b5ec5936cf24756844fa33ef868996023e560112cefada877c6a",
       "public/appearance.js": "bab973833cf6924356e32d9818eb4142294bbcde7d587cc6bf263268f456b8d4",
       "public/lantern.svg": "3525f31ec77634d4ed9bd979e916ca5b3639199c23cd25578089cb319b1b2d57",
       "public/mission-jesus-geometric.png": "831365bf853db1196611e59f298ba57a8ddae13029adff24fc83ee1172dda410",
@@ -458,7 +458,7 @@
       "server/auth-recovery.ts": "91b16ccb58d61de3331ed03cc769080ab03cc96e093a446c7ddfead184d660ee",
       "server/bootstrap-database.ts": "98068f7b5aecec50064fd7be1019adf1e55bb63a14b38b30f8e16a51c945ba86",
       "server/changelog-discovery-cache.ts": "d9d886d7eff3a429d7044c02f0fa8800030a505b8eef9688c814d83e66363762",
-      "server/changelog-drafting.ts": "9b72baa7b04089dffe3db42115e06662a37d39a99253f0396688bd537e1bf148",
+      "server/changelog-drafting.ts": "6cf2b4f53be74ca06d16a38ddb910e194625dd5b4ca3492d599a7574dd6fab65",
       "server/changelog-github-requests.ts": "81c749f66d65e833067848f267bf6c9e6f6d7700945d3849ed4cda88e1c90319",
       "server/changelog-github.ts": "bdb885d74c4ebe6acb81509c770188361e94186f70a1e886bf1ff235c26243d3",
       "server/changelog-http.ts": "5d6c73af5aa6af4bcab111a97b5dafa1b6c012489e9068c8210cf7f9b3c6233e",
@@ -559,7 +559,7 @@
       "shared/weekly.ts": "417308598cda8f0d72927da199e13a3c91573969c807f7f6b0bb68bcd3dfbf98",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "a1f0956de5ab330253b66169b2387d408b07e5903a92722dd8d56b79b848d468",
+      "tools/manual/content.ts": "ee768a5026c9c3546d1a65751b78e4802e7cbdf6a455d009690e26d47c808529",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "102f5d442a519d1391a79fa0b3bcf249208d7183a0502acc64c8ab49d612d31f",
