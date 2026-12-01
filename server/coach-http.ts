@@ -1,3 +1,4 @@
+import { logRequest } from './request-logging.js';
 import { coachContextLimits } from "../shared/coach.js";
 import { Router } from "express";
 import type { Request } from "express";
@@ -124,7 +125,7 @@ export function coachRoutes(
         ? undefined
         : noteText(req.body.note);
     res.json(
-      await store.request(actor, String(req.params.id), req.body.version, note),
+      await store.request(actor, String(req.params.id), req.body.version, note, () => logRequest(req, 'focus.review_requested', 'focus.request_review')),
     );
   });
   router.post("/api/coach/focuses/:id/notes", async (req, res) => {
@@ -169,7 +170,7 @@ export function coachRoutes(
       id = String(req.params.id);
     versionBody(req.body, ["version"]);
     const access = await store.access(db, actor, id);
-    await focusStore(db).confirm(actor, access.owner, id, req.body.version);
+    await focusStore(db).confirm(actor, access.owner, id, req.body.version, () => logRequest(req, 'focus.confirmed', 'focus.confirm'));
     res.json(await store.record(actor, id));
   });
   const active = new Set<string>(),

@@ -1,3 +1,4 @@
+import { logFailure } from './request-logging.js';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 import {Router,raw,type Request,type Response} from 'express';
 import type {Pool} from 'pg';
@@ -35,9 +36,12 @@ export function slackInputRoutes(db:Pool,options:{slack?:SlackConnection;feature
   if(team!==connection!.workspaceId||app!==connection!.appId)throw new AccessError(403,'This Slack workspace or app is not connected.');
  }
  function failure(res:Response,error:unknown,submission=false,errorBlock='update') {
+  logFailure(res.req, error);
   const status=error instanceof AccessError?error.status:503;
   const message=error instanceof AccessError?error.message:'The update could not be saved. Your text is still here; try again.';
-  if(submission&&[400,409,503].includes(status))res.json({response_action:'errors',errors:{[errorBlock]:message}});
+  if(submission&&[400,409,503].includes(status)) {
+   res.json({response_action:'errors',errors:{[errorBlock]:message}});
+  }
   else res.status(status).json({error:message});
  }
  async function open(slackId:unknown,trigger:unknown) {

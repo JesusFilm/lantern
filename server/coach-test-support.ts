@@ -10,7 +10,7 @@ import { hash } from "./access.js";
 export async function coachingFixture(
   coach?: import("./coach-provider.js").CoachProvider,
   features?: import("./features.js").FeatureConfig,
-  options: { slack?:import('./slack-bot.js').SlackConnection; flagOwnerEmail?: string; now?: () => Date; pullContext?: import("./changelog-drafting.js").PullContext; writeChangelog?: import("./changelog-drafting.js").WriteChangelog; discoverPullRequests?: import("./changelog-pr.js").DiscoverPullRequests; pullRequest?: import("./changelog-pr.js").PullRequestLookup; localAccess?: boolean; defaultFeatures?: boolean; github?: import('./github.js').GitHubConnection; githubAvatars?: import('./github-avatars.js').AvatarOptions } = {},
+  options: { logging?:import('./logging.js').ApplicationLogging; slack?:import('./slack-bot.js').SlackConnection; flagOwnerEmail?: string; now?: () => Date; pullContext?: import("./changelog-drafting.js").PullContext; writeChangelog?: import("./changelog-drafting.js").WriteChangelog; discoverPullRequests?: import("./changelog-pr.js").DiscoverPullRequests; pullRequest?: import("./changelog-pr.js").PullRequestLookup; localAccess?: boolean; defaultFeatures?: boolean; github?: import('./github.js').GitHubConnection; githubAvatars?: import('./github-avatars.js').AvatarOptions } = {},
 ) {
   const fixture = await privilegeFixture();
   await migrate(fixture.migration, fixture.roles);
@@ -54,7 +54,7 @@ export async function coachingFixture(
   // Existing journeys retain legacy autosave publishing; publishing tests opt in explicitly.
   // Coaching tests show the coach unless a test chooses its own feature settings.
   const shown = features ?? (options.defaultFeatures === false ? undefined : resolveFeatureConfig({ LANTERN_FEATURES: "coach-redesign=off,weekly-publishing=off" }, "local"));
-  const app = createApp(fixture.runtime, { origin, slack:options.slack, flagOwnerEmail:options.flagOwnerEmail, now: options.now, pullContext:options.pullContext, writeChangelog:options.writeChangelog, discoverPullRequests: options.discoverPullRequests, pullRequest:options.pullRequest, coach, features: shown,
+  const app = createApp(fixture.runtime, { origin, logging:options.logging, slack:options.slack, flagOwnerEmail:options.flagOwnerEmail, now: options.now, pullContext:options.pullContext, writeChangelog:options.writeChangelog, discoverPullRequests: options.discoverPullRequests, pullRequest:options.pullRequest, coach, features: shown,
     githubAvatars: options.githubAvatars, localUserId:options.localAccess?ids.member:undefined,
     github: options.github ? { ownerId: ids.lead, source: options.github } : undefined });
   server.on("request", app);

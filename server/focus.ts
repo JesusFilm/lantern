@@ -82,8 +82,9 @@ export function focusStore(db: Pool) {
       memberId: string,
       id: string,
       version: number,
+      onConfirmed?: () => void,
     ): Promise<PositionFocus> {
-      return membershipWrite(db, async (client) => {
+      const saved: PositionFocus = await membershipWrite(db, async (client) => {
         const department = await membership(client, actorId);
         if (department?.role !== "career-lead")
           throw new AccessError(
@@ -144,6 +145,8 @@ export function focusStore(db: Pool) {
         );
         return result.rows[0];
       });
+      if (saved.version !== version) onConfirmed?.();
+      return saved;
     },
     async update(
       userId: string,

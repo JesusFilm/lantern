@@ -165,6 +165,7 @@ Weekly AI drafting uses the same installation and membership boundary. For publi
 | GDE-1 | Read the Guide | R | Member | UI | `GET /api/guide` | — | candidate | Static content; context for members' agents giving guidance. |
 | CFG-1 | Read feature flag states | R | Owner with active membership | UI | `GET /ops/feature-flags` | — | — | |
 | CFG-2 | Change flags, the owner email or provider settings | U | Operator | Config | `LANTERN_FEATURES`, `LANTERN_FLAG_OWNER_EMAIL` and other Railway variables | — | n/a | Deployment configuration. |
+| OBS-1 | Report a first-party browser exception | C | Signed-in participant | UI | `POST /api/diagnostics/browser-error` | — | n/a | Bodyless, same-origin, rate-limited diagnostic signal when application logging is enabled. See [ADR 0025](../adrs/0025-application-logging.md). |
 
 ## Outside the inventory
 

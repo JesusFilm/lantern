@@ -30,6 +30,7 @@ export async function draftWeek(
   emit: (event: DraftEvent) => void,
   active: () => boolean,
   reviewed: string[][],
+  onWritingError?: () => void,
 ) {
   const scope = (await membership(db, user))?.id;
   async function checkAccess() {
@@ -155,6 +156,7 @@ export async function draftWeek(
             });
           }
         } catch (err) {
+          onWritingError?.();
           if (!pass && pending.length <= 6) {
             writingFailed = true;
             break;

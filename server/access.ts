@@ -1,3 +1,5 @@
+import type { ApplicationLogging } from './logging.js';
+import { identifyLogSession, logRequest, logFailure } from './request-logging.js';
 import type {SlackConnection} from './slack-bot.js';
 import {memberTimezone} from './slack-preferences.js';
 import {slackSettingsRoutes} from './slack-settings-http.js';
@@ -34,7 +36,7 @@ const random = () => randomBytes(32).toString('base64url');
 function cookie(request: Request, name: string) {
   return request.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1);
 }
-export interface AccessConfig { slack?:SlackConnection; now?: () => Date; pullContext?: import("./changelog-drafting.js").PullContext; writeChangelog?: import("./changelog-drafting.js").WriteChangelog; discoverPullRequests?: import("./changelog-pr.js").DiscoverPullRequests; pullRequest?: import("./changelog-pr.js").PullRequestLookup; origin: string; progressLog?: (event:ProgressDiagnostic)=>void; githubAvatars?: AvatarOptions; provider?: IdentityProvider; localUserId?: string; hostingOnly?: boolean; coach?: CoachProvider; features?: FeatureConfig; flagOwnerEmail?: string; github?: { ownerId: string; source: GitHubConnection } }
+export interface AccessConfig { logging?: ApplicationLogging; slack?:SlackConnection; now?: () => Date; pullContext?: import("./changelog-drafting.js").PullContext; writeChangelog?: import("./changelog-drafting.js").WriteChangelog; discoverPullRequests?: import("./changelog-pr.js").DiscoverPullRequests; pullRequest?: import("./changelog-pr.js").PullRequestLookup; origin: string; progressLog?: (event:ProgressDiagnostic)=>void; githubAvatars?: AvatarOptions; provider?: IdentityProvider; localUserId?: string; hostingOnly?: boolean; coach?: CoachProvider; features?: FeatureConfig; flagOwnerEmail?: string; github?: { ownerId: string; source: GitHubConnection } }
 export function accessRoutes(db: Pool, config: AccessConfig) {
   const router = Router();
   // Without explicit settings every registered feature is hidden, as production starts.
@@ -61,6 +63,7 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
       WHERE s.token_hash=$1 AND s.expires_at>now()`, [hash(token)]);
     const user = result.rows[0];
     if (!user || !await isAdmitted(db, user)) return undefined;
+    identifyLogSession(req, token, user.id);
     return { id: user.id as string, name: user.name as string, email: user.email as string };
   }
   async function requireUser(req: Request) {
@@ -111,12 +114,34 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     const rows = [...features.states].map(([name, state]) => `<tr><th scope="row">${escape(name)}</th><td>${escape(state)}</td></tr>`).join('');
     res.type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Feature flags · Lantern</title><style>body{margin:0;background:#f6f5f1;color:#252521;font:16px/1.5 system-ui,sans-serif}main{max-width:720px;margin:48px auto;padding:0 24px}h1{font-size:28px;margin-bottom:4px}p{color:#5d605a}table{width:100%;border-collapse:collapse;background:white;border:1px solid #dedfd8;border-radius:8px}th,td{padding:14px 18px;text-align:left;border-bottom:1px solid #dedfd8}thead th{font-size:13px;color:#5d605a}tbody th{font-weight:500}@media(max-width:500px){main{margin:24px auto;padding:0 16px}}</style></head><body><main><h1>Feature flags</h1><p>Current settings for this Lantern environment. Change settings in Railway.</p><table><thead><tr><th>Feature</th><th>State</th></tr></thead><tbody>${rows}</tbody></table></main></body></html>`);
   });
+  if (config.logging) {
+    const reports = new Map<string, number>();
+    let resetAt = 0;
+    router.post('/api/diagnostics/browser-error', async (req, res) => {
+      const user = await requireUser(req);
+      if (req.headers['transfer-encoding'] || Number(req.headers['content-length'] ?? 0) !== 0)
+        throw new AccessError(400, 'Send an empty report.');
+      const now = Date.now();
+      if (now >= resetAt) {
+        reports.clear();
+        resetAt = now + 60_000;
+      }
+      const count = reports.get(user.id) ?? 0;
+      if (count >= 10 || (!count && reports.size >= 100))
+        throw new AccessError(429, 'Browser report limit reached.');
+      reports.set(user.id, count + 1);
+      const view = req.get('X-Lantern-View') ?? '';
+      const pages = ['focuses','department','reviews','week','team','account','guide','changelog'];
+      logRequest(req, 'browser.exception', 'browser.' + (pages.includes(view) ? view : 'runtime'));
+      res.sendStatus(204);
+    });
+  }
   router.get('/api/session', async (req, res) => {
     const user = await currentUser(req);
     const department = user ? await membership(db,user.id) : undefined;
     const timezone = user && department && featureEnabled(features,'slack-updates',user.email) ? await memberTimezone(db,user.id) : undefined;
     const slackBotOwner = !!(user && department && config.flagOwnerEmail && normalizeEmail(user.email) === normalizeEmail(config.flagOwnerEmail));
-    res.json({ timezone, slackBotOwner, coachAvailable: !!config.coach && featureEnabled(features, 'coach', user?.email), features: enabledFeatures(features, user?.email), user: user ?? null, department, signInAvailable: !config.hostingOnly && !!config.provider, localAccess: !!config.localUserId });
+    res.json({ browserDiagnostics: user && config.logging ? true : undefined, timezone, slackBotOwner, coachAvailable: !!config.coach && featureEnabled(features, 'coach', user?.email), features: enabledFeatures(features, user?.email), user: user ?? null, department, signInAvailable: !config.hostingOnly && !!config.provider, localAccess: !!config.localUserId });
   });
   router.use(slackSettingsRoutes(db, requireUser, features, config.flagOwnerEmail, config.slack, config.origin, config.now));
   router.use(changelogRoutes(db, requireUser, features, config.pullRequest, config.discoverPullRequests, config.pullContext, config.writeChangelog));
@@ -168,7 +193,8 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     await addMember(db, user.id, req.body.userId);
     res.sendStatus(204);
   });
-  router.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  router.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
+    logFailure(req, error);
     if (error instanceof AccessError) res.status(error.status).json({ error: error.message });
     else res.status(503).json({ error: 'The service is temporarily unavailable. Please try again.' });
   });

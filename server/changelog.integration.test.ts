@@ -402,8 +402,10 @@ test('Qwen reassesses only omitted PRs and retains drafts when reassessment fail
 });
 
 test('empty discovery skips the model and model errors leave the feed empty', async t => {
+  const errors:string[]=[];
   let links: typeof input.links = [], calls=0;
   const f=await coachingFixture(undefined,undefined,{
+    logging:{async emit(event){errors.push(event);}},
     discoverPullRequests:async()=>({status:'complete',links:links.map(url=>({title:'A change',url}))}),
     writeChangelog:async()=>{calls++;throw Error('offline');},
   });
@@ -423,6 +425,7 @@ test('empty discovery skips the model and model errors leave the feed empty', as
   const failed=await run();
   assert.deepEqual(failed.map(event=>event.stage),['discovery','context','writing','result']);
   assert.equal(failed.at(-1).writingFailed,true);
+  assert.deepEqual(errors,['server.exception']);
   assert.equal(failed.at(-1).unassigned[0].url,url);
   assert.equal(calls,1);
   assert.deepEqual((await (await f.request('member',path+'?week='+week)).json()).entries,[]);

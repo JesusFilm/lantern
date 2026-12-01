@@ -39,7 +39,8 @@ test("private browser state follows the current server session", { timeout: 6000
     const address = server.address();
     assert.ok(address && typeof address !== "string");
     const origin = `http://127.0.0.1:${address.port}`;
-    const app = createApp(db, { origin });
+    const diagnosticEvents: string[] = [];
+    const app = createApp(db, { origin, logging: {async emit(name, operation) { diagnosticEvents.push(name + ' ' + operation); }} });
     vite = await createViteServer({
       server: { middlewareMode: { server }, hmr: { server } }, appType: "spa",
     });
@@ -67,6 +68,21 @@ test("private browser state follows the current server session", { timeout: 6000
     }
     const focusA = await createFocus(memberA, "Private member A focus");
     await createFocus(memberB, "Private member B focus");
+
+    await t.test("a first-party script exception reaches the application log", async () => {
+      await signIn(memberA);
+      await page.goto(origin + '/?page=account');
+      await expect(page.getByLabel('Display name', {exact:true})).toBeVisible();
+      await page.route('**/synthetic-logging-check.js', route => route.fulfill({
+        contentType:'application/javascript', body:`
+          import { ApiError } from '/client/workspace/api.ts';
+          window.dispatchEvent(new ErrorEvent('error', {filename:location.href, error:new ApiError('Expected conflict',409)}));
+          setTimeout(() => { throw new Error('synthetic private text'); }, 0);
+        `,
+      }));
+      await page.addScriptTag({type:'module', url:origin + '/synthetic-logging-check.js'});
+      await expect.poll(() => diagnosticEvents.filter(e => e === 'browser.exception browser.account').length).toBe(1);
+    });
 
     await t.test("appearance is visible before the application bundle loads", async () => {
       for (const scenario of [

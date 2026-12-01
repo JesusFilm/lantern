@@ -16,7 +16,7 @@ const departmentId = '66877b44-9fd7-48ec-862c-d39ecad6c3b1';
 const archivedId = 'de33218a-259c-46d6-b282-e8d33528c506';
 const departments = [{ id: departmentId, name: 'Synthetic Engineering' }];
 
-async function fixture(environment: 'stage' | 'production', settings: NodeJS.ProcessEnv, testDisabledVerifier = false) {
+async function fixture(environment: 'stage' | 'production', settings: NodeJS.ProcessEnv, testDisabledVerifier = false, logging?:import('./logging.js').ApplicationLogging) {
   const db = await privilegeFixture();
   const server = createServer();
   async function close() {
@@ -61,7 +61,7 @@ async function fixture(environment: 'stage' | 'production', settings: NodeJS.Pro
       ? { environment: 'staging' as const, ownerEmails: new Set(['owner@example.test']) }
       : undefined);
     server.on('request', createApp(db.runtime, {
-      origin: config.origin,
+      origin: config.origin, logging,
       features: config.features,
       flagOwnerEmail: config.flagOwnerEmail,
       provider,
@@ -587,4 +587,18 @@ test('MCP negotiates only supported versions and refuses the legacy batching ver
   const legacy = await f.request('/mcp', mcpRequest(rpc('tools/list'), { ...token, 'MCP-Protocol-Version': '2025-03-26' }));
   assert.equal(legacy.status, 400);
   assert.deepEqual(await legacy.json(), { error: 'Unsupported MCP protocol version.' });
+});
+
+
+test('the shared server error handler logs one safe owner API failure', async t => {
+  const records: string[][] = [];
+  const f = await fixture('stage', ownerSettings, false, {
+    async emit(name, operation) { records.push([name, operation]); },
+  });
+  t.after(f.close);
+  await f.signIn('owner');
+  await f.db.migration.query('ALTER TABLE departments RENAME TO synthetic_unavailable');
+  const response = await f.request('/api/v1/departments', { headers: bearer(await f.sign()) });
+  assert.equal(response.status, 503);
+  assert.deepEqual(records, [['server.exception', 'GET /api/v1/departments']]);
 });

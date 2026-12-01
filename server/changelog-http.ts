@@ -1,3 +1,4 @@
+import { logRequest, logFailure } from './request-logging.js';
 import { draftWeek, type PullContext, type WriteChangelog } from './changelog-drafting.js';
 import { weekOf } from './week-date.js';
 import { changeTypes } from '../shared/changelog.js';
@@ -64,9 +65,10 @@ export function changelogRoutes(
     res.set({'Content-Type':'application/x-ndjson','Cache-Control':'private, no-store'});
     try {
       await draftWeek(db,user,week,req.body.timeZone,discover,context,write,
-        event => { res.write(JSON.stringify(event)+'\n'); }, () => !res.destroyed, reviewed);
+        event => { res.write(JSON.stringify(event)+'\n'); }, () => !res.destroyed, reviewed, () => logRequest(req, 'server.exception', 'changelog.write'));
     } catch (err) {
       if (!res.headersSent) throw err;
+      if (!res.destroyed) logFailure(req, err);
       res.write(JSON.stringify({stage:'error',message:'Drafting could not finish. Try again or write manually.'})+'\n');
     }
     res.end();
