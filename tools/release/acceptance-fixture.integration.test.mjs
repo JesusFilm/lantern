@@ -121,8 +121,8 @@ test('unexpected fixture relationships abort cleanup without changing any record
    await db.query('DELETE FROM memberships WHERE user_id=$1',[user]);
    await db.query('DELETE FROM users WHERE id=$1',[user]);
   },
-  'fixture department has an ambiguous marker':async(db,fixture)=>{
-   await db.query('INSERT INTO departments(id,name) SELECT $1,name FROM departments WHERE id=$2',[randomUUID(),fixture.actors.member.departmentId]);
+  'an archived department makes the fixture marker ambiguous':async(db,fixture)=>{
+   await db.query('INSERT INTO departments(id,name,deleted_at) SELECT $1,name,now() FROM departments WHERE id=$2',[randomUUID(),fixture.actors.member.departmentId]);
   },
   'fixture focus references a manual department':async(db,fixture)=>{
    const department=randomUUID();
