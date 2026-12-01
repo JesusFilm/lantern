@@ -157,3 +157,30 @@ test('daily audit maintenance can expire old receipts using an execute-only logi
     await f.close();
   }
 });
+
+test('runtime verification rejects missing lifecycle privileges and excess access to lifecycle records', async t => {
+  const f = await privilegeFixture();
+  t.after(f.close);
+  await migrate(f.migration, f.roles);
+  const config = { ...f.roles, expectedDatabase: f.databaseName, schema: 'lantern' };
+  const { verifyDatabase } = await import('./database-verification.js');
+  const verify = () => verifyDatabase(f.runtime, config, 'runtime');
+  await verify();
+  for (const [table, required, forbidden] of [
+    ['owner_rate_limits', ['SELECT', 'INSERT', 'UPDATE'], ['DELETE', 'TRUNCATE']],
+    ['department_creation_keys', ['SELECT', 'INSERT'], ['UPDATE (name_hash)', 'DELETE', 'TRUNCATE']],
+    ['owner_audit', ['INSERT'], ['SELECT (actor_id)', 'UPDATE (outcome)', 'DELETE', 'TRUNCATE']],
+  ] as const) {
+    for (const privilege of required) {
+      await f.migration.query(`REVOKE ${privilege} ON ${table} FROM ${f.roles.runtime}`);
+      await assert.rejects(verify(), /permission/, `missing ${privilege} on ${table}`);
+      await f.migration.query(`GRANT ${privilege} ON ${table} TO ${f.roles.runtime}`);
+    }
+    for (const privilege of forbidden) {
+      await f.migration.query(`GRANT ${privilege} ON ${table} TO ${f.roles.runtime}`);
+      await assert.rejects(verify(), /permission/, `unexpected ${privilege} on ${table}`);
+      await f.migration.query(`REVOKE ${privilege} ON ${table} FROM ${f.roles.runtime}`);
+    }
+  }
+  await verify();
+});

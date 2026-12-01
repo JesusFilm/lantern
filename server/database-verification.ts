@@ -22,8 +22,18 @@ export async function verifyDatabase(db: Pool, config: DatabaseRoles & {expected
         AND has_table_privilege('department_direction','SELECT')
         AND has_table_privilege('department_direction','INSERT')
         AND has_table_privilege('owner_audit','INSERT')
-        AND NOT has_table_privilege('owner_audit','SELECT')
-        AND NOT has_table_privilege('owner_audit','DELETE')
+        AND NOT has_any_column_privilege('owner_audit','SELECT,UPDATE')
+        AND has_table_privilege('owner_rate_limits','SELECT')
+        AND has_table_privilege('owner_rate_limits','INSERT')
+        AND has_table_privilege('owner_rate_limits','UPDATE')
+        AND has_table_privilege('department_creation_keys','SELECT')
+        AND has_table_privilege('department_creation_keys','INSERT')
+        AND NOT has_any_column_privilege('department_creation_keys','UPDATE')
+        AND NOT EXISTS (
+          SELECT FROM unnest(ARRAY['owner_audit','owner_rate_limits','department_creation_keys']) AS t(name)
+          WHERE has_table_privilege(name,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
+             OR has_any_column_privilege(name,'REFERENCES')
+        )
         AND NOT has_function_privilege('expire_owner_receipts()','EXECUTE')
         AND has_function_privilege('create_owner_department(uuid,text)','EXECUTE')
         AND has_function_privilege('change_owner_department(uuid,integer,text,text)','EXECUTE')
@@ -39,7 +49,7 @@ export async function verifyDatabase(db: Pool, config: DatabaseRoles & {expected
           ) AS required(table_name,column_name)
           WHERE NOT has_column_privilege(table_name,column_name,'UPDATE')
         ) AS allowed`);
-      if (!required.rows[0].allowed) throw new Error('Runtime data or enrollment permission is missing.');
+      if (!required.rows[0].allowed) throw new Error('A required runtime permission is missing or an unexpected permission is present.');
     }
     if (scope === 'admin') {
       const permissions = await client.query(`SELECT EXISTS(SELECT 1 FROM pg_namespace WHERE has_schema_privilege(oid,'CREATE'))

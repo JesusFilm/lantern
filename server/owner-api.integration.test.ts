@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { linkedOwner } from './owner-administration.js';
+import { resolveFeatureConfig } from './features.js';
 import assert from 'node:assert/strict';
 import { createServer, request as httpRequest } from 'node:http';
 import { once } from 'node:events';
@@ -381,10 +384,15 @@ test('the MCP endpoint validates origins, protocol versions and tool requests', 
   assert.equal(batch.status, 400);
   assert.equal((await batch.json() as { error: { code: number } }).error.code, -32600);
 
-  for (const params of [{ name: 'departments.create' }, { name: 'departments.list', arguments: { owner: true } }]) {
-    const refused = await f.request('/mcp', mcpRequest(rpc('tools/call', params), token));
-    assert.equal((await readJson<ToolResult<{code:string}>>(refused)).result.structuredContent.code, 'invalid_input');
-  }
+  const refused = await f.request('/mcp', mcpRequest(rpc('tools/call', { name: 'departments.create' }), token));
+  assert.equal((await readJson<ToolResult<{code:string}>>(refused)).result.structuredContent.code, 'invalid_input');
+
+  const invalidList = await f.request('/mcp', mcpRequest(rpc('tools/call', {
+    name: 'departments.list', arguments: { owner: true },
+  }), token));
+  const { error } = await readJson<{ error: { code: number; data: { requestRef: string } } }>(invalidList);
+  assert.equal(error.code, -32602);
+  assert.equal(error.data.requestRef, invalidList.headers.get('X-Lantern-Request-Ref'));
 });
 
 test('flag-off requests on the canonical host return 404 before JWKS, origin checks or body parsing', async t => {
@@ -655,7 +663,18 @@ test('department lifecycle preserves identity through retries, archive and resto
   );
   assert.equal((await change({ status: 'active', revision: 3 })).revision, 4);
   assert.equal((await change({ status: 'archived', revision: 4 })).revision, 5);
-  assert.equal((await call('DELETE', target, { revision: 3 })).status, 409);
+  for (const [method, fields] of [
+    ['PATCH', { name: 'Unexpected rename' }],
+    ['PATCH', { status: 'archived' }],
+    ['PATCH', { status: 'active' }],
+    ['DELETE', {}],
+  ] as const) {
+    const stale = await call(method, target, { ...fields, revision: 3 });
+    assert.equal(stale.status, 409);
+    assert.equal((await readJson<{ code: string }>(stale)).code, 'stale_revision');
+    assert.deepEqual(await readJson<DepartmentView>(await call('GET', target)),
+      { id, name: 'Renamed', status: 'archived', revision: 5 });
+  }
   assert.equal((await call('DELETE', target, { revision: 5 })).status, 204);
   assert.equal((await call('GET', target)).status, 404);
   assert.equal((await call('GET', '/' + departmentId)).status, 200);
@@ -734,8 +753,19 @@ test('department lifecycle operator verifier checks both complete journeys and r
   const dir = await mkdtemp(join(tmpdir(), 'lantern-receipts-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const runs = [];
+  const databaseTime = async () => (await f.db.admin.query<{ utc: string }>(
+    `SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS utc`,
+  )).rows[0]!.utc;
+  let afterRestCreate = '';
+  let beforeMcpDenial = '';
   await f.signIn('owner');
   await f.signIn('member');
+  const earlierList = await f.request('/api/v1/departments', {
+    headers: bearer(await f.sign({ client_id: 'fixture-client' })),
+  });
+  assert.equal(earlierList.status, 200);
+  const earlierListRef = earlierList.headers.get('X-Lantern-Request-Ref');
+  assert.ok(earlierListRef);
   const accounts = await f.db.admin.query('SELECT id,google_sub FROM users');
   const user = (name: string) => accounts.rows.find((r) => r.google_sub === 'jesusfilm:' + name).id;
   for (const adapter of ['rest', 'mcp']) {
@@ -790,7 +820,9 @@ test('department lifecycle operator verifier checks both complete journeys and r
       }
     };
     const creation = { name: 'Audit ' + adapter, idempotencyKey: adapter };
+    const startedAt = await databaseTime();
     await run('create', creation);
+    if (adapter === 'rest') afterRestCreate = await databaseTime();
     await run('create', creation);
     await run('list');
     await run('get', { id });
@@ -811,9 +843,12 @@ test('department lifecycle operator verifier checks both complete journeys and r
     await run('get', { id });
     await run('list');
     await run('list', { status: 'archived' });
+    if (adapter === 'mcp') beforeMcpDenial = await databaseTime();
     await run('list', {}, true);
     runs.push({
       adapter,
+      startedAt,
+      finishedAt: await databaseTime(),
       id,
       owner: user('owner'),
       nonOwner: user('member'),
@@ -823,20 +858,76 @@ test('department lifecycle operator verifier checks both complete journeys and r
     });
   }
   const path = join(dir, 'manifest.json');
-  const verify = () =>
-    promisify(execFile)(process.execPath, ['tools/database/verify-owner-audit.mjs', path], {
+  const verify = async (manifest: unknown) => {
+    await writeFile(path, JSON.stringify(manifest));
+    return promisify(execFile)(process.execPath, ['tools/database/verify-owner-audit.mjs', path], {
       env: {
         ...process.env,
         OWNER_AUDIT_DATABASE_URL: (f.db.admin.options as { connectionString: string }).connectionString,
       },
     });
-  await writeFile(path, JSON.stringify(runs));
-  const { stdout } = await verify();
+  };
+  const { stdout } = await verify(runs);
+  assert.match(stdout, /PASS mcp 22 authenticate owner_required/);
   assert.match(stdout, /PASS mcp cleanup/);
   assert.ok(!stdout.includes(runs[0]!.id));
+  const rest = runs[0]!;
+  const mcp = runs[1]!;
+  await assert.rejects(verify([{ ...rest, startedAt: afterRestCreate }, mcp]), {
+    code: 1, stdout: /FAIL rest 1 create success/,
+  });
+  await assert.rejects(verify([rest, { ...mcp, finishedAt: beforeMcpDenial }]), {
+    code: 1, stdout: /FAIL mcp 22 authenticate owner_required/,
+  });
+  await assert.rejects(verify([{ ...rest, startedAt: undefined }, mcp]), { code: 1 });
+  const previousRunRefs = [...rest.refs];
+  previousRunRefs[2] = earlierListRef;
+  await assert.rejects(verify([{ ...rest, refs: previousRunRefs }, mcp]), {
+    code: 1, stdout: /FAIL rest 3 list success/,
+  });
+  const swappedLists = [...mcp.refs];
+  [swappedLists[10], swappedLists[11]] = [mcp.refs[11]!, mcp.refs[10]!];
+  await assert.rejects(verify([rest, { ...mcp, refs: swappedLists }]), {
+    code: 1, stdout: /FAIL mcp 12 list success/,
+  });
   runs[0]!.refs[0] = runs[1]!.refs[0]!;
-  await writeFile(path, JSON.stringify(runs));
-  await assert.rejects(verify(), { code: 1 });
+  await assert.rejects(verify(runs), { code: 1 });
+});
+
+test('a previously resolved owner must still have authority when a department mutation runs', async t => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const owner = await linkedOwner(f.db.runtime, new Set(['owner@example.test']), 'owner',
+    { ref: randomUUID(), adapter: 'rest', client: null }, { perOwner: 60, overall: 240 },
+    resolveFeatureConfig(ownerSettings, 'stage'), true, 'delete', archivedId);
+  await f.db.admin.query("UPDATE users SET email='former-owner@example.test' WHERE google_sub='jesusfilm:owner'");
+  await assert.rejects(owner.run('delete', { id: archivedId, revision: 1 }), { code: 'owner_required' });
+  assert.equal((await f.db.admin.query('SELECT id FROM departments WHERE id=$1', [archivedId])).rowCount, 1);
+});
+
+test('department reads recheck an owner whose linked account changed', async t => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const owner = await linkedOwner(f.db.runtime, new Set(['owner@example.test']), 'owner',
+    { ref: randomUUID(), adapter: 'mcp', client: null }, { perOwner: 60, overall: 240 },
+    resolveFeatureConfig(ownerSettings, 'stage'), true, 'authenticate', null);
+  await f.db.admin.query("UPDATE users SET email='former-owner@example.test' WHERE google_sub='jesusfilm:owner'");
+  await assert.rejects(owner.run('list', {}), { code: 'owner_required' });
+});
+
+test('MCP setup denial records the adapter for a trailing-slash endpoint', async (t) => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('member');
+  const refused = await f.request('/mcp/', mcpRequest(rpc('initialize'), bearer(await f.sign({ sub: 'member' }))));
+  assert.equal(refused.status, 403);
+  const receipt = await f.db.admin.query(
+    'SELECT adapter,action FROM owner_audit WHERE request_ref=$1',
+    [refused.headers.get('X-Lantern-Request-Ref')],
+  );
+  assert.deepEqual(receipt.rows, [{ adapter: 'mcp', action: 'authenticate' }]);
 });
 
 test('department lifecycle returns a correlatable denial and rolls back a write whose receipt fails', async (t) => {
@@ -972,6 +1063,23 @@ test('department lifecycle arbitrates concurrent normalized names and requires a
     (race[0]!.status === 200 && race[1]!.status === 409) ||
       (race[0]!.status === 404 && race[1]!.status === 204),
   );
+});
+
+test('invalid REST edits retain the URL target in the receipt', async t => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const body = JSON.stringify({ id: archivedId, revision: 1, name: 'Unexpected target' });
+  for (const method of ['PATCH', 'DELETE']) {
+    const result = await f.request('/api/v1/departments/' + departmentId, {
+      method, headers: { ...bearer(await f.sign()), 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(body)) },
+      body,
+    });
+    assert.equal(result.status, 400);
+    const { rows } = await f.db.admin.query('SELECT target_id FROM owner_audit WHERE request_ref=$1',
+      [result.headers.get('X-Lantern-Request-Ref')]);
+    assert.deepEqual(rows, [{ target_id: departmentId }]);
+  }
 });
 
 test('department lifecycle counts invalid PATCH attempts and shares global retry advice with MCP', async (t) => {

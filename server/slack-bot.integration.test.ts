@@ -1,3 +1,6 @@
+import {randomUUID} from 'node:crypto';
+import {linkedOwner} from './owner-administration.js';
+import {DepartmentError, departmentFailure} from './department-lifecycle.js';
 import {createSlackBot} from './slack-bot.js';
 import {SlackRateLimitError} from './slack-client.js';
 import {resolveFeatureConfig} from './features.js';
@@ -297,4 +300,55 @@ test('archive suspends scheduled deliveries and team-token access until the depa
   await bot.tick();
   assert.equal(external.messages.length,1);
   assert.equal((await readTeam()).status,200);
+});
+
+test('archive can retry after an in-flight Slack send and other departments remain writable', async t => {
+  const external = slack();
+  let entered!: () => void, resume!: () => void;
+  const sending = new Promise<void>(resolve => { entered = resolve; });
+  const transport = new Promise<void>(resolve => { resume = resolve; });
+  const connection = { ...external.connection, client: { ...external.connection.client,
+    async postMessage(message: Parameters<typeof external.connection.client.postMessage>[0]) {
+      entered();
+      await transport;
+      return external.connection.client.postMessage(message);
+    },
+  }};
+  const features = resolveFeatureConfig({ LANTERN_FEATURES: 'weekly-publishing=off,owner-api=on' }, 'local');
+  const f = await coachingFixture(undefined, features, { flagOwnerEmail: 'member@example.test', slack: connection });
+  t.after(f.close);
+  const settings = await f.request('member', '/api/slack/bot', 'PUT', {
+    mode: 'engineer', channelId: 'CENGINEERING', engineerId: f.ids.member,
+  });
+  assert.equal(settings.status, 200);
+  await f.admin.query("UPDATE users SET google_sub='jesusfilm:owner' WHERE id=$1", [f.ids.lead]);
+  const {rows: [member]} = await f.admin.query('SELECT department_id FROM memberships WHERE user_id=$1', [f.ids.member]);
+  const {rows: [outsider]} = await f.admin.query('SELECT department_id FROM memberships WHERE user_id=$1', [f.ids.outsider]);
+  const archive = async (id: string, ref = randomUUID()) => {
+    const owner = await linkedOwner(f.runtime, new Set(['lead@example.test']), 'owner',
+      {adapter:'rest', ref, client:'slack-test'}, {perOwner:60, overall:240}, features, true, 'archive', id);
+    return owner.run('archive', {id, revision:1});
+  };
+  const bot = createSlackBot({ db: f.runtime, connection, features, origin: f.origin, now: () => new Date('2026-11-29T21:00:00Z') });
+  const tick = bot.tick();
+  try {
+    await Promise.race([sending, tick.then(() => assert.fail('expected Slack delivery'))]);
+    assert.deepEqual((await f.admin.query('SELECT status FROM slack_deliveries')).rows, [{status:'sending'}]);
+    const ref = randomUUID();
+    await assert.rejects(archive(member.department_id, ref), error =>
+      error instanceof DepartmentError && error.status === 409 &&
+      error.code === 'department_delivery_in_progress' && /retry/i.test(error.message));
+    assert.deepEqual((await f.admin.query(
+      'SELECT actor_id,action,target_id,outcome FROM owner_audit WHERE request_ref=$1', [ref],
+    )).rows, [{actor_id:f.ids.lead, action:'archive', target_id:member.department_id, outcome:'department_delivery_in_progress'}]);
+    await archive(outsider.department_id);
+  } finally {
+    resume();
+    await tick;
+  }
+  assert.deepEqual((await f.admin.query('SELECT status FROM slack_deliveries')).rows, [{status:'sent'}]);
+  await archive(member.department_id);
+  assert.equal(departmentFailure({code:'55P03'}), undefined, 'ordinary database lock failures remain storage errors');
+  await bot.tick();
+  assert.equal(external.messages.length, 1);
 });

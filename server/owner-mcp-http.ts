@@ -107,6 +107,10 @@ export async function handleOwnerMcp(req: Request, res: Response, owner: OwnerPr
       } catch (error) {
         if (!(error instanceof DepartmentError)) throw error;
         const detail = { code: error.code, error: error.message, requestRef, retryAfter: error.retryAfter };
+        if (action === 'list' && error.code === 'invalid_input') {
+          res.json({ ...reply, error: { code: -32602, message: error.message, data: detail } });
+          return;
+        }
         if (error.retryAfter) res.status(429).set('Retry-After', String(error.retryAfter));
         res.json({
           ...reply,

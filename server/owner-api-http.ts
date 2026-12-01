@@ -42,7 +42,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   });
   const { host } = new URL(origin);
 
-  const requireOwner = async (req: Request, res: Response) => {
+  const requireOwner = async (req: Request, res: Response, adapter: 'rest' | 'mcp') => {
     const token = /^Bearer +([\w-]+\.[\w-]+\.[\w-]+)$/i.exec(req.headers.authorization ?? '')?.[1];
     let payload;
     if (token && token.length <= 16384) {
@@ -76,10 +76,9 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     }
     const hasScope = typeof payload.scope === 'string' && payload.scope.split(' ').includes(scope);
     if (!hasScope) res.set('WWW-Authenticate', challenge + ', error="insufficient_scope"');
-    const mcp = req.path === mcpPath;
     const id = req.params.id;
-    let action = 'connect';
-    if (!mcp) {
+    let action = 'authenticate';
+    if (adapter === 'rest') {
       const resourceAction: Record<string, string> = { GET: id ? 'get' : 'list', POST: 'create', PATCH: 'change', DELETE: 'delete' };
       action = resourceAction[req.method] ?? 'request';
     }
@@ -90,7 +89,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       payload.sub,
       {
         ref: res.get('X-Lantern-Request-Ref')!,
-        adapter: mcp ? 'mcp' : 'rest',
+        adapter,
         client: typeof clientId === 'string' ? clientId : null,
       },
       config.limits ?? { perOwner: 60, overall: 240 },
@@ -105,7 +104,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   router.all(
     [departmentsPath, detailPath],
     async (req: Request, res: Response, next: NextFunction) => {
-      res.locals.owner = await requireOwner(req, res);
+      res.locals.owner = await requireOwner(req, res, 'rest');
       next();
     },
     json({ limit: '16kb' }),
@@ -157,7 +156,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   });
   type McpResponse = Response<unknown, { owner: OwnerPrincipal }>;
   router.post(mcpPath, async (req: Request, res: McpResponse, next: NextFunction) => {
-    res.locals.owner = await requireOwner(req, res);
+    res.locals.owner = await requireOwner(req, res, 'mcp');
     next();
   }, json({ limit: '64kb', strict: false }), (req: Request, res: McpResponse) => handleOwnerMcp(req, res, res.locals.owner),
   (error: unknown, _req: Request, res: Response, next: NextFunction) => {

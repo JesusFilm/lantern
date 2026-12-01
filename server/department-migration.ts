@@ -38,7 +38,13 @@ export async function migrateDepartmentLifecycle(client: PoolClient) {
       IF dept.revision IS DISTINCT FROM expected THEN RAISE EXCEPTION USING ERRCODE='P0412'; END IF;
       CASE action
         WHEN 'rename' THEN UPDATE departments SET name=label, revision=revision+1 WHERE id=target;
-        WHEN 'archive' THEN UPDATE departments SET deleted_at=now(), revision=revision+1 WHERE id=target AND deleted_at IS NULL;
+        WHEN 'archive' THEN
+          -- A claimed Slack send may already be crossing the network. Release
+          -- the membership lock promptly so other departments can keep working.
+          IF NOT pg_try_advisory_xact_lock(603107, hashtext(target::text)) THEN
+            RAISE EXCEPTION 'Department delivery in progress. Retry archive.' USING ERRCODE='P0423';
+          END IF;
+          UPDATE departments SET deleted_at=now(), revision=revision+1 WHERE id=target AND deleted_at IS NULL;
         WHEN 'restore' THEN UPDATE departments SET deleted_at=NULL, revision=revision+1 WHERE id=target AND deleted_at IS NOT NULL;
         WHEN 'delete' THEN
           IF dept.deleted_at IS NULL THEN RAISE EXCEPTION USING ERRCODE='P0409'; END IF;

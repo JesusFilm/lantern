@@ -192,6 +192,13 @@ test('callback failures retain their safe error and cannot redirect cleanup usin
  assert.deepEqual(await contents(db),baseline);
 }));
 
+test('an ordinary department with an acceptance-like name survives fixture recovery',()=>isolated(async db=>{
+ const id=randomUUID(),name='Lantern acceptance v1 '+randomUUID()+' main';
+ await db.query('INSERT INTO departments(id,name) VALUES($1,$2)',[id,name]);
+ await withAcceptanceFixture(db,async()=>{});
+ assert.deepEqual((await db.query('SELECT id,name FROM departments')).rows,[{id,name}]);
+}));
+
 test('malformed reserved markers stop recovery without treating lookalike email addresses as owned',()=>isolated(async db=>{
  await db.query("INSERT INTO users VALUES($1,$2,'member.manual@acceptance.invalid','Manual')",[randomUUID(),'lantern-acceptance:v1:manual-id:member']);
  const baseline=await contents(db);

@@ -57,6 +57,8 @@ export function departmentFailure(error: unknown): DepartmentError | undefined {
       break;
     case 'P0409':
       return new DepartmentError(409, 'department_active', 'Archive the department before deletion.');
+    case 'P0423':
+      return new DepartmentError(409, 'department_delivery_in_progress', 'A Slack delivery is in progress. Retry archive shortly.');
     case 'P0412':
       return new DepartmentError(409, 'stale_revision', 'Read the current department before retrying.');
     case 'P0404':

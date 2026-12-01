@@ -66,6 +66,8 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 | DEP-10 | Read department direction: mission, artwork and initiatives | R | Member | UI | `GET /api/department/direction` | — | candidate | Context for members' agents giving guidance. |
 | DEP-11 | Change department direction | U | Career lead | UI | `PUT /api/department/direction` | — | — | |
 | DEP-12 | Seed initiatives or update their descriptions | C U | Operator | SQL | `tools/database/seed-initiative-appearance.sql`, `tools/database/update-initiative-descriptions.sql` | — | — | Manual scripts described in the README. |
+| DEP-13 | Verify owner lifecycle receipts and department purge | R | Trusted database operator, Jaco in production | Operator script | `node tools/database/verify-owner-audit.mjs <private-manifest.json>` | n/a | n/a | Reads receipts and departments in a read-only transaction. [Verification procedure](department-lifecycle.md#verify-on-staging-and-production) |
+| DEP-14 | Expire owner audit receipts older than 90 days | D | Dedicated maintenance login | Scheduled job | `node dist/server/expire-owner-audit.js` | n/a | n/a | Runs daily with EXECUTE on the fixed expiry function. [Daily retention](department-lifecycle.md#daily-retention) |
 
 ## Position focuses
 
