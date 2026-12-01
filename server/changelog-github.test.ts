@@ -30,8 +30,10 @@ test('throttled discovery retains known matches and shares the cooldown with pub
     if (throttled && !path.endsWith('/1')) return new Response(null, { status: 429, headers: { 'retry-after': '30' } });
     return Response.json(pull);
   });
-  const search = () => app.discoverPullRequests('alice', week, 'Pacific/Auckland');
+  let discoveryFailures = 0;
+  const search = () => app.discoverPullRequests('alice', week, 'Pacific/Auckland', () => { discoveryFailures++; });
   const partial = await search();
+  assert.equal(discoveryFailures, 1, 'one diagnostic for the impaired discovery operation');
   assert.equal(partial.status, 'partial');
   assert.equal(partial.links.length, 1);
   assert.ok(calls < 12, 'stop sending candidates after the in-flight batch');

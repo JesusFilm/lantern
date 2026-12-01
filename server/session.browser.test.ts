@@ -75,7 +75,7 @@ test("private browser state follows the current server session", { timeout: 6000
       await expect(page.getByLabel('Display name', {exact:true})).toBeVisible();
       await page.route('**/synthetic-logging-check.js', route => route.fulfill({
         contentType:'application/javascript', body:`
-          import { ApiError } from '/client/workspace/api.ts';
+          import { api, ApiError } from '/client/workspace/api.ts';
           let reports = 0;
           const send = window.fetch;
           window.fetch = (...args) => {
@@ -84,6 +84,10 @@ test("private browser state follows the current server session", { timeout: 6000
           };
           window.dispatchEvent(new ErrorEvent('error', {filename:location.href, error:new ApiError('Expected conflict',409)}));
           document.documentElement.dataset.conflictReports = String(reports);
+          const deadline = AbortSignal.timeout(1);
+          await new Promise(resolve => deadline.addEventListener('abort', resolve, {once:true}));
+          await api('/api/session','GET',undefined,deadline).catch(() => {});
+          document.documentElement.dataset.timeoutReports = String(reports);
           window.fetch = send;
           setTimeout(() => { throw new Error('synthetic private text'); }, 0);
         `,
@@ -91,8 +95,9 @@ test("private browser state follows the current server session", { timeout: 6000
       const reported = page.waitForRequest(request => request.url().endsWith('/api/diagnostics/browser-error'));
       await page.addScriptTag({type:'module', url:origin + '/synthetic-logging-check.js'});
       await expect(page.locator('html')).toHaveAttribute('data-conflict-reports','0');
+      await expect(page.locator('html')).toHaveAttribute('data-timeout-reports','1');
       assert.equal((await (await reported).allHeaders()).referer, undefined);
-      await expect.poll(() => diagnosticEvents.filter(e => e === 'browser.exception browser.account').length).toBe(1);
+      await expect.poll(() => diagnosticEvents.filter(e => e === 'browser.exception browser.account').length).toBe(2);
     });
 
     await t.test("appearance is visible before the application bundle loads", async () => {

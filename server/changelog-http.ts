@@ -45,9 +45,10 @@ export function changelogRoutes(
   const router = Router();
   function observedDiscovery(req: Request): DiscoverPullRequests | undefined {
     if (!discover) return;
-    return async (...args) => {
-      const result = await discover(...args).catch(() => ({status: 'unavailable' as const, links: []}));
-      if (result.status === 'unavailable') logRequest(req, 'server.exception', 'changelog.discover');
+    const reportFailure = () => logRequest(req, 'server.exception', 'changelog.discover');
+    return async (username, week, zone) => {
+      const result = await discover(username, week, zone, reportFailure).catch(() => ({status: 'unavailable' as const, links: []}));
+      if (result.status === 'unavailable') reportFailure();
       return result;
     };
   }

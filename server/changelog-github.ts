@@ -123,6 +123,7 @@ export function changelogGitHub(
     username,
     week,
     timeZone,
+    onPartialFailure,
   ) => {
     const signal = AbortSignal.timeout(30000);
     const auth = await authorize();
@@ -145,6 +146,7 @@ export function changelogGitHub(
     const links = new Map<string, PullLink>();
     const login = username.toLowerCase();
     let partial = false;
+    let upstreamFailure = false;
     async function inspect(item: Candidate) {
       const repository =
         /^https:\/\/api\.github\.com\/repos\/JesusFilm\/([\w.-]+)$/i.exec(
@@ -213,8 +215,10 @@ export function changelogGitHub(
             batch.items.slice(i, i + 5).map(inspect),
           );
           for (const result of results) {
-            if (result.status === 'rejected') partial = true;
-            else if (result.value) links.set(result.value.url, result.value);
+            if (result.status === 'rejected') {
+              partial = true;
+              if (!(result.reason instanceof GitHubRequestError && result.reason.status === 404)) upstreamFailure = true;
+            } else if (result.value) links.set(result.value.url, result.value);
           }
         }
         if (page * 100 >= batch.total_count) break;
@@ -225,8 +229,10 @@ export function changelogGitHub(
       }
     } catch {
       if (!links.size) return { status: 'unavailable', links: [] };
+      upstreamFailure = true;
       partial = true;
     }
+    if (upstreamFailure) onPartialFailure?.();
     return {
       status: partial ? 'partial' : 'complete',
       links: [...links.values()],

@@ -2,6 +2,12 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
+export function reportApiException(error: unknown, signal?: AbortSignal) {
+  if (!(error instanceof Error) || error instanceof ApiError || error.name === 'AbortError') return;
+  if (signal?.aborted && signal.reason?.name !== 'TimeoutError') return;
+  window.dispatchEvent(new CustomEvent('lantern-api-exception', {detail:error}));
+}
+
 export async function api<T>(
   path: string,
   method = "GET",
@@ -29,8 +35,7 @@ export async function api<T>(
     }
     return response.status === 204 ? (undefined as T) : await response.json();
   } catch (error) {
-    if (error instanceof Error && !(error instanceof ApiError) && !signal?.aborted && error.name !== 'AbortError')
-      window.dispatchEvent(new CustomEvent('lantern-api-exception', { detail: error }));
+    reportApiException(error, signal);
     throw error;
   }
 }

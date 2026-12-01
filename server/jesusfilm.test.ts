@@ -20,6 +20,7 @@ test("Jesus Film OIDC uses PKCE and verifies signed identity, issuer, audience, 
     for await (const chunk of req) body += chunk;
     form = new URLSearchParams(body);
     if (mode === "failure") { res.writeHead(503).end("private provider detail"); return; }
+    if (mode === "interrupted") { res.writeHead(200, {'Content-Length':'200'}); res.write('{'); setImmediate(() => res.destroy()); return; }
     if (mode === "malformed") { res.end("not JSON"); return; }
     const token = await new SignJWT(payload).setProtectedHeader({ alg: "EdDSA", kid: "fixture" }).sign(keys.privateKey);
     res.setHeader("Content-Type", "application/json");
@@ -57,9 +58,9 @@ test("Jesus Film OIDC uses PKCE and verifies signed identity, issuer, audience, 
       await assert.rejects(provider.exchange("code", "verifier", "fixture-nonce"));
     }
     payload = base;
-    for (mode of ["failure", "malformed", "missing", "tampered"]) {
+    for (mode of ["failure", "interrupted", "malformed", "missing", "tampered"]) {
       await assert.rejects(provider.exchange("code", "verifier", "fixture-nonce"), error => {
-        assert.equal((error as Error).name, mode === 'failure' ? 'IdentityProviderUnavailable' : 'Error');
+        assert.equal((error as Error).name, mode === 'tampered' ? 'Error' : 'IdentityProviderUnavailable');
         assert.doesNotMatch(String(error), /private provider detail|eyJ/);
         return true;
       });

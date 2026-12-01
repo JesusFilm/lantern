@@ -203,8 +203,10 @@ test('member prepares an entry, retries verification and reads the published ent
 
 test('member saves a username, reviews grouped drafts and publishes linked goals together', async t => {
   const links = [11,12,13].map(n=>({url:'https://github.com/JesusFilm/library/pull/'+n,title:'Caption change '+n}));
+  const browserErrors: string[] = [];
   let searches=0, writes=0, verificationAvailable=false;
   const f = await coachingFixture(undefined,undefined,{
+    logging:{async emit(name, operation){ if (name === 'browser.exception') browserErrors.push(operation); }},
     discoverPullRequests:async username => {
       searches++;
       if (searches===2) return {status:'unavailable',links:[]};
@@ -238,6 +240,9 @@ test('member saves a username, reviews grouped drafts and publishes linked goals
   await benefit.fill('Edited benefit for reviewers.');
   await expect(first.getByRole('link')).toHaveCount(2);
   await expect(page.getByRole('status')).toContainText('could not be retrieved');
+  await page.route('**/api/changelog/drafts', route => route.fulfill({contentType:'application/x-ndjson',body:'bad\n'}), {times:1});
+  await page.getByRole('button',{name:'Retry drafting'}).click();
+  await expect.poll(() => browserErrors.length).toBe(1);
   await page.getByRole('button',{name:'Retry drafting'}).click();
   await expect(page.getByRole('status').filter({hasText:'PR discovery is unavailable'})).toBeVisible();
   await expect(benefit).toHaveValue('Edited benefit for reviewers.');

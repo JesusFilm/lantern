@@ -41,10 +41,14 @@ export function jesusFilmProvider(clientId: string, origin: string, dependencies
           body: new URLSearchParams({ grant_type: "authorization_code", client_id: clientId, redirect_uri: callback, code, code_verifier: verifier }),
         });
         if (!response.ok) throw new Error();
-        const text = await response.text();
-        if (text.length > 65536) throw new Error();
-        const tokens: unknown = JSON.parse(text);
-        if (!tokens || typeof tokens !== "object" || !("id_token" in tokens) || typeof tokens.id_token !== "string" || tokens.id_token.length > 16384) throw new Error();
+        let tokens: unknown;
+        try {
+          const text = await response.text();
+          if (text.length > 65536) throw new IdentityProviderUnavailable();
+          tokens = JSON.parse(text);
+        } catch { throw new IdentityProviderUnavailable(); }
+        if (!tokens || typeof tokens !== "object" || !("id_token" in tokens) || typeof tokens.id_token !== "string" || tokens.id_token.length > 16384)
+          throw new IdentityProviderUnavailable();
         const { payload } = await jwtVerify(tokens.id_token, keys, {
           issuer, audience: clientId, algorithms: ["EdDSA", "RS256", "ES256"],
           requiredClaims: ["sub", "exp", "iat", "nonce"], maxTokenAge: "10m", clockTolerance: 5,
