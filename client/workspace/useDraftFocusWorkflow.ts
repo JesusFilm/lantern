@@ -1,3 +1,4 @@
+import { goalTargetDate } from "../../shared/focus.js";
 import { useEffect, useRef, useState } from "react";
 import type {
   DepartmentDirection,
@@ -372,7 +373,7 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
         key,
         source: source!,
         targetDate: datedGoalsEnabled
-          ? target.adding ? "" : source!.sections[target.section]!.goalTargetDates?.find(entry => entry.goal === target.goal)?.targetDate
+          ? target.adding ? "" : goalTargetDate(source!.sections[target.section], target.goal)
           : undefined,
         text: target.adding
           ? ""

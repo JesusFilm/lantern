@@ -12,6 +12,16 @@ export interface FocusSection {
   goalTargetDates?: Array<{ goal: number; targetDate: string }>;
   alignment?: ObjectiveAlignment;
 }
+export function goalTargetDate(section: Pick<FocusSection, "goalTargetDates"> | undefined, goal: number | undefined) {
+  return section?.goalTargetDates?.find(entry => entry.goal === goal)?.targetDate;
+}
+
+export const maxGoalWordingLength = 10000;
+
+export function validFocusVersion(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
 // Member intent contains no historical labels or appearance.
 export interface ObjectiveAlignmentChoice {
   initiatives: Array<{ id: string }>;

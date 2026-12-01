@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CoachRecord } from "../../shared/coach.js";
-import type { PositionFocus } from "../../shared/focus.js";
+import { goalTargetDate, type PositionFocus } from "../../shared/focus.js";
 import type { SessionView } from "../../shared/access.js";
 import { objectiveTypes } from "../workspace/ObjectiveType.js";
 import { FocusDocument } from "../workspace/FocusDocument.js";
@@ -344,8 +344,8 @@ export function CoachWorkspace({
                     ),
                   },
                   (_, j) => {
-                    const previousDate = a?.goalTargetDates?.find(entry => entry.goal === j)?.targetDate;
-                    const nextDate = b?.goalTargetDates?.find(entry => entry.goal === j)?.targetDate;
+                    const previousDate = goalTargetDate(a, j);
+                    const nextDate = goalTargetDate(b, j);
                     const wordingChanged = a?.goals[j] !== b?.goals[j];
                     if (!wordingChanged && previousDate === nextDate) return null;
                     return (

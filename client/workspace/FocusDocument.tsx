@@ -1,5 +1,5 @@
 import { useId, type Ref } from "react";
-import type { PositionFocus } from "../../shared/focus.js";
+import { goalTargetDate, type PositionFocus } from "../../shared/focus.js";
 import type { EditTarget } from "./useDraftFocusWorkflow.js";
 import { FocusStatus } from "./FocusProgress.js";
 import { AlignmentSummary } from "./InitiativeChoices.js";
@@ -81,7 +81,7 @@ export function FocusObjective({
         {section.goals.length ? (
           <ol className="read-goal-list" aria-labelledby={id + "-goals"}>
             {section.goals.map((goal, goalIndex) => {
-              const targetDate = section.goalTargetDates?.find(entry => entry.goal === goalIndex)?.targetDate;
+              const targetDate = goalTargetDate(section, goalIndex);
               return (
                 <li className="read-goal" key={goalIndex}>
                   <span className="goal-number" aria-hidden="true">

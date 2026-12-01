@@ -1,3 +1,4 @@
+import { maxGoalWordingLength, validFocusVersion } from "../shared/focus.js";
 import { validateGoalWording } from "./goal-wording.js";
 import { applyGoalCommand, calendarDate, retainTargetDates, validTargetDates, validTargetMoves, type GoalCommand } from "./goal-targets.js";
 import type { CoachCheckpoint } from "../shared/coach.js";
@@ -264,7 +265,7 @@ export function validateFocus(
       !text(section.objective, 10000) ||
       !Array.isArray(section.goals) ||
       section.goals.length > 100 ||
-      !section.goals.every((g: unknown) => text(g, 10000)) ||
+      !section.goals.every((g: unknown) => text(g, maxGoalWordingLength)) ||
       (section.goalTargetDates !== undefined &&
         !validTargetDates(section.goalTargetDates, section.goals.length, data.start, data.end))
     )
@@ -312,7 +313,7 @@ export function validateFocus(
   }
   if (
     mode === "update" &&
-    (!Number.isSafeInteger(data.version) || Number(data.version) < 1)
+    !validFocusVersion(data.version)
   )
     return fail();
   // Legacy clients may send snapshots; only validated member intent crosses

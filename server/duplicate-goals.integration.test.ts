@@ -49,7 +49,7 @@ test("older duplicate goals survive unrelated saves and removals without licensi
     for (const sections of [transferred, [{ ...transferred[0]!, objective: "Renamed" }, transferred[1]!],
       [old!, { ...other!, goals: [...other!.goals, "LOG  FAILURES"] }],
       [{ ...old!, objective: "First" }, { ...other!, objective: "Changed too" }]]) {
-      assert.equal((await update(3, sections)).status, 400);
+      assert.equal((await update(3, sections)).status, 400, JSON.stringify(sections));
     }
     const current = await (await f.request("member", path)).json();
     assert.deepEqual(current.sections, shortened);
@@ -100,5 +100,72 @@ test("dated edits compare with siblings, preserve original wording, and retain h
     const changed = await edit(3, { targetDate: draft.end });
     assert.equal(changed.status, 200);
     assert.deepEqual((await changed.json()).sections, [{ ...historical, goalTargetDates: [{ goal: 1, targetDate: draft.end }] }]);
+  } finally { await f.close(); }
+});
+
+test("an existing pair can move when a member removes and rewrites other goals in one save", async () => {
+  const f = await coachingFixture();
+  try {
+    const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const original = { ...saved.sections[0], goals: ["Plan", "Log failures", "Log failures", "Share"] };
+    await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [saved.id, JSON.stringify([original])]);
+    const sections = [{ ...original, goals: ["Log failures", "Log failures", "Share findings"] }];
+    const result = await f.request("member", "/api/focuses/" + saved.id, "PUT", { ...draft, version: 1, sections });
+    assert.equal(result.status, 200);
+    assert.deepEqual((await result.json()).sections, sections);
+  } finally { await f.close(); }
+});
+
+test("the coach's formatted target date is separate from the action when matching duplicates", async () => {
+  const f = await coachingFixture();
+  try {
+    const action = "Review the deployment failures";
+    const first = "By 1 December 2026, " + action;
+    const withGoals = (goals: string[]) => ({ ...draft, sections: [{ ...draft.sections[0]!, goals }] });
+    for (const other of [action.toUpperCase(), "By 6 December 2026, Review   the deployment failures"]) {
+      const response = await f.request("member", "/api/coach/save", "POST", { draft: withGoals([first, other]), checkpoint });
+      assert.equal(response.status, 400);
+      assert.match(await response.text(), /goal 1/i);
+    }
+    const distinct = withGoals([first, "Review the 1 December 2026 deployment failures", "By early December, " + action, "By 31 February 2026, " + action]);
+    const created = await f.request("member", "/api/focuses", "POST", distinct);
+    assert.equal(created.status, 201);
+    assert.deepEqual((await created.json()).sections, distinct.sections);
+  } finally { await f.close(); }
+});
+
+test("renaming two objectives cannot transfer a historical pair by borrowing the old title", async () => {
+  const f = await coachingFixture();
+  try {
+    const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const mentoring = { kind: "leadership", objective: "Mentoring", goals: ["Review", "Review", "Lead a group"] };
+    const course = { kind: "personal-development", objective: "Course", goals: ["Review", "Practise", "Take a course"] };
+    const original = [mentoring, course];
+    await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [saved.id, JSON.stringify(original)]);
+    const path = "/api/focuses/" + saved.id;
+    const sections = [{ ...mentoring, objective: "Mentoring update", goals: ["Lead a group"] },
+      { ...course, objective: "Mentoring", goals: ["Review", "Review", "Take a course"] }];
+    assert.equal((await f.request("member", path, "PUT", { ...draft, sections, version: 1 })).status, 400);
+    const current = await (await f.request("member", path)).json();
+    assert.equal(current.version, 1);
+    assert.deepEqual(current.sections, original);
+  } finally { await f.close(); }
+});
+
+test("an untouched objective can shift while a sibling is edited", async () => {
+  const f = await coachingFixture();
+  try {
+    const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const section = saved.sections[0];
+    const original = [
+      { ...section, objective: "Research", goals: ["Read notes"] },
+      { ...section, objective: "Reliability", goals: ["Review logs", "Review logs"] },
+      { ...section, objective: "Writing", goals: ["Draft guide"] },
+    ];
+    await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [saved.id, JSON.stringify(original)]);
+    const sections = [original[1], { ...original[2], goals: ["Publish guide"] }];
+    const result = await f.request("member", "/api/focuses/" + saved.id, "PUT", { ...draft, version: 1, sections });
+    assert.equal(result.status, 200);
+    assert.deepEqual((await result.json()).sections, sections);
   } finally { await f.close(); }
 });

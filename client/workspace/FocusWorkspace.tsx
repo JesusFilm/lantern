@@ -1,3 +1,4 @@
+import { formatFocusDate } from "./focusDate.js";
 import { useEffect, useState } from "react";
 import type { SessionView } from "../../shared/access.js";
 import type { PositionFocus } from "../../shared/focus.js";
@@ -15,12 +16,6 @@ import { FocusHeading } from "./FocusHeading.js";
 import { FocusObjectives } from "./FocusObjectives.js";
 import { Dialog } from "./Dialog.js";
 import { MissionBanner } from "./MissionBanner.js";
-const date = (value: string) =>
-  new Date(value + "T12:00:00").toLocaleDateString("en-NZ", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 function GoalTargetDate({ value, source, onChange }: {
   value: string;
   source: PositionFocus;
@@ -29,7 +24,7 @@ function GoalTargetDate({ value, source, onChange }: {
   const [attempted, setAttempted] = useState(false);
   const message = !value ? "Choose a target date."
     : value < source.start || value > source.end
-      ? `Choose a target date between ${date(source.start)} and ${date(source.end)}.`
+      ? `Choose a target date between ${formatFocusDate(source.start)} and ${formatFocusDate(source.end)}.`
       : "";
   const error = attempted && message;
   return (
@@ -236,7 +231,7 @@ export function FocusWorkspace({
                       </button>
                     </td>
                     <td>
-                      {date(x.start)} – {date(x.end)}
+                      {formatFocusDate(x.start)} – {formatFocusDate(x.end)}
                     </td>
                     <td>
                       <button onClick={() => select(x.id)}>Open</button>

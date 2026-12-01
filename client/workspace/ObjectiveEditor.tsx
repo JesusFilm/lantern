@@ -1,3 +1,4 @@
+import { goalTargetDate } from "../../shared/focus.js";
 import { useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { coachContextLimits, type CoachCheckpoint, type CoachSuggestion, type ObjectiveAssessment } from "../../shared/coach.js";
@@ -919,8 +920,8 @@ export function ObjectiveEditor({
                           objective: edit.text,
                           goals: goalTexts,
                           goalTargetDates: edit.goals.flatMap((row, goal) => {
-                            const date = source?.goalTargetDates?.find(entry => entry.goal === row.sourceGoal);
-                            return date ? [{ goal, targetDate: date.targetDate }] : [];
+                            const targetDate = goalTargetDate(source, row.sourceGoal);
+                            return targetDate ? [{ goal, targetDate }] : [];
                           }),
                           alignment: pendingAlignment,
                         })

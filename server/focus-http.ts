@@ -1,3 +1,4 @@
+import { validFocusVersion } from "../shared/focus.js";
 import { logFocusConfirmation } from './request-logging.js';
 import { parseGoalCommand } from "./goal-targets.js";
 import { requireFeature, type FeatureConfig } from "./features.js";
@@ -68,7 +69,7 @@ export function focusRoutes(
     const body = req.body;
     if (!body || typeof body !== "object" || Array.isArray(body) ||
         Object.keys(body).some(key => key !== "version") ||
-        !Number.isSafeInteger(body.version) || body.version < 1)
+        !validFocusVersion(body.version))
       throw new AccessError(400, "Supply the current focus version to confirm it.");
     res.json(await focuses.confirm(user.id, String(req.params.memberId), String(req.params.id), body.version, () => logFocusConfirmation(req)));
   });

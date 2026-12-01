@@ -1,3 +1,4 @@
+import { maxGoalWordingLength, validFocusVersion } from "../shared/focus.js";
 import { isDeepStrictEqual } from "node:util";
 import type { FocusDraft, FocusDraftSection, PositionFocus, TargetMove } from "../shared/focus.js";
 import { AccessError } from "./membership.js";
@@ -21,11 +22,11 @@ export function parseGoalCommand(body: unknown, section: string, goal?: string) 
   const data = body as Record<string, unknown>;
   const { version, text, targetDate } = data;
   if (Object.keys(data).some(key => !["version", "text", "targetDate"].includes(key)) ||
-      typeof version !== "number" || !Number.isSafeInteger(version) || version < 1 ||
+      !validFocusVersion(version) ||
       (text === undefined && targetDate === undefined))
     throw new AccessError(400, "Supply the saved version and goal changes.");
   if ((goal === undefined || text !== undefined) &&
-      (typeof text !== "string" || !text.trim() || text.length > 10000))
+      (typeof text !== "string" || !text.trim() || text.length > maxGoalWordingLength))
     throw new AccessError(400, "Enter goal wording of at most 10,000 characters.");
   if ((goal === undefined || targetDate !== undefined) && !calendarDate(targetDate))
     throw new AccessError(400, "Choose a valid target date within the focus period.");
