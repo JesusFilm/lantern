@@ -3,7 +3,7 @@
   "editionDate": "2026-12-01",
   "deck": "ad217e07e09bd9de207af505b3cb74cf8215f95ec1bca1ebad5ed5b1efb77946",
   "sources": {
-    "fingerprint": "b3f6451da4514bbce96931863dee6b1ad92c91c2d31b42e42d8b1ef1fb22fa9f",
+    "fingerprint": "108515b4d70f8ad9e9e67bf73b94c12e1a5a9893a2563223495b3936db216abc",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -163,7 +163,7 @@
       "server/slack-config.ts": "c9a70f5d255503a06d5959eb2ff51c581e8fd9aa1e17b10510a102729d0c8174",
       "server/slack-digest-model.ts": "880fb69e4334c3f56a6d82411b8006428f9e972bee9f30604beceb98c440736b",
       "server/slack-digest.ts": "3e98ec951271d7c4940ea643c9114911ab9473454a3209730216545010cfe5f9",
-      "server/slack-goal-coaching.ts": "df25da62297b508ca653d0d932cfcae481696572f75f57baa0e42350b64f5b7e",
+      "server/slack-goal-coaching.ts": "b2c815760a905d4f772450473e560f788b419fb44ede9bb29fa193a75db56f24",
       "server/slack-goal-model.ts": "92cbdec70315eb563c205eda1592d7f7ebf8e48f0d71002c01cc6b72a32b9345",
       "server/slack-input.ts": "aa0f8f27ca82f0a6cd77f84f09cac642d4ef93fba20d409c8afe163fbc12259a",
       "server/slack-pilot-import.ts": "2bd4294eb2f50550cdfde42972af513fd8250ca6d731899ad0a3df67edcff9c1",
@@ -355,7 +355,7 @@
   },
   "pdf": "434b371da635715b8fe8e97c49ee31514409cfdeffe7b22ad33610d646c30af4",
   "verification": {
-    "generatedAt": "2026-12-01T04:05:26.194Z",
+    "generatedAt": "2026-12-01T04:17:23.423Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -516,7 +516,7 @@
       "server/slack-config.ts": "c9a70f5d255503a06d5959eb2ff51c581e8fd9aa1e17b10510a102729d0c8174",
       "server/slack-digest-model.ts": "880fb69e4334c3f56a6d82411b8006428f9e972bee9f30604beceb98c440736b",
       "server/slack-digest.ts": "3e98ec951271d7c4940ea643c9114911ab9473454a3209730216545010cfe5f9",
-      "server/slack-goal-coaching.ts": "df25da62297b508ca653d0d932cfcae481696572f75f57baa0e42350b64f5b7e",
+      "server/slack-goal-coaching.ts": "b2c815760a905d4f772450473e560f788b419fb44ede9bb29fa193a75db56f24",
       "server/slack-goal-model.ts": "92cbdec70315eb563c205eda1592d7f7ebf8e48f0d71002c01cc6b72a32b9345",
       "server/slack-input.ts": "aa0f8f27ca82f0a6cd77f84f09cac642d4ef93fba20d409c8afe163fbc12259a",
       "server/slack-pilot-import.ts": "2bd4294eb2f50550cdfde42972af513fd8250ca6d731899ad0a3df67edcff9c1",

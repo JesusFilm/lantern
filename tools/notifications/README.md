@@ -203,7 +203,7 @@ pilot is Tataihono, Jaco, Sharon, Sushma, Esther and Edmond. Resolve names again
 existing verified Slack mappings before setting IDs; never use display-name matching.
 Existing `slack-updates` access and paused/engineer/team controls remain authoritative.
 The existing dedicated Slack inference gateway/key/model supplies coaching too;
-no extra Slack scopes or model credential is needed. Schema 24 stores new
+no extra Slack scopes or model credential is needed. Schema 25 stores new
 assessments for the private Lantern UI; follow the manual schema-release process.
 
 The scheduler checks every minute, assessing after five minutes without a saved

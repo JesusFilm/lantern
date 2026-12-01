@@ -72,15 +72,16 @@ export async function prepareGoalCoaching(db:Pool,assess:GoalAssessor,person:{id
  const input={goals,assessGoalIds:missing};
  if(JSON.stringify(input).length>80000)throw new AccessError(503,'Goal guidance input is too large.');
  const generated=missing.length?goalQuestions(await assess(input),missing):[];
- const questions=goals.filter(g=>changed.includes(g.goalId)).flatMap(g=>{
+ const assessedQuestions=goals.filter(g=>changed.includes(g.goalId)).flatMap(g=>{
   const saved=savedFor(g);
   return saved?saved.questions.map(text=>({goalId:g.goalId,text})):generated.filter(q=>q.goalId===g.goalId);
- }).slice(0,5),lines:string[]=[];
+ });
+ const questions=assessedQuestions.slice(0,5),lines:string[]=[];
  for(const goal of goals) {
   const own=questions.filter(q=>q.goalId===goal.goalId);if(!own.length)continue;
   lines.push(goal.text.replace(/\s+/g,' ').slice(0,140),...own.map(q=>'• '+q.text.replace(/\s+/g,' ')),'');
  }
- const assessments=goals.filter(g=>changed.includes(g.goalId)).map(g=>({goalId:g.goalId,fingerprint:hash(g),questions:questions.filter(q=>q.goalId===g.goalId).map(q=>q.text)}));
+ const assessments=goals.filter(g=>changed.includes(g.goalId)).map(g=>({goalId:g.goalId,fingerprint:hash(g),questions:assessedQuestions.filter(q=>q.goalId===g.goalId).map(q=>q.text)}));
  return{week,date,plan,assessments,keys:keys.filter(key=>!assessed.has(key)),job:`goal-coaching:${prefix}${hash(keys)}`,text:lines.join('\n').trim(),silent:!questions.length};
 }
 

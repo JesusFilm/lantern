@@ -209,3 +209,38 @@ test('assessment persistence failure rolls back the delivery claim and can retry
   assert.equal((await(await f.request('member','/api/weeks/2026-11-30/goal-guidance')).json()).goals.length,1);
  } finally {await f.close();}
 });
+
+test('a remap preserves new questions beyond the message cap so completing earlier goals reveals them',async()=>{
+ const messages:SlackMessage[]=[];
+ const connection:SlackConnection={workspaceId:'TWORK',appId:'AWORK',client:{
+  lookupUserByEmail:async email=>({id:'U'+email.split('@')[0]!.toUpperCase(),email,workspaceId:'TWORK'}),openView:async()=>{},
+  postMessage:async message=>{messages.push(message);return{channel:'DPRIVATE',ts:'1.1'};},
+ }};
+ const features=resolveFeatureConfig({LANTERN_FEATURES:'weekly-publishing=off'},'local');
+ const f=await coachingFixture(undefined,features,{flagOwnerEmail:'member@example.test',slack:connection});
+ const path='/api/weeks/2026-11-30';let calls=0;
+ try {
+  await f.request('member','/api/slack/bot','PUT',{mode:'engineer',channelId:'CTEAM',engineerId:f.ids.member});
+  const record=await(await f.request('member',path+'/plans','POST',{version:0,goals:['A','B','C','D'].map(text=>({text,links:[]}))})).json();
+  const goals=record.plans[0].goals;
+  connection.goalCoaching={memberIds:new Set([f.ids.member]),assess:async input=>{
+   calls++;
+   return{questions:calls===1 ? [0,0,1,1,2].map((index,n)=>({goalId:goals[index].id,text:`Which outcome does question ${n+1} clarify?`}))
+    : [{goalId:input.assessGoalIds[0],text:'What decision will the new report support?'}]};
+  }};
+  const bot=createSlackBot({db:f.runtime,connection,origin:f.origin,features,now:()=>new Date('2026-11-30T07:00:00Z')});
+  await f.admin.query("UPDATE weekly_plans SET created_at='2026-11-30T06:50:00Z'");
+  assert.equal((await bot.tick()).failures,0);
+  await f.admin.query("UPDATE slack_accounts SET slack_user_id='UNEWMEMBER',source='owner' WHERE user_id=$1",[f.ids.member]);
+  await f.request('member',path+'/plans','POST',{version:1,goals:goals.map((g:{id:string;text:string})=>({...g,text:g.id===goals[3].id?'New report':g.text}))});
+  await f.admin.query("UPDATE weekly_plans SET created_at='2026-11-30T06:50:00Z'");
+  assert.equal((await bot.tick()).failures,0);assert.equal(calls,2);
+  assert.doesNotMatch(messages.at(-1)!.text,/new report support/,'the Slack message remains capped');
+  const capped=await(await f.request('member',path+'/goal-guidance')).json();
+  assert.equal(capped.goals.flatMap((g:{questions:string[]})=>g.questions).length,5);
+  await f.request('member',path+'/updates','POST',{date:'2026-11-30',body:'A is done',planVersion:2,goalStatuses:[{goalId:goals[0].id,status:'done'}]});
+  const visible=await(await f.request('member',path+'/goal-guidance')).json();
+  assert.deepEqual(visible.goals.find((g:{goalId:string})=>g.goalId===goals[3].id)?.questions,['What decision will the new report support?']);
+  assert.equal(calls,2,'reading the newly visible guidance does not call the model');
+ } finally {await f.close();}
+});
