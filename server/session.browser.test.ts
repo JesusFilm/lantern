@@ -76,11 +76,22 @@ test("private browser state follows the current server session", { timeout: 6000
       await page.route('**/synthetic-logging-check.js', route => route.fulfill({
         contentType:'application/javascript', body:`
           import { ApiError } from '/client/workspace/api.ts';
+          let reports = 0;
+          const send = window.fetch;
+          window.fetch = (...args) => {
+            if (args[0] === '/api/diagnostics/browser-error') reports++;
+            return send(...args);
+          };
           window.dispatchEvent(new ErrorEvent('error', {filename:location.href, error:new ApiError('Expected conflict',409)}));
+          document.documentElement.dataset.conflictReports = String(reports);
+          window.fetch = send;
           setTimeout(() => { throw new Error('synthetic private text'); }, 0);
         `,
       }));
+      const reported = page.waitForRequest(request => request.url().endsWith('/api/diagnostics/browser-error'));
       await page.addScriptTag({type:'module', url:origin + '/synthetic-logging-check.js'});
+      await expect(page.locator('html')).toHaveAttribute('data-conflict-reports','0');
+      assert.equal((await (await reported).allHeaders()).referer, undefined);
       await expect.poll(() => diagnosticEvents.filter(e => e === 'browser.exception browser.account').length).toBe(1);
     });
 

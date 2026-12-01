@@ -43,6 +43,14 @@ export function changelogRoutes(
   write?: WriteChangelog,
 ) {
   const router = Router();
+  function observedDiscovery(req: Request): DiscoverPullRequests | undefined {
+    if (!discover) return;
+    return async (...args) => {
+      const result = await discover(...args).catch(() => ({status: 'unavailable' as const, links: []}));
+      if (result.status === 'unavailable') logRequest(req, 'server.exception', 'changelog.discover');
+      return result;
+    };
+  }
   async function actor(req: Request) {
     const user = await requireUser(req);
     requireFeature(features, 'changelog', user.email);
@@ -64,7 +72,7 @@ export function changelogRoutes(
     const week = weekOf(req.body.week);
     res.set({'Content-Type':'application/x-ndjson','Cache-Control':'private, no-store'});
     try {
-      await draftWeek(db,user,week,req.body.timeZone,discover,context,write,
+      await draftWeek(db,user,week,req.body.timeZone,observedDiscovery(req),context,write,
         event => { res.write(JSON.stringify(event)+'\n'); }, () => !res.destroyed, reviewed, () => logRequest(req, 'server.exception', 'changelog.write'));
     } catch (err) {
       if (!res.headersSent) throw err;
@@ -77,7 +85,7 @@ export function changelogRoutes(
     const user = await actor(req);
     if (Object.keys(req.query).some(key => key !== 'week' && key !== 'timeZone'))
       throw new AccessError(400, 'Supply only a week and time zone.');
-    res.set('Cache-Control', 'private, no-store').json(await discoverMemberPRs(db, user, req.query.week, req.query.timeZone, discover));
+    res.set('Cache-Control', 'private, no-store').json(await discoverMemberPRs(db, user, req.query.week, req.query.timeZone, observedDiscovery(req)));
   });
   router.post('/api/changelog/products', async (req, res) => {
     const user = await actor(req);

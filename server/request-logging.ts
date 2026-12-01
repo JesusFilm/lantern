@@ -15,17 +15,21 @@ export function requestLogging(log: ApplicationLogging): RequestHandler {
   };
 }
 
-export function identifyLogSession(req: Request, token: string, account: string) {
+export function identifyLogSession(req: Request, token: string) {
   const context = contexts.get(req);
   if (context) {
     // Domain-separated from the authentication token hash stored in sessions.
     context.refs.session_ref = createHash('sha256').update('lantern-diagnostics-v1\0')
-      .update(token).update('\0').update(account).digest('hex').slice(0,32);
+      .update(token).digest('hex').slice(0,32);
   }
 }
 
+export function logFocusConfirmation(req: Request) {
+  logRequest(req, 'focus.confirmed', 'focus.confirm');
+}
+
 export function logFailure(req: Request, error: unknown) {
-  if (error instanceof AccessError && error.status < 500) return;
+  if (error instanceof AccessError && error.expected) return;
   const kind = error instanceof pg.DatabaseError ? 'database' : 'application';
   logRequest(req, 'server.exception', undefined, kind);
 }

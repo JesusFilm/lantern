@@ -40,6 +40,6 @@ window.dispatchEvent(new ErrorEvent('error', {
 }));
 ```
 
-Select an error's opaque `session_ref` and query the same environment with `@session_ref:<reference>` in the preceding time window. INFO history exists only while enabled at info. Session references rotate with the authenticated session or account. The server ignores caller-supplied event metadata. Browser reports carry an allowlisted view name and an empty body. Each app instance accepts up to ten reports per authenticated account in a minute, from up to 100 accounts per window. Server errors continue per occurrence.
+Select an error's opaque `session_ref` and query the same environment with `@session_ref:<reference>` in the preceding time window. INFO history exists only while enabled at info. Session references rotate with the authenticated session or account. The server ignores caller-supplied event metadata. The browser reports unexpected network or response-reading errors from the shared API client and uncaught first-party exceptions. Reports carry an allowlisted view name and an empty body, with the referring URL omitted. Each app instance accepts up to ten reports per authenticated account in a minute, from up to 100 accounts per window. Server errors continue per occurrence.
 
 During a production investigation, record the time and active configuration, temporarily enable the required level, run the scenario and restore enabled at error. The independent switch can suspend ingestion altogether.

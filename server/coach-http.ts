@@ -1,4 +1,4 @@
-import { logRequest } from './request-logging.js';
+import { logRequest, logFocusConfirmation } from './request-logging.js';
 import { coachContextLimits } from "../shared/coach.js";
 import { Router } from "express";
 import type { Request } from "express";
@@ -170,7 +170,7 @@ export function coachRoutes(
       id = String(req.params.id);
     versionBody(req.body, ["version"]);
     const access = await store.access(db, actor, id);
-    await focusStore(db).confirm(actor, access.owner, id, req.body.version, () => logRequest(req, 'focus.confirmed', 'focus.confirm'));
+    await focusStore(db).confirm(actor, access.owner, id, req.body.version, () => logFocusConfirmation(req));
     res.json(await store.record(actor, id));
   });
   const active = new Set<string>(),
@@ -184,7 +184,7 @@ export function coachRoutes(
     if (!provider || !offered(user))
       throw new AccessError(
         503,
-        "Coaching is unavailable. You can continue writing manually.",
+        "Coaching is unavailable. You can continue writing manually.", true,
       );
     const enhanced = redesigned(user);
     const body = req.body;

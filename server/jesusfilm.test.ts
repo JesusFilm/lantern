@@ -59,6 +59,7 @@ test("Jesus Film OIDC uses PKCE and verifies signed identity, issuer, audience, 
     payload = base;
     for (mode of ["failure", "malformed", "missing", "tampered"]) {
       await assert.rejects(provider.exchange("code", "verifier", "fixture-nonce"), error => {
+        assert.equal((error as Error).name, mode === 'failure' ? 'IdentityProviderUnavailable' : 'Error');
         assert.doesNotMatch(String(error), /private provider detail|eyJ/);
         return true;
       });
@@ -91,7 +92,7 @@ test("Jesus Film sign-in fails closed when the signing-key response body stalls"
   try {
     const provider = jesusFilmProvider("fixture-client", "https://lantern.example.test", { issuer, timeoutMs: 1000 });
     await assert.rejects(provider.exchange("code", "verifier", "fixture-nonce"), {
-      message: "Jesus Film sign-in could not be verified.",
+      name: "IdentityProviderUnavailable", message: "Jesus Film sign-in could not be verified.",
     });
     assert.equal(keysRequested, true);
   } finally {

@@ -1,6 +1,6 @@
-import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
+import { createRemoteJWKSet, customFetch, errors, jwtVerify } from "jose";
 import { normalizeEmail } from "./admission.js";
-import type { IdentityProvider } from "./identity.js";
+import { IdentityProviderUnavailable, type IdentityProvider } from "./identity.js";
 
 export const jesusFilmIssuer = "https://auth.jesusfilm.org/api/auth";
 
@@ -11,7 +11,15 @@ export function jesusFilmProvider(clientId: string, origin: string, dependencies
   timeoutMs?: number;
 } = {}): IdentityProvider {
   const issuer = dependencies.issuer ?? jesusFilmIssuer;
-  const request = dependencies.fetch ?? fetch;
+  const transport = dependencies.fetch ?? fetch;
+  const request: typeof fetch = async (url, options) => {
+    const response = await transport(url, options).catch(() => { throw new IdentityProviderUnavailable(); });
+    if (response.status >= 500 || response.status === 429) {
+      await response.body?.cancel();
+      throw new IdentityProviderUnavailable();
+    }
+    return response;
+  };
   const timeoutMs = dependencies.timeoutMs ?? 5000;
   const callback = `${origin}/auth/jesusfilm/callback`;
   const keys = createRemoteJWKSet(new URL(`${issuer}/jwks`), {
@@ -47,7 +55,12 @@ export function jesusFilmProvider(clientId: string, origin: string, dependencies
           payload["https://jesusfilm.org/claims/actor_type"] !== "human") throw new Error();
         const email = normalizeEmail(payload.email);
         return { sub: `jesusfilm:${payload.sub}`, email, name: typeof payload.name === "string" && payload.name.trim() ? payload.name.trim() : email };
-      } catch { throw new Error("Jesus Film sign-in could not be verified."); }
+      } catch (error) {
+        if (error instanceof IdentityProviderUnavailable) throw error;
+        if (error instanceof errors.JWKSTimeout || (error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name)))
+          throw new IdentityProviderUnavailable();
+        throw new Error("Jesus Film sign-in could not be verified.");
+      }
     },
   };
 }

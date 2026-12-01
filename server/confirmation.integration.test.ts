@@ -549,6 +549,11 @@ test('application logs only committed review milestones and correlates separate 
   t.after(() => f.close());
   const focus = await f.requestReview(await f.create());
   await f.requestReview(focus);
+  await f.migration.query('ALTER TABLE sessions RENAME TO offline_sessions');
+  assert.equal((await f.request(f.member,'/api/session')).status,503);
+  await f.migration.query('ALTER TABLE offline_sessions RENAME TO sessions');
+  assert.equal(events.at(-1)?.[0],'server.exception');
+  assert.equal(events.pop()?.[2]?.session_ref, events[0]?.[2]?.session_ref);
   assert.deepEqual(events.map(e => e[0]), ['focus.review_requested']);
   await f.migration.query("ALTER TABLE position_focuses ADD CONSTRAINT synthetic_failure CHECK (status <> 'confirmed')");
   for (let i = 0; i < 2; i++) {
@@ -567,6 +572,12 @@ test('application logs only committed review milestones and correlates separate 
   assert.equal(refs[1]!.session_ref, refs[3]!.session_ref);
   assert.equal(refs[1]!.error_kind, 'database');
   assert.notEqual(refs[0]!.session_ref, refs[3]!.session_ref);
+  const second = await f.requestReview(await f.create());
+  const coachConfirm = (version: number) => f.request(f.lead, '/api/coach/focuses/' + second.id + '/confirm', 'POST', {version});
+  const result = await coachConfirm(second.version);
+  assert.equal(result.status,200);
+  assert.equal((await coachConfirm(((await result.json()) as CoachRecord).focus.version)).status,200);
+  assert.deepEqual(events.slice(4).map(e=>e[0]),['focus.review_requested','focus.confirmed']);
   for (const secret of [f.member,f.lead,focus.id,focus.title,'synthetic_failure']) {
     assert.ok(!JSON.stringify(events).includes(secret));
   }
@@ -578,6 +589,7 @@ test('browser diagnostics accept authenticated same-origin bodyless reports with
   t.after(() => f.close());
   const path = '/api/diagnostics/browser-error';
   assert.equal((await f.request('signed-out',path,'POST')).status,401);
+  assert.deepEqual(await (await f.request('signed-out',path,'POST',{example:true})).json(),{error:'Send an empty report.'});
   assert.equal((await f.request(f.member,path,'POST',{message:'private'})).status,400);
   assert.equal((await fetch(f.origin + path,{method:'POST'})).status,403);
   for (let i=0; i<10; i++) assert.equal((await f.request(f.member,path,'POST')).status,204);

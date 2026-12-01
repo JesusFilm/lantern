@@ -13,7 +13,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import type { Pool } from 'pg';
-import type { IdentityProvider } from './identity.js';
+import { IdentityProviderUnavailable, type IdentityProvider } from './identity.js';
 import { focusRoutes } from './focus-http.js';
 import type {ProgressDiagnostic} from './progress-http.js';
 import { directionRoutes } from './direction-http.js';
@@ -59,11 +59,11 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     }
     const token = cookie(req, sessionCookie);
     if (!token) return undefined;
+    identifyLogSession(req, token);
     const result = await db.query(`SELECT u.id,u.name,u.email FROM sessions s JOIN users u ON u.id=s.user_id
       WHERE s.token_hash=$1 AND s.expires_at>now()`, [hash(token)]);
     const user = result.rows[0];
     if (!user || !await isAdmitted(db, user)) return undefined;
-    identifyLogSession(req, token, user.id);
     return { id: user.id as string, name: user.name as string, email: user.email as string };
   }
   async function requireUser(req: Request) {
@@ -76,7 +76,7 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     res.redirect('/auth/jesusfilm');
   });
   router.get('/auth/jesusfilm', async (_req, res) => {
-    if (config.hostingOnly || !config.provider) throw new AccessError(503, 'Jesus Film sign-in is not configured.');
+    if (config.hostingOnly || !config.provider) throw new AccessError(503, 'Jesus Film sign-in is not configured.', true);
     const state = random(), nonce = random(), verifier = random();
     await db.query('DELETE FROM login_attempts WHERE expires_at<=now()');
     await db.query("INSERT INTO login_attempts VALUES($1,$2,$3,now()+interval '10 minutes')", [hash(state), nonce, verifier]);
@@ -91,7 +91,10 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     if (!attempt.rowCount || typeof req.query.code !== 'string') return res.redirect('/?signInError=1');
     let identity;
     try { identity = await config.provider.exchange(req.query.code, attempt.rows[0].verifier, attempt.rows[0].nonce); }
-    catch { return res.redirect('/?signInError=1'); }
+    catch (error) {
+      if (error instanceof IdentityProviderUnavailable) logFailure(req, error);
+      return res.redirect('/?signInError=1');
+    }
     const token = random();
     const old = cookie(req, sessionCookie);
     if (!await registerSession(db, identity, hash(token), old ? hash(old) : undefined)) {
@@ -119,8 +122,6 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     let resetAt = 0;
     router.post('/api/diagnostics/browser-error', async (req, res) => {
       const user = await requireUser(req);
-      if (req.headers['transfer-encoding'] || Number(req.headers['content-length'] ?? 0) !== 0)
-        throw new AccessError(400, 'Send an empty report.');
       const now = Date.now();
       if (now >= resetAt) {
         reports.clear();

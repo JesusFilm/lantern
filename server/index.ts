@@ -23,12 +23,12 @@ import { assertRuntimePrivileges } from './database-privileges.js';
 
 import { resolveRuntime } from './runtime.js';
 import { assertSchemaReady } from './schema.js';
-const { slack: slackConfig, changelogApp, coach, features, flagOwnerEmail, ownerApi, environment, connectionString, port, host, localAccess, origin, clientId, hosted, hostingOnly } = resolveRuntime();
+const { loggingEnvironment, slack: slackConfig, changelogApp, coach, features, flagOwnerEmail, ownerApi, environment, connectionString, port, host, localAccess, origin, clientId, hosted, hostingOnly } = resolveRuntime();
 if (features.unknown.length) console.warn('LANTERN_FEATURES names features this release does not have: ' + features.unknown.join(', ') + '.');
 if (process.env.COACH_ENABLED !== undefined) console.warn('COACH_ENABLED is no longer read. Set coach in LANTERN_FEATURES instead.');
 let revision: string | undefined;
 try { revision = JSON.parse(readFileSync('release.json', 'utf8')).sha; } catch { /* Local builds need no release stamp. */ }
-const logging = createLogging(process.env.LANTERN_ENV && hosted ? environment : 'local', revision, process.env);
+const logging = createLogging(loggingEnvironment, revision, process.env);
 const reportError = (operation: string) => { void logging?.emit('server.exception', operation); };
 const database = createDatabase(connectionString);
 database.on('error', () => reportError('database.idle_connection'));

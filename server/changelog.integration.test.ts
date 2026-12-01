@@ -299,8 +299,13 @@ test('schema 20 preserves existing publications and lets their authors edit from
 });
 
 test('PR discovery uses the session member preference and active membership', async t => {
+  const events: string[] = [];
+  let outage: 'unavailable' | 'throw' | undefined;
   const f = await coachingFixture(undefined, undefined, {
+    logging: {async emit(name, operation) { events.push(name + ' ' + operation); }},
     discoverPullRequests: async (username, selectedWeek) => {
+      if (outage === 'throw') throw new Error('private upstream detail');
+      if (outage) return {status:outage, links:[]};
       assert.equal(username, 'lantern-member');
       assert.equal(selectedWeek, week);
       return { status: 'partial', links: [{ title: 'Improve captions', url }] };
@@ -312,6 +317,11 @@ test('PR discovery uses the session member preference and active membership', as
   assert.deepEqual(await (await f.request('member', endpoint)).json(), { status: 'missing-username', links: [] });
   await f.admin.query('UPDATE users SET github_username=$2 WHERE id=$1', [f.ids.member, 'lantern-member']);
   assert.deepEqual(await (await f.request('member', endpoint)).json(), { status: 'partial', links: [{ title: 'Improve captions', url }] });
+  assert.deepEqual(events, []);
+  for (outage of ['unavailable', 'throw'] as const) {
+    assert.deepEqual(await (await f.request('member', endpoint)).json(), {status:'unavailable', links:[]});
+  }
+  assert.deepEqual(events, Array(2).fill('server.exception changelog.discover'));
   assert.equal((await f.request('member', endpoint + '&username=someone')).status, 400);
   await f.admin.query('UPDATE memberships SET deleted_at=now() WHERE user_id=$1', [f.ids.member]);
   assert.equal((await f.request('member', endpoint)).status, 403);

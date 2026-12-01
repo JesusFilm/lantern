@@ -47,6 +47,12 @@ export function createApp(database: Pool, config: AccessConfig & { ownerApi?: Ow
 
   app.use(ownerApiRoutes(database, config.origin, config.features, config.ownerApi));
   app.use(slackInputRoutes(database,config));
+  app.post('/api/diagnostics/browser-error', (req, res, next) => {
+    if (!config.logging) return res.sendStatus(404);
+    if (req.headers['transfer-encoding'] || Number(req.headers['content-length'] ?? 0) !== 0)
+      return res.status(400).json({error:'Send an empty report.'});
+    next();
+  });
   app.use(express.json({ limit: '1mb' }));
   app.use(accessRoutes(database, config));
   app.use('/api', (_request, response) => { response.status(404).json({ error: 'Not found.' }); });

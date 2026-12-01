@@ -1,4 +1,4 @@
-import { logRequest } from './request-logging.js';
+import { logFocusConfirmation } from './request-logging.js';
 import type { FeatureConfig } from "./features.js";
 import { progressRoutes,type ProgressDiagnostic } from "./progress-http.js";
 import { memberFocusReader } from "./member-focuses.js";
@@ -59,7 +59,7 @@ export function focusRoutes(
         Object.keys(body).some(key => key !== "version") ||
         !Number.isSafeInteger(body.version) || body.version < 1)
       throw new AccessError(400, "Supply the current focus version to confirm it.");
-    res.json(await focuses.confirm(user.id, String(req.params.memberId), String(req.params.id), body.version, () => logRequest(req, 'focus.confirmed', 'focus.confirm')));
+    res.json(await focuses.confirm(user.id, String(req.params.memberId), String(req.params.id), body.version, () => logFocusConfirmation(req)));
   });
   const members = memberFocusReader(db);
   router.get("/api/department/members/:memberId/focuses", async (req, res) => {
