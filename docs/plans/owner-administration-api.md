@@ -8,6 +8,10 @@ The [PRD](../PRD.md#planned-owner-administration-api) defines product scope.
 authorization boundaries. Remove or incorporate this plan into the living
 guides when the work is complete.
 
+## Department lifecycle
+
+The [owner lifecycle contract](../api/department-lifecycle.md) implements department CRUD and archival with the owner decisions in [#252](https://github.com/JesusFilm/lantern/issues/252). See the linked runbook for staging and production acceptance.
+
 ## Slice 1
 
 The [API guide](../api/README.md#owner-department-list) covers the read-only
@@ -26,8 +30,6 @@ shared authorization, validation and audit as HTTP.
 
 | Method | Resource | Purpose |
 | --- | --- | --- |
-| POST | `/api/v1/departments` | Create a department. |
-| GET | `/api/v1/departments/{departmentId}` | View a department. |
 | GET | `/api/v1/departments/{departmentId}/members` | List its members. |
 | GET | `/api/v1/accounts?email=...` | Find registered accounts. |
 | PUT | `/api/v1/departments/{departmentId}/members/{accountId}` | Add an eligible member. |
@@ -37,11 +39,7 @@ shared authorization, validation and audit as HTTP.
 
 ## Remaining work
 
-1. Agree the common [API foundation in #252](https://github.com/JesusFilm/lantern/issues/252),
-   including audit, rate limits, error contracts and OpenAPI. Slice 2 adds
-   department creation under [#256](https://github.com/JesusFilm/lantern/issues/256).
-   Use narrowly scoped write grants and compatible migrations for transactional
-   audit records and unique active department names.
+1. Complete the broader API foundation and OpenAPI contract in [#252](https://github.com/JesusFilm/lantern/issues/252).
 2. Test each operation against isolated PostgreSQL, including ambiguous accounts,
    duplicate names, concurrent lead changes, former and cross-department members,
    owner removal, audit failure and retention, rate limits and flag states.

@@ -63,6 +63,13 @@ export function resolveRuntime(env: NodeJS.ProcessEnv = process.env) {
         ownerEmails: new Set(setting ? setting.split(',').map(normalizeEmail) : []),
       };
     } catch { throw new Error('LANTERN_ADMIN_API_OWNER_EMAILS must list exact email addresses, separated by commas.'); }
+    if (env.LANTERN_OWNER_REQUESTS_PER_MINUTE || env.LANTERN_OWNER_GLOBAL_REQUESTS_PER_MINUTE) {
+      const perOwner=Number(env.LANTERN_OWNER_REQUESTS_PER_MINUTE ?? 60);
+      const overall=Number(env.LANTERN_OWNER_GLOBAL_REQUESTS_PER_MINUTE ?? 240);
+      if (![perOwner,overall].every(n=>Number.isSafeInteger(n) && n>=1 && n<2147483647))
+        throw new Error('Owner request limits must be positive integer counts per minute.');
+      ownerApi.limits={perOwner,overall};
+    }
   }
   const loggingEnvironment: LanternEnvironment = hosted ? environment : 'local';
   return { loggingEnvironment, slack: resolveSlackConfig(env), changelogApp: changelogCredentials(env), coach, features, flagOwnerEmail, ownerApi, environment, hosted, connectionString, port, host, localAccess, origin, clientId, hostingOnly };

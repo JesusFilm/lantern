@@ -123,3 +123,70 @@ test('migration refuses elevated target roles and rolls back schema work', async
     assert.equal((await fixture.migration.query("SELECT to_regclass('schema_migrations') AS relation")).rows[0].relation, null);
   } finally { await fixture.close(); }
 });
+
+test('daily audit maintenance can expire old receipts using an execute-only login', async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { randomUUID } = await import('node:crypto');
+  const f = await privilegeFixture();
+  const role = 'expiry_' + randomUUID().replaceAll('-', '');
+  const password = randomUUID();
+  try {
+    await migrate(f.migration, f.roles);
+    await f.bootstrap.query(`CREATE ROLE "${role}" LOGIN PASSWORD '${password}'`);
+    await f.bootstrap.query(`GRANT CONNECT ON DATABASE "${f.databaseName}" TO "${role}";
+      GRANT USAGE ON SCHEMA lantern TO "${role}";
+      GRANT EXECUTE ON FUNCTION lantern.expire_owner_receipts() TO "${role}"`);
+    const url = new URL((f.admin.options as { connectionString: string }).connectionString);
+    url.username = role;
+    url.password = password;
+    await f.migration.query(`INSERT INTO owner_audit(request_ref,occurred_at,adapter,action,outcome)
+      VALUES(gen_random_uuid(), now()-interval '91 days','rest','list','success'),
+      (gen_random_uuid(), now()-interval '89 days','rest','list','success')`);
+    const run = () =>
+      promisify(execFile)(process.execPath, ['--import', 'tsx', 'server/expire-owner-audit.ts'], {
+        env: { ...process.env, OWNER_AUDIT_MAINTENANCE_URL: url.href },
+      });
+    for (const grant of [`CREATE ON DATABASE "${f.databaseName}"`, 'MAINTAIN ON lantern.departments', 'UPDATE ON ALL SEQUENCES IN SCHEMA lantern']) {
+      await f.bootstrap.query(`GRANT ${grant} TO "${role}"`);
+      await assert.rejects(run(), { code: 1 });
+      assert.equal((await f.admin.query('SELECT 1 FROM owner_audit')).rowCount, 2);
+      await f.bootstrap.query(`REVOKE ${grant} FROM "${role}"`);
+    }
+    const { stdout } = await run();
+    assert.match(stdout, /expiry completed/);
+    assert.equal((await f.admin.query('SELECT 1 FROM owner_audit')).rowCount, 1);
+    await f.bootstrap.query(`GRANT SELECT ON lantern.departments TO "${role}"`);
+    await assert.rejects(run(), { code: 1 });
+  } finally {
+    await f.bootstrap.query(`DROP OWNED BY "${role}"; DROP ROLE "${role}"`);
+    await f.close();
+  }
+});
+
+test('runtime verification rejects missing lifecycle privileges and excess access to lifecycle records', async t => {
+  const f = await privilegeFixture();
+  t.after(f.close);
+  await migrate(f.migration, f.roles);
+  const config = { ...f.roles, expectedDatabase: f.databaseName, schema: 'lantern' };
+  const { verifyDatabase } = await import('./database-verification.js');
+  const verify = () => verifyDatabase(f.runtime, config, 'runtime');
+  await verify();
+  for (const [table, required, forbidden] of [
+    ['owner_rate_limits', ['SELECT', 'INSERT', 'UPDATE'], ['DELETE', 'TRUNCATE']],
+    ['department_creation_keys', ['SELECT', 'INSERT'], ['UPDATE (name_hash)', 'DELETE', 'TRUNCATE']],
+    ['owner_audit', ['INSERT'], ['SELECT (actor_id)', 'UPDATE (outcome)', 'DELETE', 'TRUNCATE']],
+  ] as const) {
+    for (const privilege of required) {
+      await f.migration.query(`REVOKE ${privilege} ON ${table} FROM ${f.roles.runtime}`);
+      await assert.rejects(verify(), /permission/, `missing ${privilege} on ${table}`);
+      await f.migration.query(`GRANT ${privilege} ON ${table} TO ${f.roles.runtime}`);
+    }
+    for (const privilege of forbidden) {
+      await f.migration.query(`GRANT ${privilege} ON ${table} TO ${f.roles.runtime}`);
+      await assert.rejects(verify(), /permission/, `unexpected ${privilege} on ${table}`);
+      await f.migration.query(`REVOKE ${privilege} ON ${table} FROM ${f.roles.runtime}`);
+    }
+  }
+  await verify();
+});

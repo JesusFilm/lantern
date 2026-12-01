@@ -121,8 +121,8 @@ test('unexpected fixture relationships abort cleanup without changing any record
    await db.query('DELETE FROM memberships WHERE user_id=$1',[user]);
    await db.query('DELETE FROM users WHERE id=$1',[user]);
   },
-  'fixture department has an ambiguous marker':async(db,fixture)=>{
-   await db.query('INSERT INTO departments(id,name) SELECT $1,name FROM departments WHERE id=$2',[randomUUID(),fixture.actors.member.departmentId]);
+  'an archived department makes the fixture marker ambiguous':async(db,fixture)=>{
+   await db.query('INSERT INTO departments(id,name,deleted_at) SELECT $1,name,now() FROM departments WHERE id=$2',[randomUUID(),fixture.actors.member.departmentId]);
   },
   'fixture focus references a manual department':async(db,fixture)=>{
    const department=randomUUID();
@@ -190,6 +190,13 @@ test('callback failures retain their safe error and cannot redirect cleanup usin
   throw safeError;
  }),error=>error===safeError);
  assert.deepEqual(await contents(db),baseline);
+}));
+
+test('an ordinary department with an acceptance-like name survives fixture recovery',()=>isolated(async db=>{
+ const id=randomUUID(),name='Lantern acceptance v1 '+randomUUID()+' main';
+ await db.query('INSERT INTO departments(id,name) VALUES($1,$2)',[id,name]);
+ await withAcceptanceFixture(db,async()=>{});
+ assert.deepEqual((await db.query('SELECT id,name FROM departments')).rows,[{id,name}]);
 }));
 
 test('malformed reserved markers stop recovery without treating lookalike email addresses as owned',()=>isolated(async db=>{
