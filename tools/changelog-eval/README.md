@@ -1,9 +1,17 @@
-# Changelog drafting example
+# Changelog drafting examples
 
-This optional live check sends public PR descriptions from Lantern #274, #282 and #286, plus a synthetic unrelated video fix, to the configured primary Qwen provider using the shipped prompt. It checks whether the three changelog PRs appear together and the video fix stays separate, and their types are Feature and Fix respectively. It prints the output for a person to review for plain language, accurate benefits and no claims of automatic publishing or deployment. A pass does not prove wording quality or behavior for other inputs; model output varies.
+Run the optional live check against the configured primary Qwen provider with the shipped prompt.
 
 ```sh
 node --env-file=/path/to/gateway.env --import tsx tools/changelog-eval/run.ts
 ```
 
-The environment file needs `AI_GATEWAY_CHAT_BASE_URL` and `AI_GATEWAY_CHAT_API_KEY`; `AI_GATEWAY_CHAT_MODEL` is optional. This calls the hosted model and may incur cost. The fixture contains no weekly goals or private repository content.
+The runner makes three hosted calls. The environment file needs `AI_GATEWAY_CHAT_BASE_URL` and `AI_GATEWAY_CHAT_API_KEY`. Set `AI_GATEWAY_CHAT_MODEL` to override the default model. The calls may incur cost.
+
+| Fixture | Expected groups |
+| --- | --- |
+| Public Lantern PRs #274, #282 and #286, plus a synthetic video fix | One Feature for sharing weekly work and one Fix for video captions |
+| Synthetic video library PRs | One Improvement for faster title search and one Fix for restoring downloads |
+| A caption search fix followed by support for exact phrases | Reassessment attaches the new PR to group 0 and changes its type to Feature |
+
+Every PR must appear exactly once in its expected group. Group order and link order may vary. Review the printed wording for plain language, supported benefits and any claims about automatic publishing or deployment. The fixtures contain no weekly goals or private repository content.

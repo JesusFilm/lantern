@@ -1,0 +1,24 @@
+{
+  "products": [],
+  "groups": [],
+  "pulls": [
+    {
+      "title": "Reduce the time it takes to show search results",
+      "body": "The video library's existing search returns the same results faster when someone types a title.",
+      "url": "https://github.com/example/library/pull/10",
+      "project": "Video library", "issues": [], "partial": false
+    },
+    {
+      "title": "Restore the missing download button",
+      "body": "The download button disappeared for some videos. Members can download those videos again.",
+      "url": "https://github.com/example/library/pull/11",
+      "project": "Video library", "issues": [], "partial": false
+    },
+    {
+      "title": "Shorten the wait for the next search results page",
+      "body": "Readers browsing the existing title search see the next page of matching videos sooner.",
+      "url": "https://github.com/example/library/pull/12",
+      "project": "Video library", "issues": [], "partial": false
+    }
+  ]
+}
