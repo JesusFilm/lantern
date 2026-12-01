@@ -1,3 +1,4 @@
+import { applyGoalCommand, calendarDate, retainTargetDates, validTargetDates, validTargetMoves, type GoalCommand } from "./goal-targets.js";
 import type { CoachCheckpoint } from "../shared/coach.js";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -30,6 +31,53 @@ export async function readOwnedFocus(
 
 // A focus is saved atomically as one versioned document. Ownership never comes from its payload.
 export function focusStore(db: Pool) {
+  async function revise(
+    userId: string, departmentId: string, id: string, version: number,
+    change: (current: PositionFocus) => FocusDraft,
+    checkpoint?: CoachCheckpoint,
+  ): Promise<PositionFocus> {
+    return membershipWrite(db, async (client) => {
+      if ((await membership(client, userId))?.id !== departmentId)
+        throw new AccessError(
+          403,
+          "Active department membership is required.",
+        );
+      const currentResult = await client.query(
+        `SELECT ${columns} FROM position_focuses WHERE user_id=$1 AND department_id=$2 AND id::text=$3 FOR UPDATE`,
+        [userId, departmentId, id],
+      );
+      if (!currentResult.rowCount)
+        throw new AccessError(404, "Position focus not found.");
+      const current = currentResult.rows[0] as PositionFocus;
+      if (current.status === "confirmed")
+        throw new AccessError(
+          409,
+          "This focus is confirmed and read-only. Your unsaved text is still here; copy it before closing this dialog.",
+        );
+      if (current.version !== version)
+        throw new AccessError(
+          409,
+          "This focus changed in another window. Close this dialog and reopen the focus before editing.",
+        );
+      const draft = change(current);
+      const sections = await resolveAlignment(client, userId, draft.sections, current.sections);
+      const result = await client.query(
+        `UPDATE position_focuses SET title=$4,period_start=$5,period_end=$6,sections=$7,version=version+1,updated_at=now() WHERE user_id=$1 AND department_id=$2 AND id::text=$3 AND version=$8 AND status='draft' RETURNING ${columns}`,
+        [
+          userId,
+          departmentId,
+          id,
+          draft.title,
+          draft.start,
+          draft.end,
+          JSON.stringify(sections),
+          version,
+        ],
+      );
+      await saveCheckpoint(client, result.rows[0], checkpoint);
+      return result.rows[0];
+    });
+  }
   return {
     async list(userId: string, departmentId: string): Promise<PositionFocus[]> {
       return (
@@ -124,7 +172,7 @@ export function focusStore(db: Pool) {
           start: focus.start,
           end: focus.end,
           sections: focus.sections,
-        });
+        }, "stored");
         if (
           !focus.sections.some(
             (section) => section.kind === "normal" && section.goals.length > 0,
@@ -148,66 +196,21 @@ export function focusStore(db: Pool) {
       if (saved.version !== version) onConfirmed?.();
       return saved;
     },
-    async update(
-      userId: string,
-      departmentId: string,
-      id: string,
-      draft: FocusDraft,
-      version: number,
-      checkpoint?: CoachCheckpoint,
-    ): Promise<PositionFocus> {
-      return membershipWrite(db, async (client) => {
-        if ((await membership(client, userId))?.id !== departmentId)
-          throw new AccessError(
-            403,
-            "Active department membership is required.",
-          );
-        const currentResult = await client.query(
-          `SELECT ${columns} FROM position_focuses WHERE user_id=$1 AND department_id=$2 AND id::text=$3 FOR UPDATE`,
-          [userId, departmentId, id],
-        );
-        if (!currentResult.rowCount)
-          throw new AccessError(404, "Position focus not found.");
-        const current = currentResult.rows[0] as PositionFocus;
-        if (current.status === "confirmed")
-          throw new AccessError(
-            409,
-            "This focus is confirmed and read-only. Your unsaved text is still here; copy it before closing this dialog.",
-          );
-        if (current.version !== version)
-          throw new AccessError(
-            409,
-            "This focus changed in another window. Close this dialog and reopen the focus before editing.",
-          );
-        const sections = await resolveAlignment(
-          client,
-          userId,
-          draft.sections,
-          current.sections,
-        );
-        const result = await client.query(
-          `UPDATE position_focuses SET title=$4,period_start=$5,period_end=$6,sections=$7,version=version+1,updated_at=now() WHERE user_id=$1 AND department_id=$2 AND id::text=$3 AND version=$8 AND status='draft' RETURNING ${columns}`,
-          [
-            userId,
-            departmentId,
-            id,
-            draft.title,
-            draft.start,
-            draft.end,
-            JSON.stringify(sections),
-            version,
-          ],
-        );
-        await saveCheckpoint(client, result.rows[0], checkpoint);
-        return result.rows[0];
-      });
+    update(userId: string, departmentId: string, id: string, draft: FocusDraft, version: number, checkpoint?: CoachCheckpoint) {
+      return revise(userId, departmentId, id, version, current => ({
+        ...draft,
+        sections: retainTargetDates(current, draft),
+      }), checkpoint);
+    },
+    writeGoal(userId: string, departmentId: string, id: string, version: number, command: GoalCommand) {
+      return revise(userId, departmentId, id, version, current => applyGoalCommand(current, command));
     },
   };
 }
 
 export function validateFocus(
   value: unknown,
-  updating = false,
+  mode: "create" | "update" | "coach-update" | "stored" = "create",
 ): FocusDraft & { version?: number } {
   const fail = (): never => {
     throw new AccessError(
@@ -226,27 +229,22 @@ export function validateFocus(
           "start",
           "end",
           "sections",
-          ...(updating ? ["version"] : []),
+          ...(mode === "update" ? ["version"] : []),
+          ...(mode === "update" || mode === "coach-update" ? ["targetMoves"] : []),
         ].includes(k),
     )
   )
     return fail();
   const text = (v: unknown, max: number): v is string =>
     typeof v === "string" && !!v.trim() && v.length <= max;
-  const date = (v: unknown): v is string =>
-    typeof v === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(v) &&
-    v >= "1900-01-01" &&
-    v <= "9999-12-31" &&
-    Number.isFinite(Date.parse(v)) &&
-    new Date(v).toISOString().slice(0, 10) === v;
   if (
     !text(data.title, 200) ||
-    !date(data.start) ||
-    !date(data.end) ||
+    !calendarDate(data.start) ||
+    !calendarDate(data.end) ||
     data.start > data.end ||
     !Array.isArray(data.sections) ||
-    data.sections.length > 100
+    data.sections.length > 100 ||
+    (data.targetMoves !== undefined && !validTargetMoves(data.targetMoves))
   )
     return fail();
   for (const section of data.sections) {
@@ -254,7 +252,8 @@ export function validateFocus(
       !section ||
       typeof section !== "object" ||
       Object.keys(section).some(
-        (k) => !["kind", "objective", "goals", "alignment"].includes(k),
+        (k) => !["kind", "objective", "goals", "alignment"].includes(k) &&
+          !(mode !== "create" && k === "goalTargetDates"),
       ) ||
       !["normal", "personal-development", "leadership"].includes(
         section.kind,
@@ -262,7 +261,9 @@ export function validateFocus(
       !text(section.objective, 10000) ||
       !Array.isArray(section.goals) ||
       section.goals.length > 100 ||
-      !section.goals.every((g: unknown) => text(g, 10000))
+      !section.goals.every((g: unknown) => text(g, 10000)) ||
+      (section.goalTargetDates !== undefined &&
+        !validTargetDates(section.goalTargetDates, section.goals.length, data.start, data.end))
     )
       return fail();
     if (section.alignment !== undefined) {
@@ -307,7 +308,7 @@ export function validateFocus(
     }
   }
   if (
-    updating &&
+    mode === "update" &&
     (!Number.isSafeInteger(data.version) || Number(data.version) < 1)
   )
     return fail();

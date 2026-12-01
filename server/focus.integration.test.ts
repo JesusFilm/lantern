@@ -7,7 +7,7 @@ import { createApp } from "./app.js";
 import { migrate } from "./schema.js";
 import type { PositionFocus } from "../shared/focus.js";
 import type { SessionView } from "../shared/access.js";
-import type { AccessConfig } from "./access.js";
+import { resolveFeatureConfig } from "./features.js";
 
 test("local account and persisted position focuses", async (t) => {
   const fixture = await privilegeFixture();
@@ -38,7 +38,7 @@ test("local account and persisted position focuses", async (t) => {
     const origin = `http://127.0.0.1:${address.port}`;
     server.on(
       "request",
-      createApp(db, { origin, localUserId: user } as AccessConfig),
+      createApp(db, { origin, localUserId: user, features: resolveFeatureConfig({ LANTERN_FEATURES: "smart-goal-target-date=on" }, "production") }),
     );
     const request = (path: string, method = "GET", body?: unknown) =>
       fetch(origin + path, {
@@ -214,6 +214,24 @@ test("local account and persisted position focuses", async (t) => {
         assert.deepEqual(reopened.sections[0]!.goals, []);
       },
     );
+    const targetDraft = {
+      title: "Deployment review", start: "2026-12-01", end: "2026-12-06",
+      sections: [{ kind: "normal", objective: "Improve reliability", goals: ["Existing goal"] }],
+    };
+    await t.test("append a dated goal at the period boundary and reopen the saved version", async () => {
+      const created = await (await request("/api/focuses", "POST", targetDraft)).json() as PositionFocus;
+      const path = "/api/focuses/" + created.id;
+      const response = await request(path + "/sections/0/goals", "POST", {
+        version: 1, text: "Log deploy failures", targetDate: "2026-12-06",
+      });
+      assert.equal(response.status, 201);
+      const reopened = await (await request(path)).json() as PositionFocus;
+      assert.deepEqual(reopened, await response.json());
+      assert.equal(reopened.version, 2);
+      assert.deepEqual(reopened.sections[0]!.goals, ["Existing goal", "Log deploy failures"]);
+      assert.deepEqual(reopened.sections[0]!.goalTargetDates, [{ goal: 1, targetDate: "2026-12-06" }]);
+    });
+
     await t.test(
       "other users, unauthenticated requests and removed memberships cannot access documents",
       async () => {

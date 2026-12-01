@@ -7,6 +7,7 @@ import { createServer as createViteServer } from "vite";
 import type { PositionFocus } from "../shared/focus.js";
 import { createApp } from "./app.js";
 import { privilegeFixture } from "./privilege-test-support.js";
+import { resolveFeatureConfig } from "./features.js";
 import { migrate } from "./schema.js";
 
 // Hold an actual HTTP response, including its database work, at the browser seam.
@@ -74,7 +75,7 @@ test(
       const address = server.address();
       assert.ok(address && typeof address !== "string");
       const origin = `http://127.0.0.1:${address.port}`;
-      const app = createApp(fixture.runtime, { origin, localUserId: user });
+      const app = createApp(fixture.runtime, { origin, localUserId: user, features: resolveFeatureConfig({ LANTERN_FEATURES: "smart-goal-target-date=on" }, "production") });
       vite = await createViteServer({
         server: { middlewareMode: { server }, hmr: { server } },
         appType: "spa",
@@ -101,6 +102,62 @@ test(
         assert.equal(response.status(), 201);
         return (await response.json()) as PositionFocus;
       }
+
+      await t.test("plain SMART goal shortcut requires an in-period date and retains both inputs", async () => {
+        const source = await createFocus("Deployment reliability");
+        const page = await context.newPage();
+        const wording = "log recent deploy failures to identify common causes";
+        const path = origin + "/api/focuses/" + source.id;
+        try {
+          await page.goto(origin + "/?focus=" + source.id);
+          await page.getByRole("button", { name: "+ Add SMART goal" }).click();
+          const text = page.getByLabel("SMART goal", { exact: true });
+          const date = page.getByLabel("Target date", { exact: true });
+          const save = page.getByRole("button", { name: "Save changes" });
+          await text.fill(wording);
+          await save.click();
+          await expect(text).toHaveValue(wording);
+          await expect(date).toHaveValue("");
+          await expect(page.getByRole("alert")).toHaveText("Choose a target date.");
+          for (const invalid of ["2025-12-31", "2027-01-01"]) {
+            await date.fill(invalid);
+            await save.click();
+            await expect(date).toHaveValue(invalid);
+            await expect(page.getByRole("alert")).toContainText("between");
+            await expect(text).toHaveValue(wording);
+            assert.deepEqual(await (await context.request.get(path)).json(), source);
+          }
+          await date.fill(source.start);
+          await expect(page.getByRole("alert")).toHaveCount(0);
+          await save.click();
+          const row = page.locator(".read-goal").filter({ hasText: wording });
+          await expect(row).toContainText("Target date · 1 January 2026");
+          await row.getByRole("button", { name: "Edit" }).click();
+          await expect(date).toHaveValue(source.start);
+          await date.fill(source.end);
+          await save.click();
+          await expect(row).toContainText("Target date · 31 December 2026");
+          await page.reload();
+          await expect(row).toContainText("Target date · 31 December 2026");
+          const stored = await (await context.request.get(path)).json();
+          assert.equal(stored.version, source.version + 2);
+          assert.deepEqual(stored.sections[0].goalTargetDates, [{ goal: 1, targetDate: source.end }]);
+
+          await row.getByRole("button", { name: "Edit" }).click();
+          await text.fill("Pending wording after a concurrent change");
+          await date.fill("2026-06-15");
+          const updated = await context.request.patch(path + "/sections/0/goals/1", {
+            headers: { Origin: origin },
+            data: { version: stored.version, targetDate: "2026-07-01" },
+          });
+          assert.equal(updated.status(), 200);
+          await save.click();
+          await expect(page.getByRole("dialog").getByRole("alert")).toContainText("changed in another window");
+          await expect(text).toHaveValue("Pending wording after a concurrent change");
+          await expect(date).toHaveValue("2026-06-15");
+          assert.deepEqual(await (await context.request.get(path)).json(), await updated.json());
+        } finally { await page.close(); }
+      });
 
       await t.test(
         "a superseded own-focus read cannot undo browser Back",

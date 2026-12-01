@@ -21,6 +21,30 @@ const date = (value: string) =>
     month: "short",
     year: "numeric",
   });
+function GoalTargetDate({ value, source, onChange }: {
+  value: string;
+  source: PositionFocus;
+  onChange: (value: string) => void;
+}) {
+  const [attempted, setAttempted] = useState(false);
+  const message = !value ? "Choose a target date."
+    : value < source.start || value > source.end
+      ? `Choose a target date between ${date(source.start)} and ${date(source.end)}.`
+      : "";
+  const error = attempted && message;
+  return (
+    <div className="field">
+      <label htmlFor="goal-target-date">Target date</label>
+      <input id="goal-target-date" name="targetDate" type="date" required
+        min={source.start} max={source.end} value={value}
+        aria-invalid={!!error} aria-describedby={error ? "goal-date-error" : undefined}
+        onInvalid={() => setAttempted(true)}
+        onChange={event => onChange(event.target.value)} />
+      {error && <p id="goal-date-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 export function FocusWorkspace({
   member,
   canConfirm,
@@ -50,7 +74,7 @@ export function FocusWorkspace({
     save,
     retryInitiatives,
     acceptConfirmed,
-  } = useDraftFocusWorkflow();
+  } = useDraftFocusWorkflow(session.features.includes("smart-goal-target-date"));
   const {
     record,
     error: recordError,
@@ -282,6 +306,10 @@ export function FocusWorkspace({
                   }
                 />
               </div>
+              {edit.targetDate !== undefined && (
+                <GoalTargetDate value={edit.targetDate} source={edit.source}
+                  onChange={value => change({ type: "target-date", value })} />
+              )}
             </div>
           ) : (
             <>

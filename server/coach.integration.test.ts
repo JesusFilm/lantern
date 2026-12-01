@@ -683,3 +683,200 @@ test('review records and lists identify the server-resolved owner even when memb
     assert.deepEqual(leadList.map((record:any)=>record.memberId).sort(),[f.ids.lead,f.ids.member].sort());
   } finally {await f.close();}
 });
+
+test("mixed focus replacements retain dates by source position and update coaching progress atomically", async () => {
+  const f = await coachingFixture();
+  try {
+    const save = (body: unknown) => f.request("member", "/api/coach/save", "POST", body);
+    const created = await (await save({ draft, checkpoint })).json();
+    const path = "/api/focuses/" + created.focus.id;
+    const record = async () => (await f.request("member", "/api/coach/focuses/" + created.focus.id)).json();
+    const append = (version: number, targetDate: string) => f.request("member", path + "/sections/0/goals", "POST", {
+      version, text: "Same wording", targetDate,
+    });
+    assert.equal((await append(1, draft.start)).status, 201);
+    assert.equal((await append(2, draft.end)).status, 201);
+    const before = await record();
+    assert.deepEqual(before.checkpoint, created.checkpoint);
+    const plain = { ...draft, sections: [{ ...draft.sections[0], goals: [checkpoint.goal, "Same wording", "Same wording"] }] };
+    const put = (version: number, replacement: object) => f.request("member", path, "PUT", { version, ...replacement });
+    const title = await put(3, { ...plain, title: "Title only" });
+    assert.equal(title.status, 200);
+    assert.deepEqual((await title.json()).sections, before.focus.sections);
+    const unchanged = await record();
+    assert.equal((await put(4, { ...plain, end: "2027-03-30" })).status, 400);
+    const edited = { ...plain, sections: [{ ...plain.sections[0], goals: ["Same wording", "Edited"] }] };
+    const coachReplace = (replacement: object) => save({ id: created.focus.id, version: 4, draft: replacement, checkpoint: created.checkpoint });
+    assert.equal((await coachReplace(edited)).status, 409);
+    const moves = [{ from: [0, 2], to: [0, 0] }, { from: [0, 1], to: [0, 1] }];
+    for (const targetMoves of [moves.slice(0, 1), [moves[0], moves[0]], [moves[0], { from: [0, 1], to: [0, 0] }],
+      [moves[0], { from: [0, 0], to: [0, 1] }], [moves[0], { from: [0, 1], to: [1, 0] }]]) {
+      assert.equal((await coachReplace({ ...edited, targetMoves })).status, 400);
+    }
+    assert.deepEqual(await record(), unchanged);
+    const saved = await coachReplace({ ...edited, targetMoves: moves });
+    assert.equal(saved.status, 200);
+    const moved = await record();
+    assert.equal(moved.checkpoint.sourceVersion, 5);
+    assert.deepEqual(moved.focus.sections[0].goalTargetDates, [
+      { goal: 0, targetDate: draft.end }, { goal: 1, targetDate: draft.start },
+    ]);
+    assert.equal((await put(5, { ...edited, sections: moved.focus.sections })).status, 200);
+    const forged = [{ ...moved.focus.sections[0], goalTargetDates: [{ goal: 0, targetDate: draft.start }] }];
+    assert.equal((await put(6, { ...edited, sections: forged })).status, 400);
+    assert.equal((await save({ draft: { ...edited, sections: forged }, checkpoint })).status, 400);
+    assert.equal((await f.request("member", "/api/focuses", "POST", { ...edited, sections: forged })).status, 400);
+    const divided = await put(6, { ...edited, sections: [
+      { ...edited.sections[0], goals: ["Same wording"] },
+      { ...edited.sections[0], goals: ["Edited"] },
+    ], targetMoves: [{ from: [0, 0], to: [0, 0] }, { from: [0, 1], to: [1, 0] }] });
+    assert.equal(divided.status, 200);
+    const removed = await put(7, { ...edited, sections: [{ ...edited.sections[0], goals: ["Edited"] }], targetMoves: [
+      { from: [0, 0], to: null }, { from: [1, 0], to: [0, 0] },
+    ] });
+    assert.equal(removed.status, 200);
+    const afterRemoval = await record();
+    assert.deepEqual(afterRemoval.focus.sections[0].goalTargetDates, [{ goal: 0, targetDate: draft.start }]);
+    const renamed = await save({ id: created.focus.id, version: 8, draft: {
+      ...edited, title: "Coach title only", sections: [{ ...edited.sections[0], goals: ["Edited"] }],
+    }, checkpoint: afterRemoval.checkpoint });
+    assert.equal(renamed.status, 200);
+    assert.deepEqual((await record()).focus.sections, afterRemoval.focus.sections);
+  } finally { await f.close(); }
+});
+
+test("dated commands enforce ownership, version, period and confirmed status", async () => {
+  const f = await coachingFixture();
+  try {
+    const create = async () => (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const focus = await create();
+    const path = "/api/focuses/" + focus.id;
+    const goals = path + "/sections/0/goals";
+    const input = { version: 1, text: "Same wording", targetDate: draft.start };
+    const write = (body: unknown, actor = "member", url = goals, method = "POST") => f.request(actor, url, method, body);
+    for (const [role, status] of [["signed-out", 401], ["peer", 404], ["lead", 404], ["outsider", 404]] as const)
+      assert.equal((await write(input, role)).status, status);
+    assert.equal((await fetch(f.origin + goals, { method: "POST", headers: {
+      Origin: "https://foreign.example", Cookie: "lantern-session=member", "Content-Type": "application/json",
+    }, body: JSON.stringify(input) })).status, 403);
+    for (const body of [{ ...input, start: draft.start }, { ...input, departmentId: f.ids.member },
+      { ...input, version: 0 }, { ...input, text: " " }, { ...input, text: "a".repeat(10001) },
+      { ...input, targetDate: "2026-09-30" }, { ...input, targetDate: "2027-04-01" },
+      { ...input, targetDate: "2027-02-29" }, { ...input, targetDate: draft.start + "\n" }])
+      assert.equal((await write(body)).status, 400);
+    for (const section of ["1", "-1", "0.1", "none"])
+      assert.equal((await write(input, "member", path + "/sections/" + section + "/goals")).status, 400);
+    assert.deepEqual(await (await f.request("member", path)).json(), focus);
+    const adds = await Promise.all([write(input), write(input)]);
+    assert.deepEqual(adds.map(r => r.status).sort(), [201, 409]);
+    const patch = (body: object) => write(body, "member", goals + "/1", "PATCH");
+    for (const body of [{ version: 2 }, { version: 2, targetDate: null }, { version: 2, targetDate: "" }])
+      assert.equal((await patch(body)).status, 400);
+    assert.equal((await write({ version: 2, text: "Legacy" }, "member", goals + "/0", "PATCH")).status, 400);
+    const edits = await Promise.all([patch({ version: 2, text: "By another day" }), patch({ version: 2, text: "By another day" })]);
+    assert.deepEqual(edits.map(r => r.status).sort(), [200, 409]);
+    const recordPath = "/api/coach/focuses/" + focus.id;
+    const review = (version: number) => f.request("member", recordPath + "/request", "POST", { version });
+    const confirm = (version: number) => f.request("lead", recordPath + "/confirm", "POST", { version });
+    assert.equal((await review(3)).status, 200);
+    const changed = await patch({ version: 3, targetDate: draft.end });
+    assert.equal(changed.status, 200);
+    const record = await (await f.request("lead", recordPath)).json();
+    assert.equal(record.requests[0].document.sections[0].goalTargetDates[0].targetDate, draft.start);
+    assert.equal(record.focus.sections[0].goalTargetDates[0].targetDate, draft.end);
+    assert.deepEqual(record.focus.sections[0].goals, [checkpoint.goal, "By another day"]);
+    assert.equal((await confirm(4)).status, 409);
+    assert.equal((await review(4)).status, 200);
+    const race = await Promise.all([confirm(4), patch({ version: 4, targetDate: draft.start })]);
+    assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+    if (race[1].status === 200) {
+      assert.equal((await review(5)).status, 200);
+      assert.equal((await confirm(5)).status, 200);
+    }
+    const frozen = await (await f.request("member", path)).json();
+    assert.equal((await patch({ version: frozen.version, text: "Late edit" })).status, 409);
+    assert.deepEqual(await (await f.request("member", path)).json(), frozen);
+    const full = await (await f.request("member", "/api/focuses", "POST", {
+      ...draft, sections: [{ ...draft.sections[0], goals: Array(100).fill("Existing goal") }],
+    })).json();
+    assert.equal((await write(input, "member", "/api/focuses/" + full.id + "/sections/0/goals")).status, 400);
+    assert.deepEqual(await (await f.request("member", "/api/focuses/" + full.id)).json(), full);
+    const second = await create();
+    const secondPath = "/api/focuses/" + second.id;
+    const periodRace = await Promise.all([
+      write(input, "member", secondPath + "/sections/0/goals"),
+      f.request("member", secondPath, "PUT", { ...draft, start: "2026-10-02", version: 1 }),
+    ]);
+    assert.ok(periodRace[0].status === 201 && periodRace[1].status === 409 ||
+      periodRace[0].status === 409 && periodRace[1].status === 200);
+    const winner = await (await f.request("member", secondPath)).json();
+    assert.equal(winner.version, 2);
+    assert.equal(winner.start, periodRace[0].status === 201 ? draft.start : "2026-10-02");
+    assert.equal(winner.sections[0].goals.length, periodRace[0].status === 201 ? 2 : 1);
+    await f.admin.query("UPDATE memberships SET deleted_at=now() WHERE user_id=$1", [f.ids.member]);
+    assert.equal((await write(input)).status, 403);
+  } finally { await f.close(); }
+});
+
+test("date writes follow preview membership while existing data survives flag changes", async () => {
+  const { resolveFeatureConfig } = await import("./features.js");
+  const config = resolveFeatureConfig({
+    LANTERN_FEATURES: "smart-goal-target-date=preview", LANTERN_PREVIEW_EMAILS: "member@example.test",
+  }, "production");
+  const states = new Map(config.states);
+  const f = await coachingFixture(undefined, { ...config, states });
+  try {
+    const focus = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const path = "/api/focuses/" + focus.id;
+    const goals = path + "/sections/0/goals";
+    const body = { version: 1, text: "Preview goal", targetDate: draft.end };
+    assert.equal((await f.request("member", goals, "POST", body)).status, 201);
+    for (const [actor, expected] of [["member", true], ["peer", false]] as const) {
+      const session = await (await f.request(actor, "/api/session")).json();
+      assert.equal(session.features.includes("smart-goal-target-date"), expected);
+    }
+    const peer = await (await f.request("peer", "/api/focuses", "POST", draft)).json();
+    assert.equal((await f.request("peer", "/api/focuses/" + peer.id + "/sections/0/goals", "POST", body)).status, 404);
+    states.set("smart-goal-target-date", "off");
+    assert.equal((await f.request("member", goals, "POST", { ...body, version: 2 })).status, 404);
+    assert.equal((await f.request("member", goals + "/1", "PATCH", { version: 2, text: "New" })).status, 404);
+    const reread = await (await f.request("member", path)).json();
+    assert.deepEqual(reread.sections[0].goalTargetDates, [{ goal: 1, targetDate: draft.end }]);
+    const replaced = await f.request("member", path, "PUT", { ...draft, title: "While off", version: 2,
+      sections: [{ ...draft.sections[0], goals: [checkpoint.goal, body.text] }],
+    });
+    assert.equal(replaced.status, 200);
+    assert.deepEqual((await replaced.json()).sections, reread.sections);
+  } finally { await f.close(); }
+});
+
+test("dated goal writes retain archived initiative snapshots and refresh active snapshots", async () => {
+  const f = await coachingFixture();
+  try {
+    const directionPath = "/api/department/direction";
+    const configured = await f.request("lead", directionPath, "PUT", {
+      version: 0, mission: "Support reliability", initiatives: [
+        { name: "Historical", archived: false }, { name: "Active", archived: false },
+      ],
+    });
+    assert.equal(configured.status, 200);
+    const direction = await configured.json();
+    const [historical, active] = direction.initiatives;
+    const created = await f.request("member", "/api/focuses", "POST", { ...draft,
+      sections: [{ ...draft.sections[0], alignment: { initiatives: [{ id: historical.id }, { id: active.id }], other: false } }],
+    });
+    assert.equal(created.status, 201);
+    const focus = await created.json();
+    const renamed = await f.request("lead", directionPath, "PUT", {
+      ...direction, initiatives: [{ ...historical, archived: true, name: "Archived" }, { ...active, name: "Active renamed" }],
+    });
+    assert.equal(renamed.status, 200);
+    const path = "/api/focuses/" + focus.id;
+    const added = await f.request("member", path + "/sections/0/goals", "POST", { version: 1, text: "Review deployment", targetDate: draft.end });
+    assert.equal(added.status, 201);
+    const reopened = await (await f.request("member", path)).json();
+    assert.deepEqual(reopened.sections[0].alignment.initiatives, [
+      { id: historical.id, name: "Historical" }, { id: active.id, name: "Active renamed" },
+    ]);
+  } finally { await f.close(); }
+});

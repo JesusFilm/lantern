@@ -1,9 +1,10 @@
 import { logFocusConfirmation } from './request-logging.js';
-import type { FeatureConfig } from "./features.js";
+import { parseGoalCommand } from "./goal-targets.js";
+import { requireFeature, type FeatureConfig } from "./features.js";
 import { progressRoutes,type ProgressDiagnostic } from "./progress-http.js";
 import { memberFocusReader } from "./member-focuses.js";
 import { Router } from "express";
-import type { Request } from "express";
+import type { Request, Response } from "express";
 import type { Pool } from "pg";
 import { AccessError, membership } from "./membership.js";
 import { focusStore, validateFocus } from "./focus.js";
@@ -40,6 +41,16 @@ export function focusRoutes(
         await focuses.create(user.id, department.id, validateFocus(req.body)),
       );
   });
+  async function writeGoal(req: Request, res: Response) {
+    const { user, department } = await focusOwner(req);
+    requireFeature(features, "smart-goal-target-date", user.email);
+    const goal = req.params.goal;
+    const { version, command } = parseGoalCommand(req.body, String(req.params.section), goal === undefined ? undefined : String(goal));
+    const saved = await focuses.writeGoal(user.id, department.id, String(req.params.id), version, command);
+    res.status(goal === undefined ? 201 : 200).json(saved);
+  }
+  router.post("/api/focuses/:id/sections/:section/goals", writeGoal);
+  router.patch("/api/focuses/:id/sections/:section/goals/:goal", writeGoal);
   router.put("/api/focuses/:id", async (req, res) => {
     const { user, department } = await focusOwner(req);
     res.json(
@@ -47,7 +58,7 @@ export function focusRoutes(
         user.id,
         department.id,
         String(req.params.id),
-        validateFocus(req.body, true),
+        validateFocus(req.body, "update"),
         req.body.version,
       ),
     );

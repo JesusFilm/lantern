@@ -343,16 +343,22 @@ export function CoachWorkspace({
                       b?.goals.length || 0,
                     ),
                   },
-                  (_, j) =>
-                    a?.goals[j] === b?.goals[j] ? null : (
+                  (_, j) => {
+                    const previousDate = a?.goalTargetDates?.find(entry => entry.goal === j)?.targetDate;
+                    const nextDate = b?.goalTargetDates?.find(entry => entry.goal === j)?.targetDate;
+                    const wordingChanged = a?.goals[j] !== b?.goals[j];
+                    if (!wordingChanged && previousDate === nextDate) return null;
+                    return (
                       <div key={j}>
                         <h3>Goal {j + 1}</h3>
-                        <Diff
-                          before={a?.goals[j] || ""}
-                          after={b?.goals[j] || ""}
-                        />
+                        {wordingChanged && <Diff before={a?.goals[j] || ""} after={b?.goals[j] || ""} />}
+                        {previousDate !== nextDate && <p>Target date ·{" "}
+                          <del>{previousDate ? formatFocusDate(previousDate, "long") : "No target date"}</del>{" "}
+                          <ins>{nextDate ? formatFocusDate(nextDate, "long") : "No target date"}</ins>
+                        </p>}
                       </div>
-                    ),
+                    );
+                  },
                 )}
               </div>
             );

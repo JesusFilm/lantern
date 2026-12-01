@@ -72,14 +72,16 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | FOC-1 | List own focuses | R | Member | UI | `GET /api/focuses`, `GET /api/coach/focuses` | — | wanted | Members' own work. |
-| FOC-2 | Read one of own focuses | R | Member | UI | `GET /api/focuses/:id`, `GET /api/coach/focuses/:id` | — | wanted | |
+| FOC-2 | Read one of own focuses | R | Member | UI | `GET /api/focuses/:id`, `GET /api/coach/focuses/:id` | — | wanted | Each section keeps `goals: string[]`. Optional `goalTargetDates` entries pair a zero-based goal position with its saved `targetDate` in every flag state. |
 | FOC-3 | Create a focus draft | C | Member | UI | `POST /api/focuses`, `POST /api/coach/save` | — | wanted | |
-| FOC-4 | Update own draft | U | Member | UI | `PUT /api/focuses/:id`, `POST /api/coach/save` | — | wanted | Versioned: stale saves are rejected, and confirmation locks the focus. |
+| FOC-4 | Update own draft | U | Member | UI | `PUT /api/focuses/:id`, `POST /api/coach/save` | — | wanted | Stale or confirmed writes return 409. On a mixed draft, section replacements carry `targetMoves` mapping each dated source position to its new position or to null for removal. Identical sections allow a title or period edit without a map. Retained dates must fit the resulting period. |
 | FOC-5 | Save or clear the guided-writing checkpoint | U D | Member | UI | `PUT` and `DELETE /api/coach/focuses/:id/progress` | — | — | Records where guided writing stopped. |
 | FOC-6 | Get an AI coach suggestion | R | Member, `coach` flag | UI | `POST /api/coach/suggest` | — | — | Calls the coach provider and stores nothing. Members' own agents can guide from FOC-2, DEP-10 and GDE-1. |
 | FOC-7 | List a member's focuses | R | Career lead | UI | `GET /api/department/members/:memberId/focuses`, `GET /api/coach/focuses?view=lead` | — | — | |
 | FOC-8 | Read a member's focus | R | Career lead | UI | `GET /api/department/members/:memberId/focuses/:id` | — | — | |
 | FOC-9 | Confirm a member's focus | U | Career lead | UI | `POST /api/department/members/:memberId/focuses/:id/confirm`, `POST /api/coach/focuses/:id/confirm` | — | — | Confirmation locks the agreement. |
+| FOC-10 | Append a dated SMART goal | C | Member, `smart-goal-target-date` flag | UI | `POST /api/focuses/:id/sections/:section/goals` | — | — | Supply the saved version, text and an inclusive in-period `targetDate` (YYYY-MM-DD). Returns the updated focus (201). |
+| FOC-11 | Edit a dated SMART goal | U | Member, `smart-goal-target-date` flag | UI | `PATCH /api/focuses/:id/sections/:section/goals/:goal` | — | — | Supply the saved version and text, targetDate or both. Positions are zero-based. Returns the updated focus (200). |
 
 ## Review and discussion
 

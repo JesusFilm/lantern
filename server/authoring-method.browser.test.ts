@@ -28,6 +28,87 @@ async function browserFixture(coach?: Parameters<typeof coachingFixture>[0]) {
     },
   };
 }
+test("identical goals retain their own dates through removal and authoring method switches", async () => {
+  let calls = 0;
+  const f = await browserFixture({ async suggest() { calls++; throw new Error("Unexpected suggestion"); } });
+  try {
+    const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const path = "/api/focuses/" + saved.id;
+    const text = "By 1 November, review the deployment log";
+    let version = saved.version;
+    for (const targetDate of ["2026-12-01", "2026-12-06"]) {
+      const added = await f.request("member", path + "/sections/0/goals", "POST", { version, text, targetDate });
+      assert.equal(added.status, 201);
+      version = (await added.json()).version;
+    }
+    const page = f.page;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(f.origin + "/?focus=" + saved.id);
+    const row = page.locator(".read-goal").last();
+    await row.getByRole("button", { name: "Edit" }).click();
+    const wording = page.getByLabel("SMART goal", { exact: true });
+    const date = page.getByLabel("Target date", { exact: true });
+    await wording.fill("Discard this wording");
+    await date.fill("2026-12-05");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await row.getByRole("button", { name: "Edit" }).click();
+    await expect(wording).toHaveValue(text);
+    await expect(date).toHaveValue("2026-12-06");
+    await wording.fill(text + " twice");
+    const patched = page.waitForResponse(response =>
+      response.request().method() === "PATCH" && response.url().endsWith(path + "/sections/0/goals/2"));
+    await page.getByRole("button", { name: "Save changes" }).click();
+    assert.equal((await patched).status(), 200);
+    await expect(row).toContainText("Target date · 6 December 2026");
+
+    await page.getByRole("button", { name: "Edit objective", exact: true }).click();
+    await page.getByRole("button", { name: "Remove goal 2", exact: true }).click();
+    await page.getByLabel("SMART goal 2", { exact: true }).fill(text);
+    await page.getByRole("button", { name: "Guide with AI", exact: true }).click();
+    await page.getByRole("button", { name: "Write myself", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Other — none of these apply" }).check();
+    await page.getByRole("button", { name: "Save objective", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Edit objective", exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.locator(".read-goal")).toHaveCount(2);
+    await expect(row).toContainText("Target date · 6 December 2026");
+    const result = await (await f.request("member", path)).json();
+    assert.deepEqual(result.sections[0].goals, [...draft.sections[0]!.goals, text]);
+    assert.deepEqual(result.sections[0].goalTargetDates, [{ goal: 1, targetDate: "2026-12-06" }]);
+    assert.equal(calls, 0);
+  } finally { await f.close(); }
+});
+
+test("lead can compare two requested versions that differ only in a goal target date", async () => {
+  const f = await browserFixture();
+  try {
+    const saved = await (await f.request("member", "/api/focuses", "POST", {
+      ...draft, sections: draft.sections.map(section => ({ ...section, alignment: { other: true, initiatives: [] } })),
+    })).json();
+    const goals = "/api/focuses/" + saved.id + "/sections/0/goals";
+    const request = "/api/coach/focuses/" + saved.id + "/request";
+    const added = await f.request("member", goals, "POST", {
+      version: saved.version, text: "Review the deployment log", targetDate: "2026-12-01",
+    });
+    assert.equal(added.status, 201);
+    const version = (await added.json()).version;
+    assert.equal((await f.request("member", request, "POST", { version })).status, 200);
+    const edited = await f.request("member", goals + "/1", "PATCH", { version, targetDate: "2026-12-06" });
+    assert.equal(edited.status, 200);
+    assert.equal((await f.request("member", request, "POST", { version: (await edited.json()).version })).status, 200);
+
+    await f.page.context().addCookies([{ name: "lantern-session", value: "lead", url: f.origin }]);
+    await f.page.goto(f.origin + "/?page=reviews");
+    await f.page.getByRole("button", { name: "Review focus" }).click();
+    const comparison = f.page.locator(".cp-changes");
+    await expect(comparison.getByRole("heading", { name: "Goal 2" })).toBeVisible();
+    await expect(comparison.locator("del")).toHaveText("1 December 2026");
+    await expect(comparison.locator("ins")).toHaveText("6 December 2026");
+    await comparison.getByText(/Previous request · Draft/).click();
+    await expect(comparison.locator(".read-goal").last()).toContainText("Target date · 1 December 2026");
+  } finally { await f.close(); }
+});
+
 test("draft and objective help explain development visibility and career lead agreement", async () => {
   const f = await browserFixture();
   try {

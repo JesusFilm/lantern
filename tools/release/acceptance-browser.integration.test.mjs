@@ -10,7 +10,7 @@ import { migrate } from '../../dist/server/schema.js';
 import { runAcceptanceBrowser } from './acceptance-browser.mjs';
 import { withAcceptanceFixture } from './acceptance-fixture.mjs';
 
-async function fixture(work, { rejectFocusSave = false, rejectImageSave = false, allowUnrequestedConfirmation = false, rejectSelfReview = false, directionDelay = 0, coach, redesigned = true } = {}) {
+async function fixture(work, { rejectFocusSave = false, rejectImageSave = false, allowUnrequestedConfirmation = false, rejectSelfReview = false, directionDelay = 0, targetDates = false, dropTargetDate, coach, redesigned = true } = {}) {
   const database = await privilegeFixture();
   const server = createServer();
   try {
@@ -37,6 +37,21 @@ async function fixture(work, { rejectFocusSave = false, rejectImageSave = false,
       await new Promise(resolve => setTimeout(resolve, directionDelay));
       next();
     });
+    if (dropTargetDate) {
+      app.get('/api/focuses/:id', (_request, response, next) => {
+        const send = response.json.bind(response);
+        response.json = focus => {
+          for (const section of focus.sections ?? []) {
+            if (section.goalTargetDates?.length) {
+              dropTargetDate();
+              delete section.goalTargetDates;
+            }
+          }
+          return send(focus);
+        };
+        next();
+      });
+    }
     if (rejectFocusSave) {
       app.post('/api/focuses', (_request, response) => response.status(503).json({ error: `Private diagnostic ${sessions.member}` }));
     }
@@ -46,7 +61,7 @@ async function fixture(work, { rejectFocusSave = false, rejectImageSave = false,
         else next();
       });
     }
-    app.use(createApp(database.runtime, { origin, coach, features: resolveFeatureConfig({ LANTERN_FEATURES: `coach-redesign=${redesigned ? 'on' : 'off'}` }, 'stage') }));
+    app.use(createApp(database.runtime, { origin, coach, features: resolveFeatureConfig({ LANTERN_FEATURES: `coach-redesign=${redesigned ? 'on' : 'off'},smart-goal-target-date=${targetDates ? 'on' : 'off'}` }, 'stage') }));
     app.use(express.static('dist/client'));
     server.on('request', app);
     await withAcceptanceFixture(database.migration, async fixture => {
@@ -82,6 +97,14 @@ test('deployed acceptance exercises built browser assets, persisted workflows an
       assert.ok(!JSON.stringify(checks).includes(token));
     }
   });
+});
+
+test('deployed acceptance rejects a persisted goal whose response loses only the selected date', { timeout: 120000 }, async () => {
+  let dropped = false;
+  await fixture(async input => {
+    await assert.rejects(runAcceptanceBrowser(input), { message: 'Staging acceptance failed [focus-authoring-persistence].' });
+    assert.ok(dropped, 'The saved goal had a target date before fault injection.');
+  }, { targetDates: true, dropTargetDate: () => { dropped = true; } });
 });
 
 test('deployed acceptance rejects a confirmation route that allows a focus without a review request', { timeout: 120000 }, async () => {
@@ -127,7 +150,7 @@ test('deployed acceptance waits for delayed initiative choices before editing an
   await fixture(async input => {
     const checks = await runAcceptanceBrowser(input);
     assert.ok(checks.includes('focus-authoring-persistence'));
-  }, { directionDelay: 750 });
+  }, { directionDelay: 750, targetDates: true });
 });
 
 async function withProvider(work, { primaryFails = false, bothFail = false, budgetProbe = false, clarificationQuestions = 1, noIdeas = false, concernWithOutput = false } = {}) {

@@ -9,6 +9,7 @@ export interface FocusSection {
   kind: ObjectiveKind;
   objective: string;
   goals: string[];
+  goalTargetDates?: Array<{ goal: number; targetDate: string }>;
   alignment?: ObjectiveAlignment;
 }
 // Member intent contains no historical labels or appearance.
@@ -19,13 +20,18 @@ export interface ObjectiveAlignmentChoice {
 export interface FocusDraftSection extends Omit<FocusSection, "alignment"> {
   alignment?: ObjectiveAlignmentChoice;
 }
+export interface TargetMove {
+  from: [number, number];
+  to: [number, number] | null;
+}
 export interface FocusDraft {
+  targetMoves?: TargetMove[];
   title: string;
   start: string;
   end: string;
   sections: FocusDraftSection[];
 }
-export interface PositionFocus extends Omit<FocusDraft, "sections"> {
+export interface PositionFocus extends Omit<FocusDraft, "sections" | "targetMoves"> {
   sections: FocusSection[];
   id: string;
   version: number;

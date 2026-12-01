@@ -118,8 +118,9 @@ export function ObjectiveEditor({
   const update = (
     values: Parameters<typeof onChange>[0] & { type: "objective-values" },
   ) => onChange(values);
-  const setGoals = (goals: string[]) =>
+  const setGoals = (goals: ObjectiveEdit["goals"]) =>
     update({ type: "objective-values", values: { goals } });
+  const goalTexts = edit.goals.map(row => row.text);
   const source = edit.adding ? undefined : edit.source.sections[edit.section];
   const changed =
     work.trim() ||
@@ -130,7 +131,7 @@ export function ObjectiveEditor({
     plan.action.trim() ||
     edit.text !== (source?.objective ?? "") ||
     edit.kind !== (source?.kind ?? "normal") ||
-    JSON.stringify(edit.goals) !== JSON.stringify(source?.goals ?? []) ||
+    JSON.stringify(edit.goals) !== JSON.stringify(source?.goals.map((text, sourceGoal) => ({ text, sourceGoal })) ?? []) ||
     JSON.stringify(edit.alignment) !==
       JSON.stringify({
         other: source?.alignment?.other ?? false,
@@ -166,7 +167,7 @@ export function ObjectiveEditor({
       action: plan.action,
       date: plan.date,
       goal: plan.text,
-      siblings: redesigned ? edit.goals : edit.goals.slice(0, 12).map((g) => g.slice(0, 500)),
+      siblings: redesigned ? goalTexts : goalTexts.slice(0, 12).map((g) => g.slice(0, 500)),
       title: edit.source.title,
       start: edit.source.start,
       end: edit.source.end,
@@ -275,7 +276,7 @@ export function ObjectiveEditor({
       : "";
   }
   function finishManualGoal(text: string) {
-    if (text) setGoals([...edit.goals, text]);
+    if (text) setGoals([...edit.goals, { text }]);
     setPlan({ actions: [], action: "", date: plan.date, text: "" });
     setStage("goals");
     setMethod("manual");
@@ -464,7 +465,7 @@ export function ObjectiveEditor({
       }
       await openGoals();
     } else if (stage === "goals") {
-      if (edit.goals.some((g) => !g.trim())) {
+      if (goalTexts.some((g) => !g.trim())) {
         setError("Write or remove the empty SMART goal before continuing.");
         return;
       }
@@ -502,7 +503,7 @@ export function ObjectiveEditor({
   }
   async function addGoal() {
     if (method === "manual") {
-      setGoals([...edit.goals, ""]);
+      setGoals([...edit.goals, { text: "" }]);
       return;
     }
     const clean = {
@@ -638,11 +639,11 @@ export function ObjectiveEditor({
             <label htmlFor={"objective-goal-" + i}>SMART goal {i + 1}</label>
             <textarea
               id={"objective-goal-" + i}
-              value={goal}
+              value={goal.text}
               maxLength={10000}
               onChange={(e) =>
                 setGoals(
-                  edit.goals.map((old, j) => (i === j ? e.target.value : old)),
+                  edit.goals.map((old, j) => (i === j ? { ...old, text: e.target.value } : old)),
                 )
               }
             />
@@ -916,7 +917,11 @@ export function ObjectiveEditor({
                         .concat({
                           kind: edit.kind,
                           objective: edit.text,
-                          goals: edit.goals,
+                          goals: goalTexts,
+                          goalTargetDates: edit.goals.flatMap((row, goal) => {
+                            const date = source?.goalTargetDates?.find(entry => entry.goal === row.sourceGoal);
+                            return date ? [{ goal, targetDate: date.targetDate }] : [];
+                          }),
                           alignment: pendingAlignment,
                         })
                         .concat(edit.source.sections.slice(edit.section + 1)),
@@ -953,7 +958,7 @@ export function ObjectiveEditor({
               <div className="coach-detail-actions"><button type="button" className="primary" disabled={busy || !concernDetails.trim()} onClick={() => void addressConcern()}>Update objective</button>{unsentDetails && <button type="button" disabled={busy} onClick={() => { setConcernDetails(""); setError(""); }}>Clear details</button>}</div>
             </div> : <button type="button" disabled={busy} onClick={() => setAddressingConcern(true)}>Help me address this</button>)}
           </section>}
-          {redesigned && canSave && !edit.goals.some(g => g.trim()) && <p role="status">No SMART goals yet. You can save this draft and add goals later. Goals make the objective actionable.</p>}
+          {redesigned && canSave && !goalTexts.some(g => g.trim()) && <p role="status">No SMART goals yet. You can save this draft and add goals later. Goals make the objective actionable.</p>}
           {error && <p role="alert">{error}</p>}
           <div className="authoring-actions">
             <button type="button" disabled={busy} onClick={cancel}>
@@ -987,7 +992,7 @@ export function ObjectiveEditor({
                 className="primary"
                 disabled={busy || !plan.text.trim()}
                 onClick={() => {
-                  setGoals([...edit.goals, plan.text]);
+                  setGoals([...edit.goals, { text: plan.text }]);
                   setPlan({
                     actions: [],
                     action: "",

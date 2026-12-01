@@ -5,6 +5,7 @@ import type {
 } from "../../shared/direction.js";
 import type {
   FocusDraft,
+  TargetMove,
   ObjectiveAlignmentChoice,
   ObjectiveKind,
   PositionFocus,
@@ -34,7 +35,7 @@ type PendingEdit = { key: number } & (
       adding?: boolean;
       text: string;
       kind: ObjectiveKind;
-      goals: string[];
+      goals: Array<{ text: string; sourceGoal?: number }>;
       alignment: ObjectiveAlignmentChoice;
       initiatives: InitiativeReadiness;
     }
@@ -43,6 +44,7 @@ type PendingEdit = { key: number } & (
       source: PositionFocus;
       section: number;
       goal?: number;
+      targetDate?: string;
       adding?: boolean;
       text: string;
     }
@@ -65,6 +67,7 @@ export type EditChange =
       >;
     }
   | { type: "metadata"; values: Partial<Metadata> }
+  | { type: "target-date"; value: string }
   | { type: "text"; text: string }
   | { type: "kind"; kind: ObjectiveKind }
   | { type: "initiative"; id: string; checked: boolean }
@@ -104,7 +107,7 @@ function draftOf(source: PositionFocus): FocusDraft {
     title: source.title,
     start: source.start,
     end: source.end,
-    sections: source.sections.map((section) => ({
+    sections: source.sections.map(({ goalTargetDates: _dates, ...section }) => ({
       ...section,
       goals: [...section.goals],
       ...(section.alignment
@@ -121,7 +124,29 @@ function draftOf(source: PositionFocus): FocusDraft {
   };
 }
 
-export function useDraftFocusWorkflow() {
+// Project each dated source position through this pending edit. New rows have
+// no source position, even when their wording matches a removed row.
+function targetMoves(edit: PendingEdit): TargetMove[] | undefined {
+  return edit.source?.sections.flatMap((section, sectionIndex) =>
+    (section.goalTargetDates ?? []).map(({ goal }) => {
+      const from: [number, number] = [sectionIndex, goal];
+      let to: [number, number] | null = [...from];
+      if (edit.type === "remove-objective") {
+        if (sectionIndex === edit.section) to = null;
+        if (sectionIndex > edit.section) to = [sectionIndex - 1, goal];
+      } else if (edit.type === "remove-goal" && sectionIndex === edit.section) {
+        if (goal === edit.goal) to = null;
+        if (goal > edit.goal) to = [sectionIndex, goal - 1];
+      } else if (edit.type === "objective" && !edit.adding && sectionIndex === edit.section) {
+        const index = edit.goals.findIndex(row => row.sourceGoal === goal);
+        to = index < 0 ? null : [sectionIndex, index];
+      }
+      return { from, to };
+    })
+  );
+}
+
+export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
   const [reading, setReading] = useState<Reading>({
     items: [],
     loading: true,
@@ -331,7 +356,7 @@ export function useDraftFocusWorkflow() {
         source: source!,
         text: section?.objective ?? "",
         kind: section?.kind ?? "normal",
-        goals: [...(section?.goals ?? [])],
+        goals: section?.goals.map((text, sourceGoal) => ({ text, sourceGoal })) ?? [],
         alignment: {
           other: section?.alignment?.other ?? false,
           initiatives:
@@ -346,6 +371,9 @@ export function useDraftFocusWorkflow() {
         ...target,
         key,
         source: source!,
+        targetDate: datedGoalsEnabled
+          ? target.adding ? "" : source!.sections[target.section]!.goalTargetDates?.find(entry => entry.goal === target.goal)?.targetDate
+          : undefined,
         text: target.adding
           ? ""
           : source!.sections[target.section]!.goals[target.goal!]!,
@@ -360,6 +388,8 @@ export function useDraftFocusWorkflow() {
       if (!current) return current;
       if (intent.type === "objective-values" && current.type === "objective")
         return { ...current, ...intent.values };
+      if (intent.type === "target-date" && current.type === "goal")
+        return { ...current, targetDate: intent.value };
       if (intent.type === "metadata" && current.type === "metadata")
         return { ...current, values: { ...current.values, ...intent.values } };
       if (
@@ -395,9 +425,18 @@ export function useDraftFocusWorkflow() {
     setEdit(undefined);
   }
 
-  async function save() {
-    const pending = edit;
-    if (!pending) return;
+  async function writeEdit(pending: PendingEdit) {
+    if (pending.type === "goal" && pending.targetDate !== undefined) {
+      const text = pending.text.trim();
+      if (!text) throw new Error("Enter some text before saving.");
+      const path = "/api/focuses/" + encodeURIComponent(pending.source.id)
+        + "/sections/" + pending.section + "/goals";
+      return api<PositionFocus>(
+        pending.adding ? path : path + "/" + pending.goal,
+        pending.adding ? "POST" : "PATCH",
+        { version: pending.source.version, text, targetDate: pending.targetDate },
+      );
+    }
     const draft = pending.source
       ? draftOf(pending.source)
       : { title: "", start: "", end: "", sections: [] };
@@ -417,7 +456,7 @@ export function useDraftFocusWorkflow() {
           throw new Error(
             "Wait for initiatives to load, or retry loading them before saving.",
           );
-        if (pending.goals.some((goal) => !goal.trim()))
+        if (pending.goals.some(({ text }) => !text.trim()))
           throw new Error(
             "Write or remove the empty SMART goal before saving.",
           );
@@ -425,14 +464,14 @@ export function useDraftFocusWorkflow() {
           draft.sections.push({
             kind: pending.kind,
             objective: text,
-            goals: pending.goals.map((goal) => goal.trim()),
+            goals: pending.goals.map(({ text }) => text.trim()),
             alignment: pending.alignment,
           });
         else
           Object.assign(draft.sections[pending.section]!, {
             objective: text,
             kind: pending.kind,
-            goals: pending.goals.map((goal) => goal.trim()),
+            goals: pending.goals.map(({ text }) => text.trim()),
             alignment: pending.alignment,
           });
       } else if (pending.adding)
@@ -440,11 +479,18 @@ export function useDraftFocusWorkflow() {
       else draft.sections[pending.section]!.goals[pending.goal!] = text;
     }
     const source = pending.source;
-    const result = await api<PositionFocus>(
+    const moves = targetMoves(pending);
+    return api<PositionFocus>(
       "/api/focuses" + (source ? "/" + encodeURIComponent(source.id) : ""),
       source ? "PUT" : "POST",
-      { ...draft, ...(source ? { version: source.version } : {}) },
+      { ...draft, ...(moves?.length ? { targetMoves: moves } : {}), ...(source ? { version: source.version } : {}) },
     );
+  }
+
+  async function save() {
+    const pending = edit;
+    if (!pending) return;
+    const result = await writeEdit(pending);
     if (pending.key !== editRevision.current) return;
     acceptSaved(result);
     cancel();

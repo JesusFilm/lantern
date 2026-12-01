@@ -49,7 +49,7 @@ export function coachRoutes(
           body.version < 1))
     )
       throw new AccessError(400, "Supply the saved draft version.");
-    const draft = validateFocus(body.draft),
+    const draft = validateFocus(body.draft, body.id ? "coach-update" : "create"),
       checkpoint = validateCheckpoint(body.checkpoint);
     const sectionIndex = checkpoint.sectionIndex ?? 0,
       goalIndex = checkpoint.goalIndex ?? 0;
