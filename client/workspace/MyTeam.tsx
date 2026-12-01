@@ -70,7 +70,7 @@ function MemberUpdate({member,now,points,scoreDate}:{member:TeamDayMember;now:nu
       <div><h2 id={heading}>{member.name}</h2>{member.update && <time className="team-update-time" dateTime={member.update.createdAt} title={new Date(member.update.createdAt).toLocaleString()}>{elapsedTime(member.update.createdAt,now)}</time>}</div>
       {points && <span className="team-points" aria-label={`Posting points for ${labelDate(scoreDate)}`}>
         <PostingPlace rank={points.rank ?? undefined} />
-        <WeeklyPointsRing points={points.weeklyPoints} totalOnly />
+        <WeeklyPointsRing points={points.weeklyPoints} compact />
       </span>}
     </header>
     <div className="week-day-content week-day-entry team-member-card">

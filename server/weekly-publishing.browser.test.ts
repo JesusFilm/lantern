@@ -74,7 +74,7 @@ test('a member autosaves privately, posts, and explicitly publishes later change
   await expect.poll(() => events).toEqual(['browser.exception']);
   await expect.poll(async()=>(await team()).members.find((m:{id:string})=>m.id===f.ids.member).update.body).toBe('Second revision');
   await page.goto(f.origin+'/?page=team');
-  await expect(page.getByRole('article',{name:'member',exact:true}).getByRole('img',{name:'5 points this week',exact:true})).toBeVisible();
+  await expect(page.getByRole('article',{name:'member',exact:true}).getByRole('img',{name:'5 of 25 points this week',exact:true})).toBeVisible();
   if(process.env.LANTERN_UI_REVIEW) {
     await page.setViewportSize({width:390,height:844});await page.waitForTimeout(350);
     await page.screenshot({path:'/tmp/lantern-team-points-390.png'});
@@ -101,7 +101,10 @@ test('My team shows weekly circles and today’s first three posting crowns, the
   const page=await context.newPage();await page.goto(f.origin+'/?page=team');
   for(const [actor,points,crown] of [['member',5,'1st to post'],['peer',3,'2nd to post'],['lead',2,'3rd to post'],['outsider',1,undefined]] as const) {
     const card=page.getByRole('article',{name:actor,exact:true});
-    await expect(card.getByRole('img',{name:`${points} points this week`,exact:true})).toBeVisible();
+    const ring=card.getByRole('img',{name:`${points} of 25 points this week`,exact:true});
+    await expect(ring).toBeVisible();
+    await expect(ring).toHaveText(`${points}/25`);
+    expect((await ring.boundingBox())!.width).toBeLessThanOrEqual(36);
     if(crown) await expect(card.getByRole('img',{name:crown,exact:true})).toBeVisible();
     else await expect(card.locator('.posting-place')).toHaveCount(0);
   }
@@ -114,7 +117,7 @@ test('My team shows weekly circles and today’s first three posting crowns, the
     if(process.env.LANTERN_UI_REVIEW) await page.screenshot({path:`/tmp/lantern-team-crowns-${width}.png`});
   }
   now=new Date('2026-12-01T10:00:00+13:00');await context.clock.setFixedTime(now);await page.reload();
-  await expect(page.getByRole('article',{name:'member',exact:true}).getByRole('img',{name:'5 points this week',exact:true})).toBeVisible();
+  await expect(page.getByRole('article',{name:'member',exact:true}).getByRole('img',{name:'5 of 25 points this week',exact:true})).toBeVisible();
   await expect(page.locator('.my-team .posting-place')).toHaveCount(0);
   states.set('weekly-publishing','off');await page.reload();
   await expect(page.getByRole('article',{name:'member',exact:true})).toBeVisible();
@@ -152,7 +155,7 @@ test('a dated My team link uses the Auckland day even when the browser is still 
   await f.admin.query(`INSERT INTO daily_update_points(user_id,department_id,update_date,rank,points)
     SELECT user_id,department_id,'2026-11-19',1,5 FROM memberships WHERE user_id=$1`,[f.ids.member]);
   await page.goto(f.origin+'/?page=team&date=2026-11-19');
-  await expect(page.getByRole('article',{name:'member',exact:true}).getByRole('img',{name:'5 points this week',exact:true})).toBeVisible();
+  await expect(page.getByRole('article',{name:'member',exact:true}).getByRole('img',{name:'5 of 25 points this week',exact:true})).toBeVisible();
 });
 
 test('posting crowns show original daily places in this week’s history and beside today’s prompt',async t=>{

@@ -166,7 +166,7 @@ publishes it, then becomes **Update**; further edits remain private until explic
 published. First publication awards daily department points (5 / 3 / 2 / 1 for
 first / second / third / later), using Pacific/Auckland and server posting order.
 My team shows posting places and weekly totals. The bearer Team API exposes a
-podium and daily/weekly points for the separate TV app. My team displays weekly totals in circles and crowns for the first three posters on the selected Auckland day (today by default). Published history remains
+podium and daily/weekly points for the separate TV app. My team displays weekly totals as n/25 in compact circles and crowns for the first three posters on the selected Auckland day (today by default). Published history remains
 readable; no retroactive awards are made. See [WW-06](rules/weekly-work.md#ww-06--private-drafts-explicit-publishing-and-daily-posting-points)
 for the approved rules, which override the legacy daily-autosave sharing described
 below while the flag is on. The feature is hidden in production until released.

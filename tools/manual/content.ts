@@ -225,7 +225,7 @@ export const chapters: Chapter[] = [
             await call("/api/weeks/2026-11-23/updates","POST",{date:"2026-11-23",body:"The guide is ready for review.",planVersion:plan.plans[0].version,goalStatuses:[{goalId:plan.plans[0].goals[0].id,status:"on-track"}]});
             await p.reload();
           },ready:(p)=>p.getByText("Review the release recovery guide",{exact:true}),mode:{kind:"element",target:'role=region[name="Linked weekly work"]'},caption:"Linked weekly work and suggested progress"}]},
-      {kind:"feature",title:"My team",roles:["Member","Career lead"],summary:"Read weekly team updates. Flag: weekly-publishing adds weekly point circles and daily podium crowns.",
+      {kind:"feature",title:"My team",roles:["Member","Career lead"],summary:"Read weekly team updates. Flag: weekly-publishing adds compact n/25 circles and daily podium crowns.",
         tryIt:["Open **My team**; browse weeks and return to today.","Compare dates and the elapsed time under names.","Check weekly circles and today’s crowns; return tomorrow."],
         check:["Only active peers and permitted goals appear.","Missing updates show No update yet.","Completed goals stay last, without a leading gap.","Crowns reset daily; weekly totals remain. Check Retry."],
         shots:[{id:"team-updates",publishing:true,publishingHistory:true,mutates:true,persona:"member",path:"/?page=team&week=2026-11-02",act:async(p)=>{await p.clock.setFixedTime(new Date("2026-11-05T10:00:00+13:00"));await p.reload();},ready:(p)=>p.getByRole("heading",{name:"My team",exact:true}),mode:{kind:"viewport",crop:".workspace"},caption:"Latest weekly team updates"}]},

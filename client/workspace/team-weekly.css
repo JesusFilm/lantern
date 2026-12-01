@@ -29,5 +29,8 @@
 
 .team-avatar img { display: block; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
 
-.team-points { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; flex-shrink: 0; }
+.team-points { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; flex-shrink: 0; }
 .team-member-heading > div { flex-basis: 0; }
+
+.team-points .weekly-points-ring { width: 36px; height: 36px; }
+.team-points .weekly-points-value { font-size: 10px; }
