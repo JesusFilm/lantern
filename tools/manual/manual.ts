@@ -23,6 +23,7 @@ export interface Shot {
   caption: string;
   /** Saves data; the world is rebuilt afterwards so later shots are unaffected. */
   mutates?: boolean;
+  guidance?: boolean;
   publishing?: boolean;
   publishingHistory?: boolean;
 }

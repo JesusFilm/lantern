@@ -76,6 +76,7 @@ try {
   for (const shot of shots) {
     const started = Date.now();
     try {
+      await world.guidance(shot.guidance ?? false);
       await world.publishing(shot.publishing ?? false, shot.publishingHistory ?? false);
       captured.set(shot.id, await photograph(browser, world, shot));
       log(`  ✓ ${shot.id} (${captured.get(shot.id)!.length} frame${captured.get(shot.id)!.length > 1 ? "s" : ""}, ${Date.now() - started} ms)`);

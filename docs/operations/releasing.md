@@ -232,3 +232,14 @@ transport records a durable retry delay automatically. Unknown outcomes stay
 paused until resolved. Recheck the final row and destination before restoring
 engineer/team delivery. Keep tokens, personnel content and private identifiers
 out of GitHub evidence.
+
+### Schema 25 and private weekly guidance
+
+Schema 25 adds append-only per-goal assessments linked to their weekly-plan
+version. It is additive and compatible with the schema-24 application still
+serving; no previous Slack delivery or personnel content is backfilled. Retain
+the table on rollback. Apply through the manual schema-release process; staging
+and production readiness advertise schema 25. The `weekly-goal-guidance` flag
+controls UI/API access alongside `slack-updates` and the existing pilot allowlist.
+New bot assessments persist questions even while the UI flag is off. Do not
+reset delivery receipts to populate the UI or resend earlier messages.

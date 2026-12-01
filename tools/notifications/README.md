@@ -203,7 +203,8 @@ pilot is Tataihono, Jaco, Sharon, Sushma, Esther and Edmond. Resolve names again
 existing verified Slack mappings before setting IDs; never use display-name matching.
 Existing `slack-updates` access and paused/engineer/team controls remain authoritative.
 The existing dedicated Slack inference gateway/key/model supplies coaching too;
-no extra Slack scopes, external API or schema migration is needed.
+no extra Slack scopes or model credential is needed. Schema 25 stores new
+assessments for the private Lantern UI; follow the manual schema-release process.
 
 The scheduler checks every minute, assessing after five minutes without a saved
 weekly-plan edit, including edits from Slack. It uses the recipient's local current
@@ -213,7 +214,12 @@ including private draft statuses, suppress Done goals; no daily text, links,
 profiles or other people's goals go to the model. Output is validated against
 changed goal IDs, two questions per goal, five overall and 240 characters each.
 Clear outcomes may produce no message. A message links directly to the selected
-week's Goals tab in Lantern, where the member chooses their changes.
+week's Goals tab in Lantern, where the member chooses their changes. With
+`weekly-goal-guidance` enabled, that tab shows the saved questions beside matching
+goals, visible only to the author in the same pilot. Opening Goals reads the
+assessment without calling the model. Edits to wording/details, restriction,
+removal or completion hide old questions. Earlier Slack messages are not
+backfilled; keep their existing delivery receipts intact.
 
 Recheck access, mapping, delivery settings, calendar and the plan after inference.
 Silent assessments and hashed goal fingerprints use `goal-assessment:` receipts;

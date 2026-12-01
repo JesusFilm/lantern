@@ -166,7 +166,7 @@ publishes it, then becomes **Update**; further edits remain private until explic
 published. First publication awards daily department points (5 / 3 / 2 / 1 for
 first / second / third / later), using Pacific/Auckland and server posting order.
 My team shows posting places and weekly totals. The bearer Team API exposes a
-podium and daily/weekly points for the separate TV app. Published history remains
+podium and daily/weekly points for the separate TV app. My team displays weekly totals as n/25 in compact circles and crowns for the first three posters on the selected Auckland day (today by default). Published history remains
 readable; no retroactive awards are made. See [WW-06](rules/weekly-work.md#ww-06--private-drafts-explicit-publishing-and-daily-posting-points)
 for the approved rules, which override the legacy daily-autosave sharing described
 below while the flag is on. The feature is hidden in production until released.
@@ -224,7 +224,7 @@ Behind `weekly-goal-privacy`, each goal has a visibility icon beside its three-d
 
 Saved focus drafts, including Personal development and Leadership objectives, are visible to the member and career lead for discussion of work in progress. Personal development means the member's own growth, not private goals. It may extend beyond immediate work tasks, but happens in work time and should support career development, so the career lead provides input and agrees these goals as part of whole-focus review and confirmation. See [RC-16](rules/review-and-confirmation.md#rc-16-development-objectives-are-shared-and-agreed-with-the-whole-focus) and the owner decision in [#206](https://github.com/JesusFilm/lantern/issues/206#issuecomment-7142997453).
 
-### Private Slack goal guidance
+### Private weekly goal guidance
 
 The production bot can assess explicitly selected pilot members' unfinished,
 team-visible weekly goals after five minutes without a saved plan edit. Useful
@@ -233,7 +233,15 @@ outcomes need no message. Messages have no introductory sentence, ask at most tw
 questions per goal and five overall, and link directly to the relevant Goals tab.
 Unchanged wording is not repeatedly assessed. Members edit in Lantern; coaching
 never rewrites or copies goals. Private/lead goals are excluded. Existing Slack
-access and delivery controls apply. See [WW-09](rules/weekly-work.md#ww-09--private-slack-goal-guidance).
+access and delivery controls apply. With `weekly-goal-guidance`, the same pilot
+members also see saved questions beside the matching goals in **My week → Goals**,
+labelled **Questions to consider** and **Only you · AI guidance**. Questions are
+private to the author, including from career leads. The screen refreshes guidance
+while open; reading it never starts another assessment. Changes to wording or
+details, restricted visibility, removal or completion hide old questions. A load
+failure offers **Retry guidance** while editing remains available. Clear outcomes
+need no guidance panel. Previously sent Slack messages are not backfilled; new
+assessments are saved for both channels. See [WW-09](rules/weekly-work.md#ww-09--private-slack-goal-guidance).
 
 ### Team weekly view
 

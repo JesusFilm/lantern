@@ -142,7 +142,7 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     const department = user ? await membership(db,user.id) : undefined;
     const timezone = user && department && featureEnabled(features,'slack-updates',user.email) ? await memberTimezone(db,user.id) : undefined;
     const slackBotOwner = !!(user && department && config.flagOwnerEmail && normalizeEmail(user.email) === normalizeEmail(config.flagOwnerEmail));
-    res.json({ browserDiagnostics: user && config.logging ? true : undefined, timezone, slackBotOwner, coachAvailable: !!config.coach && featureEnabled(features, 'coach', user?.email), features: enabledFeatures(features, user?.email), user: user ?? null, department, signInAvailable: !config.hostingOnly && !!config.provider, localAccess: !!config.localUserId });
+    res.json({ browserDiagnostics: user && config.logging ? true : undefined, timezone, slackBotOwner, coachAvailable: !!config.coach && featureEnabled(features, 'coach', user?.email), features: enabledFeatures(features, user?.email).filter(name => name !== 'weekly-goal-guidance' || !!(user && department && config.slack?.goalCoaching?.memberIds.has(user.id) && featureEnabled(features,'slack-updates',user.email))), user: user ?? null, department, signInAvailable: !config.hostingOnly && !!config.provider, localAccess: !!config.localUserId });
   });
   router.use(slackSettingsRoutes(db, requireUser, features, config.flagOwnerEmail, config.slack, config.origin, config.now));
   router.use(changelogRoutes(db, requireUser, features, config.pullRequest, config.discoverPullRequests, config.pullContext, config.writeChangelog));
@@ -150,7 +150,7 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   router.use(coachRoutes(db, requireUser, config.coach, (user) => featureEnabled(features, 'coach', user.email), (user) => featureEnabled(features, 'coach-redesign', user.email)));
   router.use(focusRoutes(db, requireUser, features, config.progressLog));
   router.use(directionRoutes(db, requireUser));
-  router.use(weeklyRoutes(db, requireUser, features, config.now));
+  router.use(weeklyRoutes(db, requireUser, features, config.now, () => config.slack?.goalCoaching?.memberIds));
   router.use(teamWeeklyRoutes(db, requireUser));
   router.use(teamPointsRoutes(db, requireUser, features, '/api/team-points', config.now));
   router.use(teamAPIRoutes(db, requireUser, features, config.githubAvatars, config.localUserId, config.now));

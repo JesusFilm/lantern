@@ -1,3 +1,4 @@
+import {readGoalGuidance} from './slack-goal-coaching.js';
 import { memberCalendarDay } from './slack-preferences.js';
 import { Router, type Request } from 'express';
 import type { Pool } from 'pg';
@@ -57,7 +58,7 @@ function goalDraft(value: unknown): WeeklyGoalDraft {
     ...(typeof value.description === 'string' ? { description: value.description } : {}),
     ...(typeof value.completed === 'boolean' ? { completed: value.completed } : {}), links: value.links.map(goalLink) };
 }
-export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promise<{ id: string; email: string }>, features: FeatureConfig, now: () => Date = () => new Date()) {
+export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promise<{ id: string; email: string }>, features: FeatureConfig, now: () => Date = () => new Date(), coachingMembers: () => ReadonlySet<string> | undefined = () => undefined) {
   const router = Router(), store = weeklyStore(db, now,undefined,features);
   async function owner(req: Request) {
     const user = await requireUser(req);
@@ -71,6 +72,13 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
   router.get('/api/weeks', async (req, res) => {
     const user = await requireUser(req);
     res.json(await store.range(user.id));
+  });
+  router.get('/api/weeks/:week/goal-guidance',async(req,res)=>{
+    const user=await requireUser(req);
+    requireFeature(features,'weekly-goal-guidance',user.email);
+    requireFeature(features,'slack-updates',user.email);
+    if(!coachingMembers()?.has(user.id))throw new AccessError(404,'Not found.');
+    res.json(await readGoalGuidance(db,user.id,weekOf(req.params.week)));
   });
   router.get('/api/weeks/:week', async (req, res) => {
     const { id, week } = await owner(req);

@@ -40,8 +40,8 @@ export function WeeklyGoalLinks({ goal, showDescription = true }: { goal: Weekly
     <a href={link.kind === 'focus' ? '/?focus=' + encodeURIComponent(link.focusId) : link.url} target="_blank" rel="noopener noreferrer">{workLabels[link.kind]}: {link.kind === 'focus' ? [link.title,link.target?.objective,link.target?.goalText].filter(Boolean).join(' · ') : link.label}</a>
   </li>)}</ul> : null}</>;
 }
-export function WeeklyGoalEditor({ goal, number, privacyEnabled = false, targetEnabled = false, removable, onChange, onRemove, focuses, focusError, retryFocuses, saveError, onRetrySave, status, onStatusChange }: {
-  goal: WeeklyGoalDraft; number: number; privacyEnabled?: boolean; targetEnabled?: boolean; removable: boolean; onChange: (goal: WeeklyGoalDraft) => void;
+export function WeeklyGoalEditor({ goal, number, guidance, privacyEnabled = false, targetEnabled = false, removable, onChange, onRemove, focuses, focusError, retryFocuses, saveError, onRetrySave, status, onStatusChange }: {
+  guidance?: string[]; goal: WeeklyGoalDraft; number: number; privacyEnabled?: boolean; targetEnabled?: boolean; removable: boolean; onChange: (goal: WeeklyGoalDraft) => void;
   onRemove: () => void; focuses: PositionFocus[] | undefined; focusError: string; retryFocuses: () => void;
   status: GoalStatus | undefined; onStatusChange?: (status: GoalStatus) => void;
   saveError?: string; onRetrySave?: () => void;
@@ -105,6 +105,10 @@ export function WeeklyGoalEditor({ goal, number, privacyEnabled = false, targetE
         <button type="button" onClick={() => setEditing(index)} aria-label={`Edit work link ${index + 1} for goal ${number}`}><WorkLinkIcon link={link} size={12} /><span>{link.kind === 'focus' ? focuses?.find(focus => focus.id === link.focusId)?.title ?? 'Position focus' : workLinkLabel(link) || workLabels[link.kind]}</span></button>
         <button type="button" className="week-chip-remove" aria-label={`Remove work link ${index + 1} from goal ${number}`} onClick={() => { onChange({ ...goal, links: goal.links.filter((_, i) => i !== index) }); }}><X size={13} /></button>
       </div>)}
+    </div>}
+    {!!guidance?.length && <div role="complementary" className="week-goal-guidance" aria-label={`Private guidance for goal ${number}`}>
+      <p>Questions to consider <span>Only you · AI guidance</span></p>
+      <ul>{guidance.map(question=><li key={question}>{question}</li>)}</ul>
     </div>}
     {onStatusChange && <GoalStatusFooter name={goal.id ?? `draft-${number}`} title={goal.text || `goal ${number}`} status={status} onChange={onStatusChange} />}
     {editing !== null && <WeeklyLinkDialog targetEnabled={targetEnabled} initial={editing === 'new' ? undefined : goal.links[editing]}
