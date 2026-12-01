@@ -1,6 +1,6 @@
 # Operation inventory
 
-Every create, read, update and delete operation Lantern performs on its data, how each is reached today, and whether it has or should get an API or MCP path. This is the record of where API-first stands; the [API and MCP guide](README.md) explains the direction and [when to update this file](README.md#changing-this-area). Updated for the owner department-list slice on 27 November 2026.
+Every create, read, update and delete operation Lantern performs on its data, how each is reached today, and whether it has or should get an API or MCP path. This is the record of where API-first stands; the [API and MCP guide](README.md) explains the direction and [when to update this file](README.md#changing-this-area). Updated for the owner department lifecycle.
 
 ## Priorities
 
@@ -54,9 +54,9 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| DEP-1 | Create a department | C | Operator | CLI for the first department, otherwise SQL | `setup DEPARTMENT LEAD_EMAIL` | planned | wanted | `setup` creates the first department with its career lead and refuses once any department exists. The planned API creates departments without a lead; DEP-7 assigns one. |
-| DEP-2 | List active department IDs and names | R | Linked owner | API and MCP | `GET /api/v1/departments`, `POST /mcp` | v1 | `departments.list` | Opt-in per environment with `owner-api`. See [owner onboarding](owner-onboarding.md). Department detail remains planned. |
-| DEP-3 | Rename or delete a department | U D | Operator | SQL | — | wanted | wanted | Owner administration outside the first increment; needs a product decision. |
+| DEP-1 | Create a department | C | Linked owner | API and MCP | `POST /api/v1/departments` | v1 | `departments.create` | No initial lead. The first-department operator setup remains available. |
+| DEP-2 | List departments or get one by ID | R | Linked owner | API and MCP | `GET /api/v1/departments`, `GET /api/v1/departments/{id}` | v1 | `departments.list`, `departments.get` | List defaults to active. Get returns status and revision. |
+| DEP-3 | Rename, archive, restore or permanently delete a department | U D | Linked owner | API and MCP | `PATCH` or `DELETE /api/v1/departments/{id}` | v1 | `departments.rename`, `departments.archive`, `departments.restore`, `departments.delete` | Revision required. Archive before purge. [Contract](department-lifecycle.md) |
 | DEP-4 | List a department's members | R | Career lead, own department | UI | `GET /api/department` | planned | wanted | Planned for owners across departments; career leads keep the UI. |
 | DEP-5 | Find registered accounts and their membership status | R | Career lead | UI | `GET /api/department/registered-users` | planned | wanted | Planned for owners, searching by email; career leads keep the UI. |
 | DEP-6 | Add a registered account as a member | C | Career lead, own department | UI | `POST /api/department/members` | planned | wanted | Planned for owners across departments; career leads keep the UI. |

@@ -18,17 +18,19 @@ Lantern moves toward API-first access gradually. In time, everything a person ca
 | --- | --- | --- | --- |
 | Lantern's browser app | Internal `/api/...` | Session cookie from JFP One sign-in | Live |
 | Unattended integration, such as the office TV | Team routes under `/api/v1` | Team API token | Live, behind the `team-api` flag |
-| An owner's app or agent | `GET /api/v1/departments` | JFP One access token | Opt-in per environment with `owner-api` |
+| An owner's app or agent | `/api/v1/departments` collection and items | JFP One access token | Opt-in per environment with `owner-api` |
 | An owner's agent | `POST /mcp` | JFP One access token | Opt-in per environment with `owner-api` |
 
 - **JFP One proves identity; Lantern grants authority.** JFP One establishes who is calling, through which client, and which Lantern scopes the person approved. Lantern's approvals, active membership, roles and owner list decide what that person may do. A credential never adds to that authority.
 - **Scopes say what a client asked for.** Lantern's scopes are registered in JFP One, and a person approves them when an agent or app signs in. The first is `lantern:admin` for owner administration ([ADR 0018](../adrs/0018-owner-administration-api.md)); scopes for members' own work and team data are designed in [#252](https://github.com/JesusFilm/lantern/issues/252).
-- **Agent access decides what each member's agents may do.** This is planned, with its design in [#252](https://github.com/JesusFilm/lantern/issues/252). A request for a member's own work or team data made with a JFP One access token needs the token's scope, the person's agent access and the person's own authority over the record. Agent access belongs to the Lantern account: it defaults to none, and an owner grants and revokes it, so two members with the same web role can have different agent access. The first owner read uses the owner list and `lantern:admin`, as [ADR 0018](../adrs/0018-owner-administration-api.md) decides. Future owner capabilities remain a foundation design question.
+- **Agent access decides what each member's agents may do.** This is planned, with its design in [#252](https://github.com/JesusFilm/lantern/issues/252). A request for a member's own work or team data made with a JFP One access token needs the token's scope, the person's agent access and the person's own authority over the record. Agent access belongs to the Lantern account: it defaults to none, and an owner grants and revokes it, so two members with the same web role can have different agent access. The first owner read uses the owner list and `lantern:admin`, as [ADR 0018](../adrs/0018-owner-administration-api.md) decides. The same allowlist supplies the grant for all department lifecycle operations in schema 26.
 - **Each credential has its own routes.** Session cookies work on internal routes, where Lantern rejects bearer tokens. Team API tokens work only on the read-only team routes. JFP One access tokens must be issued for Lantern's API and carry the scope an operation requires.
 - **MCP acts for one person.** Every MCP connection signs a person in through JFP One, so the agent works within that person's Lantern authority and approved scopes. Lantern uses a separate consented resource registration in [Forge](https://github.com/JesusFilm/forge/pull/3345).
 - **Internal routes serve the browser app only.** They are unversioned and change with the interface. Other callers use `/api/v1`, whose versioning rules come with the foundation design.
 
 ## Owner department list
+
+The [department lifecycle contract and verification runbook](department-lifecycle.md) covers the full REST and MCP operation set, request references, limits and retention.
 
 Follow [owner onboarding](owner-onboarding.md) to configure an environment, link an
 account and consent on a Mac. With `owner-api` enabled, a linked owner can call
@@ -60,8 +62,7 @@ The [foundation design in #252](https://github.com/JesusFilm/lantern/issues/252)
 can build on three seams this read exercised: route-specific verifiers allow two
 credentials under `/api/v1`, a signed subject resolves to an existing Lantern
 account without an email claim, and the HTTP adapters share one
-permission-checked operation. Audit, rate limits, API-wide error codes and
-OpenAPI remain foundation or later-slice work.
+permission-checked operation. Department administration adds transactional auditing, limits and stable errors. API-wide contracts and OpenAPI remain foundation work.
 
 ## Team API and API-first
 

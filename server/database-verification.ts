@@ -21,6 +21,12 @@ export async function verifyDatabase(db: Pool, config: DatabaseRoles & {expected
         AND has_table_privilege('position_focuses','INSERT')
         AND has_table_privilege('department_direction','SELECT')
         AND has_table_privilege('department_direction','INSERT')
+        AND has_table_privilege('owner_audit','INSERT')
+        AND NOT has_table_privilege('owner_audit','SELECT')
+        AND NOT has_table_privilege('owner_audit','DELETE')
+        AND NOT has_function_privilege('expire_owner_receipts()','EXECUTE')
+        AND has_function_privilege('create_owner_department(uuid,text)','EXECUTE')
+        AND has_function_privilege('change_owner_department(uuid,integer,text,text)','EXECUTE')
         AND has_function_privilege('enroll_member(uuid,text)','EXECUTE')
         AND NOT EXISTS (
           SELECT 1 FROM (VALUES

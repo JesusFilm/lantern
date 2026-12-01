@@ -120,6 +120,10 @@ async function fixture(environment: 'stage' | 'production', settings: NodeJS.Pro
   }
 }
 
+interface DepartmentView { id: string; name: string; status: 'active' | 'archived'; revision: number }
+interface ToolResult<T> { result: { isError?: boolean; structuredContent: T; _meta: { requestRef: string } } }
+const readJson = async <T>(response: Response): Promise<T> => await response.json() as T;
+
 const bearer = (token: string) => ({ Authorization: 'Bearer ' + token });
 const ownerSettings = { LANTERN_FEATURES: 'owner-api=on', LANTERN_ADMIN_API_OWNER_EMAILS: ' Other@Example.test, OWNER@example.test ' };
 
@@ -187,7 +191,7 @@ test('MCP guides a signed-out client to JFP One and exposes the shared read to t
     result: { tools: { name: string; annotations: { readOnlyHint: boolean } }[] };
   };
   assert.equal(listing.id, 'catalogue');
-  assert.deepEqual(listing.result.tools.map(tool => tool.name), ['departments.list']);
+  assert.deepEqual(listing.result.tools.map(tool => tool.name), ['departments.list','departments.get','departments.create','departments.rename','departments.archive','departments.restore','departments.delete']);
   assert.equal(listing.result.tools[0]?.annotations.readOnlyHint, true);
 
   const result = await send(rpc('tools/call', { name: 'departments.list', arguments: {} }, 0));
@@ -202,7 +206,7 @@ test('MCP guides a signed-out client to JFP One and exposes the shared read to t
   assert.equal(f.jwksRequests(), 1, 'the published key set is reused between requests');
 });
 
-test('production exposes only the department read to a linked owner with a production token', async t => {
+test('production exposes the department tools to a linked owner with a production token', async t => {
   const f = await fixture('production', ownerSettings);
   t.after(f.close);
   await f.signIn('member');
@@ -223,7 +227,7 @@ test('production exposes only the department read to a linked owner with a produ
     await f.request('/api/v1/departments', { headers: member }),
   ]) {
     assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { error: 'Lantern owner access is required.' });
+    assert.deepEqual(await response.json(), { error: 'Lantern owner access is required.', code:'owner_required', requestRef:response.headers.get('X-Lantern-Request-Ref') });
   }
   for (const claims of [
     { 'https://jesusfilm.org/claims/environment': 'staging' },
@@ -239,7 +243,7 @@ test('production exposes only the department read to a linked owner with a produ
   const tools = await call('tools/list');
   assert.equal(tools.status, 200);
   const catalogue = await tools.json() as { result: { tools: { name: string }[] } };
-  assert.deepEqual(catalogue.result.tools.map(tool => tool.name), ['departments.list']);
+  assert.deepEqual(catalogue.result.tools.map(tool => tool.name), ['departments.list','departments.get','departments.create','departments.rename','departments.archive','departments.restore','departments.delete']);
   const read = await call('tools/call', { name: 'departments.list' });
   assert.equal(read.status, 200);
   const message = await read.json() as { result: { structuredContent: unknown } };
@@ -250,13 +254,11 @@ test('production exposes only the department read to a linked owner with a produ
 
   const create = await f.request('/api/v1/departments', {
     method: 'POST', headers: { ...owner, Origin: f.appOrigin, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: 'Unapproved department' }),
+    body: JSON.stringify({ name: 'Missing retry key' }),
   });
-  assert.equal(create.status, 404);
-  const refused = await call('tools/call', { name: 'departments.create', arguments: { name: 'Unapproved department' } });
-  assert.deepEqual(await refused.json(), {
-    jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'Use departments.list without arguments.' },
-  });
+  assert.equal(create.status, 400);
+  const refused = await call('tools/call', { name: 'departments.create', arguments: { name: 'Missing retry key' } });
+  assert.equal((await readJson<ToolResult<{code:string}>>(refused)).result.structuredContent.code, 'invalid_input');
 });
 
 test('both owner adapters accept the Lantern resource alone or paired only with JFP One UserInfo', async t => {
@@ -286,7 +288,7 @@ test('both owner adapters accept the Lantern resource alone or paired only with 
       await f.request('/mcp', mcpRequest(rpc('tools/list'), headers)),
     ]) {
       assert.equal(result.status, 401);
-      assert.deepEqual(await result.json(), { error: 'A valid JFP One access token is required.' });
+      assert.deepEqual(await result.json(), { error: 'A valid JFP One access token is required.', code:'invalid_token', requestRef:result.headers.get('X-Lantern-Request-Ref') });
     }
   }
 });
@@ -324,7 +326,7 @@ test('owner endpoints refuse invalid tokens and accounts without exposing depart
       assert.equal(response.status, status, label);
       const body = await response.json();
       assert.ok(body && typeof body === 'object', label);
-      assert.deepEqual(Object.keys(body), ['error'], label);
+      assert.deepEqual(Object.keys(body).sort(), ['code','error','requestRef'], label);
       if (status === 401) assert.match(response.headers.get('www-authenticate') ?? '', /resource_metadata=/, label);
     }
   }
@@ -342,7 +344,7 @@ test('signed malformed subjects are rejected before querying linked accounts', a
     for (const result of [rest, mcp]) {
       assert.equal(result.status, 401);
       assert.match(result.headers.get('www-authenticate') ?? '', /resource_metadata=/);
-      assert.deepEqual(await result.json(), { error: 'A valid JFP One access token is required.' });
+      assert.deepEqual(await result.json(), { error: 'A valid JFP One access token is required.', code:'invalid_token', requestRef:result.headers.get('X-Lantern-Request-Ref') });
     }
   }
 });
@@ -381,9 +383,7 @@ test('the MCP endpoint validates origins, protocol versions and tool requests', 
 
   for (const params of [{ name: 'departments.create' }, { name: 'departments.list', arguments: { owner: true } }]) {
     const refused = await f.request('/mcp', mcpRequest(rpc('tools/call', params), token));
-    assert.deepEqual(await refused.json(), {
-      jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'Use departments.list without arguments.' },
-    });
+    assert.equal((await readJson<ToolResult<{code:string}>>(refused)).result.structuredContent.code, 'invalid_input');
   }
 });
 
@@ -399,11 +399,13 @@ test('flag-off requests on the canonical host return 404 before JWKS, origin che
       check.after(f.close);
       const health = await f.request('/health');
       assert.equal(health.status, 200);
-      assert.equal(health.headers.get('x-lantern-schema'), '25');
+      assert.equal(health.headers.get('x-lantern-schema'), '26');
       const claim = environment === 'production' ? 'production' : 'staging';
       for (const headers of [{}, bearer(await f.sign({ 'https://jesusfilm.org/claims/environment': claim }))]) {
         const attempts = [
           await f.request('/api/v1/departments', { headers }),
+          ...await Promise.all(['GET','PATCH','DELETE'].map(method=>f.request('/api/v1/departments/'+departmentId,{method,headers}))),
+          await f.request('/api/v1/departments',{method:'POST',headers}),
           await f.request('/mcp', { ...mcpRequest({}, headers), body: '{' }),
           await f.request('/mcp', { headers }),
           await f.request('/.well-known/oauth-protected-resource', { headers }),
@@ -524,7 +526,7 @@ test('both owner adapters refuse an ambiguous normalized email while identity re
   const expectDenied = async () => {
     for (const result of await browse()) {
       assert.equal(result.status, 403);
-      assert.deepEqual(await result.json(), { error: 'Lantern owner access is required.' });
+      assert.deepEqual(await result.json(), { error: 'Lantern owner access is required.', code:'owner_required', requestRef:result.headers.get('X-Lantern-Request-Ref') });
     }
   };
 
@@ -562,7 +564,7 @@ test('owner API preview requires both owner and preview allowlists across REST a
       assert.deepEqual(body.result.structuredContent, { departments });
     } else {
       const error = status === 404 ? 'Not found.' : 'Lantern owner access is required.';
-      for (const response of [rest, mcp]) assert.deepEqual(await response.json(), { error });
+      for (const response of [rest, mcp]) assert.deepEqual(await response.json(), { error,code:status===404?'not_found':'owner_required',requestRef:response.headers.get('X-Lantern-Request-Ref') });
     }
   }
 });
@@ -601,4 +603,407 @@ test('the shared server error handler logs one safe owner API failure', async t 
   const response = await f.request('/api/v1/departments', { headers: bearer(await f.sign()) });
   assert.equal(response.status, 503);
   assert.deepEqual(records, [['server.exception', 'GET /api/v1/departments']]);
+});
+
+test('department lifecycle reads one department by stable ID', async (t) => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const headers = bearer(await f.sign());
+  const response = await f.request('/api/v1/departments/' + departmentId, { headers });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    id: departmentId,
+    name: 'Synthetic Engineering',
+    status: 'active',
+    revision: 1,
+  });
+});
+
+test('department lifecycle preserves identity through retries, archive and restore and purges only archived work', async (t) => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const headers = { ...bearer(await f.sign()), 'Content-Type': 'application/json' };
+  const path = '/api/v1/departments';
+  const call = (method: string, suffix: string, body?: unknown) =>
+    f.request(path + suffix, {
+      method,
+      headers: body
+        ? { ...headers, 'Content-Length': String(Buffer.byteLength(JSON.stringify(body))) }
+        : headers,
+      body: JSON.stringify(body),
+    });
+  const create = (name: string) => call('POST', '', { name, idempotencyKey: 'test-creation' });
+  const created = await create(' New group ');
+  assert.equal(created.status, 201);
+  const { id, revision } = await readJson<DepartmentView>(created);
+  assert.equal(revision, 1);
+  assert.equal((await readJson<DepartmentView>(await create('New group'))).id, id);
+  assert.equal((await create('Changed input')).status, 409);
+  const target = '/' + id;
+  const change = async (body: object) => readJson<DepartmentView>(await call('PATCH', target, body));
+  assert.equal((await change({ name: 'Renamed', revision })).revision, 2);
+  const conflict = await call('DELETE', target, { revision: 2 });
+  assert.equal(conflict.status, 409);
+  assert.equal((await readJson<{ code: string }>(conflict)).code, 'department_active');
+  assert.equal((await change({ status: 'archived', revision: 2 })).revision, 3);
+  assert.ok(
+    (await readJson<{ departments: DepartmentView[] }>(await call('GET', '?status=archived'))).departments.some(
+      (d: { id: string }) => d.id === id,
+    ),
+  );
+  assert.equal((await change({ status: 'active', revision: 3 })).revision, 4);
+  assert.equal((await change({ status: 'archived', revision: 4 })).revision, 5);
+  assert.equal((await call('DELETE', target, { revision: 3 })).status, 409);
+  assert.equal((await call('DELETE', target, { revision: 5 })).status, 204);
+  assert.equal((await call('GET', target)).status, 404);
+  assert.equal((await call('GET', '/' + departmentId)).status, 200);
+});
+
+test('department lifecycle through MCP returns tool errors and request references', async (t) => {
+  const f = await fixture('production', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const headers = bearer(await f.sign({ 'https://jesusfilm.org/claims/environment': 'production' }));
+  async function call(action: string, args: object) {
+    const response = await f.request(
+      '/mcp',
+      mcpRequest(rpc('tools/call', { name: 'departments.' + action, arguments: args }), headers),
+    );
+    const { result } = await readJson<ToolResult<DepartmentView & { code?: string }>>(response);
+    assert.ok(result);
+    assert.ok(result._meta.requestRef);
+    assert.equal(result._meta.requestRef, response.headers.get('X-Lantern-Request-Ref'));
+    return result.structuredContent;
+  }
+  const { id } = await call('create', { name: 'Synthetic MCP', idempotencyKey: 'mcp-test' });
+  assert.equal((await call('get', { id })).name, 'Synthetic MCP');
+  assert.equal((await call('delete', { id, revision: 1 })).code, 'department_active');
+  assert.equal((await call('rename', { id, name: 'Other name', revision: 1 })).revision, 2);
+  assert.equal((await call('archive', { id, revision: 2 })).revision, 3);
+  assert.equal((await call('restore', { id, revision: 3 })).revision, 4);
+  assert.equal((await call('archive', { id, revision: 4 })).revision, 5);
+  await call('delete', { id, revision: 5 });
+  assert.equal((await call('get', { id })).code, 'department_not_found');
+});
+
+test('department lifecycle audits and limits attempts across REST and MCP', async (t) => {
+  const f = await fixture('stage', { ...ownerSettings, LANTERN_OWNER_REQUESTS_PER_MINUTE: '2' });
+  t.after(f.close);
+  await f.signIn('owner');
+  const headers = bearer(await f.sign());
+  const path = '/api/v1/departments';
+  const read = await f.request(path, { headers });
+  assert.equal(read.status, 200);
+  const attempt = await f.request(
+    '/mcp',
+    mcpRequest(
+      rpc('tools/call', { name: 'departments.delete', arguments: { id: departmentId, revision: 1 } }),
+      headers,
+    ),
+  );
+  assert.equal(
+    (await readJson<ToolResult<{ code: string }>>(attempt)).result.structuredContent.code,
+    'department_active',
+  );
+  const limited = await f.request(path, { headers });
+  assert.equal(limited.status, 429);
+  assert.ok(Number(limited.headers.get('Retry-After')) > 0);
+  const receipts = await f.db.admin.query('SELECT request_ref,outcome FROM owner_audit');
+  for (const [response, outcome] of [
+    [read, 'success'],
+    [attempt, 'department_active'],
+    [limited, 'rate_limited'],
+  ] as const) {
+    assert.equal(
+      receipts.rows.find((r) => r.request_ref === response.headers.get('X-Lantern-Request-Ref'))?.outcome,
+      outcome,
+    );
+  }
+});
+
+test('department lifecycle operator verifier checks both complete journeys and rejects substituted evidence', async (t) => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  const dir = await mkdtemp(join(tmpdir(), 'lantern-receipts-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const runs = [];
+  await f.signIn('owner');
+  await f.signIn('member');
+  const accounts = await f.db.admin.query('SELECT id,google_sub FROM users');
+  const user = (name: string) => accounts.rows.find((r) => r.google_sub === 'jesusfilm:' + name).id;
+  for (const adapter of ['rest', 'mcp']) {
+    const refs: string[] = [];
+    let id = '';
+    const run = async (action: string, args: Record<string, unknown> = {}, denied = false) => {
+      const auth = bearer(await f.sign({ sub: denied ? 'member' : 'owner', client_id: 'fixture-client' }));
+      let res;
+      if (adapter === 'mcp')
+        res = await f.request(
+          '/mcp',
+          mcpRequest(
+            denied ? rpc('initialize') : rpc('tools/call', { name: 'departments.' + action, arguments: args }),
+            auth,
+          ),
+        );
+      else {
+        const { id: target, ...input } = args;
+        const method =
+          action === 'list' || action === 'get'
+            ? 'GET'
+            : action === 'create'
+              ? 'POST'
+              : action === 'delete'
+                ? 'DELETE'
+                : 'PATCH';
+        const suffix = target ? '/' + target : input.status ? '?status=' + input.status : '';
+        const body =
+          method === 'GET'
+            ? undefined
+            : JSON.stringify(
+                action === 'archive' || action === 'restore'
+                  ? { revision: input.revision, status: action === 'archive' ? 'archived' : 'active' }
+                  : input,
+              );
+        res = await f.request('/api/v1/departments' + suffix, {
+          method,
+          headers: {
+            ...auth,
+            'Content-Type': 'application/json',
+            ...(body && { 'Content-Length': String(Buffer.byteLength(body)) }),
+          },
+          body,
+        });
+      }
+      refs.push(res.headers.get('X-Lantern-Request-Ref')!);
+      if (action === 'create') {
+        id =
+          adapter === 'mcp'
+            ? (await readJson<ToolResult<DepartmentView>>(res)).result.structuredContent.id
+            : (await readJson<DepartmentView>(res)).id;
+      }
+    };
+    const creation = { name: 'Audit ' + adapter, idempotencyKey: adapter };
+    await run('create', creation);
+    await run('create', creation);
+    await run('list');
+    await run('get', { id });
+    await run('rename', { id, revision: 1, name: 'Renamed ' + adapter });
+    await run('get', { id });
+    await run('delete', { id, revision: 2 });
+    await run('get', { id });
+    await run('archive', { id, revision: 2 });
+    await run('get', { id });
+    await run('list');
+    await run('list', { status: 'archived' });
+    await run('restore', { id, revision: 3 });
+    await run('get', { id });
+    await run('list');
+    await run('list', { status: 'archived' });
+    await run('archive', { id, revision: 4 });
+    await run('delete', { id, revision: 5 });
+    await run('get', { id });
+    await run('list');
+    await run('list', { status: 'archived' });
+    await run('list', {}, true);
+    runs.push({
+      adapter,
+      id,
+      owner: user('owner'),
+      nonOwner: user('member'),
+      client: 'fixture-client',
+      deniedClient: 'fixture-client',
+      refs,
+    });
+  }
+  const path = join(dir, 'manifest.json');
+  const verify = () =>
+    promisify(execFile)(process.execPath, ['tools/database/verify-owner-audit.mjs', path], {
+      env: {
+        ...process.env,
+        OWNER_AUDIT_DATABASE_URL: (f.db.admin.options as { connectionString: string }).connectionString,
+      },
+    });
+  await writeFile(path, JSON.stringify(runs));
+  const { stdout } = await verify();
+  assert.match(stdout, /PASS mcp cleanup/);
+  assert.ok(!stdout.includes(runs[0]!.id));
+  runs[0]!.refs[0] = runs[1]!.refs[0]!;
+  await writeFile(path, JSON.stringify(runs));
+  await assert.rejects(verify(), { code: 1 });
+});
+
+test('department lifecycle returns a correlatable denial and rolls back a write whose receipt fails', async (t) => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  await f.signIn('member');
+  const path = '/api/v1/departments';
+  const refusal = await f.request(path, { headers: bearer(await f.sign({ sub: 'member' })) });
+  assert.deepEqual(await refusal.json(), {
+    code: 'owner_required',
+    error: 'Lantern owner access is required.',
+    requestRef: refusal.headers.get('X-Lantern-Request-Ref'),
+  });
+  await f.db.migration.query("ALTER TABLE owner_audit ADD CHECK (outcome <> 'success')");
+  const create = await f.request(path, {
+    method: 'POST',
+    headers: { ...bearer(await f.sign()), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Rollback sample', idempotencyKey: 'must-rollback' }),
+  });
+  assert.equal(create.status, 503);
+  assert.equal(
+    (await f.db.admin.query('SELECT id FROM departments WHERE name=$1', ['Rollback sample'])).rowCount,
+    0,
+  );
+  assert.equal((await f.db.migration.query('SELECT * FROM department_creation_keys')).rowCount, 0);
+});
+
+test('department lifecycle isolates populated archives, preserves eligibility on restore and expires only old receipts', async (t) => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const session = await f.signIn('member');
+  await f.signIn('other');
+  await f.db.admin.query(
+    `INSERT INTO memberships(user_id,department_id,role)
+    SELECT id,$1,CASE WHEN google_sub='jesusfilm:member' THEN 'career-lead' ELSE 'member' END FROM users WHERE google_sub<>'jesusfilm:owner'`,
+    [departmentId],
+  );
+  await f.db.admin.query(
+    `INSERT INTO weekly_plans(user_id,department_id,week_start,version,goals)
+    SELECT id,$1,'2026-11-30',1,'[]' FROM users WHERE google_sub='jesusfilm:member'`,
+    [departmentId],
+  );
+  await f.db.admin.query(
+    "INSERT INTO department_direction(department_id,mission) VALUES($1,'Retained'),($2,'Independent')",
+    [departmentId, archivedId],
+  );
+  const headers = bearer(await f.sign());
+  const call = async (name: string, revision: number) =>
+    f.request(
+      '/mcp',
+      mcpRequest(
+        rpc('tools/call', { name: 'departments.' + name, arguments: { id: departmentId, revision } }),
+        headers,
+      ),
+    );
+  const team = () => f.request('/api/department', { headers: { Cookie: session } });
+  assert.equal((await team()).status, 200);
+  await call('archive', 1);
+  assert.equal((await team()).status, 403);
+  await f.db.admin.query("UPDATE memberships SET deleted_at=now() WHERE role='member'");
+  await call('restore', 2);
+  assert.equal((await team()).status, 200);
+  assert.equal(
+    (await f.db.admin.query('SELECT count(*) FROM memberships WHERE deleted_at IS NULL')).rows[0].count,
+    '1',
+  );
+  assert.equal(
+    (await f.db.admin.query('SELECT 1 FROM weekly_plans WHERE department_id=$1', [departmentId])).rowCount,
+    1,
+  );
+  await call('archive', 3);
+  await call('delete', 4);
+  for (const table of ['departments', 'memberships', 'weekly_plans', 'department_direction']) {
+    const key = table === 'departments' ? 'id' : 'department_id';
+    assert.equal(
+      (await f.db.admin.query(`SELECT 1 FROM ${table} WHERE ${key}=$1`, [departmentId])).rowCount,
+      0,
+    );
+  }
+  assert.equal(
+    (await f.db.admin.query('SELECT 1 FROM department_direction WHERE department_id=$1', [archivedId]))
+      .rowCount,
+    1,
+  );
+  assert.equal((await f.db.admin.query('SELECT 1 FROM users')).rowCount, 3);
+  await f.db.migration.query(
+    "UPDATE owner_audit SET occurred_at=now()-interval '91 days' WHERE action='restore'",
+  );
+  await assert.rejects(f.db.runtime.query('SELECT expire_owner_receipts()'), { code: '42501' });
+  await f.db.migration.query('SELECT expire_owner_receipts()');
+  assert.equal((await f.db.admin.query("SELECT 1 FROM owner_audit WHERE action='restore'")).rowCount, 0);
+  assert.equal(
+    (await f.db.admin.query("SELECT 1 FROM owner_audit WHERE action='delete' AND outcome='success'")).rowCount,
+    1,
+  );
+});
+
+test('department lifecycle arbitrates concurrent normalized names and requires a current revision to purge', async (t) => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const headers = { ...bearer(await f.sign()), 'Content-Type': 'application/json' };
+  const path = '/api/v1/departments';
+  const create = (name: string, idempotencyKey: string) =>
+    f.request(path, { method: 'POST', headers, body: JSON.stringify({ name, idempotencyKey }) });
+  for (const name of ['  ', 'x'.repeat(161)]) assert.equal((await create(name, 'invalid')).status, 400);
+  const attempts = await Promise.all([create('Collision', 'key1'), create(' COLLISION ', 'key2')]);
+  assert.deepEqual(attempts.map((r) => r.status).sort(), [201, 409]);
+  const duplicate = attempts.find((r) => r.status === 409)!;
+  assert.equal((await readJson<{ code: string }>(duplicate)).code, 'department_name_taken');
+  const { id } = await readJson<DepartmentView>(attempts.find((r) => r.status === 201)!);
+  async function update(target: string, body: object) {
+    return f.request(path + '/' + target, { method: 'PATCH', headers, body: JSON.stringify(body) });
+  }
+  assert.equal((await update(id, { revision: 1, status: 'archived' })).status, 200);
+  assert.equal((await create('Collision', 'replacement')).status, 201);
+  assert.equal(
+    (await readJson<{ code: string }>(await update(id, { revision: 2, status: 'active' }))).code,
+    'department_name_taken',
+  );
+  assert.equal((await update(id, { revision: 2, name: 'Available' })).status, 200);
+  const race = await Promise.all([
+    update(id, { revision: 3, status: 'active' }),
+    f.request(path + '/' + id, {
+      method: 'DELETE',
+      headers: { ...headers, 'Content-Length': '14' },
+      body: '{"revision":3}',
+    }),
+  ]);
+  assert.ok(
+    (race[0]!.status === 200 && race[1]!.status === 409) ||
+      (race[0]!.status === 404 && race[1]!.status === 204),
+  );
+});
+
+test('department lifecycle counts invalid PATCH attempts and shares global retry advice with MCP', async (t) => {
+  const f = await fixture('stage', { ...ownerSettings, LANTERN_OWNER_GLOBAL_REQUESTS_PER_MINUTE: '1' });
+  t.after(f.close);
+  await f.signIn('owner');
+  await f.signIn('other');
+  const malformed = await f.request('/api/v1/departments/' + departmentId, {
+    method: 'PATCH',
+    headers: { ...bearer(await f.sign()), 'Content-Type': 'application/json' },
+    body: '{"status":"unknown","revision":1}',
+  });
+  assert.equal(malformed.status, 400);
+  const limited = await f.request(
+    '/mcp',
+    mcpRequest(rpc('tools/call', { name: 'departments.list' }), bearer(await f.sign({ sub: 'other' }))),
+  );
+  assert.equal(limited.status, 429);
+  const body = await readJson<ToolResult<{ code: string; retryAfter: number }>>(limited);
+  assert.equal(body.result.structuredContent.code, 'rate_limited');
+  assert.equal(body.result.structuredContent.retryAfter, Number(limited.headers.get('Retry-After')));
+});
+
+test('department lifecycle charges a rejected REST document before the next owner write', async t=>{
+  const f=await fixture('stage',{...ownerSettings,LANTERN_OWNER_REQUESTS_PER_MINUTE:'1'});
+  t.after(f.close);
+  await f.signIn('owner');
+  const headers={...bearer(await f.sign()),'Content-Type':'application/json'};
+  const write=(body:string)=>f.request('/api/v1/departments',{method:'POST',headers,body});
+  const malformed=await write('{');
+  assert.equal(malformed.status,400);
+  assert.equal((await write(JSON.stringify({name:'Uncreated',idempotencyKey:'limited'}))).status,429);
+  const receipt=await f.db.admin.query('SELECT action,outcome FROM owner_audit WHERE request_ref=$1',[malformed.headers.get('X-Lantern-Request-Ref')]);
+  assert.deepEqual(receipt.rows,[{action:'create',outcome:'invalid_input'}]);
 });

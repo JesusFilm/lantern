@@ -1,20 +1,35 @@
+import { consumeOwnerLimit, recordReceipt, type OwnerLimits, type OwnerRequest } from './owner-audit.js';
+import {
+  DepartmentError,
+  departmentOperation,
+  departmentFailure,
+  isId,
+  isObject,
+  type DepartmentAction,
+} from './department-lifecycle.js';
 import type { Pool } from 'pg';
-import { AccessError } from './membership.js';
-
-interface DepartmentSummary {
-  id: string;
-  name: string;
-}
+import { featureEnabled, type FeatureConfig } from './features.js';
 
 export interface OwnerPrincipal {
-  email: string;
-  listDepartments(): Promise<{ departments: DepartmentSummary[] }>;
+  run(action: DepartmentAction, args: unknown, inputFailure?: DepartmentError): ReturnType<typeof departmentOperation>;
 }
 
 /** Resolve a verified JFP One subject to owner authority through its linked Lantern account. */
-export async function linkedOwner(db: Pool, ownerEmails: ReadonlySet<string>, subject: string): Promise<OwnerPrincipal> {
-  const { rows: [account] } = await db.query<{ email: string }>(
-    `SELECT lower(btrim(linked.email)) AS email FROM users linked
+export async function linkedOwner(
+  db: Pool,
+  ownerEmails: ReadonlySet<string>,
+  subject: string,
+  request: OwnerRequest,
+  limits: OwnerLimits,
+  features: FeatureConfig,
+  hasScope: boolean,
+  deniedAction: string,
+  deniedTarget: string | null,
+): Promise<OwnerPrincipal> {
+  const {
+    rows: [account],
+  } = await db.query<{ email: string; id: string }>(
+    `SELECT linked.id, lower(btrim(linked.email)) AS email FROM users linked
      WHERE linked.google_sub=$1
        AND NOT EXISTS (
          SELECT 1 FROM users other
@@ -27,16 +42,47 @@ export async function linkedOwner(db: Pool, ownerEmails: ReadonlySet<string>, su
        )`,
     ['jesusfilm:' + subject],
   );
-  if (!account || !ownerEmails.has(account.email)) {
-    throw new AccessError(403, 'Lantern owner access is required.');
+  let denial: DepartmentError | undefined;
+  if (!hasScope)
+    denial = new DepartmentError(
+      403,
+      'insufficient_scope',
+      'The JFP One access token needs the Lantern admin scope.',
+    );
+  else if (!account || !ownerEmails.has(account.email))
+    denial = new DepartmentError(403, 'owner_required', 'Lantern owner access is required.');
+  else if (!featureEnabled(features, 'owner-api', account.email))
+    denial = new DepartmentError(404, 'not_found', 'Not found.');
+  if (denial) {
+    await recordReceipt(db, request, account?.id ?? null, deniedAction, deniedTarget, denial.code);
+    throw denial;
   }
+  if (!account) throw new Error('Owner identity unavailable.');
   return {
-    email: account.email,
-    async listDepartments() {
-      const { rows } = await db.query<DepartmentSummary>(
-        'SELECT id, name FROM departments WHERE deleted_at IS NULL ORDER BY lower(name), id',
-      );
-      return { departments: rows };
+    async run(action, args, inputFailure) {
+      const client = await db.connect();
+      const target = isObject(args) && isId(args.id) ? args.id : null;
+      try {
+        await client.query('BEGIN');
+        const limit = await consumeOwnerLimit(client, account.id, limits);
+        await client.query('COMMIT');
+        await client.query('BEGIN');
+        if (limit) throw limit;
+        if (inputFailure) throw inputFailure;
+        const result = await departmentOperation(client, account.id, action, args);
+        const receiptTarget = 'id' in result && isId(result.id) ? result.id : target;
+        await recordReceipt(client, request, account.id, action, receiptTarget, 'success');
+        await client.query('COMMIT');
+        return result;
+      } catch (error) {
+        await client.query('ROLLBACK');
+        const failure = departmentFailure(error);
+        if (!failure) throw error;
+        await recordReceipt(client, request, account.id, inputFailure ? deniedAction : action, target, failure.code);
+        throw failure;
+      } finally {
+        client.release();
+      }
     },
   };
 }

@@ -74,13 +74,9 @@ privately that `owner-api` is off or unset. The earlier revision
 ignored this flag in production. Registration in Forge and activation in
 Lantern are separate changes. Follow the [production activation procedure](../api/owner-onboarding.md#production-activation-on-a-mac).
 
-The owner approved `GET /api/v1/departments` and the MCP tool `departments.list`
-for the first production rollout. Both return active department IDs and names.
-This rollout uses the existing schema and proceeds independently of the later
-department-create operation, operation audit store and configurable owner API
-rate limits. Department creation needs a separate activation control and
-operation-level approval. See [production rollout #270](https://github.com/JesusFilm/lantern/issues/270)
-and [department creation #256](https://github.com/JesusFilm/lantern/issues/256).
+The original production list approval is recorded in [#270](https://github.com/JesusFilm/lantern/issues/270). [#256](https://github.com/JesusFilm/lantern/issues/256) extends the same flag to the department lifecycle. Schema 26 checks normalized active names before creating its unique index. If that preflight reports duplicates, resolve the affected names with the owner and retry. Existing roles keep their previous direct table permissions while scoped functions enable owner mutations.
+
+Use the manual schema release procedure. Complete the [staging journey and audit verification](../api/department-lifecycle.md#verify-on-staging-and-production) before promotion. Provision and verify the [daily audit expiry job](../api/department-lifecycle.md#daily-retention) in each environment. Jaco repeats the REST and MCP journeys and runs the read-only production audit check after purge. Disabling `owner-api` hides the whole owner surface, including list.
 
 ## Jesus Film Auth cutover
 

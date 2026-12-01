@@ -274,3 +274,27 @@ test('a large digest interval processes bounded model batches and advances its s
   assert.match(external.messages[1]!.text,/No updates posted/);assert.equal(calls,2);
  }finally{await f.close();}
 });
+
+test('archive suspends scheduled deliveries and team-token access until the department is restored',async t=>{
+  const external=slack();
+  const features=resolveFeatureConfig({LANTERN_FEATURES:'weekly-publishing=off'},'local');
+  const f=await coachingFixture(undefined,features,{flagOwnerEmail:'member@example.test',slack:external.connection});
+  t.after(f.close);
+  const department=(await f.admin.query('SELECT department_id FROM memberships WHERE user_id=$1',[f.ids.member])).rows[0].department_id;
+  const created=await f.request('member','/api/team-api-tokens','POST',{name:'Archive check'});
+  assert.equal(created.status,201);
+  const {token}=await created.json();
+  const readTeam=()=>fetch(f.origin+'/api/v1/team-updates?date=2026-11-30',{headers:{Authorization:'Bearer '+token}});
+  assert.equal((await readTeam()).status,200);
+  assert.equal((await f.request('member','/api/slack/bot','PUT',{mode:'engineer',channelId:'CENGINEERING',engineerId:f.ids.member})).status,200);
+  const bot=createSlackBot({db:f.runtime,connection:external.connection,origin:f.origin,
+    ownerEmail:'member@example.test',features,now:()=>new Date('2026-11-29T21:00:00Z')});
+  await f.runtime.query("SELECT change_owner_department($1,1,'archive',NULL)",[department]);
+  await bot.tick();
+  assert.equal(external.messages.length,0);
+  assert.equal((await readTeam()).status,401);
+  await f.runtime.query("SELECT change_owner_department($1,2,'restore',NULL)",[department]);
+  await bot.tick();
+  assert.equal(external.messages.length,1);
+  assert.equal((await readTeam()).status,200);
+});

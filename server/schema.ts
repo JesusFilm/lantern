@@ -1,3 +1,4 @@
+import { migrateDepartmentLifecycle } from './department-migration.js';
 import type { Pool, PoolClient } from 'pg';
 import { grantApplicationPrivileges, type DatabaseRoles } from './database-privileges.js';
 import { migrateEnrollment, migrateEmailEnrollment } from './enrollment-migration.js';
@@ -343,6 +344,9 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
           REFERENCES weekly_plans(user_id,department_id,week_start,version)
       ); INSERT INTO schema_migrations(version) VALUES(25);`);
     }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version=26')).rowCount) {
+      await migrateDepartmentLifecycle(client);
+    }
     if (roles) await grantApplicationPrivileges(client, roles);
     await client.query('COMMIT');
   } catch (error) {
@@ -352,8 +356,11 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
 }
 
 export async function assertSchemaReady(database: Pool | PoolClient) {
-  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25)');
-  if (result.rowCount !== 25) throw new Error('Required migration is missing.');
+  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26)');
+  if (result.rowCount !== 26) throw new Error('Required migration is missing.');
+  await database.query(`SELECT 'owner_audit'::regclass, 'owner_rate_limits'::regclass, 'department_creation_keys'::regclass,
+    'change_owner_department(uuid,integer,text,text)'::regprocedure, 'create_owner_department(uuid,text)'::regprocedure,
+    'expire_owner_receipts()'::regprocedure, revision FROM departments LIMIT 0`);
   await database.query('SELECT goal_id,fingerprint,questions FROM weekly_goal_assessments LIMIT 0');
   await database.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
   await database.query('SELECT timezone,workdays,notifications_enabled FROM slack_preferences LIMIT 0');
