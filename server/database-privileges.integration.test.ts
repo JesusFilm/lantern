@@ -147,6 +147,12 @@ test('daily audit maintenance can expire old receipts using an execute-only logi
       promisify(execFile)(process.execPath, ['--import', 'tsx', 'server/expire-owner-audit.ts'], {
         env: { ...process.env, OWNER_AUDIT_MAINTENANCE_URL: url.href },
       });
+    for (const grant of [`CREATE ON DATABASE "${f.databaseName}"`, 'MAINTAIN ON lantern.departments', 'UPDATE ON ALL SEQUENCES IN SCHEMA lantern']) {
+      await f.bootstrap.query(`GRANT ${grant} TO "${role}"`);
+      await assert.rejects(run(), { code: 1 });
+      assert.equal((await f.admin.query('SELECT 1 FROM owner_audit')).rowCount, 2);
+      await f.bootstrap.query(`REVOKE ${grant} FROM "${role}"`);
+    }
     const { stdout } = await run();
     assert.match(stdout, /expiry completed/);
     assert.equal((await f.admin.query('SELECT 1 FROM owner_audit')).rowCount, 1);

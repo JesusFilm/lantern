@@ -1065,6 +1065,22 @@ test('department lifecycle arbitrates concurrent normalized names and requires a
   );
 });
 
+test('invalid collection arguments cannot assign an audit target', async t => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const headers = bearer(await f.sign());
+  const args = { id: departmentId };
+  for (const response of [
+    await f.request('/api/v1/departments', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(args) }),
+    await f.request('/mcp', mcpRequest(rpc('tools/call', { name: 'departments.list', arguments: args }), headers)),
+  ]) {
+    const receipts = await f.db.admin.query('SELECT target_id,outcome FROM owner_audit WHERE request_ref=$1',
+      [response.headers.get('X-Lantern-Request-Ref')]);
+    assert.deepEqual(receipts.rows, [{ target_id: null, outcome: 'invalid_input' }]);
+  }
+});
+
 test('invalid REST edits retain the URL target in the receipt', async t => {
   const f = await fixture('stage', ownerSettings);
   t.after(f.close);

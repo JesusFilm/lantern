@@ -1,5 +1,6 @@
 // Daily maintenance-job entry point. The dedicated login can execute the fixed
 // expiry function and has no direct access to audit rows or application data.
+import { assertRuntimePrivileges } from './database-privileges.js';
 import { createDatabase } from './database.js';
 
 async function expire() {
@@ -7,18 +8,17 @@ async function expire() {
   if (!url) throw new Error();
   const db = createDatabase(url);
   try {
+    await assertRuntimePrivileges(db);
     const {
       rows: [role],
-    } = await db.query(`SELECT current_user=session_user
-      AND NOT(r.rolsuper OR r.rolcreaterole OR r.rolcreatedb OR r.rolbypassrls OR r.rolreplication)
-      AND NOT EXISTS(SELECT FROM pg_auth_members WHERE member=r.oid)
-      AND NOT has_schema_privilege(current_schema(),'CREATE')
+    } = await db.query(`SELECT NOT EXISTS(SELECT FROM pg_class WHERE relnamespace=current_schema()::regnamespace
+        AND relkind IN ('r','v','m','f','p') AND (has_any_column_privilege(oid,'SELECT,INSERT,UPDATE,REFERENCES')
+        OR has_table_privilege(oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')))
       AND NOT EXISTS(SELECT FROM pg_class WHERE relnamespace=current_schema()::regnamespace
-        AND relkind IN ('r','v','p') AND (has_any_column_privilege(oid,'SELECT,INSERT,UPDATE')
-        OR has_table_privilege(oid,'DELETE,TRUNCATE,TRIGGER')))
+        AND CASE WHEN relkind='S' THEN has_sequence_privilege(oid,'SELECT,UPDATE,USAGE') ELSE false END)
       AND NOT EXISTS(SELECT FROM pg_proc WHERE pronamespace=current_schema()::regnamespace
         AND oid<>'expire_owner_receipts()'::regprocedure AND has_function_privilege(oid,'EXECUTE'))
-      AS restricted FROM pg_roles r WHERE rolname=current_user`);
+      AS restricted`);
     if (!role?.restricted) throw new Error();
     await db.query('SELECT expire_owner_receipts()');
   } finally {

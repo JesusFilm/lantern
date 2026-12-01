@@ -3,7 +3,7 @@
   "editionDate": "2026-12-02",
   "deck": "df8384b188544fcd3e1ae9631550f06c3874e1e0efa0bab15f2c6b363520c7e2",
   "sources": {
-    "fingerprint": "6be45210192cc54052bbf1dae890b7b40f64f96a522358a55e3f34569ec4197e",
+    "fingerprint": "a016ad64a721f630ccea378eb04807ff319168da5749aad7b240cae3fb488c94",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -127,7 +127,7 @@
       "server/direction-http.ts": "d1c8b260c167033d047b3cf4a4ffd3402bf57ce609d67393f4a554ad02257416",
       "server/direction.ts": "0b02d010a8764cc27e559b332b84cf47b6af384110c795c096c5434173366f16",
       "server/enrollment-migration.ts": "2f29897529e447f9e0d6b3130854f8354a42bae5e2039932c3e9fb1a33f906cf",
-      "server/expire-owner-audit.ts": "9439a2bae4227b51cb07ef1d330124a50a014e0a4f2094050e852b5cb0ebcd6a",
+      "server/expire-owner-audit.ts": "26b9d2e89c533a8712dc056a31a0532e58c12809479318bfd6b33a3f6fe18c9f",
       "server/features.ts": "c645e0b6fda70b7be65ec957d26052cd0326f123b67a4a60b8cc08da37cc3fb2",
       "server/focus-http.ts": "4b19ec15855e35bc18b089d9e4ff3bfcc9956ddd4507ba2ffcd58b92e385c2c2",
       "server/focus.ts": "0eab7dea55d6b498eceabc22378640ce87ac4237044e370c7dbeaccc22e2c8dd",
@@ -149,7 +149,7 @@
       "server/mission-image.ts": "63cb697089da48061b572f3fec05e710bcc2f46725bd60af283df13f758a129d",
       "server/operations.ts": "0133cd81fede7c62795ce52f466062e14abac94ecb1071f2c003e15369b030d2",
       "server/operator-target.ts": "5e991e5c5f1a97cb715f7fd974ffc5d09af5f252760808bd25d715c458993653",
-      "server/owner-administration.ts": "b05c10818067f29e923aa6991be3cbff53def2240dc4d23f5b8c451582d983ce",
+      "server/owner-administration.ts": "9024f8131daccaa2831ba7d0894b6325957dda08069b48c46aee6f170b59dd25",
       "server/owner-api-http.ts": "71b8c03c86ebae782609337733912e33a1ec982e9ea8efc6f1794dd76a803210",
       "server/owner-audit.ts": "ffda3a86084af8001aee8320ee865b0c8e47839ff87dbb2d66697034eea82f25",
       "server/owner-mcp-http.ts": "9f37032b7ad9075911637db1f084ed4fe5850033ab5231e28fc27bc4c942754c",
@@ -359,7 +359,7 @@
   },
   "pdf": "b2e2346769f7dfa4c077f7013f10d4cad064057cde920fc44e12814b5b37028a",
   "verification": {
-    "generatedAt": "2026-12-01T21:53:04.815Z",
+    "generatedAt": "2026-12-01T21:59:46.761Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -484,7 +484,7 @@
       "server/direction-http.ts": "d1c8b260c167033d047b3cf4a4ffd3402bf57ce609d67393f4a554ad02257416",
       "server/direction.ts": "0b02d010a8764cc27e559b332b84cf47b6af384110c795c096c5434173366f16",
       "server/enrollment-migration.ts": "2f29897529e447f9e0d6b3130854f8354a42bae5e2039932c3e9fb1a33f906cf",
-      "server/expire-owner-audit.ts": "9439a2bae4227b51cb07ef1d330124a50a014e0a4f2094050e852b5cb0ebcd6a",
+      "server/expire-owner-audit.ts": "26b9d2e89c533a8712dc056a31a0532e58c12809479318bfd6b33a3f6fe18c9f",
       "server/features.ts": "c645e0b6fda70b7be65ec957d26052cd0326f123b67a4a60b8cc08da37cc3fb2",
       "server/focus-http.ts": "4b19ec15855e35bc18b089d9e4ff3bfcc9956ddd4507ba2ffcd58b92e385c2c2",
       "server/focus.ts": "0eab7dea55d6b498eceabc22378640ce87ac4237044e370c7dbeaccc22e2c8dd",
@@ -506,7 +506,7 @@
       "server/mission-image.ts": "63cb697089da48061b572f3fec05e710bcc2f46725bd60af283df13f758a129d",
       "server/operations.ts": "0133cd81fede7c62795ce52f466062e14abac94ecb1071f2c003e15369b030d2",
       "server/operator-target.ts": "5e991e5c5f1a97cb715f7fd974ffc5d09af5f252760808bd25d715c458993653",
-      "server/owner-administration.ts": "b05c10818067f29e923aa6991be3cbff53def2240dc4d23f5b8c451582d983ce",
+      "server/owner-administration.ts": "9024f8131daccaa2831ba7d0894b6325957dda08069b48c46aee6f170b59dd25",
       "server/owner-api-http.ts": "71b8c03c86ebae782609337733912e33a1ec982e9ea8efc6f1794dd76a803210",
       "server/owner-audit.ts": "ffda3a86084af8001aee8320ee865b0c8e47839ff87dbb2d66697034eea82f25",
       "server/owner-mcp-http.ts": "9f37032b7ad9075911637db1f084ed4fe5850033ab5231e28fc27bc4c942754c",

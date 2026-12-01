@@ -3,6 +3,7 @@ import {
   DepartmentError,
   departmentOperation,
   departmentFailure,
+  fields,
   isId,
   isObject,
   type DepartmentAction,
@@ -68,7 +69,7 @@ export async function linkedOwner(
   return {
     async run(action, args, inputFailure) {
       const client = await db.connect();
-      const target = routeTarget ?? (isObject(args) && isId(args.id) ? args.id : null);
+      const target = routeTarget ?? (fields[action].includes('id') && isObject(args) && isId(args.id) ? args.id : null);
       try {
         await client.query('BEGIN');
         const limit = await consumeOwnerLimit(client, account.id, limits);
