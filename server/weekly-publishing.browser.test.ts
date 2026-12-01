@@ -62,12 +62,51 @@ test('a member autosaves privately, posts, and explicitly publishes later change
     }
   }
   await page.goto(f.origin+'/?page=team');
-  await expect(page.getByText('1st today · 5 points this week',{exact:true})).toBeVisible();
+  await expect(page.getByRole('article',{name:'member',exact:true}).getByRole('img',{name:'5 points this week',exact:true})).toBeVisible();
   if(process.env.LANTERN_UI_REVIEW) {
     await page.setViewportSize({width:390,height:844});await page.waitForTimeout(350);
     await page.screenshot({path:'/tmp/lantern-team-points-390.png'});
     await page.emulateMedia({colorScheme:'dark'});await page.screenshot({path:'/tmp/lantern-team-points-dark.png'});
   }
+});
+
+test('My team shows weekly circles and today’s first three posting crowns, then clears crowns the next day',async t=>{
+  let now=new Date('2026-11-30T10:00:00+13:00');
+  const config=resolveFeatureConfig({},'local'),states=new Map(config.states);
+  const f=await coachingFixture(undefined,{...config,states},{now:()=>now});
+  let cleanup:(()=>Promise<void>)|undefined;t.after(async()=>{await cleanup?.();await f.close();});
+  await f.admin.query('UPDATE memberships SET department_id=(SELECT department_id FROM memberships WHERE user_id=$1) WHERE user_id=$2',[f.ids.member,f.ids.outsider]);
+  const path='/api/weeks/2026-11-30';
+  for(const actor of ['member','peer','lead','outsider']) {
+    expect((await f.request(actor,path+'/plans','POST',{version:0,goals:[{text:'Make progress visible',links:[]}]})).status).toBe(201);
+    const draft=await(await f.request(actor,path+'/drafts','POST',{date:'2026-11-30',body:actor+' progress',planVersion:1,goalStatuses:[]})).json();
+    expect((await f.request(actor,path+'/publish','POST',{draftId:draft.drafts[0].id})).status).toBe(201);
+  }
+  const vite=await createServer({server:{middlewareMode:{server:f.server},hmr:{server:f.server}},appType:'spa'});f.app.use(vite.middlewares);
+  const browser=await chromium.launch();cleanup=async()=>{await browser.close();await vite.close();};
+  const context=await browser.newContext({timezoneId:'Pacific/Auckland'});await context.clock.setFixedTime(now);
+  await context.addCookies([{name:'lantern-session',value:'member',url:f.origin}]);
+  const page=await context.newPage();await page.goto(f.origin+'/?page=team');
+  for(const [actor,points,crown] of [['member',5,'1st to post'],['peer',3,'2nd to post'],['lead',2,'3rd to post'],['outsider',1,undefined]] as const) {
+    const card=page.getByRole('article',{name:actor,exact:true});
+    await expect(card.getByRole('img',{name:`${points} points this week`,exact:true})).toBeVisible();
+    if(crown) await expect(card.getByRole('img',{name:crown,exact:true})).toBeVisible();
+    else await expect(card.locator('.posting-place')).toHaveCount(0);
+  }
+  for(const [width,height] of [[320,740],[390,844],[844,390],[768,1024],[1440,900]] as const) {
+    await page.setViewportSize({width,height});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    const card=page.getByRole('article',{name:'member',exact:true});
+    const [name,points]=await Promise.all([card.getByRole('heading').boundingBox(),card.locator('.team-points').boundingBox()]);
+    expect(name!.x+name!.width).toBeLessThanOrEqual(points!.x);
+    if(process.env.LANTERN_UI_REVIEW) await page.screenshot({path:`/tmp/lantern-team-crowns-${width}.png`});
+  }
+  now=new Date('2026-12-01T10:00:00+13:00');await context.clock.setFixedTime(now);await page.reload();
+  await expect(page.getByRole('article',{name:'member',exact:true}).getByRole('img',{name:'5 points this week',exact:true})).toBeVisible();
+  await expect(page.locator('.my-team .posting-place')).toHaveCount(0);
+  states.set('weekly-publishing','off');await page.reload();
+  await expect(page.getByRole('article',{name:'member',exact:true})).toBeVisible();
+  await expect(page.locator('.my-team .weekly-points-ring')).toHaveCount(0);
 });
 
 test('re-enabling publishing shows the newer published text without offering to publish an older hidden draft',async t=>{
@@ -101,7 +140,7 @@ test('a dated My team link uses the Auckland day even when the browser is still 
   await f.admin.query(`INSERT INTO daily_update_points(user_id,department_id,update_date,rank,points)
     SELECT user_id,department_id,'2026-11-19',1,5 FROM memberships WHERE user_id=$1`,[f.ids.member]);
   await page.goto(f.origin+'/?page=team&date=2026-11-19');
-  await expect(page.getByText('1st to post · 5 points this week',{exact:true})).toBeVisible();
+  await expect(page.getByRole('article',{name:'member',exact:true}).getByRole('img',{name:'5 points this week',exact:true})).toBeVisible();
 });
 
 test('posting crowns show original daily places in this week’s history and beside today’s prompt',async t=>{

@@ -29,5 +29,5 @@
 
 .team-avatar img { display: block; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
 
-.team-points { margin-left:auto; font-size:0.875rem; font-weight:600; }
-@media (max-width:600px) { .team-member-heading { flex-wrap:wrap; } .team-points { flex-basis:100%; margin-left:0; } }
+.team-points { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; flex-shrink: 0; }
+.team-member-heading > div { flex-basis: 0; }

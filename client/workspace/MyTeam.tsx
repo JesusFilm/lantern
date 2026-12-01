@@ -1,3 +1,5 @@
+import {WeeklyPointsRing} from './WeeklyPointsRing.js';
+import {PostingPlace} from './PostingPlace.js';
 import { teamCalendarDay, type TeamPoints, type TeamPointsMember } from '../../shared/team-points.js';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -41,7 +43,7 @@ function elapsedTime(timestamp: string, now: number) {
   const days=Math.floor(hours/24);
   return `${days} day${days===1?'':'s'} ago`;
 }
-function MemberUpdate({member,now,points,scoreDate,today}:{member:TeamDayMember;now:number;points?:TeamPointsMember;scoreDate:string;today:string}) {
+function MemberUpdate({member,now,points,scoreDate}:{member:TeamDayMember;now:number;points?:TeamPointsMember;scoreDate:string}) {
   const [failedAvatar, setFailedAvatar] = useState<string>();
   const flags=new Map(member.update?.goalStatuses.map(flag=>[flag.goalId,flag.status]));
   const isCompleted = (goal: TeamDayMember['goals'][number]) => {
@@ -66,7 +68,10 @@ function MemberUpdate({member,now,points,scoreDate,today}:{member:TeamDayMember;
         ? <img src={`/api/github-avatars/${encodeURIComponent(member.githubUsername)}`} alt="" width={36} height={36} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedAvatar(member.githubUsername ?? undefined)} />
         : member.name.split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()}</span>
       <div><h2 id={heading}>{member.name}</h2>{member.update && <time className="team-update-time" dateTime={member.update.createdAt} title={new Date(member.update.createdAt).toLocaleString()}>{elapsedTime(member.update.createdAt,now)}</time>}</div>
-      {points && <span className="team-points">{points.rank && points.rank <= 3 ? `${points.rank === 1 ? '1st' : points.rank === 2 ? '2nd' : '3rd'} ${scoreDate === today ? 'today' : 'to post'} · ` : ''}{points.weeklyPoints} points this week</span>}
+      {points && <span className="team-points" aria-label={`Posting points for ${labelDate(scoreDate)}`}>
+        <PostingPlace rank={points.rank ?? undefined} />
+        <WeeklyPointsRing points={points.weeklyPoints} totalOnly />
+      </span>}
     </header>
     <div className="week-day-content week-day-entry team-member-card">
       <div className="team-update">{!member.update && <p className="team-no-update">No update yet</p>}{member.update?.body && <p className="week-day-body team-update-body">{member.update.body}</p>}</div>
@@ -106,6 +111,6 @@ export function MyTeam({pointsEnabled=false}:{pointsEnabled?:boolean}) {
     </div></header>
     {error ? <p role="alert">{error} <button type="button" onClick={()=>setRetry(value=>value+1)}>Retry</button></p>
       : !view ? <p role="status">Loading team updates…</p>
-      : <div className="team-members">{view.members.map(member=><MemberUpdate key={member.id} member={member} now={now} points={points?.members.find(person=>person.id===member.id)} scoreDate={scoreDate} today={today}/>)}</div>}
+      : <div className="team-members">{view.members.map(member=><MemberUpdate key={member.id} member={member} now={now} points={points?.members.find(person=>person.id===member.id)} scoreDate={scoreDate}/>)}</div>}
   </div>;
 }
