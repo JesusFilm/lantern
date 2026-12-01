@@ -3,10 +3,30 @@ import { memberCalendarDay } from './slack-preferences.js';
 import {isDeepStrictEqual} from 'node:util';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import type { DailyUpdate, SavedDailyUpdateDraft, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoal, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
+import type { DailyUpdate, SavedDailyUpdateDraft, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoal, WeeklyGoalDraft, WeeklyGoalLink, WeeklyGoalLinkDraft, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
 import { coachStore } from './coach-store.js';
 import { readOwnedFocus } from './focus.js';
 import { AccessError, membership, membershipWrite } from './membership.js';
+
+function sameLink(stored: WeeklyGoalLink, submitted: WeeklyGoalLinkDraft) {
+  if (stored.kind === 'focus' || submitted.kind === 'focus') {
+    return stored.kind === 'focus' && submitted.kind === 'focus' && stored.focusId === submitted.focusId &&
+      stored.target?.version === submitted.target?.version && stored.target?.section === submitted.target?.section && stored.target?.goal === submitted.target?.goal;
+  }
+  return stored.kind === submitted.kind && stored.label === submitted.label && stored.url === submitted.url;
+}
+
+/** True when the stored goals are exactly what saving the submitted goals over the base goals produces. */
+function storedSubmission(base: WeeklyGoal[], stored: WeeklyGoal[], submitted: WeeklyGoalDraft[]) {
+  return stored.length === submitted.length && submitted.every((draft, index) => {
+    const goal = stored[index]!, original = base.find(item => item.id === goal.id);
+    // A submitted goal without an ID must have been created by the stored save.
+    if (draft.id ? draft.id !== goal.id : original) return false;
+    return goal.text === draft.text && goal.description === draft.description && goal.completed === draft.completed &&
+      goal.visibility === (draft.visibility ?? original?.visibility) &&
+      goal.links.length === draft.links.length && draft.links.every((link, linkIndex) => sameLink(goal.links[linkIndex]!, link));
+  });
+}
 
 /** Each operation rechecks active membership under the same lock as membership changes. */
 export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transaction?: PoolClient, features?:FeatureConfig) {
@@ -73,8 +93,13 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transa
     }),
     savePlan: (userId: string, week: string, draft: WeeklyPlanDraft) => owned(userId, async (client, department) => {
       const previous = await read(client, userId, department, week);
-      const current = previous.plans.at(-1)?.version ?? 0;
-      if (draft.version !== current) throw new AccessError(409, 'Your weekly plan changed in another window. Your edits are still here; reload the saved week before trying again.');
+      const latest = previous.plans.at(-1), current = latest?.version ?? 0;
+      if (draft.version !== current) {
+        // A retry whose earlier reply was lost: the next version already holds exactly this save.
+        const base = previous.plans.find(plan => plan.version === draft.version)?.goals ?? [];
+        if (latest && current === draft.version + 1 && storedSubmission(base, latest.goals, draft.goals)) return previous;
+        throw new AccessError(409, 'Your weekly plan changed in another window. Your edits are still here; reload the saved week before trying again.');
+      }
       const existing = new Set(previous.plans.at(-1)?.goals.map(goal => goal.id));
       const used = new Set<string>();
       const goals: WeeklyGoal[] = [];

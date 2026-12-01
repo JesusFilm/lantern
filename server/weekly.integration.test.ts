@@ -50,9 +50,12 @@ test('weekly plans reject invalid and stale writes and isolate every member incl
       { ...draft, goals: Array(11).fill({ text: 'Goal', links: [] }) }, { ...draft, version: -1 }, { ...draft, version: 0.5 }]) {
       assert.equal((await f.request('member', path + '/plans', 'POST', body)).status, 400);
     }
+    // Identical submissions store one version; a different submission from the same base is stale.
     const attempts = await Promise.all([f.request('member', path + '/plans', 'POST', draft), f.request('member', path + '/plans', 'POST', draft)]);
-    assert.deepEqual(attempts.map(r => r.status).sort(), [201, 409]);
+    assert.deepEqual(attempts.map(r => r.status), [201, 201]);
+    assert.equal((await f.request('member', path + '/plans', 'POST', { version: 0, goals: goalDrafts('Different goal') })).status, 409);
     const saved = await (await f.request('member', path)).json();
+    assert.equal(saved.plans.length, 1);
     assert.deepEqual(saved.plans[0].goals.map((goal: WeeklyGoal) => goal.text), ['First goal']);
     for (const body of [{ date: '2026-11-15', body: 'Outside' }, { date: '2026-11-23', body: 'Outside' }, { date: '2026-02-30', body: 'Invalid' },
       { date: '2026-11-17', body: '' }, { date: '2026-11-17', body: 'x'.repeat(4001) }, { date: '2026-11-17', body: 'Forged', userId: f.ids.peer }]) {
@@ -75,6 +78,38 @@ test('weekly plans reject invalid and stale writes and isolate every member incl
     assert.deepEqual(await (await f.request('member', path)).json(), saved);
     await assert.rejects(f.runtime.query('DELETE FROM weekly_plans'), { code: '42501' });
     await assert.rejects(f.runtime.query('UPDATE daily_updates SET body=$1', ['Must not change']), { code: '42501' });
+  } finally { await f.close(); }
+});
+
+test('repeating a stored weekly save after a lost reply returns it without adding a version', async () => {
+  const f = await coachingFixture();
+  try {
+    const path = '/api/weeks/2026-11-16';
+    const save = (body: unknown) => f.request('member', path + '/plans', 'POST', body);
+    const created = { version: 0, goals: goalDrafts('Draft the release notes', 'Book the review') };
+    const first = await (await save(created)).json();
+    const repeated = await save(created);
+    assert.equal(repeated.status, 201);
+    assert.deepEqual(await repeated.json(), first);
+    const [notes, review] = first.plans[0].goals as WeeklyGoal[];
+    const link = { kind: 'issue', label: 'Release notes', url: 'https://example.test/issues/1' };
+    const edited = { version: 1, goals: [
+      { id: review!.id, text: 'Book the review', completed: true, links: [] },
+      { id: notes!.id, text: 'Publish the release notes', description: 'Include upgrade steps', links: [link] },
+      { text: 'Tell the team', links: [] },
+    ] };
+    const second = await (await save(edited)).json();
+    assert.deepEqual(await (await save(edited)).json(), second);
+    const [moved, published] = edited.goals;
+    for (const stale of [
+      created,
+      { version: 1, goals: [moved, published] },
+      { version: 1, goals: [moved, published, { text: 'Tell the whole team', links: [] }] },
+      { version: 1, goals: [{ ...moved, id: undefined }, published, { text: 'Tell the team', links: [] }] },
+      { version: 1, goals: [moved, { ...published, links: [{ ...link, url: 'https://example.test/issues/2' }] }, { text: 'Tell the team', links: [] }] },
+    ]) assert.equal((await save(stale)).status, 409, JSON.stringify(stale));
+    assert.deepEqual(await (await f.request('member', path)).json(), second);
+    assert.equal(second.plans.length, 2);
   } finally { await f.close(); }
 });
 
@@ -160,6 +195,10 @@ test('weekly work targets a saved objective or SMART goal with trusted labels an
   assert.equal(saved.status, 201);
   const goal = (await saved.json()).plans.at(-1).goals[0];
   assert.deepEqual(goal.links[0].target, { ...target, objective: 'Improve release confidence', goalText: 'Smoke test the apps' });
+  const repeated = await f.request('member', path + '/plans', 'POST', { version: 0, goals: [{ text: 'Run the smoke test', links: [{ kind: 'focus', focusId: focus.id, target }] }] });
+  assert.equal(repeated.status, 201);
+  assert.equal((await repeated.json()).plans.length, 1);
+  assert.equal((await f.request('member', path + '/plans', 'POST', { version: 0, goals: [{ text: 'Run the smoke test', links: [{ kind: 'focus', focusId: focus.id }] }] })).status, 409);
   const backlinks = await f.request('member', `/api/focuses/${focus.id}/weekly-work`);
   assert.equal(backlinks.status, 200);
   assert.equal((await backlinks.json()).items[0].goal.text, 'Run the smoke test');
