@@ -1,11 +1,64 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { chromium, expect } from '@playwright/test';
+import { test, type TestContext } from 'node:test';
+import { chromium, expect, type Route } from '@playwright/test';
 import { createServer } from 'vite';
 import { coachingFixture } from './coach-test-support.js';
 import type { GitHubConnection } from './github.js';
+import type { WeeklyPlan } from '../shared/weekly.js';
 
 const path = '/api/weeks/2026-11-16';
+const original = 'Review the release guide', thursday = original + ' on Thursday', friday = original + ' on Friday';
+
+async function savedGoalsPage(t: TestContext) {
+  const f = await coachingFixture();
+  const vite = await createServer({ server: { middlewareMode: { server: f.server }, hmr: { server: f.server } }, appType: 'spa' });
+  f.app.use(vite.middlewares);
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); await vite.close(); await f.close(); });
+  assert.equal((await f.request('member', path + '/plans', 'POST', { version: 0, goals: [{ text: original, links: [] }] })).status, 201);
+  const context = await browser.newContext();
+  await context.addCookies([{ name: 'lantern-session', value: 'member', url: f.origin }]);
+  const page = await context.newPage(); page.setDefaultTimeout(5000);
+  await page.goto(f.origin + '/?page=week&week=2026-11-16&view=goals');
+  const goal = page.getByRole('textbox', { name: 'Weekly goal 1', exact: true });
+  await expect(goal).toHaveValue(original);
+  const savedTitles = async () => ((await (await f.request('member', path)).json()).plans as WeeklyPlan[]).map(plan => plan.goals[0]!.text);
+  return { page, goal, savedTitles };
+}
+
+// Matches the QA steps in issue #299: the save is stored, but the page cannot read the reply.
+async function unreadableReply(route: Route) {
+  await route.fetch();
+  await route.fulfill({ status: 201, contentType: 'application/json', body: 'broken' });
+}
+
+test('a stored save whose reply is lost is retried automatically and newer typing still saves', async t => {
+  const { page, goal, savedTitles } = await savedGoalsPage(t);
+  await page.route('**/api/weeks/*/plans', unreadableReply, { times: 1 });
+  await goal.fill(thursday);
+  await expect.poll(savedTitles).toEqual([original, thursday]);
+  await goal.fill(friday);
+  await expect.poll(savedTitles).toEqual([original, thursday, friday]);
+  await expect(goal).toHaveValue(friday);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('when replies stay unreadable the member sees a plain message and Retry completes the save', async t => {
+  const { page, goal, savedTitles } = await savedGoalsPage(t);
+  await page.route('**/api/weeks/*/plans', unreadableReply);
+  await goal.fill(thursday);
+  await expect(page.getByRole('alert').filter({ hasText: 'Your goals couldn’t be saved. Check your connection, then try again.' })).toBeVisible({ timeout: 10_000 });
+  await expect(goal).toHaveValue(thursday);
+  assert.deepEqual(await savedTitles(), [original, thursday]);
+  await page.unroute('**/api/weeks/*/plans');
+  await page.getByRole('button', { name: 'Retry saving goals', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await goal.fill(friday);
+  await expect.poll(savedTitles).toEqual([original, thursday, friday]);
+  await page.reload();
+  await expect(goal).toHaveValue(friday);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
 
 test('weekly goals autosave without replacing newer typing, retain failed edits and retry', async () => {
   const f = await coachingFixture();

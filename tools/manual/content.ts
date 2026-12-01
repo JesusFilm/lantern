@@ -160,7 +160,7 @@ export const chapters: Chapter[] = [
     slides: [
       {kind:"feature",title:"My week",roles:["Member"],summary:"Updates opens first. Today’s update heading sits above the message card. Updates and goals autosave; weekly-publishing adds private drafts and Post/Update. Available to every active member.",
         tryIt:["Hover or tap the help icon beside **Today’s update**.","Set each goal’s status in **Today’s update**.","Open **Goals** beside the date to manage goals.","Pause for autosave, then reload."],
-        check:["Goals, order, details and updates survive reload.","Update box starts at two lines and grows as you type.","Goals are due at week end; failed saves retain input."],
+        check:["Goals, order, details and updates survive reload.","Update box starts at two lines and grows as you type.","Goals are due at week end; failed saves retain input and Retry saves it."],
         shots:[{id:"weekly-plan",persona:"member",path:"/?page=week&week=2026-11-02",ready:(p)=>p.getByText("Publish the release recovery guide",{exact:true}).first(),mode:{kind:"viewport",crop:".workspace"},caption:"Weekly goals and daily update"}]},
       {kind:"feature",title:"Publish daily updates and earn points",roles:["Member"],summary:"Flag: weekly-publishing; hidden in production until released. Drafts save privately; Post update shares them with the team and TV.",
         tryIt:["Write an update; pause, then reload the draft.","Choose Post update; the action becomes Update.","Edit again; choose Update to publish changes."],

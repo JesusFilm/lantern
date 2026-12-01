@@ -7,7 +7,7 @@ import type { DailyUpdateDraft, GoalStatus, WeekRecord, WeeklyGoalDraft, WeeklyP
 import { GoalStatusFooter } from './GoalStatusFooter.js';
 import type { PositionFocus } from '../../shared/focus.js';
 import { WeeklyGoalEditor, emptyWeeklyGoal, weeklyGoalDraft } from './WeeklyGoalEditor.js';
-import { api } from './api.js';
+import { api, ApiError } from './api.js';
 import { DailyEntries } from './DailyEntries.js';
 import { WeekTabs, type WeekView } from './WeekTabs.js';
 import { goalStatusLabels } from '../../shared/weekly.js';
@@ -37,6 +37,9 @@ function compactRange(week: string) {
 }
 
 type EditableGoal = WeeklyGoalDraft & { key: string };
+type PlanSave = { version: number; goals: EditableGoal[] };
+// Pauses before each automatic resend of a goal save that failed without a server reply.
+const automaticRetryDelays = [1000, 2000];
 type RetainedUpdate = { payload: DailyUpdateDraft; error: string };
 const dailyDateLabel = (date: string) => new Date(date + 'T12:00:00').toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'short' });
 const editableGoal = (goal: WeeklyGoalDraft): EditableGoal => ({ ...goal, key: crypto.randomUUID() });
@@ -116,6 +119,8 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
   const [focuses, setFocuses] = useState<PositionFocus[]>(), [focusError, setFocusError] = useState(''), [focusReload, setFocusReload] = useState(0);
   const historyIndex = useRef(workspaceHistoryIndex()), restoringHistory = useRef(false);
   const [planSaving, setPlanSaving] = useState(false), [planError, setPlanError] = useState('');
+  // A save the server may already have stored. It is resent before any newer edit so a lost reply is not reported as a conflict.
+  const [unconfirmedSave, setUnconfirmedSave] = useState<PlanSave>();
   const [statuses, setStatuses] = useState<Partial<Record<string, GoalStatus>>>({});
   const [savedUpdate, setSavedUpdate] = useState(''), [updateError, setUpdateError] = useState('');
   const [retainedUpdates, setRetainedUpdates] = useState<RetainedUpdate[]>([]);
@@ -126,7 +131,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
     setStatuses(values => ({ ...values, [id]: status })); setUpdateError('');
   }
   const latest = record?.plans.at(-1);
-  const goalDirty = !!record && JSON.stringify(planGoals(goals)) !== JSON.stringify(planGoals(latest?.goals.map(weeklyGoalDraft) ?? [emptyWeeklyGoal()]));
+  const goalDirty = !!record && (!!unconfirmedSave || JSON.stringify(planGoals(goals)) !== JSON.stringify(planGoals(latest?.goals.map(weeklyGoalDraft) ?? [emptyWeeklyGoal()])));
   const published = record?.updates.find(update => update.date === today);
   const latestDraft = record?.drafts?.find(update => update.date === today);
   const savedDraft = latestDraft && !latestDraft.supersededByPublication ? latestDraft : undefined;
@@ -179,7 +184,7 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
   useEffect(() => {
     const controller = new AbortController();
     const current = ++generation.current;
-    setPublishError(''); setRecord(undefined); setError(''); setUpdateError(''); setPlanError(''); setPlanSaving(false); setRetainedUpdates([]);
+    setPublishError(''); setRecord(undefined); setError(''); setUpdateError(''); setPlanError(''); setPlanSaving(false); setUnconfirmedSave(undefined); setRetainedUpdates([]);
     void Promise.all([api<WeekRecord>('/api/weeks/' + week, 'GET', undefined, controller.signal), api<WeeklyRange>('/api/weeks', 'GET', undefined, controller.signal)]).then(([saved, range]) => {
       if (controller.signal.aborted || generation.current !== current) return;
       setFirstWeek(range.firstWeek);
@@ -191,13 +196,27 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
     return () => { controller.abort(); generation.current++; };
   }, [week, reload]);
   useEffect(() => {
-    if (!record || !goalDirty || !completeGoals || busy || planSaving || planError) return;
+    if (!record || !goalDirty || busy || planSaving || planError) return;
+    const save: PlanSave | undefined = unconfirmedSave ?? (completeGoals ? { version: latest?.version ?? 0, goals } : undefined);
+    if (!save) return;
     const timer = window.setTimeout(() => {
-      const sent = goals, current = generation.current;
+      const sent = save.goals, current = generation.current;
+      const body = { version: save.version, goals: planGoals(sent).map(goal => privacyEnabled ? goal : (({visibility: _visibility, ...rest}) => rest)(goal)) };
+      const send = async () => {
+        for (const delay of automaticRetryDelays) {
+          try { return await api<WeekRecord>(`/api/weeks/${week}/plans`, 'POST', body); }
+          catch (e) {
+            if (e instanceof ApiError || generation.current !== current) throw e;
+            await new Promise(resolve => window.setTimeout(resolve, delay));
+          }
+        }
+        return api<WeekRecord>(`/api/weeks/${week}/plans`, 'POST', body);
+      };
       setPlanSaving(true);
-      void api<WeekRecord>(`/api/weeks/${week}/plans`, 'POST', { version: latest?.version ?? 0, goals: planGoals(sent).map(goal => privacyEnabled ? goal : (({visibility: _visibility, ...rest}) => rest)(goal)) })
+      void send()
         .then(saved => {
           if (generation.current !== current) return;
+          setUnconfirmedSave(undefined);
           const savedGoals = saved.plans.at(-1)!.goals;
           setFirstWeek(value => value && value < week ? value : week);
           setRecord(saved);
@@ -215,11 +234,17 @@ export function MyWeek({ privacyEnabled = false, targetEnabled = false, publishi
             const index = sent.findIndex(original => original.key === goal.key);
             return index < 0 ? goal : { ...goal, id: savedGoals[index]!.id };
           }));
-        }).catch(e => { if (generation.current === current) setPlanError((e as Error).message); })
+        }).catch(e => {
+          if (generation.current !== current) return;
+          // Without a reply, or after a gateway error, the server may still have stored the save.
+          const outcomeUnknown = !(e instanceof ApiError) || e.status === 408 || e.status >= 500;
+          setUnconfirmedSave(outcomeUnknown ? save : undefined);
+          setPlanError(e instanceof ApiError ? e.message : 'Your goals couldn’t be saved. Check your connection, then try again.');
+        })
         .finally(() => { if (generation.current === current) setPlanSaving(false); });
     }, 600);
     return () => window.clearTimeout(timer);
-  }, [record, goals, week, latest?.version, goalDirty, completeGoals, busy, planSaving, planError]);
+  }, [record, goals, week, latest?.version, goalDirty, completeGoals, busy, planSaving, planError, unconfirmedSave, privacyEnabled]);
 
   useEffect(() => {
     if (calendarDay() !== today) { setToday(calendarDay()); return; }
