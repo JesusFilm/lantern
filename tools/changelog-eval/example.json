@@ -1,0 +1,38 @@
+{
+  "products": [],
+  "groups": [],
+  "pulls": [
+    {
+      "title": "Find weekly merged PRs in the manual changelog editor",
+      "url": "https://github.com/JesusFilm/lantern/pull/274",
+      "body": "Refs #264\n\nThe manual changelog editor finds JesusFilm PRs the member authored or contributed commits to during the selected week in their time zone. It checks the repository\u2019s default branch and offers the PR title and link. Members can also paste a related PR from another week or contributor. Publication rechecks every link. The team feed does no discovery.\n\nThe owner approved a dedicated GitHub App on all JesusFilm repositories with read-only Pull requests and Metadata permissions. ADR 0022 and the release guide describe separate staging and production credentials. Installation and live staging verification are pending. The member-entered GitHub username controls suggestions. Lantern sessions and active membership control access and attribution.\n\n",
+      "project": "Lantern",
+      "issues": [],
+      "partial": false
+    },
+    {
+      "title": "Link changelog entries to My Week goals with privacy",
+      "url": "https://github.com/JesusFilm/lantern/pull/282",
+      "body": "Refs #263\n\nMembers can link their own saved My Week goals while writing or editing a changelog entry. The entry\u2019s chosen week controls the picker and server validation, including when it differs from the PR discovery week (WW-07).\n\nEach link records the original plan revision. The department feed checks that revision and the latest visibility for the same goal before returning its ID, text or description. The author can open a restricted goal in the side panel. Peers and career leads receive no link metadata for it.\n\nSchema 22 adds an empty-by-default goal reference list. Entries created before migration or by the previous application remain readable. The schema release requires manual production promotion and independent inspection of the staging schema expectation and release smoke test before merge.\n\n",
+      "project": "Lantern",
+      "issues": [],
+      "partial": false
+    },
+    {
+      "title": "Draft and publish grouped weekly changelog updates with Qwen",
+      "url": "https://github.com/JesusFilm/lantern/pull/286",
+      "body": "Members can choose **Draft with AI** in the weekly changelog, review Qwen\u2019s grouped updates, edit their details and optional My Week links, and publish the batch in one transaction. Partial discovery and failed retries preserve reviewed work. Unassigned PRs remain visible by title.\n\nDrafting uses the hosted GitHub App and the primary Qwen endpoint. It sends public PR and readable linked issue context, the department product catalogue, and discovered PR titles and URLs. Private repositories contribute titles and URLs under ADR 0022. Weekly goal text and IDs stay out of model requests.\n\nRefs #265\n\n",
+      "project": "Lantern",
+      "issues": [],
+      "partial": false
+    },
+    {
+      "title": "Fix caption display on videos",
+      "url": "https://github.com/JesusFilm/video/pull/1",
+      "body": "Fixed captions being cut off on small screens so viewers can read subtitles.",
+      "project": "Video player",
+      "issues": [],
+      "partial": false
+    }
+  ]
+}
