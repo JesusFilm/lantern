@@ -5,6 +5,7 @@ import {test} from 'node:test';
 import {privilegeFixture} from './privilege-test-support.js';
 import {migrate} from './schema.js';
 import {createApp} from './app.js';
+import type { ApplicationLogging } from './logging.js';
 import {hash} from './access.js';
 import {resolveFeatureConfig} from './features.js';
 import type {PositionFocus,MemberFocusList,MemberFocusDetail} from '../shared/focus.js';
@@ -13,7 +14,7 @@ import type {CoachRecord} from '../shared/coach.js';
 const draft = {title:'Agreed annual focus',start:'2026-01-01',end:'2026-12-31',sections:[
   {kind:'normal',objective:'Support onboarding',goals:['Publish a guide by June']},
 ]};
-async function fixture(feature = 'on', progressLog?: (event: unknown) => void) {
+async function fixture(feature = 'on', progressLog?: (event: unknown) => void, logging?: ApplicationLogging) {
   const f = await privilegeFixture();
   const server = createServer();
   try {
@@ -30,7 +31,7 @@ async function fixture(feature = 'on', progressLog?: (event: unknown) => void) {
     await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));
     const address=server.address(); assert.ok(address && typeof address!=='string');
     const origin=`http://127.0.0.1:${address.port}`;
-    server.on('request',createApp(f.runtime,{origin,progressLog,features:resolveFeatureConfig({LANTERN_FEATURES:`focus-progress=${feature}`,LANTERN_PREVIEW_EMAILS:feature==='preview'?`${member}@example.test`:undefined},'production')}));
+    server.on('request',createApp(f.runtime,{origin,logging,progressLog,features:resolveFeatureConfig({LANTERN_FEATURES:`focus-progress=${feature}`,LANTERN_PREVIEW_EMAILS:feature==='preview'?`${member}@example.test`:undefined},'production')}));
     const request=(actor:string,path:string,method='GET',body?:unknown)=>fetch(origin+path,{method,headers:{Cookie:`lantern-session=${actor}`,Origin:origin,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
     const create=async(actor=member,content=draft)=>{
       const response=await request(actor,'/api/focuses','POST',content); assert.equal(response.status,201);
@@ -540,4 +541,59 @@ test('an uncertain progress save and its cancellation serialize without a partia
     if(write.status===200){assert.equal(saved.statuses[0]!.status,'in-progress');assert.equal(saved.notes[0]!.body,'Racing note')}
     else {assert.equal(saved.statuses[0]!.status,null);assert.deepEqual(saved.notes,[])}
   } finally {await f.close();}
+});
+
+test('application logs only committed review milestones and correlates separate failures safely', async t => {
+  const events: Parameters<ApplicationLogging['emit']>[] = [];
+  const f = await fixture('on', undefined, {async emit(...args) { events.push(args); }});
+  t.after(() => f.close());
+  const focus = await f.requestReview(await f.create());
+  await f.requestReview(focus);
+  await f.migration.query('ALTER TABLE sessions RENAME TO offline_sessions');
+  assert.equal((await f.request(f.member,'/api/session')).status,503);
+  await f.migration.query('ALTER TABLE offline_sessions RENAME TO sessions');
+  assert.equal(events.at(-1)?.[0],'server.exception');
+  assert.equal(events.pop()?.[2]?.session_ref, events[0]?.[2]?.session_ref);
+  assert.deepEqual(events.map(e => e[0]), ['focus.review_requested']);
+  await f.migration.query("ALTER TABLE position_focuses ADD CONSTRAINT synthetic_failure CHECK (status <> 'confirmed')");
+  for (let i = 0; i < 2; i++) {
+    const response = await f.confirm(focus.id, 1);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('X-Lantern-Request-Ref'), events.at(-1)?.[2]?.request_ref);
+  }
+  await f.migration.query('ALTER TABLE position_focuses DROP CONSTRAINT synthetic_failure');
+  const confirmed = await (await f.confirm(focus.id, 1)).json() as PositionFocus;
+  assert.equal((await f.confirm(focus.id, confirmed.version)).status, 200);
+  assert.equal((await f.confirm(focus.id, 1)).status, 409);
+  assert.deepEqual(events.map(e => e[0]), ['focus.review_requested','server.exception','server.exception','focus.confirmed']);
+  const refs = events.map(e => e[2]!);
+  assert.ok(refs.every(r=>r.session_ref && r.request_ref));
+  assert.equal(new Set(refs.map(r => r.request_ref)).size, 4);
+  assert.equal(refs[1]!.session_ref, refs[3]!.session_ref);
+  assert.equal(refs[1]!.error_kind, 'database');
+  assert.notEqual(refs[0]!.session_ref, refs[3]!.session_ref);
+  const second = await f.requestReview(await f.create());
+  const coachConfirm = (version: number) => f.request(f.lead, '/api/coach/focuses/' + second.id + '/confirm', 'POST', {version});
+  const result = await coachConfirm(second.version);
+  assert.equal(result.status,200);
+  assert.equal((await coachConfirm(((await result.json()) as CoachRecord).focus.version)).status,200);
+  assert.deepEqual(events.slice(4).map(e=>e[0]),['focus.review_requested','focus.confirmed']);
+  for (const secret of [f.member,f.lead,focus.id,focus.title,'synthetic_failure']) {
+    assert.ok(!JSON.stringify(events).includes(secret));
+  }
+});
+
+test('browser diagnostics accept authenticated same-origin bodyless reports within a finite budget', async t => {
+  const events: string[] = [];
+  const f = await fixture('on', undefined, {async emit(name) { events.push(name); }});
+  t.after(() => f.close());
+  const path = '/api/diagnostics/browser-error';
+  assert.equal((await f.request('signed-out',path,'POST')).status,401);
+  assert.deepEqual(await (await f.request('signed-out',path,'POST',{example:true})).json(),{error:'Send an empty report.'});
+  assert.equal((await f.request(f.member,path,'POST',{message:'private'})).status,400);
+  assert.equal((await fetch(f.origin + path,{method:'POST'})).status,403);
+  for (let i=0; i<10; i++) assert.equal((await f.request(f.member,path,'POST')).status,204);
+  assert.equal((await f.request(f.member,path,'POST')).status,429);
+  assert.equal((await f.request(f.peer,path,'POST')).status,204);
+  assert.deepEqual(events,Array(11).fill('browser.exception'));
 });

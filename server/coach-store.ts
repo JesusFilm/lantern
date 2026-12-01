@@ -75,17 +75,19 @@ export function coachStore(db: Pool) {
     work: (
       client: PoolClient,
       a: Awaited<ReturnType<typeof access>>,
-    ) => Promise<void>,
+    ) => Promise<void | boolean>,
     ownerOnly = false,
+    onChanged?: () => void,
   ) {
-    await membershipWrite(db, async (client) => {
+    const changed = await membershipWrite(db, async (client) => {
       const a = await access(client, actor, id, ownerOnly);
       await client.query(
         "SELECT id FROM position_focuses WHERE id::text=$1 FOR UPDATE",
         [id],
       );
-      await work(client, a);
+      return work(client, a);
     });
+    if (changed) onChanged?.();
     return record(actor, id);
   }
   async function latest(client: PoolClient, id: string, version: number) {
@@ -172,7 +174,7 @@ export function coachStore(db: Pool) {
         true,
       );
     },
-    request(actor: string, id: string, version: number, note?: string) {
+    request(actor: string, id: string, version: number, note?: string, onRequested?: () => void) {
       return change(
         actor,
         id,
@@ -200,8 +202,10 @@ export function coachStore(db: Pool) {
               "INSERT INTO focus_review_notes(id,request_id,author_id,body) VALUES($1,$2,$3,$4)",
               [randomUUID(), inserted.rows[0].id, actor, note],
             );
+          return inserted.rowCount === 1;
         },
         true,
+        onRequested,
       );
     },
     addNote(actor: string, id: string, version: number, body: string) {

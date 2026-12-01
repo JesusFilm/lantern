@@ -20,7 +20,7 @@ async function goalError(response:Response) {
  return {response_action:value.response_action,errors:{'goal-text':errors['goal-text']}};
 }
 
-async function world(publishing=true) {
+async function world(publishing=true, logging?:import('./logging.js').ApplicationLogging) {
  const views:Array<Record<string,any>>=[],pushed:Array<Record<string,any>>=[],refreshed:Array<{id:string;view:Record<string,any>;hash?:string}>=[],secret='a'.repeat(32);
  let time=new Date('2026-11-30T03:30:00Z');
  const slack={workspaceId:'TWORK',appId:'AWORK',signingSecret:secret,client:{
@@ -33,7 +33,7 @@ async function world(publishing=true) {
  }};
  const configured=resolveFeatureConfig({LANTERN_FEATURES:publishing?'':'weekly-publishing=off'},'local');
  const features={...configured,states:new Map(configured.states)};
- const f=await coachingFixture(undefined,features,{flagOwnerEmail:'member@example.test',slack,now:()=>time});
+ const f=await coachingFixture(undefined,features,{logging,flagOwnerEmail:'member@example.test',slack,now:()=>time});
  async function signed(path:string,fields:Record<string,string>,valid=true,timestamp=String(time.getTime()/1000)) {
   const body=new URLSearchParams(fields).toString();
   const signature='v0='+createHmac('sha256',secret).update('v0:'+timestamp+':'+body).digest('hex');
@@ -125,11 +125,13 @@ test('Slack uses the personal update date and refuses forms after expiry, date r
 });
 
 test('Slack publication and its replay receipt roll back together and can be retried',async()=>{
- const f=await world();
+ const events:string[]=[];
+ const f=await world(true,{async emit(event){events.push(event);}});
  try {
   const payload=f.payload(await f.open());
   await f.migration.query("CREATE FUNCTION fail_slack_form() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic write failure'; END $$; CREATE TRIGGER fail_slack_form BEFORE UPDATE ON slack_update_forms FOR EACH ROW EXECUTE FUNCTION fail_slack_form()");
   const failed=await formError(await f.submit(payload));assert.equal(failed.response_action,'errors');
+  assert.deepEqual(events,['server.exception']);
   for(const table of ['daily_update_drafts','daily_updates','daily_update_points'])assert.equal((await f.admin.query('SELECT 1 FROM '+table)).rowCount,0);
   await f.migration.query('DROP TRIGGER fail_slack_form ON slack_update_forms');
   assert.deepEqual(await (await f.submit(payload)).json(),{});

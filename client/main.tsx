@@ -1,3 +1,4 @@
+import { observeBrowserErrors } from './browser-diagnostics.js';
 import { useAppearance } from "./workspace/appearance.js";
 import {CoachWorkspace} from "./coach/CoachWorkspace.js";
 import { StrictMode, useEffect, useRef, useState } from "react";
@@ -63,6 +64,9 @@ function App() {
     [error, setError] = useState(""),
     [requestedPage, setPage] = useState(currentPage),
     [sessionScope, setSessionScope] = useState("signed-out");
+  useEffect(() => {
+    if (session?.browserDiagnostics) return observeBrowserErrors(currentPage);
+  }, [session?.browserDiagnostics, session?.user?.id]);
   const refreshVersion = useRef(0);
   const [accessRevision, setAccessRevision] = useState(0);
   async function refresh() {

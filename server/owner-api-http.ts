@@ -1,3 +1,4 @@
+import { logFailure } from './request-logging.js';
 import { json, Router, type NextFunction, type Request, type Response } from 'express';
 import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose';
 import type { Pool } from 'pg';
@@ -104,6 +105,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   router.all(mcpPath, (_req, res) => { res.set('Allow', 'POST').sendStatus(405); });
   router.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
     if (!(error instanceof AccessError)) return next(error);
+    logFailure(_req, error);
     res.status(error.status).json({ error: error.message });
   });
   return router;

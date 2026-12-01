@@ -1,3 +1,4 @@
+import { logRequest, logFailure } from './request-logging.js';
 import { draftWeek, type PullContext, type WriteChangelog } from './changelog-drafting.js';
 import { weekOf } from './week-date.js';
 import { changeTypes } from '../shared/changelog.js';
@@ -42,6 +43,15 @@ export function changelogRoutes(
   write?: WriteChangelog,
 ) {
   const router = Router();
+  function observedDiscovery(req: Request): DiscoverPullRequests | undefined {
+    if (!discover) return;
+    const reportFailure = () => logRequest(req, 'server.exception', 'changelog.discover');
+    return async (username, week, zone) => {
+      const result = await discover(username, week, zone, reportFailure).catch(() => ({status: 'unavailable' as const, links: []}));
+      if (result.status === 'unavailable') reportFailure();
+      return result;
+    };
+  }
   async function actor(req: Request) {
     const user = await requireUser(req);
     requireFeature(features, 'changelog', user.email);
@@ -63,10 +73,11 @@ export function changelogRoutes(
     const week = weekOf(req.body.week);
     res.set({'Content-Type':'application/x-ndjson','Cache-Control':'private, no-store'});
     try {
-      await draftWeek(db,user,week,req.body.timeZone,discover,context,write,
-        event => { res.write(JSON.stringify(event)+'\n'); }, () => !res.destroyed, reviewed);
+      await draftWeek(db,user,week,req.body.timeZone,observedDiscovery(req),context,write,
+        event => { res.write(JSON.stringify(event)+'\n'); }, () => !res.destroyed, reviewed, () => logRequest(req, 'server.exception', 'changelog.write'));
     } catch (err) {
       if (!res.headersSent) throw err;
+      if (!res.destroyed) logFailure(req, err);
       res.write(JSON.stringify({stage:'error',message:'Drafting could not finish. Try again or write manually.'})+'\n');
     }
     res.end();
@@ -75,7 +86,7 @@ export function changelogRoutes(
     const user = await actor(req);
     if (Object.keys(req.query).some(key => key !== 'week' && key !== 'timeZone'))
       throw new AccessError(400, 'Supply only a week and time zone.');
-    res.set('Cache-Control', 'private, no-store').json(await discoverMemberPRs(db, user, req.query.week, req.query.timeZone, discover));
+    res.set('Cache-Control', 'private, no-store').json(await discoverMemberPRs(db, user, req.query.week, req.query.timeZone, observedDiscovery(req)));
   });
   router.post('/api/changelog/products', async (req, res) => {
     const user = await actor(req);

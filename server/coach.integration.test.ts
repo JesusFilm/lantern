@@ -626,7 +626,8 @@ test("the coach feature decides who is offered coaching and who may reach the mo
   let calls = 0;
   const coach = { suggest: async () => { calls += 1; throw new Error("The model is not reached in this test."); } } as unknown as import("./coach-provider.js").CoachProvider;
   const preview = resolveFeatureConfig({ LANTERN_FEATURES: "coach=preview", LANTERN_PREVIEW_EMAILS: "member@example.test" }, "production");
-  const f = await coachingFixture(coach, preview);
+  const logged: string[] = [];
+  const f = await coachingFixture(coach, preview, {logging:{async emit(name){logged.push(name);}}});
   try {
     const available = async (role: string) => (await (await f.request(role, "/api/session")).json()).coachAvailable;
     assert.equal(await available("member"), true);
@@ -637,6 +638,7 @@ test("the coach feature decides who is offered coaching and who may reach the mo
     const refused = await f.request("peer", "/api/coach/suggest", "POST", {});
     assert.equal(refused.status, 503);
     assert.match((await refused.json()).error, /Coaching is unavailable/);
+    assert.deepEqual(logged, []);
     assert.equal(calls, 0);
     // Review, notes and manual saves do not depend on the coach.
     assert.equal((await f.request("peer", "/api/coach/focuses")).status, 200);

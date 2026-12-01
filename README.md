@@ -92,6 +92,7 @@ Store these in the **webapp service's Variables** for the selected Railway envir
 | `DATABASE_URL` | Secret runtime-account connection to the same environment's database through Railway's private hostname. Its account cannot change the schema. |
 | `AUTH_CLIENT_ID` | Public Jesus Film Auth PKCE client ID. The exact callback is `APP_ORIGIN/auth/jesusfilm/callback`. |
 | `APP_ORIGIN` | Public HTTPS origin without a trailing slash; must match GitHub's value and the Forge Auth callback registration. |
+| `LANTERN_LOG_ENABLED`, `LOG_LEVEL` | Application log enable switch and minimum severity, independent per environment. See [logging configuration and verification](docs/operations/logging.md) for Datadog intake and local file mode. |
 | `LANTERN_ENV` | `stage` or `production`; selects admission rules. |
 | `NODE_ENV` | `production` in both hosted environments; selects production execution behavior. |
 | `LOCAL_ACCESS` | `0`; disables the local single-account walkthrough. |

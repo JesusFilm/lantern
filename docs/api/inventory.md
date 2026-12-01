@@ -22,7 +22,7 @@ Other operations wait for a need. The owner sets this order; record changes here
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | ACC-1 | Sign in with JFP One, creating or matching the account, and start a session | C R U | Approved person | UI | `GET /auth/jesusfilm`, `GET /auth/jesusfilm/callback` | — | n/a | Production aliases redirect with HTTP 308 to `APP_ORIGIN` before sign-in; paths and query strings are retained. API and MCP callers use JFP One access tokens instead. |
-| ACC-2 | Read own session: account, department, role and enabled features | R | Signed-in person | UI | `GET /api/session` | — | candidate | An agent needs this to know whose account and department it acts for. |
+| ACC-2 | Read own session: account, department, role, enabled features and the optional `browserDiagnostics` capability when signed in and application logging is enabled | R | Signed-in person | UI | `GET /api/session` | — | candidate | An agent needs this to know whose account and department it acts for. |
 | ACC-3 | Sign out | D | Signed-in person | UI | `POST /api/sign-out` | — | n/a | Deletes the session. |
 | ACC-4 | Change own display name | U | Signed-in person | UI | `PATCH /api/account` | — | — | |
 | ACC-5 | Read or save own GitHub username | R U | Member | UI | `GET` and `PATCH /api/integrations/github/profile` | — | — | |
@@ -165,6 +165,7 @@ Weekly AI drafting uses the same installation and membership boundary. For publi
 | GDE-1 | Read the Guide | R | Member | UI | `GET /api/guide` | — | candidate | Static content; context for members' agents giving guidance. |
 | CFG-1 | Read feature flag states | R | Owner with active membership | UI | `GET /ops/feature-flags` | — | — | |
 | CFG-2 | Change flags, the owner email or provider settings | U | Operator | Config | `LANTERN_FEATURES`, `LANTERN_FLAG_OWNER_EMAIL` and other Railway variables | — | n/a | Deployment configuration. |
+| OBS-1 | Report a first-party browser exception | C | Signed-in participant | UI | `POST /api/diagnostics/browser-error` | — | n/a | Bodyless, same-origin, rate-limited diagnostic signal when application logging is enabled. See [ADR 0025](../adrs/0025-application-logging.md). |
 
 ## Outside the inventory
 

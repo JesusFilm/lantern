@@ -7,7 +7,7 @@ import {
   type DraftEvent,
 } from '../../shared/changelog.js';
 import { GoalPicker } from './ChangelogGoals.js';
-import { api } from './api.js';
+import { api, ApiError, reportApiException } from './api.js';
 import { monday } from './week-dates.js';
 
 type ReviewEntry = EntryDraft & { publicationKey: string };
@@ -65,7 +65,8 @@ export function ChangelogDrafts({
         }),
         signal: controller.signal,
       });
-      if (!response.ok || !response.body)
+      if (!response.ok) throw new ApiError('Drafting is unavailable.', response.status);
+      if (!response.body)
         throw Error('Drafting is unavailable.');
       const reader = response.body
         .pipeThrough(new TextDecoderStream())
@@ -124,6 +125,7 @@ export function ChangelogDrafts({
     }
     void run().catch((e) => {
       if (!controller.signal.aborted) {
+        reportApiException(e, controller.signal);
         if (retained.current) {
           setEvent(retained.current);
           setError(e.message);
