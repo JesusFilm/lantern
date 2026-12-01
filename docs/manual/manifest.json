@@ -3,7 +3,7 @@
   "editionDate": "2026-12-01",
   "deck": "ac9883712633f2c25b0c3ae4bf6314efa299138fbd8998a09bd856043aa10718",
   "sources": {
-    "fingerprint": "e58322659d9ae4dd5f1ae5adaf953715aa391d0097802fe67dd5c88014809b2a",
+    "fingerprint": "60dc49ffbf9c5027643e44c717c9c58792f17cd76981adf5fa2424974ba13f73",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -135,7 +135,7 @@
       "server/guide-content.ts": "e04f17eaed7b31121d245bd3d85e8986e340c4d47c1442c417800e54b69de6ed",
       "server/identity.ts": "f018d511ed0133271462e1a616835b3e43f829a461c7709daa6cbb70b80f8bbe",
       "server/index.ts": "a10065c68dfe5204bce4aafaa20f9f0b608a7ee0e383344f27edb48aa5e3e6e3",
-      "server/jesusfilm.ts": "3d9781ab7414f7357afe0946cadb7aeb5a8c00f346a850f80ee2d16571c48ddb",
+      "server/jesusfilm.ts": "980a77f09327db70059841401a490b1cd479da6f7aad12c6f59bc39d3387d166",
       "server/local-access.ts": "7112f42f4327d1eab25a3d6d039cc8f20db6cea63da7783732e65384cef5db19",
       "server/local-initiatives.ts": "25ff431e97df3df78e95b93135afd18fd888d06512aab5fca3452a281047dd4d",
       "server/logging.ts": "a659964f8fded529c350e42db8681d4cff4bc52617f871c1ccdc328ba88104f5",
@@ -353,7 +353,7 @@
   },
   "pdf": "aff55fdaa522ad7198839fa011ae2b51b798d0eb86ae2ac2e3d1e5e46dc81939",
   "verification": {
-    "generatedAt": "2026-12-01T01:31:29.469Z",
+    "generatedAt": "2026-12-01T01:36:58.246Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -486,7 +486,7 @@
       "server/guide-content.ts": "e04f17eaed7b31121d245bd3d85e8986e340c4d47c1442c417800e54b69de6ed",
       "server/identity.ts": "f018d511ed0133271462e1a616835b3e43f829a461c7709daa6cbb70b80f8bbe",
       "server/index.ts": "a10065c68dfe5204bce4aafaa20f9f0b608a7ee0e383344f27edb48aa5e3e6e3",
-      "server/jesusfilm.ts": "3d9781ab7414f7357afe0946cadb7aeb5a8c00f346a850f80ee2d16571c48ddb",
+      "server/jesusfilm.ts": "980a77f09327db70059841401a490b1cd479da6f7aad12c6f59bc39d3387d166",
       "server/local-access.ts": "7112f42f4327d1eab25a3d6d039cc8f20db6cea63da7783732e65384cef5db19",
       "server/local-initiatives.ts": "25ff431e97df3df78e95b93135afd18fd888d06512aab5fca3452a281047dd4d",
       "server/logging.ts": "a659964f8fded529c350e42db8681d4cff4bc52617f871c1ccdc328ba88104f5",

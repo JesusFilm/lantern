@@ -47,7 +47,7 @@ export function jesusFilmProvider(clientId: string, origin: string, dependencies
           if (text.length > 65536) throw new IdentityProviderUnavailable();
           tokens = JSON.parse(text);
         } catch { throw new IdentityProviderUnavailable(); }
-        if (!tokens || typeof tokens !== "object" || !("id_token" in tokens) || typeof tokens.id_token !== "string" || tokens.id_token.length > 16384)
+        if (!tokens || typeof tokens !== "object" || !("id_token" in tokens) || typeof tokens.id_token !== "string" || !tokens.id_token.trim() || tokens.id_token.length > 16384)
           throw new IdentityProviderUnavailable();
         const { payload } = await jwtVerify(tokens.id_token, keys, {
           issuer, audience: clientId, algorithms: ["EdDSA", "RS256", "ES256"],

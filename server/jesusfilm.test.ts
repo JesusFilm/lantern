@@ -24,7 +24,7 @@ test("Jesus Film OIDC uses PKCE and verifies signed identity, issuer, audience, 
     if (mode === "malformed") { res.end("not JSON"); return; }
     const token = await new SignJWT(payload).setProtectedHeader({ alg: "EdDSA", kid: "fixture" }).sign(keys.privateKey);
     res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify(mode === "missing" ? { access_token: token } : { id_token: mode === "tampered" ? token + "invalid" : token }));
+    res.end(JSON.stringify(mode === "missing" ? { access_token: token } : { id_token: mode === "blank" ? " " : mode === "tampered" ? token + "invalid" : token }));
   });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -58,7 +58,7 @@ test("Jesus Film OIDC uses PKCE and verifies signed identity, issuer, audience, 
       await assert.rejects(provider.exchange("code", "verifier", "fixture-nonce"));
     }
     payload = base;
-    for (mode of ["failure", "interrupted", "malformed", "missing", "tampered"]) {
+    for (mode of ["failure", "interrupted", "malformed", "missing", "blank", "tampered"]) {
       await assert.rejects(provider.exchange("code", "verifier", "fixture-nonce"), error => {
         assert.equal((error as Error).name, mode === 'tampered' ? 'Error' : 'IdentityProviderUnavailable');
         assert.doesNotMatch(String(error), /private provider detail|eyJ/);
