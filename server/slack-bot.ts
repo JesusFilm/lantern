@@ -25,6 +25,46 @@ export interface SlackClient {
 export interface SlackConnection {workspaceId:string;appId:string;client:SlackClient;signingSecret?:string;digest?:DigestSelector;goalCoaching?:GoalCoaching}
 interface Member {id:string;email:string;departmentId:string}
 
+// Claim under the membership lock, then carry only the department lock across
+// the commit and Slack call. Archive uses the same order and never waits for a send.
+async function runSlackDelivery(
+ db: Pool, departmentId: string, claim: (client: PoolClient) => Promise<boolean>,
+ send: (client: PoolClient) => Promise<void>,
+) {
+ const client = await db.connect();
+ let reusable = false;
+ let disconnected = false;
+ const connectionLost = () => { disconnected = true; };
+ client.on('error', connectionLost);
+ try {
+  await client.query('BEGIN');
+  let claimed: boolean;
+  try {
+   await client.query('SELECT pg_advisory_xact_lock(603106)');
+   claimed = await claim(client);
+   if (claimed) await client.query('SELECT pg_advisory_lock_shared(603107, hashtext($1))', [departmentId]);
+   await client.query('COMMIT');
+  } catch (error) {
+   await client.query('ROLLBACK');
+   // Discard the session in case it acquired the department lock before an error.
+   throw error;
+  }
+  if (!claimed) {
+   reusable = true;
+   return;
+  }
+  try {
+   await send(client);
+  } finally {
+   const result = await client.query('SELECT pg_advisory_unlock_shared(603107, hashtext($1)) AS released', [departmentId]);
+   reusable = result.rows[0].released;
+  }
+ } finally {
+  client.removeListener('error', connectionLost);
+  client.release(disconnected || !reusable);
+ }
+}
+
 /** Owns matching and delivery; transport receives no Lantern credential or SQL access. */
 export function createSlackBot(options:{onOperationError?:(operation:string)=>void;db:Pool;connection:SlackConnection;origin:string;ownerEmail?:string;features?:FeatureConfig;now?:()=>Date}) {
  const {db,connection,origin}=options,now=options.now??(()=>new Date());
@@ -73,7 +113,7 @@ export function createSlackBot(options:{onOperationError?:(operation:string)=>vo
   return slackReminder(person.id,date,hour,score);
  }
  async function deliver(job:string,actor:Member,destination:string,text:string,guard?:{mode:string;engineerId:string;channelId:string;date?:string;hour?:number;digestCutoff?:Date;coaching?:PreparedGoalCoaching},blocks?:Array<Record<string,unknown>>,sourceIds:string[]=[]) {
-  const claimed=await membershipWrite(db,async client=>{
+  await runSlackDelivery(db,actor.departmentId,async client=>{
    const current=await member(client,actor.id);
    if(current.departmentId!==actor.departmentId)throw new AccessError(403,'Your department changed.');
    if(/^[UW]/.test(destination)) {
@@ -123,26 +163,26 @@ export function createSlackBot(options:{onOperationError?:(operation:string)=>vo
      for(const key of guard.coaching.keys)await client.query("INSERT INTO slack_deliveries(job_key,department_id,status) VALUES($1,$2,'sent') ON CONFLICT DO NOTHING",[key,actor.departmentId]);
      if(guard.coaching.silent)await client.query("UPDATE slack_deliveries SET status='sent' WHERE job_key=$1",[job]);
     }
-    return true;
+    return !guard?.coaching?.silent;
    }
    const previous=await client.query<{status:string}>('SELECT status FROM slack_deliveries WHERE job_key=$1',[job]);
    if(previous.rows[0]?.status!=='sent'&&previous.rows[0]?.status!=='retry')throw new AccessError(503,'A previous delivery needs reconciliation before retrying.');
    return false;
-  });
-  if(!claimed||guard?.coaching?.silent)return;
-  try {
-   const result=await connection.client.postMessage({channel:destination,text,blocks:blocks??[{type:'section',text:{type:'plain_text',text}},
-    {type:'actions',elements:[{type:'button',action_id:'lantern-update',text:{type:'plain_text',text:'Post update'},style:'primary'},
-     {type:'button',text:{type:'plain_text',text:'Open Lantern'},url:origin}]}]});
-   await db.query("UPDATE slack_deliveries SET status='sent',channel_id=$2,message_ts=$3 WHERE job_key=$1",[job,result.channel,result.ts]);
-  } catch(error) {
-   if(error instanceof SlackRateLimitError) {
-    await db.query("UPDATE slack_deliveries SET status='retry',retry_after=$2 WHERE job_key=$1",[job,new Date(now().getTime()+error.retryAfterSeconds*1000)]);
-    throw error;
+  }, async client => {
+   try {
+    const result=await connection.client.postMessage({channel:destination,text,blocks:blocks??[{type:'section',text:{type:'plain_text',text}},
+     {type:'actions',elements:[{type:'button',action_id:'lantern-update',text:{type:'plain_text',text:'Post update'},style:'primary'},
+      {type:'button',text:{type:'plain_text',text:'Open Lantern'},url:origin}]}]});
+    await client.query("UPDATE slack_deliveries SET status='sent',channel_id=$2,message_ts=$3 WHERE job_key=$1",[job,result.channel,result.ts]);
+   } catch(error) {
+    if(error instanceof SlackRateLimitError) {
+     await client.query("UPDATE slack_deliveries SET status='retry',retry_after=$2 WHERE job_key=$1",[job,new Date(now().getTime()+error.retryAfterSeconds*1000)]);
+     throw error;
+    }
+    await client.query("UPDATE slack_deliveries SET status='uncertain' WHERE job_key=$1",[job]);
+    throw new AccessError(503,'Slack delivery could not be confirmed. Check the delivery before retrying.');
    }
-   await db.query("UPDATE slack_deliveries SET status='uncertain' WHERE job_key=$1",[job]);
-   throw new AccessError(503,'Slack delivery could not be confirmed. Check the delivery before retrying.');
-  }
+  });
  }
  async function scheduledDigest(setting:{departmentId:string;mode:string;engineerId:string;channelId:string}) {
   const instant=now(),date=localCalendarDay(instant,'Pacific/Auckland');

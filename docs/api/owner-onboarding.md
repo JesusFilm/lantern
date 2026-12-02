@@ -1,7 +1,6 @@
 # Set up Lantern owner API and MCP access
 
-The `owner-api` flag enables a linked owner to list active department IDs and
-names. Use the same JFP One account for Lantern browser sign-in and agent consent.
+The `owner-api` flag enables a linked owner to administer departments. Follow the [lifecycle journey and audit check](department-lifecycle.md#verify-on-staging-and-production) for schema 26. Use the same JFP One account for Lantern browser sign-in and agent consent.
 The production environment owner coordinates activation and verification in
 [#270](https://github.com/JesusFilm/lantern/issues/270).
 
@@ -88,10 +87,7 @@ can stay unassigned to a department.
 
 Confirm who can disable access. Compare every REST operation and MCP tool
 behind `owner-api` in the deployed revision with the set the owner approved.
-For this rollout the only data operation is the department read through
-`GET /api/v1/departments` and `departments.list`. If the flag also enables
-another operation, separate the controls before activation. Once the sets
-match, set `owner-api=on` in the production web service’s `LANTERN_FEATURES`,
+Schema 26 enables the [department lifecycle](department-lifecycle.md) under the existing flag. On first activation set `owner-api=on` in the production web service’s `LANTERN_FEATURES`,
 preserving the other entries. After redeployment, check discovery.
 
 ```sh

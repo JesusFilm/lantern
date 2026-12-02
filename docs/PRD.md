@@ -133,17 +133,14 @@ actions on the owner's behalf without an additional confirmation for each write.
   Reject other-department and former memberships; transfers and rejoining remain
   unsupported. Active department names are unique ignoring case and surrounding
   whitespace.
-- Deleting departments, removing members and revoking email approval are outside
-  this API increment. Existing administration commands remain available.
+- Owners can get, rename, archive, restore and permanently delete a department through REST or MCP. Archiving suspends departmental access and preserves its history. Permanent deletion requires the archived revision and preserves shared accounts. [Lifecycle contract](api/department-lifecycle.md). Removing individual members and revoking email approval remain later operations. Existing administration commands remain available.
 
 ### Operations and audit
 
 Record successful administrative reads and writes and denied attempts in PostgreSQL, including the
 actor, action, target, outcome, time and calling client when available, without
 bearer tokens or request secrets. A successful mutation and its audit record commit
-together; record denials where possible. Retain records for 90 days using existing
-trusted database access. Audit and configurable rate limits are required for
-the later department-creation increment. The first production rollout permits
+together; record denials where possible. Retain records for 90 days using the dedicated daily expiry job. Operators verify receipts through trusted read-only database access. REST and MCP share configurable owner and environment-wide limits. The first production rollout permits
 the linked owner department read before those controls land. See the
 [slice 1 release decision](operations/releasing.md#owner-api-slice-1).
 

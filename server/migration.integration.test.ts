@@ -1,3 +1,4 @@
+import { privilegeFixture } from './privilege-test-support.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -52,7 +53,7 @@ test('schema 22 and Slack schema 23 installations upgrade to changelog schema 24
   await assert.rejects(assertSchemaReady(db));
   await Promise.all([migrate(db),migrate(db)]);
   await assertSchemaReady(db);
-  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25}]);
+  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25},{version:26}]);
   await db.query('SELECT change_type,goal_refs FROM changelog_entries LIMIT 0');
   await db.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
  } finally {await db.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}
@@ -246,4 +247,48 @@ test('schema 24 upgrades preserve Slack receipts and add empty private assessmen
   assert.equal((await db.query('SELECT * FROM weekly_goal_assessments')).rowCount,0);
   assert.deepEqual((await db.query('SELECT title,change_type FROM changelog_entries')).rows,[{title:'Preserved change',change_type:'Improvement'}]);
  } finally {await db.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}
+});
+
+test('schema 26 preflights conflicting active names on upgrade and retains archived names', async () => {
+  const admin = createDatabase(process.env.DATABASE_URL!);
+  const schema = 'department_upgrade_' + randomUUID().replaceAll('-', '');
+  await admin.query(`CREATE SCHEMA ${schema}`);
+  const url = new URL(process.env.DATABASE_URL!);
+  url.searchParams.set('options', `-c search_path=${schema}`);
+  const db = createDatabase(url.href);
+  try {
+    await migrate(db);
+    await db.query(`DROP FUNCTION expire_owner_receipts(),create_owner_department(uuid,text),change_owner_department(uuid,integer,text,text);
+      DROP TABLE owner_audit,owner_rate_limits,department_creation_keys;
+      DROP INDEX department_active_name; ALTER TABLE departments DROP COLUMN revision;
+      DELETE FROM schema_migrations WHERE version=26`);
+    const first = randomUUID(),
+      second = randomUUID();
+    await db.query("INSERT INTO departments(id,name) VALUES($1,'Example'),($2,' example ')", [first, second]);
+    await assert.rejects(migrate(db), /duplicate active department names/);
+    assert.equal((await db.query('SELECT version FROM schema_migrations WHERE version=26')).rowCount, 0);
+    await db.query('UPDATE departments SET deleted_at=now() WHERE id=$1', [second]);
+    await migrate(db);
+    assert.deepEqual((await db.query('SELECT revision FROM departments ORDER BY id')).rows, [
+      { revision: 1 },
+      { revision: 1 },
+    ]);
+    await assertSchemaReady(db);
+  } finally {
+    await db.end();
+    await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+    await admin.end();
+  }
+});
+
+test('schema readiness detects an unavailable department lifecycle store', async () => {
+  const f = await privilegeFixture();
+  try {
+    await migrate(f.migration, f.roles);
+    await assertSchemaReady(f.runtime);
+    await f.migration.query('ALTER TABLE owner_audit RENAME TO synthetic_unavailable_receipts');
+    await assert.rejects(assertSchemaReady(f.runtime));
+  } finally {
+    await f.close();
+  }
 });

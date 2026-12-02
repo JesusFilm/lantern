@@ -38,7 +38,7 @@ test("department direction persists through the authenticated HTTP interface", a
     const lead = randomUUID(), member = randomUUID(), outsider = randomUUID();
     const team = randomUUID(), otherTeam = randomUUID();
     for (const id of [team, otherTeam])
-      await f.admin.query("INSERT INTO departments(id,name) VALUES($1,'Team')", [id]);
+      await f.admin.query("INSERT INTO departments(id,name) VALUES($1,$2)", [id, id === team ? "Team" : "Other team"]);
     for (const [id, role, department] of [[lead, "career-lead", team], [member, "member", team], [outsider, "career-lead", otherTeam]]) {
       await f.admin.query("INSERT INTO users VALUES($1::uuid,$1::text,$2,'Person')", [id, `${id}@example.test`]);
       await f.admin.query("INSERT INTO approved_emails VALUES($1)", [`${id}@example.test`]);

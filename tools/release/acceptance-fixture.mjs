@@ -9,7 +9,6 @@ const email=(runId,actor)=>`${actor}.${runId}@acceptance.invalid`;
 const departmentName=(runId,team)=>`${departmentPrefix}${runId} ${team}`;
 const uuid='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const subjectPattern=new RegExp(`^${subjectPrefix}(${uuid}):(member|peer|lead|outsider)$`);
-const departmentPattern=new RegExp(`^${departmentPrefix}(${uuid}) (main|outsider)$`);
 
 class FixtureError extends Error {
  constructor(code='ACCEPTANCE_FIXTURE_FAILED') {
@@ -93,14 +92,13 @@ async function cleanup(client,runId) {
 }
 async function recover(client,report) {
  const users=await client.query("SELECT google_sub AS marker FROM users WHERE google_sub LIKE $1||'%'",[subjectPrefix]);
- const departments=await client.query("SELECT name AS marker FROM departments WHERE name LIKE $1||'%'",[departmentPrefix]);
+ // Seed and cleanup commit the four synthetic subjects atomically with the departments.
+ // Owners can edit department names, so only subjects identify runs to recover.
  const runs=new Set();
- for(const [rows,pattern] of [[users.rows,subjectPattern],[departments.rows,departmentPattern]]) {
-  for(const {marker} of rows) {
-   const match=pattern.exec(marker);
-   if(!match)throw new FixtureError('ACCEPTANCE_FIXTURE_UNSAFE');
-   runs.add(match[1]);
-  }
+ for(const {marker} of users.rows) {
+  const match=subjectPattern.exec(marker);
+  if(!match)throw new FixtureError('ACCEPTANCE_FIXTURE_UNSAFE');
+  runs.add(match[1]);
  }
  for(const runId of runs) {
   report({cleanup:'unknown'});

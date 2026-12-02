@@ -856,13 +856,13 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "checklist",
-        title: "Owner department list from Codex on Mac",
-        lead: "Use two linked JFP One accounts in separate Mac browser profiles. Production access defaults to off. The environment owner follows issue #270 for activation.",
+        title: "Owner department lifecycle",
+        lead: "Use the owner runbook in docs/api/department-lifecycle.md. Run both REST and MCP on staging before the production owner repeats the journey.",
         items: [
-          { title: "Prepare both accounts", text: "Check the Lantern and Forge revisions. Enable owner-api for the test with only the linked owner on the owner list." },
-          { title: "Check the non-owner first", text: "Sign in and consent as the second account. Expect HTTP 403 during MCP setup. Disable the production flag immediately if department data appears." },
-          { title: "Check the owner read", text: "Log Codex out, then sign in and consent as the owner. In a fresh chat, run departments.list. Check for active department IDs and names only." },
-          { title: "Record and clean up", text: "Record both revisions, the Codex version and the two outcomes. Record field names only. Sign out and retire temporary test access." },
+          { title: "Create and retrieve", text: "Use a fresh synthetic department per client. Replay create with the same key, get the ID, rename it and verify the current revision." },
+          { title: "Archive and restore", text: "Active deletion returns a conflict. Archive and check both lists, then restore the same ID and check access." },
+          { title: "Purge and check access", text: "Archive again and delete at the current revision. Check absence by ID and in both lists. Verify a linked non-owner is refused." },
+          { title: "Verify the receipts", text: "Keep request references privately. Run the read-only audit check after both purges. The owner runs it personally in production." },
         ],
       },
       {

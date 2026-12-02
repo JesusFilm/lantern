@@ -25,9 +25,7 @@ test("career lead reads current members through scoped HTTP routes", async (t) =
     const department = randomUUID(),
       otherDepartment = randomUUID();
     for (const id of [department, otherDepartment])
-      await admin.query("INSERT INTO departments(id,name) VALUES($1,'Team')", [
-        id,
-      ]);
+      await admin.query("INSERT INTO departments(id,name) VALUES($1,$2)", [id, id === department ? "Team" : "Other team"]);
     for (const [id, name, role, team] of [
       [lead, "Lead", "career-lead", department],
       [alice, "Alice", "member", department],
