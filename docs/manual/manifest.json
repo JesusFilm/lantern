@@ -3,7 +3,7 @@
   "editionDate": "2026-12-02",
   "deck": "171a2b68afaccd00a14b188295adf78e5aa34bed58e46c87acd821a2ddf46029",
   "sources": {
-    "fingerprint": "120830afa7108d5dd9e5296df60e72295d2acbdf24a9d9d48c240f0b3e9cdc56",
+    "fingerprint": "57ddbca4b324db89872e819afbe8ede3dc3d6097624fa40670c762a40262c04f",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -93,7 +93,7 @@
       "client/workspace/week-dates.ts": "19ce037ae1eb28203baf07177b15b1868f44108c82a1e04ee59fe97d2ddfbfdf",
       "client/workspace/weekly.css": "aa56b607aa6563fa0191b7f96e2745a436ef6dc72b732423830d06e47f9de35e",
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
-      "docs/PRD.md": "7da473c9ecab2a82d1f4c18fef3eeed71d6844f7886e7ecdbeac369c98fa2482",
+      "docs/PRD.md": "a2f0b7749ee3413812a4ec0f8ead7ed8adc7c6934e40f4487967317ab70a5210",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "d72ef06932d37e0aeafb97d9d59e767987b92ca793eb72d95183d478852fb12e",
       "package.json": "fa98c207b6ef8e2ed2b4262ab569dab2be29cf55484242a1db4959384a57f0a4",
@@ -130,7 +130,7 @@
       "server/direction-http.ts": "d1c8b260c167033d047b3cf4a4ffd3402bf57ce609d67393f4a554ad02257416",
       "server/direction.ts": "0b02d010a8764cc27e559b332b84cf47b6af384110c795c096c5434173366f16",
       "server/enrollment-migration.ts": "2f29897529e447f9e0d6b3130854f8354a42bae5e2039932c3e9fb1a33f906cf",
-      "server/expire-owner-audit.ts": "26b9d2e89c533a8712dc056a31a0532e58c12809479318bfd6b33a3f6fe18c9f",
+      "server/expire-owner-audit.ts": "e2b17c1b75007a234a36baed8c50a3867cfcc63a181e6e9459107a13153d664e",
       "server/features.ts": "c645e0b6fda70b7be65ec957d26052cd0326f123b67a4a60b8cc08da37cc3fb2",
       "server/fixture-dates.ts": "67a562689694c857a39831661f6359ba3356c54cb8db8137f04645697c2e3ee6",
       "server/fixtures/issue-93-calendar.py": "4cb7e5264ea76ef17404044ca4bea6beb6b2eb5f5081504b45eae7175f7200f4",
@@ -368,7 +368,7 @@
   },
   "pdf": "375331682bf779de2acbd2855363684724e36fe32745c7f517456618ffbbfd62",
   "verification": {
-    "generatedAt": "2026-12-02T04:42:10.563Z",
+    "generatedAt": "2026-12-02T22:03:55.720Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -459,7 +459,7 @@
       "client/workspace/week-dates.ts": "19ce037ae1eb28203baf07177b15b1868f44108c82a1e04ee59fe97d2ddfbfdf",
       "client/workspace/weekly.css": "aa56b607aa6563fa0191b7f96e2745a436ef6dc72b732423830d06e47f9de35e",
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
-      "docs/PRD.md": "7da473c9ecab2a82d1f4c18fef3eeed71d6844f7886e7ecdbeac369c98fa2482",
+      "docs/PRD.md": "a2f0b7749ee3413812a4ec0f8ead7ed8adc7c6934e40f4487967317ab70a5210",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "70a53649b32fbe257c275c1501a867c847253d15a211e2419b06a78aae4d199b",
       "package.json": "e47999167313b5ec5936cf24756844fa33ef868996023e560112cefada877c6a",
@@ -496,7 +496,7 @@
       "server/direction-http.ts": "d1c8b260c167033d047b3cf4a4ffd3402bf57ce609d67393f4a554ad02257416",
       "server/direction.ts": "0b02d010a8764cc27e559b332b84cf47b6af384110c795c096c5434173366f16",
       "server/enrollment-migration.ts": "2f29897529e447f9e0d6b3130854f8354a42bae5e2039932c3e9fb1a33f906cf",
-      "server/expire-owner-audit.ts": "26b9d2e89c533a8712dc056a31a0532e58c12809479318bfd6b33a3f6fe18c9f",
+      "server/expire-owner-audit.ts": "e2b17c1b75007a234a36baed8c50a3867cfcc63a181e6e9459107a13153d664e",
       "server/features.ts": "c645e0b6fda70b7be65ec957d26052cd0326f123b67a4a60b8cc08da37cc3fb2",
       "server/fixture-dates.ts": "67a562689694c857a39831661f6359ba3356c54cb8db8137f04645697c2e3ee6",
       "server/fixtures/issue-93-calendar.py": "4cb7e5264ea76ef17404044ca4bea6beb6b2eb5f5081504b45eae7175f7200f4",
