@@ -142,7 +142,7 @@ actions on the owner's behalf without an additional confirmation for each write.
 Record successful administrative reads and writes and denied attempts in PostgreSQL, including the
 actor, action, target, outcome, time and calling client when available, without
 bearer tokens or request secrets. A successful mutation and its audit record commit
-together; record denials where possible. Retain records for 90 days using the dedicated daily expiry job. Operators verify receipts through trusted read-only database access. REST and MCP share configurable owner and environment-wide limits. The first production rollout permits
+together; record denials where possible. Receipts become eligible for expiry after 90 days. The monthly job removes eligible receipts on its next successful run. Operators verify receipts through trusted read-only database access. REST and MCP share configurable owner and environment-wide limits. The first production rollout permits
 the linked owner department read before those controls land. See the
 [slice 1 release decision](operations/releasing.md#owner-api-slice-1).
 
