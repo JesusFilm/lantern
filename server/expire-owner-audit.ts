@@ -1,4 +1,4 @@
-// Daily maintenance-job entry point. The dedicated login can execute the fixed
+// Scheduled maintenance-job entry point. The dedicated login can execute the fixed
 // expiry function and has no direct access to audit rows or application data.
 import { assertRuntimePrivileges } from './database-privileges.js';
 import { createDatabase } from './database.js';

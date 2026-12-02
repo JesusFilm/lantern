@@ -3,7 +3,7 @@
   "editionDate": "2026-12-02",
   "deck": "a074b3cc97ccfe18b02de5925cd18cde26a72e193d4ec9f010bbae6a736d1353",
   "sources": {
-    "fingerprint": "0f101d16baa0562cb1dfbe9ae28c0b0bdef24048081655d06c308e2b5456f600",
+    "fingerprint": "ec0ecfb32b2a476c135b3af82f90397bf32b53562dfa33c7372ae01a5de7e192",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -90,7 +90,7 @@
       "client/workspace/week-dates.ts": "19ce037ae1eb28203baf07177b15b1868f44108c82a1e04ee59fe97d2ddfbfdf",
       "client/workspace/weekly.css": "aa56b607aa6563fa0191b7f96e2745a436ef6dc72b732423830d06e47f9de35e",
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
-      "docs/PRD.md": "d57e7c1ea71106a443fdf02a6fc0f26ae428540f69b29ded680801182e1bcfce",
+      "docs/PRD.md": "301e1679e939abf4d07ffc66130ca000e304cd6032f086b5c11520cb4a558315",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "d72ef06932d37e0aeafb97d9d59e767987b92ca793eb72d95183d478852fb12e",
       "package.json": "fa98c207b6ef8e2ed2b4262ab569dab2be29cf55484242a1db4959384a57f0a4",
@@ -127,7 +127,7 @@
       "server/direction-http.ts": "d1c8b260c167033d047b3cf4a4ffd3402bf57ce609d67393f4a554ad02257416",
       "server/direction.ts": "0b02d010a8764cc27e559b332b84cf47b6af384110c795c096c5434173366f16",
       "server/enrollment-migration.ts": "2f29897529e447f9e0d6b3130854f8354a42bae5e2039932c3e9fb1a33f906cf",
-      "server/expire-owner-audit.ts": "26b9d2e89c533a8712dc056a31a0532e58c12809479318bfd6b33a3f6fe18c9f",
+      "server/expire-owner-audit.ts": "e2b17c1b75007a234a36baed8c50a3867cfcc63a181e6e9459107a13153d664e",
       "server/features.ts": "c645e0b6fda70b7be65ec957d26052cd0326f123b67a4a60b8cc08da37cc3fb2",
       "server/fixtures/issue-93-calendar.py": "4cb7e5264ea76ef17404044ca4bea6beb6b2eb5f5081504b45eae7175f7200f4",
       "server/focus-http.ts": "cce54f4bc0ee6f6953fba21baba2f3ac1691249ef6b92951b4f552a87d3389fb",
@@ -363,7 +363,7 @@
   },
   "pdf": "8b8a0e95291b3d63ba1015544610319d6a4263e4f759b71194992d0b5189c2f9",
   "verification": {
-    "generatedAt": "2026-12-02T00:39:30.927Z",
+    "generatedAt": "2026-12-02T19:40:17.981Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -451,7 +451,7 @@
       "client/workspace/week-dates.ts": "19ce037ae1eb28203baf07177b15b1868f44108c82a1e04ee59fe97d2ddfbfdf",
       "client/workspace/weekly.css": "aa56b607aa6563fa0191b7f96e2745a436ef6dc72b732423830d06e47f9de35e",
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
-      "docs/PRD.md": "d57e7c1ea71106a443fdf02a6fc0f26ae428540f69b29ded680801182e1bcfce",
+      "docs/PRD.md": "301e1679e939abf4d07ffc66130ca000e304cd6032f086b5c11520cb4a558315",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "70a53649b32fbe257c275c1501a867c847253d15a211e2419b06a78aae4d199b",
       "package.json": "e47999167313b5ec5936cf24756844fa33ef868996023e560112cefada877c6a",
@@ -488,7 +488,7 @@
       "server/direction-http.ts": "d1c8b260c167033d047b3cf4a4ffd3402bf57ce609d67393f4a554ad02257416",
       "server/direction.ts": "0b02d010a8764cc27e559b332b84cf47b6af384110c795c096c5434173366f16",
       "server/enrollment-migration.ts": "2f29897529e447f9e0d6b3130854f8354a42bae5e2039932c3e9fb1a33f906cf",
-      "server/expire-owner-audit.ts": "26b9d2e89c533a8712dc056a31a0532e58c12809479318bfd6b33a3f6fe18c9f",
+      "server/expire-owner-audit.ts": "e2b17c1b75007a234a36baed8c50a3867cfcc63a181e6e9459107a13153d664e",
       "server/features.ts": "c645e0b6fda70b7be65ec957d26052cd0326f123b67a4a60b8cc08da37cc3fb2",
       "server/fixtures/issue-93-calendar.py": "4cb7e5264ea76ef17404044ca4bea6beb6b2eb5f5081504b45eae7175f7200f4",
       "server/focus-http.ts": "cce54f4bc0ee6f6953fba21baba2f3ac1691249ef6b92951b4f552a87d3389fb",

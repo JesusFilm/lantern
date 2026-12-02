@@ -82,7 +82,7 @@ Lantern are separate changes. Follow the [production activation procedure](../ap
 
 The original production list approval is recorded in [#270](https://github.com/JesusFilm/lantern/issues/270). [#256](https://github.com/JesusFilm/lantern/issues/256) extends the same flag to the department lifecycle. Schema 26 checks normalized active names before creating its unique index. If that preflight reports duplicates, resolve the affected names with the owner and retry. Existing roles keep their previous direct table permissions while scoped functions enable owner mutations.
 
-Use the manual schema release procedure. Complete the [staging journey and audit verification](../api/department-lifecycle.md#verify-on-staging-and-production) before promotion. Provision and verify the [daily audit expiry job](../api/department-lifecycle.md#daily-retention) in each environment. Jaco repeats the REST and MCP journeys and runs the read-only production audit check after purge. Disabling `owner-api` hides the whole owner surface, including list.
+Use the manual schema release procedure. Complete the [staging journey and audit verification](../api/department-lifecycle.md#verify-on-staging-and-production) before promotion. Provision and verify the [monthly audit expiry job](../api/department-lifecycle.md#monthly-retention) in each environment. After a successful scheduled staging run, verify the production schedule and manual execution for owner sign-off. Check the first automatic production run separately. Jaco repeats the REST and MCP journeys and runs the read-only production audit check after purge. Disabling `owner-api` hides the whole owner surface, including list.
 
 ## Jesus Film Auth cutover
 
