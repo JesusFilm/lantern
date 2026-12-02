@@ -1,4 +1,4 @@
-import { fixtureEnd } from "./fixture-dates.js";
+import { fixtureEnd, fixtureYear } from "./fixture-dates.js";
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {createServer} from 'node:http';
@@ -139,7 +139,7 @@ test('duplicate confirmation preserves original metadata and concurrent save/con
         assert.equal((await f.confirm(racing.id,2)).status,200);
       }
       const baseline=await (await f.request(f.member,`/api/focuses/${racing.id}`)).json() as PositionFocus;
-      for(const patch of [{title:'Changed'}, {start:'2026-02-01'}, {end: `${new Date().getUTCFullYear() + 1}-11-01`}, {sections:[]}, {sections:[{kind:'normal',objective:'Changed objective',goals:['Changed goal']}]}]) {
+      for(const patch of [{title:'Changed'}, {start:'2026-02-01'}, {end: `${fixtureYear}-11-01`}, {sections:[]}, {sections:[{kind:'normal',objective:'Changed objective',goals:['Changed goal']}]}]) {
         const rejected=await f.request(f.member,`/api/focuses/${racing.id}`,'PUT',{...draft,...patch,version:baseline.version});
         assert.equal(rejected.status,409);
       }

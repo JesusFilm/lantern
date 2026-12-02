@@ -1,2 +1,3 @@
 // Keep fixture periods open while allowing tests to exercise historical dates.
-export const fixtureEnd = `${new Date().getUTCFullYear() + 1}-12-31`;
+export const fixtureYear = new Date().getUTCFullYear() + 1;
+export const fixtureEnd = `${fixtureYear}-12-31`;

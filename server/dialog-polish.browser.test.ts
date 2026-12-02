@@ -1,4 +1,4 @@
-import { fixtureEnd } from "./fixture-dates.js";
+import { fixtureEnd, fixtureYear } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -107,7 +107,7 @@ test("dialog polish: destructive removal, validation messages and scrolling", { 
         const dialog = page.getByRole("dialog", { name: "New position focus" });
         const title = dialog.getByLabel("Document title", { exact: true });
         await title.fill("   ");
-        await dialog.getByLabel("Period starts", { exact: true }).fill(`${new Date().getUTCFullYear() + 1}-01-01`);
+        await dialog.getByLabel("Period starts", { exact: true }).fill(`${fixtureYear}-01-01`);
         await dialog.getByLabel("Period ends", { exact: true }).fill(fixtureEnd);
         await dialog.getByRole("button", { name: "Save changes", exact: true }).click();
         const message = dialog.locator("#title-error");

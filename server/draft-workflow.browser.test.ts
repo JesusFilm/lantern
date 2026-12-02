@@ -1,4 +1,4 @@
-import { fixtureEnd } from "./fixture-dates.js";
+import { fixtureEnd, fixtureYear } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -120,7 +120,7 @@ test(
           await expect(text).toHaveValue(wording);
           await expect(date).toHaveValue("");
           await expect(page.getByRole("alert")).toHaveText("Choose a target date.");
-          for (const invalid of ["2025-12-31", `${new Date().getUTCFullYear() + 2}-01-01`]) {
+          for (const invalid of ["2025-12-31", `${fixtureYear + 1}-01-01`]) {
             await date.fill(invalid);
             await save.click();
             await expect(date).toHaveValue(invalid);
@@ -145,9 +145,9 @@ test(
           await expect(date).toHaveValue(source.start);
           await date.fill(source.end);
           await save.click();
-          await expect(row).toContainText(`Target date · 31 December ${new Date().getUTCFullYear() + 1}`);
+          await expect(row).toContainText(`Target date · 31 December ${fixtureYear}`);
           await page.reload();
-          await expect(row).toContainText(`Target date · 31 December ${new Date().getUTCFullYear() + 1}`);
+          await expect(row).toContainText(`Target date · 31 December ${fixtureYear}`);
           const stored = await (await context.request.get(path)).json();
           assert.equal(stored.version, source.version + 2);
           assert.deepEqual(stored.sections[0].goalTargetDates, [{ goal: 1, targetDate: source.end }]);

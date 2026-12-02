@@ -1,4 +1,4 @@
-import { fixtureEnd } from "./fixture-dates.js";
+import { fixtureEnd, fixtureYear } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -308,21 +308,21 @@ test("local account and persisted position focuses", async (t) => {
       },
     );
     const targetDraft = {
-      title: "Deployment review", start: `${new Date().getUTCFullYear() + 1}-12-01`, end: `${new Date().getUTCFullYear() + 1}-12-06`,
+      title: "Deployment review", start: `${fixtureYear}-12-01`, end: `${fixtureYear}-12-06`,
       sections: [{ kind: "normal", objective: "Improve reliability", goals: ["Existing goal"] }],
     };
     await t.test("append a dated goal at the period boundary and reopen the saved version", async () => {
       const created = await (await request("/api/focuses", "POST", targetDraft)).json() as PositionFocus;
       const path = "/api/focuses/" + created.id;
       const response = await request(path + "/sections/0/goals", "POST", {
-        version: 1, text: "Log deploy failures", targetDate: `${new Date().getUTCFullYear() + 1}-12-06`,
+        version: 1, text: "Log deploy failures", targetDate: `${fixtureYear}-12-06`,
       });
       assert.equal(response.status, 201);
       const reopened = await (await request(path)).json() as PositionFocus;
       assert.deepEqual(reopened, await response.json());
       assert.equal(reopened.version, 2);
       assert.deepEqual(reopened.sections[0]!.goals, ["Existing goal", "Log deploy failures"]);
-      assert.deepEqual(reopened.sections[0]!.goalTargetDates, [{ goal: 1, targetDate: `${new Date().getUTCFullYear() + 1}-12-06` }]);
+      assert.deepEqual(reopened.sections[0]!.goalTargetDates, [{ goal: 1, targetDate: `${fixtureYear}-12-06` }]);
     });
 
     await t.test(

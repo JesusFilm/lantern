@@ -1,4 +1,4 @@
-import { fixtureEnd } from "./fixture-dates.js";
+import { fixtureEnd, fixtureYear } from "./fixture-dates.js";
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { coachingFixture } from './coach-test-support.js';
@@ -233,7 +233,7 @@ test('date-only revisions freeze distinct review snapshots and keep progress and
   const f = await coachingFixture();
   t.after(() => f.close());
   const draft = await f.request('member', '/api/focuses', 'POST', {
-    title: 'December releases', start: `${new Date().getUTCFullYear() + 1}-12-01`, end: `${new Date().getUTCFullYear() + 1}-12-06`,
+    title: 'December releases', start: `${fixtureYear}-12-01`, end: `${fixtureYear}-12-06`,
     sections: [{ kind: 'normal', objective: 'Improve releases', goals: ['Review the checklist'] }],
   });
   assert.equal(draft.status, 201);
@@ -242,16 +242,16 @@ test('date-only revisions freeze distinct review snapshots and keep progress and
   const review = '/api/coach/focuses/' + id;
   const goals = path + '/sections/0/goals';
   const text = 'Record the causes of failed deployments';
-  const added = await f.request('member', goals, 'POST', { version, text, targetDate: `${new Date().getUTCFullYear() + 1}-12-01` });
+  const added = await f.request('member', goals, 'POST', { version, text, targetDate: `${fixtureYear}-12-01` });
   assert.equal(added.status, 201);
   const first = await added.json();
   assert.equal((await f.request('member', review + '/request', 'POST', { version: first.version })).status, 200);
-  const edited = await f.request('member', goals + '/1', 'PATCH', { version: first.version, targetDate: `${new Date().getUTCFullYear() + 1}-12-06` });
+  const edited = await f.request('member', goals + '/1', 'PATCH', { version: first.version, targetDate: `${fixtureYear}-12-06` });
   assert.equal(edited.status, 200);
   const second = await edited.json();
   const before = await (await f.request('lead', review)).json();
-  assert.deepEqual(before.requests[0].document.sections[0].goalTargetDates, [{ goal: 1, targetDate: `${new Date().getUTCFullYear() + 1}-12-01` }]);
-  assert.deepEqual(before.focus.sections[0].goalTargetDates, [{ goal: 1, targetDate: `${new Date().getUTCFullYear() + 1}-12-06` }]);
+  assert.deepEqual(before.requests[0].document.sections[0].goalTargetDates, [{ goal: 1, targetDate: `${fixtureYear}-12-01` }]);
+  assert.deepEqual(before.focus.sections[0].goalTargetDates, [{ goal: 1, targetDate: `${fixtureYear}-12-06` }]);
   for (const version of [first.version, second.version]) {
     assert.equal((await f.request('lead', review + '/confirm', 'POST', { version })).status, 409);
   }
@@ -261,7 +261,7 @@ test('date-only revisions freeze distinct review snapshots and keep progress and
   const frozen = await (await f.request('lead', review)).json();
   assert.equal(frozen.focus.status, 'confirmed');
   assert.deepEqual(frozen.requests.map(({ document }: { document: PositionFocus }) => document.sections[0]?.goalTargetDates), [
-    [{ goal: 1, targetDate: `${new Date().getUTCFullYear() + 1}-12-01` }], [{ goal: 1, targetDate: `${new Date().getUTCFullYear() + 1}-12-06` }],
+    [{ goal: 1, targetDate: `${fixtureYear}-12-01` }], [{ goal: 1, targetDate: `${fixtureYear}-12-06` }],
   ]);
   assert.deepEqual(frozen.focus.sections[0], second.sections[0]);
 
