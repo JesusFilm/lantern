@@ -10,13 +10,10 @@ import { CoachPreparing, type CoachStage } from "../coach/CoachPreparing.js";
 import { api } from "./api.js";
 import { FocusObjective } from "./FocusDocument.js";
 import { Dialog } from "./Dialog.js";
+import { localToday } from "./focusDate.js";
 
 const alignmentError = "Select an initiative or Other before saving this objective.";
 const typeError = "Choose an objective type before continuing.";
-const localToday = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-};
 
 export type AuthoringMethod = "choose" | "manual" | "guided";
 type Stage =

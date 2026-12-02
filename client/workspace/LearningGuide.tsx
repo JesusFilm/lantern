@@ -13,8 +13,7 @@ const topics = ["Start here", "Objectives", "SMART goals", "Example", "Strategic
 type Topic = typeof topics[number];
 export function LearningGuide({ onFocuses, onStartDraft }: {
   onFocuses: () => void;
-  // Offered only where the viewer may create their own focus.
-  onStartDraft?: () => void;
+  onStartDraft: () => void;
 }) {
   const compact = usePhoneLayout();
   const [engineering, setEngineering] = useState(false);
@@ -205,9 +204,7 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
                 <button className="guide-example-link" onClick={() => { setEngineering(true); choose("Example"); }}>See an engineering example →</button>
               </section>
               <div className="lesson-footer">
-                {onStartDraft
-                  ? <button onClick={onStartDraft}>Start my draft</button>
-                  : <button onClick={onFocuses}>Go to my position focuses</button>}
+                <button onClick={onStartDraft}>Start my draft</button>
                 <button className="primary" onClick={() => choose("Objectives")}>Explore objectives →</button>
               </div>
             </>
