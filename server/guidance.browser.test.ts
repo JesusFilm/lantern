@@ -208,8 +208,8 @@ test(
             "Help viewers understand how to take a meaningful next step after watching a film.",
           );
           await expect(page.locator(".read-goal .read-text")).toHaveText([
-            "By the end of week 2, agree the intended next step with Product, test the current screen with five viewers, and record where they struggle.",
-            "By the end of week 6, release an agreed improvement with QA checks and repeat the task with five viewers. Aim for at least four to find the next step without help; record remaining difficulties.",
+            "By 12 February 2027, agree the intended next step with Product, test the current screen with five viewers, and record where they struggle.",
+            "By 26 March 2027, release an agreed improvement with QA checks and repeat the task with five viewers. Aim for at least four to find the next step without help; record remaining difficulties.",
           ]);
           assert.equal(
             await page.evaluate(
@@ -249,6 +249,10 @@ test(
             page.locator(".read-objective").getByRole("listitem"),
           ).toHaveText(["Role Clarity And Growth"]);
           await expect(page.locator(".read-goal")).toHaveCount(2);
+          await expect(page.locator(".read-goal .read-text")).toHaveText([
+            "By 31 May 2027, publish a one-page checklist covering the five essential onboarding tasks, checked by the onboarding lead.",
+            "By 30 June 2027, test the checklist with five new team members; at least four can find all five tasks without help.",
+          ]);
           await submenu
             .getByRole("button", { name: "Engineering Example", exact: true })
             .focus();
@@ -272,6 +276,21 @@ test(
             await (await page.request.get(origin + "/api/focuses")).json(),
             [],
           );
+        },
+      );
+
+      await t.test(
+        "the Time-bound lesson example uses a dated goal with a year",
+        async () => {
+          await page.goto(origin + "/?page=guide");
+          await page.getByRole("button", { name: "SMART goals", exact: true }).click();
+          for (let i = 0; i < 4; i++)
+            await page.getByRole("button", { name: "Next →", exact: true }).click();
+          await expect(page.locator(".lesson-card h2")).toHaveText("Time-bound");
+          await expect(page.locator(".strong-example p")).toHaveText(
+            "By 30 June 2027, test the checklist with five new team members and record the results.",
+          );
+          await page.goto(origin);
         },
       );
 

@@ -18,11 +18,11 @@ export function FocusExample({ engineering, heading }: {
   heading: Ref<HTMLHeadingElement>;
 }) {
   const goals = engineering ? [
-    "By the end of week 2, agree the intended next step with Product, test the current screen with five viewers, and record where they struggle.",
-    "By the end of week 6, release an agreed improvement with QA checks and repeat the task with five viewers. Aim for at least four to find the next step without help; record remaining difficulties.",
+    "By 12 February 2027, agree the intended next step with Product, test the current screen with five viewers, and record where they struggle.",
+    "By 26 March 2027, release an agreed improvement with QA checks and repeat the task with five viewers. Aim for at least four to find the next step without help; record remaining difficulties.",
   ] : [
-    "By 31 May, publish a one-page checklist covering the five essential onboarding tasks, checked by the onboarding lead.",
-    "By 30 June, test the checklist with five new team members; at least four can find all five tasks without help.",
+    "By 31 May 2027, publish a one-page checklist covering the five essential onboarding tasks, checked by the onboarding lead.",
+    "By 30 June 2027, test the checklist with five new team members; at least four can find all five tasks without help.",
   ];
   return <>
     <section className="read-section">

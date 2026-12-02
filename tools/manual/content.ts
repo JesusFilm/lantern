@@ -769,7 +769,7 @@ export const chapters: Chapter[] = [
         roles: ["Member"],
         summary: "Objectives and SMART goals each have a lesson with common problems. Example offers a simple and an engineering focus.",
         tryIt: ["Open **Objectives**, then **SMART goals**.", "Open **Example** and switch between the two examples."],
-        check: ["Lesson steps move forward and back.", "Example badges use the team's initiative icons and colors."],
+        check: ["Lesson steps move forward and back.", "Example badges use the team's initiative icons and colors.", "Example goal dates include the year."],
         shots: [
           { id: "guide-objectives", persona: "member", path: "/?page=guide", act: click("Objectives"), ready: role("button", "Objectives"), caption: "Objectives lesson" },
           { id: "guide-example", persona: "member", path: "/?page=guide", act: click("Example"), ready: role("button", "Example"), caption: "Example" },
