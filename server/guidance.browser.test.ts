@@ -201,6 +201,14 @@ test(
           await expect(
             page.locator(".read-objective").getByRole("listitem"),
           ).toHaveText(["Love What We Build", "Rethink How We Build"]);
+          const note = page.getByText(
+            "Example initiatives. When you edit an objective, you choose from your department’s own initiatives.",
+            { exact: true },
+          );
+          await expect(note).toBeVisible();
+          await expect(page.locator(".read-objective ul")).toHaveAccessibleDescription(
+            "Example initiatives. When you edit an objective, you choose from your department’s own initiatives.",
+          );
           await expect(
             page.locator(".lesson-body").getByRole("heading"),
           ).toHaveText(["Objective 1", "Strategic initiatives", "SMART goals"]);
@@ -248,6 +256,9 @@ test(
           await expect(
             page.locator(".read-objective").getByRole("listitem"),
           ).toHaveText(["Role Clarity And Growth"]);
+          await expect(page.locator(".read-objective .alignment-note")).toHaveText(
+            "Example initiatives. When you edit an objective, you choose from your department’s own initiatives.",
+          );
           await expect(page.locator(".read-goal")).toHaveCount(2);
           await expect(page.locator(".read-goal .read-text")).toHaveText([
             "By 31 May 2027, publish a one-page checklist covering the five essential onboarding tasks, checked by the onboarding lead.",
@@ -280,7 +291,7 @@ test(
       );
 
       await t.test(
-        "the Time-bound lesson example uses a dated goal with a year",
+        "the Time-bound lesson example uses a dated goal with a year and an empty initiatives list has no blank menu row",
         async () => {
           await page.goto(origin + "/?page=guide");
           await page.getByRole("button", { name: "SMART goals", exact: true }).click();
@@ -290,6 +301,11 @@ test(
           await expect(page.locator(".strong-example p")).toHaveText(
             "By 30 June 2027, test the checklist with five new team members and record the results.",
           );
+          await page.getByRole("button", { name: "Strategic initiatives", exact: true }).click();
+          await expect(
+            page.getByRole("heading", { name: "No active initiatives yet.", exact: true }),
+          ).toBeVisible();
+          await expect(page.locator(".guide-navigation .lesson-steps")).toHaveCount(0);
           await page.goto(origin);
         },
       );

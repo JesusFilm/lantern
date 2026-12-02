@@ -391,6 +391,10 @@ dialog [role="alert"] {
   margin: 0;
   padding: 0;
 }
+.alignment-note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-small);
+}
 .alignment-summary li {
   margin: 0;
   padding: 0;

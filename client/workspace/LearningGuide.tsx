@@ -142,7 +142,7 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
                 {topic === t && t === "Procedures" && <div id="procedure-guide-steps" className="lesson-steps procedure-guide-steps" aria-label="Steps within Procedures">
                   {procedureSections.map((label, i) => <button key={label} aria-current={step === i ? "step" : undefined} onClick={() => advance(i)}>{label}</button>)}
                 </div>}
-                {topic === t && t === "Strategic initiatives" && <div className="lesson-steps initiative-guide-steps" aria-label="Strategic initiatives">
+                {topic === t && t === "Strategic initiatives" && initiatives.length > 0 && <div className="lesson-steps initiative-guide-steps" aria-label="Strategic initiatives">
                   {initiatives.map((item, i) => <button key={item.id} aria-current={step === i ? "step" : undefined}
                     onClick={() => advance(i)}><InitiativeIdentity name={item.name} appearance={item.appearance} /></button>)}
                 </div>}

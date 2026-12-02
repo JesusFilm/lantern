@@ -31,7 +31,8 @@ export function FocusExample({ engineering, heading }: {
         <p className="read-text">{engineering
           ? "Help viewers understand how to take a meaningful next step after watching a film."
           : "Help new team members find essential information so they can begin their work with confidence."}</p>
-        <AlignmentSummary alignment={exampleAlignment[engineering ? "engineering" : "simple"]} />
+        <AlignmentSummary alignment={exampleAlignment[engineering ? "engineering" : "simple"]}
+          note="Example initiatives. When you edit an objective, you choose from your department’s own initiatives." />
       </div>
       <div className="read-goals">
         <h3>SMART goals</h3>
