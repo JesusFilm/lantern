@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { X } from 'lucide-react';
+import { lockPageScroll } from "./scrollLock.js";
 export function Dialog({
   title,
   children,
@@ -30,7 +31,11 @@ export function Dialog({
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
-    return () => el.close();
+    const unlock = lockPageScroll();
+    return () => {
+      unlock();
+      el.close();
+    };
   }, []);
   return (
     <dialog

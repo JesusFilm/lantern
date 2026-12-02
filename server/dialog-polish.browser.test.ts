@@ -223,6 +223,123 @@ test("dialog polish: destructive removal, validation messages and scrolling", { 
         assert.deepEqual(stored.sections[0]!.goals, ["Review the pipeline every fortnight"]);
       } finally { await page.close(); }
     });
+
+    await t.test("#143 the banner image help text sits with the image controls, above the mission statement", async () => {
+      const page = await context.newPage();
+      page.setDefaultTimeout(5000);
+      try {
+        await page.goto(origin + "/?page=department&departmentTab=direction");
+        await page.getByLabel("Organizational mission", { exact: true }).fill("Help everyone meet Jesus.");
+        const help = page.getByText("Change the image directly in the preview. The whole image fits without cropping.", { exact: true });
+        await expect(help).toBeVisible();
+        const box = async (locator: typeof help) => (await locator.boundingBox())!;
+        const change = await box(page.getByRole("button", { name: "Change image", exact: true }));
+        const hint = await box(help);
+        const statement = await box(page.getByText("Mission statement", { exact: true }));
+        assert.ok(hint.y >= change.y + change.height - 1, "help text follows the Change image button");
+        assert.ok(hint.y + hint.height <= statement.y + 1, "help text comes before the mission statement field");
+      } finally { await page.close(); }
+    });
+
+    await t.test("#143 the page behind a dialog does not scroll, and scrolling returns when it closes", async () => {
+      const source = await createFocus("Scroll lock", Array.from({ length: 4 }, (_, n) => "Goal " + (n + 1)));
+      const draft = { title: source.title, start: source.start, end: source.end, version: source.version,
+        sections: Array.from({ length: 10 }, (_, n) => ({ kind: "normal", objective: "Objective " + (n + 1), goals: ["Goal one", "Goal two"] })) };
+      assert.equal((await context.request.put(origin + "/api/focuses/" + source.id, { headers: { Origin: origin }, data: draft })).status(), 200);
+      const page = await context.newPage();
+      page.setDefaultTimeout(5000);
+      await page.setViewportSize({ width: 1000, height: 500 });
+      const settle = () => page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+      try {
+        await page.goto(origin + "/?focus=" + source.id);
+        await page.getByRole("button", { name: "Edit title & dates" }).click();
+        await page.evaluate("window.scrollTo(0, 120)");
+        const scrollY = () => page.evaluate("window.scrollY") as Promise<number>;
+        const before = await scrollY();
+        assert.equal(before, 120);
+        await page.mouse.move(950, 40);
+        await page.mouse.wheel(0, 400);
+        await settle();
+        await page.waitForTimeout(150);
+        assert.equal(await scrollY(), before, "page scrolled behind an open dialog");
+        await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+        await page.mouse.wheel(0, 400);
+        await expect.poll(scrollY).toBeGreaterThan(before);
+      } finally { await page.close(); }
+    });
+
+    await t.test("#143 the scroll lock holds until the last of several overlapping locks is released", async () => {
+      const page = await context.newPage();
+      page.setDefaultTimeout(5000);
+      try {
+        await page.goto(origin + "/");
+        // Overlapping dialogs share one lock; the module is loaded through the dev server.
+        const states = await page.evaluate(`(async () => {
+          const { lockPageScroll } = await import("/client/workspace/scrollLock.ts");
+          const root = document.documentElement, overflow = () => getComputedStyle(root).overflowY;
+          root.style.overflow = "auto";
+          const seen = [overflow()];
+          const first = lockPageScroll(), second = lockPageScroll();
+          seen.push(overflow());
+          first(); first();
+          seen.push(overflow());
+          second();
+          seen.push(overflow(), root.style.overflow);
+          root.style.overflow = "";
+          return seen;
+        })()`);
+        assert.deepEqual(states, ["auto", "hidden", "hidden", "auto", "auto"]);
+      } finally { await page.close(); }
+    });
+
+    await t.test("#143 Loading initiatives only appears when the wait is noticeable", async () => {
+      const source = await createFocus("Loading delay");
+      const page = await context.newPage();
+      page.setDefaultTimeout(5000);
+      try {
+        await page.clock.install();
+        await page.goto(origin + "/?focus=" + source.id);
+        await expect(page.getByRole("heading", { name: "Loading delay", exact: true })).toBeVisible();
+        await page.clock.pauseAt(new Date(Date.now() + 5000));
+        const loading = page.getByText("Loading initiatives…", { exact: true });
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        await page.route("**/api/department/direction", async (route) => { const response = await route.fetch(); await gate; await route.fulfill({ response }); });
+        await page.locator(".read-section").first().getByRole("button", { name: "Edit objective", exact: true }).click();
+        await expect(page.getByLabel("Objective", { exact: true })).toBeVisible();
+        await expect(loading).toHaveCount(0);
+        await page.clock.runFor(300);
+        await expect(loading).toHaveCount(0);
+        await page.clock.runFor(200);
+        await expect(loading).toBeVisible();
+        release();
+        await expect(page.getByRole("checkbox", { name: "Other — none of these apply", exact: true })).toBeVisible();
+        await expect(loading).toHaveCount(0);
+        await page.unroute("**/api/department/direction");
+
+        // A load that finishes straight away never shows it, even once the delay has passed.
+        await page.getByRole("button", { name: "Cancel", exact: true }).click();
+        await page.locator(".read-section").first().getByRole("button", { name: "Edit objective", exact: true }).click();
+        await expect(page.getByRole("checkbox", { name: "Other — none of these apply", exact: true })).toBeVisible();
+        await expect(loading).toHaveCount(0);
+        await page.clock.runFor(1000);
+        await expect(loading).toHaveCount(0);
+
+        // The Guide's Strategic initiatives topic follows the same rule.
+        await page.getByRole("button", { name: "Cancel", exact: true }).click();
+        await page.getByRole("link", { name: "Guide", exact: true }).click();
+        let releaseGuide!: () => void;
+        const guideGate = new Promise<void>((resolve) => { releaseGuide = resolve; });
+        await page.route("**/api/department/direction", async (route) => { const response = await route.fetch(); await guideGate; await route.fulfill({ response }); });
+        await page.getByRole("button", { name: "Strategic initiatives", exact: true }).click();
+        await expect(page.getByRole("heading", { name: "Explore our strategic initiatives" })).toBeVisible();
+        await expect(loading).toHaveCount(0);
+        await page.clock.runFor(450);
+        await expect(loading).toBeVisible();
+        releaseGuide();
+        await expect(loading).toHaveCount(0);
+      } finally { await page.close(); }
+    });
   } finally {
     await browser.close();
     await vite?.close();
