@@ -72,9 +72,28 @@ test(
         "an empty workspace explains the process without creating a focus",
         async () => {
           await page.goto(origin);
-          await page
-            .getByRole("button", { name: "Start here", exact: true })
-            .click();
+          const firstFocus = page.locator(".empty-base");
+          await expect(
+            firstFocus.getByRole("heading", { name: "Your first position focus" }),
+          ).toBeVisible();
+          await expect(
+            firstFocus.getByRole("button", { name: "Start here" }),
+          ).toHaveCount(0);
+          const startDraft = firstFocus.getByRole("button", { name: "Start my draft", exact: true }),
+            readGuide = firstFocus.getByRole("button", { name: "Read the Guide", exact: true });
+          await expect(startDraft).toHaveClass(/primary/);
+          await expect(readGuide).not.toHaveClass(/primary/);
+          const reassurance = await firstFocus
+            .getByText("An incomplete draft is a useful starting point.")
+            .boundingBox();
+          const buttons = await Promise.all([startDraft.boundingBox(), readGuide.boundingBox()]);
+          const lowest = Math.max(...buttons.map(box => box!.y + box!.height));
+          assert.ok(reassurance && reassurance.y - lowest >= 12, "the reassurance is set apart from the buttons");
+          await startDraft.click();
+          await expect(page.getByRole("heading", { name: "New position focus", exact: true })).toBeVisible();
+          await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+          await readGuide.click();
           await expect(
             page.getByRole("heading", {
               name: "A draft, a conversation, an agreed focus.",
@@ -135,6 +154,13 @@ test(
           await expect(
             page.getByRole("heading", { name: "Your first position focus" }),
           ).toBeVisible();
+          await expect(page.getByRole("heading", { name: "New position focus", exact: true })).toBeVisible();
+          await expect(page.getByLabel("Document title")).toBeVisible();
+          await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+          assert.deepEqual(
+            await (await page.request.get(origin + "/api/focuses")).json(),
+            [],
+          );
           await page
             .getByRole("link", { name: "Guide", exact: true })
             .click();

@@ -44,12 +44,17 @@ export function FocusWorkspace({
   member,
   canConfirm,
   onGuide,
+  startDraft = false,
+  onStartDraftHandled,
   coachAvailable = false,
   session,
 }: {
   member: { id: string; name: string };
   canConfirm: boolean;
   onGuide: () => void;
+  // The Guide asked to land here with the New position focus dialog open.
+  startDraft?: boolean;
+  onStartDraftHandled?: () => void;
   coachAvailable?: boolean;
   session: SessionView;
   departmentId: string;
@@ -78,6 +83,11 @@ export function FocusWorkspace({
   const [method, setMethod] = useState<AuthoringMethod>("manual"),
     [reviewing, setReviewing] = useState(false);
   useEffect(() => setReviewing(false), [focus?.id]);
+  useEffect(() => {
+    if (!startDraft) return;
+    begin({ type: "create" });
+    onStartDraftHandled?.();
+  }, [startDraft]);
   useEffect(() => {
     const leave = (e: BeforeUnloadEvent) => {
       if (edit) {
@@ -251,9 +261,15 @@ export function FocusWorkspace({
                 The Guide explains the process and shows what a useful objective
                 and SMART goals can look like.
               </p>
-              <button className="primary" onClick={onGuide}>
-                Start here
-              </button>
+              <div className="empty-base-actions">
+                <button
+                  className="primary"
+                  onClick={() => begin({ type: "create" })}
+                >
+                  Start my draft
+                </button>
+                <button onClick={onGuide}>Read the Guide</button>
+              </div>
               <p className="muted">
                 An incomplete draft is a useful starting point.
               </p>

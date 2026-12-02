@@ -10,7 +10,11 @@ import { FocusExample } from "./FocusExample.js";
 import { FocusProcess } from "./FocusProcess.js";
 const topics = ["Start here", "Objectives", "SMART goals", "Example", "Strategic initiatives", "Procedures"] as const;
 type Topic = typeof topics[number];
-export function LearningGuide({ onFocuses }: { onFocuses: () => void }) {
+export function LearningGuide({ onFocuses, onStartDraft }: {
+  onFocuses: () => void;
+  // Offered only where the viewer may create their own focus.
+  onStartDraft?: () => void;
+}) {
   const compact = usePhoneLayout();
   const [engineering, setEngineering] = useState(false);
   const [example, setExample] = useState<"weak" | "strong">("strong");
@@ -199,7 +203,9 @@ export function LearningGuide({ onFocuses }: { onFocuses: () => void }) {
                 <button className="guide-example-link" onClick={() => { setEngineering(true); choose("Example"); }}>See an engineering example →</button>
               </section>
               <div className="lesson-footer">
-                <button onClick={onFocuses}>Start my draft</button>
+                {onStartDraft
+                  ? <button onClick={onStartDraft}>Start my draft</button>
+                  : <button onClick={onFocuses}>Go to my position focuses</button>}
                 <button className="primary" onClick={() => choose("Objectives")}>Explore objectives →</button>
               </div>
             </>

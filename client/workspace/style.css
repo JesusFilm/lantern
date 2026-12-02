@@ -421,6 +421,12 @@ nav button:hover {
 .back {
   margin-bottom: 14px;
 }
+.empty-base-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-6) 0 var(--space-4);
+}
 .empty-base {
   border: 1px dashed #aabeca;
   padding: 40px;
