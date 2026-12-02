@@ -672,14 +672,17 @@ export function ObjectiveEditor({
   );
   const assessmentStale = !!assessment && (assessment.text !== edit.text || assessment.kind !== edit.kind);
   const checks = assessmentStale ? undefined : assessment?.checks;
-  const stageNumber =
-    stage === "work" || stage === "question"
+  const stepOf = (value: Stage) =>
+    value === "work" || value === "question"
       ? 0
-      : stage === "objective" || stage === "refine"
+      : value === "objective" || value === "refine"
         ? 1
-        : stage === "check"
+        : value === "check"
           ? 3
           : 2;
+  // A question shows the step it was asked on: goal questions stay on SMART goals and
+  // questions about the draft stay on Objective. Questions about the member's work stay on Your work.
+  const stageNumber = stepOf(stage === "question" ? pendingReply.current?.origin ?? "work" : stage);
   const canSave =
     method === "manual" ||
     stage === "objective" ||

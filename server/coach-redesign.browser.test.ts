@@ -825,3 +825,83 @@ test('personal development feedback labels the members growth rather than a team
   await expect(f.page.getByText('Your growth and benefit',{exact:true})).toBeVisible();
  }finally{await f.close()}
 });
+
+const currentStep = (page: import("@playwright/test").Page) => page.getByRole("navigation", { name: "Objective stages", exact: true }).locator('[aria-current="step"]');
+
+test("a coach question keeps the progress step it was asked on", async () => {
+  const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+  const f = await world((stage, context) => {
+    if (stage === "objective") return { objective: "Help trainers deliver accessible workshops.", recommendedKind: "normal", initiativeIds: [] };
+    if (stage === "clarify") return context.answers.length
+      ? { objective: "Help trainers deliver accessible workshops.", recommendedKind: "normal", initiativeIds: [] }
+      : { question: "Who attends your workshops?", options: ["Colleagues", "Partners"] };
+    if (stage === "actions") return context.answer
+      ? { actions: ["Try the workshop materials with captions"], suggestedDate: day(30) }
+      : { question: "Which feature is the most useful result to build first?", options: ["Captions", "Transcripts"] };
+    if (stage === "goal") return context.answer
+      ? { goal: "By 15 March 2027, try the workshop materials with captions in my session." }
+      : { question: "Which workshop will you use?" };
+    return { review: "Looks fine." };
+  }, { start: day(-10), end: day(60), timezoneId: "UTC" });
+  try {
+    const { page } = f;
+    const next = async () => {
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+      await expect(page.locator(".cp-coach-wait")).not.toBeVisible();
+    };
+    await page.getByRole("radio", { name: "Not sure", exact: true }).check();
+    await page.getByLabel("Your work", { exact: true }).fill("I train colleagues and want to make my workshops accessible.");
+    await expect(currentStep(page)).toContainText("Your work");
+    await next();
+    // A question about the member's work stays on Your work.
+    await expect(page.getByRole("heading", { name: "Who attends your workshops?", exact: true })).toBeVisible();
+    await expect(currentStep(page)).toContainText("Your work");
+    await page.getByLabel("Your answer", { exact: true }).fill("Colleagues");
+    await next();
+    await expect(currentStep(page)).toContainText("Objective");
+    await page.getByLabel("Other — none of these apply").check();
+    await next();
+    // The goal ideas question is asked on SMART goals.
+    await expect(page.getByRole("heading", { name: "Which feature is the most useful result to build first?", exact: true })).toBeVisible();
+    await expect(currentStep(page)).toHaveText(/SMART goals/);
+    await page.getByRole("button", { name: "Captions", exact: true }).click();
+    await next();
+    await expect(page.getByRole("button", { name: "Try the workshop materials with captions", exact: true })).toBeVisible();
+    await expect(currentStep(page)).toHaveText(/SMART goals/);
+    await page.getByRole("button", { name: "Try the workshop materials with captions", exact: true }).click();
+    await next();
+    await expect(page.getByRole("heading", { name: "Which workshop will you use?", exact: true })).toBeVisible();
+    await expect(currentStep(page)).toHaveText(/SMART goals/);
+    await page.getByLabel("Your answer", { exact: true }).fill("My introductory session");
+    await next();
+    await expect(page.getByLabel("SMART goal", { exact: true })).toBeVisible();
+    await expect(currentStep(page)).toHaveText(/SMART goals/);
+  } finally { await f.close(); }
+});
+
+test("a coach question about an existing draft keeps Objective highlighted", async () => {
+  const f = await world((stage, context) => {
+    if (stage === "review") return { assessment: {
+      purpose: { status: "met", note: "Testing is clear." },
+      people: { status: "met", note: "Users benefit." },
+      alignment: { status: "uncertain", note: "Connection is unclear." },
+    } };
+    return context.answers.length ? { objective: "Test the app so users have fewer bugs." } : { question: "What work do you do?" };
+  });
+  try {
+    const { page } = f;
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    assert.equal((await f.request("member", "/api/focuses/" + f.focus.id, "PUT", {
+      title: f.focus.title, start: f.focus.start, end: f.focus.end, version: f.focus.version,
+      sections: [{ kind: "normal", objective: "stuff", goals: [], alignment: { other: true, initiatives: [] } }],
+    })).status, 200);
+    await page.reload();
+    await page.getByRole("button", { name: "Guide with AI", exact: true }).click();
+    await page.getByRole("button", { name: "Improve objective", exact: true }).click();
+    await expect(page.locator(".cp-coach-wait")).not.toBeVisible();
+    await expect(page.getByRole("heading", { name: "What work do you do?", exact: true })).toBeVisible();
+    await expect(currentStep(page)).toHaveText(/Objective/);
+    await expect(currentStep(page)).not.toHaveText(/Your work/);
+  } finally { await f.close(); }
+});
+
