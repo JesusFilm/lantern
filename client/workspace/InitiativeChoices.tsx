@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { ObjectiveAlignment, ObjectiveAlignmentChoice } from "../../shared/focus.js";
 import { InitiativeIdentity } from "./InitiativeIdentity.js";
 import type { InitiativeReadiness } from "./useDraftFocusWorkflow.js";
@@ -34,11 +35,13 @@ export function InitiativeChoices({ selection, readiness, recommended = [], onIn
   );
 }
 
-export function AlignmentSummary({ alignment }: { alignment?: ObjectiveAlignment }) {
+export function AlignmentSummary({ alignment, note }: { alignment?: ObjectiveAlignment; note?: string }) {
+  const noteId = useId();
   if (!alignment || (!alignment.other && !alignment.initiatives.length)) return null;
   return <div className="alignment-summary">
     <h3>Strategic initiatives</h3>
     {alignment.other ? <span className="badge">Other — none of these apply</span> :
-      <ul>{alignment.initiatives.map(item => <li key={item.id}><InitiativeIdentity name={item.name} appearance={item.appearance} chip /></li>)}</ul>}
+      <ul aria-describedby={note ? noteId : undefined}>{alignment.initiatives.map(item => <li key={item.id}><InitiativeIdentity name={item.name} appearance={item.appearance} chip /></li>)}</ul>}
+    {note && <p id={noteId} className="alignment-note muted">{note}</p>}
   </div>;
 }

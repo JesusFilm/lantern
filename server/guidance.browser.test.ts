@@ -72,9 +72,28 @@ test(
         "an empty workspace explains the process without creating a focus",
         async () => {
           await page.goto(origin);
-          await page
-            .getByRole("button", { name: "Start here", exact: true })
-            .click();
+          const firstFocus = page.locator(".empty-base");
+          await expect(
+            firstFocus.getByRole("heading", { name: "Your first position focus" }),
+          ).toBeVisible();
+          await expect(
+            firstFocus.getByRole("button", { name: "Start here" }),
+          ).toHaveCount(0);
+          const startDraft = firstFocus.getByRole("button", { name: "Start my draft", exact: true }),
+            readGuide = firstFocus.getByRole("button", { name: "Read the Guide", exact: true });
+          await expect(startDraft).toHaveClass(/primary/);
+          await expect(readGuide).not.toHaveClass(/primary/);
+          const reassurance = await firstFocus
+            .getByText("An incomplete draft is a useful starting point.")
+            .boundingBox();
+          const buttons = await Promise.all([startDraft.boundingBox(), readGuide.boundingBox()]);
+          const lowest = Math.max(...buttons.map(box => box!.y + box!.height));
+          assert.ok(reassurance && reassurance.y - lowest >= 12, "the reassurance is set apart from the buttons");
+          await startDraft.click();
+          await expect(page.getByRole("heading", { name: "New position focus", exact: true })).toBeVisible();
+          await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+          await readGuide.click();
           await expect(
             page.getByRole("heading", {
               name: "A draft, a conversation, an agreed focus.",
@@ -135,6 +154,13 @@ test(
           await expect(
             page.getByRole("heading", { name: "Your first position focus" }),
           ).toBeVisible();
+          await expect(page.getByRole("heading", { name: "New position focus", exact: true })).toBeVisible();
+          await expect(page.getByLabel("Document title")).toBeVisible();
+          await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+          assert.deepEqual(
+            await (await page.request.get(origin + "/api/focuses")).json(),
+            [],
+          );
           await page
             .getByRole("link", { name: "Guide", exact: true })
             .click();
@@ -175,6 +201,14 @@ test(
           await expect(
             page.locator(".read-objective").getByRole("listitem"),
           ).toHaveText(["Love What We Build", "Rethink How We Build"]);
+          const note = page.getByText(
+            "Example initiatives. When you edit an objective, you choose from your department’s own initiatives.",
+            { exact: true },
+          );
+          await expect(note).toBeVisible();
+          await expect(page.locator(".read-objective ul")).toHaveAccessibleDescription(
+            "Example initiatives. When you edit an objective, you choose from your department’s own initiatives.",
+          );
           await expect(
             page.locator(".lesson-body").getByRole("heading"),
           ).toHaveText(["Objective 1", "Strategic initiatives", "SMART goals"]);
@@ -182,8 +216,8 @@ test(
             "Help viewers understand how to take a meaningful next step after watching a film.",
           );
           await expect(page.locator(".read-goal .read-text")).toHaveText([
-            "By the end of week 2, agree the intended next step with Product, test the current screen with five viewers, and record where they struggle.",
-            "By the end of week 6, release an agreed improvement with QA checks and repeat the task with five viewers. Aim for at least four to find the next step without help; record remaining difficulties.",
+            "By 12 February 2027, agree the intended next step with Product, test the current screen with five viewers, and record where they struggle.",
+            "By 26 March 2027, release an agreed improvement with QA checks and repeat the task with five viewers. Aim for at least four to find the next step without help; record remaining difficulties.",
           ]);
           assert.equal(
             await page.evaluate(
@@ -222,7 +256,14 @@ test(
           await expect(
             page.locator(".read-objective").getByRole("listitem"),
           ).toHaveText(["Role Clarity And Growth"]);
+          await expect(page.locator(".read-objective .alignment-note")).toHaveText(
+            "Example initiatives. When you edit an objective, you choose from your department’s own initiatives.",
+          );
           await expect(page.locator(".read-goal")).toHaveCount(2);
+          await expect(page.locator(".read-goal .read-text")).toHaveText([
+            "By 31 May 2027, publish a one-page checklist covering the five essential onboarding tasks, checked by the onboarding lead.",
+            "By 30 June 2027, test the checklist with five new team members; at least four can find all five tasks without help.",
+          ]);
           await submenu
             .getByRole("button", { name: "Engineering Example", exact: true })
             .focus();
@@ -246,6 +287,26 @@ test(
             await (await page.request.get(origin + "/api/focuses")).json(),
             [],
           );
+        },
+      );
+
+      await t.test(
+        "the Time-bound lesson example uses a dated goal with a year and an empty initiatives list has no blank menu row",
+        async () => {
+          await page.goto(origin + "/?page=guide");
+          await page.getByRole("button", { name: "SMART goals", exact: true }).click();
+          for (let i = 0; i < 4; i++)
+            await page.getByRole("button", { name: "Next →", exact: true }).click();
+          await expect(page.locator(".lesson-card h2")).toHaveText("Time-bound");
+          await expect(page.locator(".strong-example p")).toHaveText(
+            "By 30 June 2027, test the checklist with five new team members and record the results.",
+          );
+          await page.getByRole("button", { name: "Strategic initiatives", exact: true }).click();
+          await expect(
+            page.getByRole("heading", { name: "No active initiatives yet.", exact: true }),
+          ).toBeVisible();
+          await expect(page.locator(".guide-navigation .lesson-steps")).toHaveCount(0);
+          await page.goto(origin);
         },
       );
 

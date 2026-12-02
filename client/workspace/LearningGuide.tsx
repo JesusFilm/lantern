@@ -10,7 +10,11 @@ import { FocusExample } from "./FocusExample.js";
 import { FocusProcess } from "./FocusProcess.js";
 const topics = ["Start here", "Objectives", "SMART goals", "Example", "Strategic initiatives", "Procedures"] as const;
 type Topic = typeof topics[number];
-export function LearningGuide({ onFocuses }: { onFocuses: () => void }) {
+export function LearningGuide({ onFocuses, onStartDraft }: {
+  onFocuses: () => void;
+  // Offered only where the viewer may create their own focus.
+  onStartDraft?: () => void;
+}) {
   const compact = usePhoneLayout();
   const [engineering, setEngineering] = useState(false);
   const [example, setExample] = useState<"weak" | "strong">("strong");
@@ -138,7 +142,7 @@ export function LearningGuide({ onFocuses }: { onFocuses: () => void }) {
                 {topic === t && t === "Procedures" && <div id="procedure-guide-steps" className="lesson-steps procedure-guide-steps" aria-label="Steps within Procedures">
                   {procedureSections.map((label, i) => <button key={label} aria-current={step === i ? "step" : undefined} onClick={() => advance(i)}>{label}</button>)}
                 </div>}
-                {topic === t && t === "Strategic initiatives" && <div className="lesson-steps initiative-guide-steps" aria-label="Strategic initiatives">
+                {topic === t && t === "Strategic initiatives" && initiatives.length > 0 && <div className="lesson-steps initiative-guide-steps" aria-label="Strategic initiatives">
                   {initiatives.map((item, i) => <button key={item.id} aria-current={step === i ? "step" : undefined}
                     onClick={() => advance(i)}><InitiativeIdentity name={item.name} appearance={item.appearance} /></button>)}
                 </div>}
@@ -199,7 +203,9 @@ export function LearningGuide({ onFocuses }: { onFocuses: () => void }) {
                 <button className="guide-example-link" onClick={() => { setEngineering(true); choose("Example"); }}>See an engineering example →</button>
               </section>
               <div className="lesson-footer">
-                <button onClick={onFocuses}>Start my draft</button>
+                {onStartDraft
+                  ? <button onClick={onStartDraft}>Start my draft</button>
+                  : <button onClick={onFocuses}>Go to my position focuses</button>}
                 <button className="primary" onClick={() => choose("Objectives")}>Explore objectives →</button>
               </div>
             </>
