@@ -28,18 +28,19 @@ export function InitiativeChoices({ selection, readiness, recommended = [], erro
           <div className="initiative-options">
             {!readiness.choices.length && <p className="muted">No active initiatives have been configured yet.</p>}
             {readiness.choices.map(item => <label className="initiative-option" key={item.id}>
-              <input type="checkbox" aria-invalid={error ? true : undefined} checked={selection.initiatives.some(choice => choice.id === item.id)}
+              <input type="checkbox" aria-invalid={error ? true : undefined} aria-describedby={error ? initiativeErrorId : undefined} checked={selection.initiatives.some(choice => choice.id === item.id)}
                 onChange={event => onInitiative(item.id, event.target.checked)} />
               <span><InitiativeIdentity name={item.name} appearance={item.appearance} />{recommended.includes(item.id) && <small>AI recommended</small>}{item.archived && <small>Archived · retained on this objective</small>}</span>
             </label>)}
             <label className="initiative-option initiative-other">
-              <input type="checkbox" aria-invalid={error ? true : undefined} checked={selection.other}
+              <input type="checkbox" aria-invalid={error ? true : undefined} aria-describedby={error ? initiativeErrorId : undefined} checked={selection.other}
                 onChange={event => onOther(event.target.checked)} />
               <span>Other — none of these apply</span>
             </label>
           </div>
-          {error && <p id={initiativeErrorId} role="alert">{error}</p>}
         </>}
+      {error && readiness.status !== "ready" && <p role="status">Wait for initiatives to load, or retry loading them before saving.</p>}
+      {error && <p id={initiativeErrorId} role="alert">{error}</p>}
     </fieldset>
   );
 }

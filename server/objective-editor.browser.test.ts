@@ -28,6 +28,8 @@ async function expectInitiativeError(page: Page) {
   const described = await group.getAttribute("aria-describedby");
   assert.ok(described, "the group names its error");
   await expect(page.locator("[id='" + described + "']")).toHaveText(message);
+  for (const checkbox of await group.getByRole("checkbox").all())
+    await expect(checkbox).toHaveAttribute("aria-describedby", described!);
   await expect(first).toBeFocused();
   await expect(first).toBeInViewport();
 }
@@ -59,6 +61,26 @@ test("Write myself and Edit objective show the initiative error beside the initi
       await expect(group).not.toHaveAttribute("aria-invalid", "true");
       await expect(group).not.toHaveAttribute("aria-describedby", /.+/);
     }
+  } finally { await f.close(); }
+});
+
+test("failed initiative loading keeps the selection error visible and described", async () => {
+  const f = await browserFixture();
+  try {
+    const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    await f.page.goto(f.origin + "/?focus=" + saved.id);
+    await expect(f.page.getByRole("button", { name: "+ Add objective", exact: true })).toBeVisible();
+    await f.page.route("**/api/department/direction", route => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Initiatives unavailable" }) }));
+    await f.page.getByRole("button", { name: "+ Add objective", exact: true }).click();
+    await f.page.getByLabel("Objective", { exact: true }).fill("Improve release checks");
+    const group = f.page.getByRole("group", { name: "Strategic initiatives" });
+    await expect(group.getByRole("button", { name: "Retry initiatives" })).toBeVisible();
+    await f.page.getByRole("button", { name: "Save objective", exact: true }).click();
+    await expect(group.getByText(message, { exact: true })).toBeVisible();
+    await expect(group.getByText("Wait for initiatives to load, or retry loading them before saving.")).toBeVisible();
+    const described = await group.getAttribute("aria-describedby");
+    assert.ok(described);
+    await expect(f.page.locator("[id='" + described + "']")).toHaveText(message);
   } finally { await f.close(); }
 });
 

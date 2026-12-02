@@ -240,8 +240,7 @@ export function ObjectiveEditor({
       if (requestId === epoch.current) setPreparing(null);
     }
   }
-  const missingAlignment = edit.initiatives.status === "ready" &&
-    !edit.alignment.other && !edit.alignment.initiatives.length;
+  const missingAlignment = !edit.alignment.other && !edit.alignment.initiatives.length;
   const missingType = redesigned && chosenKind === "unsure";
   const unsentDetails = redesigned && !!concernDetails.trim();
   function rejectAlignment() {
