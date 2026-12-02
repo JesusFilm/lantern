@@ -15,10 +15,11 @@ export function focusRoutes(
   requireUser: (req: Request) => Promise<{ id: string; email: string }>,
   features: FeatureConfig,
   progressLog?: (event:ProgressDiagnostic)=>void,
+  now?: () => Date,
 ) {
   const router = Router();
   router.use(progressRoutes(db, requireUser, features, progressLog));
-  const focuses = focusStore(db);
+  const focuses = focusStore(db, now);
   async function focusOwner(req: Request) {
     const user = await requireUser(req);
     const department = await membership(db, user.id);

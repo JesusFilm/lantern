@@ -338,7 +338,7 @@ export const chapters: Chapter[] = [
               await click("New position focus")(page);
               await page.getByLabel("Document title").fill("Second half 2027");
               await page.getByLabel("Period starts").fill("2027-07-01");
-              await page.getByLabel("Period ends").fill(`${new Date().getUTCFullYear() + 1}-12-31`);
+              await page.getByLabel("Period ends").fill("2027-12-31");
             },
             ready: role("button", "Save changes"),
             caption: "New focus dialog",
@@ -378,7 +378,7 @@ export const chapters: Chapter[] = [
         summary: "The objective page holds the objective, its ① type, its ② strategic initiatives and its SMART goals. **Save objective** saves them together.",
         tryIt: ["Choose **Edit objective** on an objective.", "Change the text, type and initiatives.", "Edit, add or remove SMART goals, then **Save objective**."],
         check: [
-          "Saving without an initiative or Other shows “Select an initiative or Other” below the Strategic initiatives box.",
+          "A missing choice shows “Select an initiative or Other” inside Strategic initiatives, even if loading fails.",
           "Choosing Other clears the named initiatives.",
           "Other objectives in the focus are unchanged after saving.",
           "Leaving after typing or changing something asks first; an untouched page does not.",

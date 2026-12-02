@@ -1,4 +1,3 @@
-import { fixtureEnd } from "../../server/fixture-dates.js";
 import {createSlackBot,type SlackConnection} from '../../server/slack-bot.js';
 import {slackBotSettingsStore} from '../../server/slack-bot-settings.js';
 import type {AccessConfig} from '../../server/access.js';
@@ -166,7 +165,7 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
     const confirmedDraft: FocusDraft = {
       title: "Second half 2026",
       start: "2026-07-01",
-      end: fixtureEnd,
+      end: "2026-12-31",
       sections: [
         {
           kind: "normal",
@@ -196,7 +195,7 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
     const draft = (await call("member", "/api/focuses", "POST", {
       title: "First half 2027",
       start: "2027-01-01",
-      end: fixtureEnd,
+      end: "2027-06-30",
       sections: [
         {
           kind: "normal",
@@ -225,7 +224,7 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
     const review = (await call("peer", "/api/focuses", "POST", {
       title: "Sam's 2027 focus",
       start: "2027-01-01",
-      end: fixtureEnd,
+      end: "2027-06-30",
       sections: [
         {
           kind: "normal",
@@ -242,7 +241,7 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
       version: review.version,
       title: "Sam's 2027 focus",
       start: "2027-01-01",
-      end: fixtureEnd,
+      end: "2027-06-30",
       sections: [
         {
           kind: "normal",
@@ -261,23 +260,23 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
     const leadOwnRequested = (await call("lead", "/api/focuses", "POST", {
       title: "Morgan's first half 2027",
       start: "2027-01-01",
-      end: fixtureEnd,
+      end: "2027-06-30",
       sections: [{ kind: "normal", objective: "Support the team's development.", goals: ["By 31 March 2027, hold a development conversation with each member."], alignment: { initiatives: [initiative("Role Clarity And Growth")], other: false } }],
     } satisfies FocusDraft)) as PositionFocus;
     await call("lead", `/api/coach/focuses/${leadOwnRequested.id}/request`, "POST", { version: leadOwnRequested.version });
 
     const incomplete = (await call("lead", "/api/focuses", "POST", {
-      title: "Morgan's unfinished draft", start: "2027-01-01", end: fixtureEnd,
+      title: "Morgan's unfinished draft", start: "2027-01-01", end: "2027-06-30",
       sections: [{ kind: "normal", objective: "Support the team's development.", goals: [], alignment: { initiatives: [initiative("Role Clarity And Growth")], other: false } }],
     } satisfies FocusDraft)) as PositionFocus;
 
     const missingContribution = (await call("member", "/api/focuses", "POST", {
-      title: "Aroha's unfinished draft", start: "2027-01-01", end: fixtureEnd,
+      title: "Aroha's unfinished draft", start: "2027-01-01", end: "2027-06-30",
       sections: [{ kind: "personal-development", objective: "Make deployment failures easier to resolve.", goals: ["By 30 April 2027, publish runbooks for the three most common deployment failures."], alignment: { initiatives: [initiative("Rethink How We Build")], other: false } }],
     } satisfies FocusDraft)) as PositionFocus;
 
     const staleDraft: FocusDraft = {
-      title: "Changes not yet sent", start: "2027-01-01", end: fixtureEnd,
+      title: "Changes not yet sent", start: "2027-01-01", end: "2027-06-30",
       sections: [{ kind: "normal", objective: "Make onboarding easier.", goals: ["By 31 March 2027, publish an onboarding checklist."], alignment: { initiatives: [initiative("Team Connectedness")], other: false } }],
     };
     const staleReview = (await call("peer", "/api/focuses", "POST", staleDraft)) as PositionFocus;

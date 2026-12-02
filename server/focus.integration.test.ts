@@ -416,3 +416,16 @@ test("local account and persisted position focuses", async (t) => {
     await fixture.close();
   }
 });
+
+test("injected HTTP clock controls focus end-date validation for direct and coach saves", async () => {
+  const { coachingFixture, checkpoint, draft } = await import("./coach-test-support.js");
+  const f = await coachingFixture(undefined, undefined, { now: () => new Date("2020-11-02T12:00:00Z") });
+  try {
+    const historic = { ...draft, start: "2020-01-01", end: "2020-12-31" };
+    const past = { ...historic, end: "2020-10-31" };
+    assert.equal((await f.request("member", "/api/focuses", "POST", historic)).status, 201);
+    assert.equal((await f.request("member", "/api/focuses", "POST", past)).status, 400);
+    assert.equal((await f.request("member", "/api/coach/save", "POST", { draft: historic, checkpoint })).status, 200);
+    assert.equal((await f.request("member", "/api/coach/save", "POST", { draft: past, checkpoint })).status, 400);
+  } finally { await f.close(); }
+});
