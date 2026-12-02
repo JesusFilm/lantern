@@ -605,6 +605,18 @@ test(
         },
       );
 
+      await t.test("Guide starts a new draft over the focus list after viewing a focus", async () => {
+        const focuses = await (await page.request.get(origin + "/api/focuses")).json();
+        assert.ok(focuses.length);
+        await page.goto(origin + "/?focus=" + focuses[0].id);
+        await page.getByRole("link", { name: "Guide", exact: true }).click();
+        await page.getByRole("button", { name: "Start my draft", exact: true }).click();
+        await expect(page.getByRole("dialog", { name: "New position focus" })).toBeVisible();
+        assert.equal(new URL(page.url()).searchParams.has("focus"), false);
+        await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+        await expect(page.locator(".focus-list")).toBeVisible();
+      });
+
       assert.deepEqual(errors, []);
     } finally {
       await browser?.close();

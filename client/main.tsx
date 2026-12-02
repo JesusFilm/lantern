@@ -37,8 +37,9 @@ const pageTitles = {
   department: "Department",
   reviews: "Review requests",
 };
-function pageHref(page: string) {
+function pageHref(page: string, clearFocus = false) {
   const url = new URL(location.href);
+  if (clearFocus) url.searchParams.delete("focus");
   url.searchParams.delete("view");
   url.searchParams.delete("reviewFocus");
   url.searchParams.delete("member");
@@ -49,12 +50,12 @@ function pageHref(page: string) {
   else url.searchParams.set("page", page);
   return url.pathname + url.search + url.hash;
 }
-function navigatePage(page: string) {
+function navigatePage(page: string, clearFocus = false) {
   if(!window.dispatchEvent(new Event("lantern-coach-leave", {cancelable:true})))return false;
   history.pushState(
     { lanternHistoryIndex: workspaceHistoryIndex() + 1 },
     "",
-    pageHref(page),
+    pageHref(page, clearFocus),
   );
   window.dispatchEvent(new PopStateEvent("popstate"));
   return true;
@@ -218,7 +219,7 @@ function App() {
                   session={{ ...session, department: session.department }}
                 />
               ) : (
-                <LearningGuide onFocuses={() => navigatePage("focuses")} onStartDraft={() => { if (navigatePage("focuses")) setStartDraft(true); }} />
+                <LearningGuide onFocuses={() => navigatePage("focuses")} onStartDraft={() => { if (navigatePage("focuses", true)) setStartDraft(true); }} />
               )}
             </>
           )}
