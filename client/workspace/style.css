@@ -201,6 +201,26 @@ dialog:has(.mission-image-dialog) {
 .danger {
   color: #a33434;
 }
+button.primary.danger {
+  background: #a33434;
+  border-color: #a33434;
+  color: white;
+}
+button.primary.danger:hover:not(:disabled) {
+  background: #8a2b2b;
+}
+.removal-target {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.removal-full {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 aside {
   position: fixed;
   overflow-y: auto;

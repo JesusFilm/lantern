@@ -40,6 +40,20 @@ function GoalTargetDate({ value, source, onChange }: {
   );
 }
 
+const removalPreviewLength = 120;
+// Name what is about to be removed. Long wording is shortened for sight but
+// stays complete for assistive technology.
+function RemovalTarget({ text }: { text: string }) {
+  const shortened = text.length > removalPreviewLength;
+  const preview = shortened ? text.slice(0, removalPreviewLength).trimEnd() + "…" : text;
+  return (
+    <p className="removal-target">
+      <span aria-hidden={shortened || undefined}>“{preview}”</span>
+      {shortened && <span className="removal-full">“{text}”</span>}
+    </p>
+  );
+}
+
 export function FocusWorkspace({
   member,
   canConfirm,
@@ -276,6 +290,7 @@ export function FocusWorkspace({
                 "?"
           }
           saveLabel={edit.type.startsWith("remove") ? "Remove" : "Save changes"}
+          destructive={edit.type.startsWith("remove")}
           onClose={cancel}
           onSave={saveEdit}
         >
@@ -309,6 +324,13 @@ export function FocusWorkspace({
           ) : (
             <>
               <p className="muted">Position focus: {edit.source.title}</p>
+              <RemovalTarget
+                text={
+                  edit.type === "remove-goal"
+                    ? edit.source.sections[edit.section]!.goals[edit.goal]!
+                    : edit.source.sections[edit.section]!.objective
+                }
+              />
               <p>This removes the content from your saved position focus.</p>
             </>
           )}

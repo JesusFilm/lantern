@@ -9,6 +9,7 @@ export function Dialog({
   saveLabel = "Save changes",
   saveIcon,
   saveDisabled = false,
+  destructive = false,
   fullScreen = false,
   closeLabel = 'Close dialog',
 }: {
@@ -19,6 +20,7 @@ export function Dialog({
   saveLabel?: string;
   saveIcon?: ReactNode;
   saveDisabled?: boolean;
+  destructive?: boolean;
   fullScreen?: boolean;
   closeLabel?: string;
 }) {
@@ -65,7 +67,7 @@ export function Dialog({
           <button type="button" disabled={busy} onClick={onClose}>
             Cancel
           </button>
-          <button className={saveIcon ? "primary button-with-icon" : "primary"} disabled={busy || saveDisabled}>
+          <button className={[saveIcon ? "primary button-with-icon" : "primary", destructive && "danger"].filter(Boolean).join(" ")} disabled={busy || saveDisabled}>
             {!busy && saveIcon}
             {busy ? "Saving…" : saveLabel}
           </button>
