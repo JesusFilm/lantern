@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import { chromium, expect } from "@playwright/test";
 import { createServer as createViteServer } from "vite";
 import assert from "node:assert/strict";
@@ -86,7 +87,7 @@ test(
       const draft = {
         title: "Alice annual focus",
         start: "2026-01-01",
-        end: "2026-12-31",
+        end: fixtureEnd,
         sections: [
           {
             kind: "normal",
@@ -123,7 +124,7 @@ test(
         page.getByText("Alice@example.test", { exact: true }),
       ).toBeVisible();
       await expect(
-        page.getByText("1 Jan 2026 – 31 Dec 2026", { exact: true }),
+        page.getByText(`1 Jan 2026 – 31 Dec ${fixtureEnd.slice(0, 4)}`, { exact: true }),
       ).toBeVisible();
       await page
         .getByRole("button", { name: "Alice annual focus", exact: true })

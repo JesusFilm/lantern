@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium, expect } from '@playwright/test';
@@ -145,8 +146,8 @@ test('leaving a weekly draft through browser history asks before discarding it',
 
 test('a member links a weekly goal to their focus and an issue and retains the links through edits and reloads', async () => {
   const f = await coachingFixture();
-  const focus = await (await f.request('member', '/api/focuses', 'POST', { title: 'My engineering focus', start: '2026-01-01', end: '2026-12-31', sections: [] })).json();
-  await f.request('peer', '/api/focuses', 'POST', { title: 'Private peer focus', start: '2026-01-01', end: '2026-12-31', sections: [] });
+  const focus = await (await f.request('member', '/api/focuses', 'POST', { title: 'My engineering focus', start: '2026-01-01', end: fixtureEnd, sections: [] })).json();
+  await f.request('peer', '/api/focuses', 'POST', { title: 'Private peer focus', start: '2026-01-01', end: fixtureEnd, sections: [] });
   const vite = await createServer({ server: { middlewareMode: { server: f.server }, hmr: { server: f.server } }, appType: 'spa' });
   f.app.use(vite.middlewares);
   const browser = await chromium.launch();

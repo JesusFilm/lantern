@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -71,7 +72,7 @@ test("local account and persisted position focuses", async (t) => {
         const draft = {
           title: "2026 focus",
           start: "2026-01-01",
-          end: "2026-12-31",
+          end: fixtureEnd,
           sections: [
             {
               kind: "normal",
@@ -125,7 +126,7 @@ test("local account and persisted position focuses", async (t) => {
       "a blank title is reported as a title problem, other invalid input keeps the general message",
       async () => {
         // Starts long ago so later tests that read the newest focus are unaffected.
-        const valid = { title: "Valid", start: "2000-01-01", end: "2099-12-31", sections: [] };
+        const valid = { title: "Valid", start: "2000-01-01", end: fixtureEnd, sections: [] };
         for (const title of ["", "   ", "\t\n"]) {
           const response = await request("/api/focuses", "POST", { ...valid, title });
           assert.equal(response.status, 400);
@@ -218,7 +219,7 @@ test("local account and persisted position focuses", async (t) => {
         const valid = {
           title: "Valid",
           start: "2026-01-01",
-          end: "2026-12-31",
+          end: fixtureEnd,
           sections: [],
         };
         for (const body of [
@@ -307,21 +308,21 @@ test("local account and persisted position focuses", async (t) => {
       },
     );
     const targetDraft = {
-      title: "Deployment review", start: "2099-12-01", end: "2099-12-06",
+      title: "Deployment review", start: `${new Date().getUTCFullYear() + 1}-12-01`, end: `${new Date().getUTCFullYear() + 1}-12-06`,
       sections: [{ kind: "normal", objective: "Improve reliability", goals: ["Existing goal"] }],
     };
     await t.test("append a dated goal at the period boundary and reopen the saved version", async () => {
       const created = await (await request("/api/focuses", "POST", targetDraft)).json() as PositionFocus;
       const path = "/api/focuses/" + created.id;
       const response = await request(path + "/sections/0/goals", "POST", {
-        version: 1, text: "Log deploy failures", targetDate: "2099-12-06",
+        version: 1, text: "Log deploy failures", targetDate: `${new Date().getUTCFullYear() + 1}-12-06`,
       });
       assert.equal(response.status, 201);
       const reopened = await (await request(path)).json() as PositionFocus;
       assert.deepEqual(reopened, await response.json());
       assert.equal(reopened.version, 2);
       assert.deepEqual(reopened.sections[0]!.goals, ["Existing goal", "Log deploy failures"]);
-      assert.deepEqual(reopened.sections[0]!.goalTargetDates, [{ goal: 1, targetDate: "2099-12-06" }]);
+      assert.deepEqual(reopened.sections[0]!.goalTargetDates, [{ goal: 1, targetDate: `${new Date().getUTCFullYear() + 1}-12-06` }]);
     });
 
     await t.test(

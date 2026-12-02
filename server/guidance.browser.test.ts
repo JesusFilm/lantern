@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -257,7 +258,7 @@ test(
             .click();
           await page.getByLabel("Document title").fill("My first focus");
           await page.getByLabel("Period starts").fill("2026-11-01");
-          await page.getByLabel("Period ends").fill("2026-12-31");
+          await page.getByLabel("Period ends").fill(fixtureEnd);
           await page
             .getByRole("button", {
               name: /^Save (changes|objective)$/,

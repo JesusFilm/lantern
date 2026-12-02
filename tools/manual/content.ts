@@ -338,7 +338,7 @@ export const chapters: Chapter[] = [
               await click("New position focus")(page);
               await page.getByLabel("Document title").fill("Second half 2027");
               await page.getByLabel("Period starts").fill("2027-07-01");
-              await page.getByLabel("Period ends").fill("2027-12-31");
+              await page.getByLabel("Period ends").fill(`${new Date().getUTCFullYear() + 1}-12-31`);
             },
             ready: role("button", "Save changes"),
             caption: "New focus dialog",

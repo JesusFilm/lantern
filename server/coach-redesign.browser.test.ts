@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
@@ -21,7 +22,7 @@ async function world(reply: (stage: string, context: CoachCheckpoint) => CoachSu
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const focus = await (await f.request("member", "/api/focuses", "POST", {
-    title: "Trainer focus", start: options?.start ?? "2026-11-01", end: options?.end ?? "2027-04-30", sections: [],
+    title: "Trainer focus", start: options?.start ?? "2026-11-01", end: options?.end ?? fixtureEnd, sections: [],
   })).json();
   await page.goto(f.origin + "/?focus=" + focus.id);
   await page.getByRole("button", { name: "Add objective", exact: true }).click();

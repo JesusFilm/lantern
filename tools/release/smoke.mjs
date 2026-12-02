@@ -75,7 +75,7 @@ try {
    }));
    assert.ok(sessions[0].user.id !== sessions[1].user.id, 'QA identities must differ.');
    for (const [owner,other] of [[a,b],[b,a]]) {
-    const created = await owner.request.post(origin+'/api/focuses', { headers:{Origin:origin}, data:{ title:`QA release ${sha.slice(0,12)} run ${runId}`, start:'2026-01-01', end:'2026-12-31', sections:[] } });
+    const created = await owner.request.post(origin+'/api/focuses', { headers:{Origin:origin}, data:{ title:`QA release ${sha.slice(0,12)} run ${runId}`, start:'2026-01-01', end:`${new Date().getUTCFullYear() + 1}-12-31`, sections:[] } });
     assert.equal(created.status(),201,'Synthetic QA draft creation failed.');
     const focus = await created.json();
     assert.equal((await owner.request.get(origin+'/api/focuses/'+focus.id)).status(),200);

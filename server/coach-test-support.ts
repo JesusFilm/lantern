@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -101,7 +102,7 @@ export const checkpoint = {
   goal: "By 30 November 2026, review failure reports.",
   title: "Useful failures",
   start: "2026-10-01",
-  end: "2027-03-31",
+  end: fixtureEnd,
   concern: "",
   sectionIndex: 0,
   goalIndex: 0,

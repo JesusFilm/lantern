@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -36,7 +37,7 @@ test("dialog polish: destructive removal, validation messages and scrolling", { 
     await context.addCookies([{ name: "lantern-session", value: lead, url: origin }]);
     const post = async (data: unknown) => context.request.post(origin + "/api/focuses", { headers: { Origin: origin }, data });
     async function createFocus(title: string, goals = [longGoal, "Short second goal"]) {
-      const response = await post({ title, start: "2026-01-01", end: "2099-12-31", sections: [{ kind: "normal", objective: "Raise release confidence for every product team", goals }] });
+      const response = await post({ title, start: "2026-01-01", end: fixtureEnd, sections: [{ kind: "normal", objective: "Raise release confidence for every product team", goals }] });
       assert.equal(response.status(), 201);
       return (await response.json()) as PositionFocus;
     }
@@ -106,8 +107,8 @@ test("dialog polish: destructive removal, validation messages and scrolling", { 
         const dialog = page.getByRole("dialog", { name: "New position focus" });
         const title = dialog.getByLabel("Document title", { exact: true });
         await title.fill("   ");
-        await dialog.getByLabel("Period starts", { exact: true }).fill("2099-01-01");
-        await dialog.getByLabel("Period ends", { exact: true }).fill("2099-12-31");
+        await dialog.getByLabel("Period starts", { exact: true }).fill(`${new Date().getUTCFullYear() + 1}-01-01`);
+        await dialog.getByLabel("Period ends", { exact: true }).fill(fixtureEnd);
         await dialog.getByRole("button", { name: "Save changes", exact: true }).click();
         const message = dialog.locator("#title-error");
         await expect(message).toHaveText("Enter a document title.");
@@ -192,7 +193,7 @@ test("dialog polish: destructive removal, validation messages and scrolling", { 
         await expect(dialog.locator("#end-error")).toHaveText("Choose an end date of today or later.");
         await expect(end).toBeFocused();
         const stored = (await (await context.request.get(origin + "/api/focuses/" + source.id)).json()) as PositionFocus;
-        assert.equal(stored.end, "2099-12-31");
+        assert.equal(stored.end, fixtureEnd);
         assert.equal(stored.version, source.version);
       } finally { await page.close(); }
     });

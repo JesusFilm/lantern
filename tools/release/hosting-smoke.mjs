@@ -41,7 +41,7 @@ export async function hostingSmoke(env, {fetch = globalThis.fetch, chromium = de
     assert.equal(await page.getByRole('link',{name:'Sign in with Jesus Film'}).count(),0);
     const write = await page.request.post(origin+'/api/focuses', {
       headers:{Origin:origin},
-      data:{title:'Hosting denial check',start:'2026-01-01',end:'2026-12-31',sections:[]},
+      data:{title:'Hosting denial check',start:'2026-01-01',end:`${new Date().getUTCFullYear() + 1}-12-31`,sections:[]},
     });
     assert.equal(write.status(),401,'Protected writes must remain denied');
     assert.equal(errors.length,0);
