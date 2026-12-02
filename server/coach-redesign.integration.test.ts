@@ -142,7 +142,7 @@ test("Lantern owns provisional and selected dates even when the coach supplies d
     }
     suppliedGoal = "By reviewing reports from January 2026, identify recurring failures.";
     const goal = await (await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context: activeCheckpoint })).json();
-    assert.equal(goal.goal, `By ${activeDate}, ` + suppliedGoal);
+    assert.equal(goal.goal, `By ${activeDate}, by reviewing reports from January 2026, identify recurring failures.`);
   } finally { await f.close(); }
 });
 
@@ -441,7 +441,7 @@ test("after one answered goal question the coach drafts the goal from the member
     assert.equal(after.question, undefined);
     assert.match(after.concern, /how will you measure it/);
     // The member can't say how success will be shown; they still get an editable goal of their own action and date.
-    assert.equal(after.goal, `By ${activeDate}, Review logs`);
+    assert.equal(after.goal, `By ${activeDate}, review logs`);
   } finally { await f.close(); }
 });
 
@@ -451,10 +451,10 @@ test("a goal reply with only feedback still gives the member their action as a g
   const f = await coachingFixture(coach, resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on" }, "local"));
   try {
     const ask = async (context = {}) => (await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context: { ...activeCheckpoint, ...context } })).json();
-    assert.deepEqual(await ask(), { concern: "Evidence is missing for this action.", goal: `By ${activeDate}, Review logs` });
+    assert.deepEqual(await ask(), { concern: "Evidence is missing for this action.", goal: `By ${activeDate}, review logs` });
     // A coach-written goal is kept as written.
     reply = { goal: "Review logs and note recurring causes.", concern: "Consider who sees the notes." };
-    assert.equal((await ask()).goal, `By ${activeDate}, Review logs and note recurring causes.`);
+    assert.equal((await ask()).goal, `By ${activeDate}, review logs and note recurring causes.`);
     // An unanswered question is still asked; the member has not yet had the chance to answer.
     reply = { question: "How does reviewing logs support this objective?" };
     assert.equal((await ask()).goal, undefined);
@@ -627,7 +627,7 @@ test("a dated goal preserves the member's action when it contains an identifier"
   try {
     const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context: { ...activeCheckpoint, action } });
     assert.equal(response.status, 200);
-    assert.equal((await response.json()).goal, `By ${activeDate}, ${action}`);
+    assert.equal((await response.json()).goal, `By ${activeDate}, maintain personal-development scripts for trainers.`);
   } finally { await f.close(); }
 });
 
@@ -710,7 +710,7 @@ test("rephrased coach drafts and actions preserve identifiers supplied by the me
     const actions = await f.request("member", "/api/coach/suggest", "POST", { stage: "actions", context });
     assert.deepEqual((await actions.json()).actions, ["Document the personal-development scripts for trainers"]);
     const goal = await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context });
-    assert.equal((await goal.json()).goal, `By ${activeDate}, Document the personal-development scripts for trainers`);
+    assert.equal((await goal.json()).goal, `By ${activeDate}, document the personal-development scripts for trainers`);
   } finally { await f.close(); }
 });
 
@@ -783,7 +783,7 @@ test("member terminology is preserved in questions, rewritten objectives and act
     const actions = await f.request("member", "/api/coach/suggest", "POST", { stage: "actions", context });
     assert.deepEqual((await actions.json()).actions, ["Document the normal type of deployment"]);
     const goal = await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context });
-    assert.equal((await goal.json()).goal, `By ${activeDate}, Document the normal type of deployment`);
+    assert.equal((await goal.json()).goal, `By ${activeDate}, document the normal type of deployment`);
   } finally { await f.close(); }
 });
 
@@ -805,7 +805,7 @@ test("follow-up answers retain identifiers in generated goals", async () => {
   const f = await coachingFixture(coach, resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on" }, "local"));
   try {
     const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context: { ...activeCheckpoint, answer: "They are named personal-development scripts.", answers: [] } });
-    assert.equal((await response.json()).goal, `By ${activeDate}, Document personal-development scripts for trainers`);
+    assert.equal((await response.json()).goal, `By ${activeDate}, document personal-development scripts for trainers`);
   } finally { await f.close(); }
 });
 
@@ -859,7 +859,7 @@ test("rephrased goals preserve a member's normal deployment mode", async () => {
   try {
     const context = { ...activeCheckpoint, action: "Check normal is selected for production deployments" };
     const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context });
-    assert.equal((await response.json()).goal, `By ${activeDate}, Verify normal is selected for production deployments`);
+    assert.equal((await response.json()).goal, `By ${activeDate}, verify normal is selected for production deployments`);
   } finally { await f.close(); }
 });
 
@@ -1052,7 +1052,7 @@ test("a normal production mode remains intact in a rephrased goal", async () => 
   try {
     const context = { ...activeCheckpoint, action: "Use normal production mode for deployments" };
     const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context });
-    assert.equal((await response.json()).goal, `By ${activeDate}, Ensure normal is selected for production deployments`);
+    assert.equal((await response.json()).goal, `By ${activeDate}, ensure normal is selected for production deployments`);
   } finally { await f.close(); }
 });
 

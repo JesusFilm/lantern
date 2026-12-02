@@ -1,18 +1,24 @@
 import { useId } from "react";
+import type { Ref } from "react";
 import type { ObjectiveAlignment, ObjectiveAlignmentChoice } from "../../shared/focus.js";
 import { InitiativeIdentity } from "./InitiativeIdentity.js";
 import type { InitiativeReadiness } from "./useDraftFocusWorkflow.js";
 
-export function InitiativeChoices({ selection, readiness, recommended = [], onInitiative, onOther, onRetry }: {
+export const initiativeErrorId = "initiative-choices-error";
+
+export function InitiativeChoices({ selection, readiness, recommended = [], error, groupRef, onInitiative, onOther, onRetry }: {
   selection: ObjectiveAlignmentChoice;
   readiness: InitiativeReadiness;
   recommended?: string[];
+  /** Shown below the choices; marks the group invalid for assistive technology. */
+  error?: string;
+  groupRef?: Ref<HTMLFieldSetElement>;
   onInitiative: (id: string, checked: boolean) => void;
   onOther: (checked: boolean) => void;
   onRetry: () => void;
 }) {
   return (
-    <fieldset className="initiative-choices">
+    <fieldset className="initiative-choices" ref={groupRef} aria-invalid={error ? true : undefined} aria-describedby={error ? initiativeErrorId : undefined}>
       <legend>Strategic initiatives</legend>
       <p className="muted">Select all that apply, or choose Other.</p>
       {readiness.status === "failed" ? <p role="alert">{readiness.error} <button type="button" onClick={onRetry}>Retry initiatives</button></p> :
@@ -20,16 +26,17 @@ export function InitiativeChoices({ selection, readiness, recommended = [], onIn
           <div className="initiative-options">
             {!readiness.choices.length && <p className="muted">No active initiatives have been configured yet.</p>}
             {readiness.choices.map(item => <label className="initiative-option" key={item.id}>
-              <input type="checkbox" checked={selection.initiatives.some(choice => choice.id === item.id)}
+              <input type="checkbox" aria-invalid={error ? true : undefined} checked={selection.initiatives.some(choice => choice.id === item.id)}
                 onChange={event => onInitiative(item.id, event.target.checked)} />
               <span><InitiativeIdentity name={item.name} appearance={item.appearance} />{recommended.includes(item.id) && <small>AI recommended</small>}{item.archived && <small>Archived · retained on this objective</small>}</span>
             </label>)}
             <label className="initiative-option initiative-other">
-              <input type="checkbox" checked={selection.other}
+              <input type="checkbox" aria-invalid={error ? true : undefined} checked={selection.other}
                 onChange={event => onOther(event.target.checked)} />
               <span>Other — none of these apply</span>
             </label>
           </div>
+          {error && <p id={initiativeErrorId} role="alert">{error}</p>}
         </>}
     </fieldset>
   );

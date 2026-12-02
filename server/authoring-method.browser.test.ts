@@ -653,7 +653,7 @@ test("switching between manual and guided keeps existing wording, goals, type an
       .click();
     await expect(
       f.page.getByLabel("SMART goal 3", { exact: true }),
-    ).toHaveValue(/Ask a colleague for feedback/);
+    ).toHaveValue(/ask a colleague for feedback/);
     f.page.once("dialog", (d) => void d.accept());
     await f.page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(
@@ -845,13 +845,13 @@ test("changing a plan uses the current action and date, never stale generated wo
       .click();
     await expect(
       f.page.getByLabel("SMART goal 2", { exact: true }),
-    ).toHaveValue("By 15 December 2026, Interview two engineers");
+    ).toHaveValue("By 15 December 2026, interview two engineers");
     await f.page
       .getByRole("button", { name: "Guide with AI", exact: true })
       .click();
     await expect(
       f.page.getByLabel("SMART goal 2", { exact: true }),
-    ).toHaveValue("By 15 December 2026, Interview two engineers");
+    ).toHaveValue("By 15 December 2026, interview two engineers");
   } finally {
     await f.close();
   }
@@ -903,7 +903,7 @@ test("switching after changing a plan explicitly preserves or replaces member-ed
     });
     await expect(conflict).toContainText(written);
     await expect(conflict).toContainText(
-      "By 15 December 2026, Review failed builds",
+      "By 15 December 2026, review failed builds",
     );
     await conflict.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(f.page.getByLabel("Target date", { exact: true })).toHaveValue(
