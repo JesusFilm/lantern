@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
@@ -83,7 +84,7 @@ test('production-only package migrates, starts without dotenv, serves assets and
        assert.equal(locked.signInAvailable, false);
        assert.equal(locked.localAccess, false);
        for (const path of ['/api/focuses', '/api/department', '/api/guide']) assert.equal((await fetchHosted(origin+path,{headers})).status,401);
-       assert.equal((await fetchHosted(origin+'/api/focuses',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({title:'Forbidden',start:'2026-01-01',end:'2026-12-31',sections:[]})})).status,401);
+       assert.equal((await fetchHosted(origin+'/api/focuses',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({title:'Forbidden',start:'2026-01-01',end:fixtureEnd,sections:[]})})).status,401);
        assert.equal((await fetchHosted(origin+'/auth/jesusfilm',{redirect:'manual'})).status,503);
        assert.equal((await fetchHosted(origin+'/health')).status,200);
        await stop();

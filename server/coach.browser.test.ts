@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
@@ -74,7 +75,7 @@ test("member coaches, edits the date, saves, requests review; lead replies and c
       await f.request("member", "/api/focuses", "POST", {
         title: "Build confidence",
         start: "2026-10-01",
-        end: "2027-03-31",
+        end: fixtureEnd,
         sections: [],
       })
     ).json();
@@ -103,12 +104,12 @@ test("member coaches, edits the date, saves, requests review; lead replies and c
       .click();
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     // The member can choose the date before an action without that choice being reset.
-    await page.getByLabel("Target date", { exact: true }).fill("2026-12-15");
+    await page.getByLabel("Target date", { exact: true }).fill(fixtureEnd);
     await page
       .getByLabel("Review three failed builds with engineers", { exact: true })
       .check();
     await expect(page.getByLabel("Target date", { exact: true })).toHaveValue(
-      "2026-12-15",
+      fixtureEnd,
     );
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await page.getByRole("dialog").waitFor({ state: "hidden" });
@@ -215,7 +216,7 @@ test("guiding one objective preserves every other objective and goal after reloa
     const original = {
       title: "Whole focus",
       start: "2026-10-01",
-      end: "2027-03-31",
+      end: fixtureEnd,
       sections: [
         {
           kind: "normal",
@@ -341,7 +342,7 @@ test("clearing then explicitly removing a goal preserves its siblings on later s
       await f.request("member", "/api/focuses", "POST", {
         title: "Keep sibling goals",
         start: "2026-10-01",
-        end: "2027-03-31",
+        end: fixtureEnd,
         sections: [
           {
             kind: "normal",
@@ -406,7 +407,7 @@ test("clearing then explicitly removing a goal preserves its siblings on later s
     await page
       .getByLabel("SMART goal", { exact: true })
       .fill("A new goal after reopening");
-    await page.getByLabel("Target date", { exact: true }).fill("2026-12-06");
+    await page.getByLabel("Target date", { exact: true }).fill(fixtureEnd);
     await page
       .getByRole("button", { name: "Save changes", exact: true })
       .click();
@@ -467,7 +468,7 @@ test("loading overlay retains input; cancellation and both-provider failure neve
       await f.request("member", "/api/focuses", "POST", {
         title: "Failure handling",
         start: "2026-10-01",
-        end: "2027-03-31",
+        end: fixtureEnd,
         sections: [],
       })
     ).json();

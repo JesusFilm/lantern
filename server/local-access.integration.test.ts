@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -140,7 +141,7 @@ test(
       const saved = await response.json() as DepartmentDirection;
       const created = await fetch(origin + "/api/focuses", {
         method: "POST", headers: { Origin: origin, "Content-Type": "application/json" },
-        body: JSON.stringify({ title: "Keep my local draft", start: "2026-11-01", end: "2026-12-31", sections: [] }),
+        body: JSON.stringify({ title: "Keep my local draft", start: "2026-11-01", end: fixtureEnd, sections: [] }),
       });
       assert.equal(created.status, 201);
       const focus = await created.json() as { id: string };

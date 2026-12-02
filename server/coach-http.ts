@@ -18,6 +18,7 @@ export function coachRoutes(
   provider?: CoachProvider,
   offered: (user: { email: string }) => boolean = () => true,
   redesigned: (user: { email: string }) => boolean = () => false,
+  clock?: () => Date,
 ) {
   const router = Router(),
     store = coachStore(db);
@@ -59,7 +60,7 @@ export function coachRoutes(
     )
       throw new AccessError(400, "Choose an objective and goal in this draft.");
     const focus = body.id
-      ? await focusStore(db).update(
+      ? await focusStore(db, clock).update(
           actor,
           dept.id,
           body.id,
@@ -67,7 +68,7 @@ export function coachRoutes(
           body.version,
           checkpoint,
         )
-      : await focusStore(db).create(actor, dept.id, draft, checkpoint);
+      : await focusStore(db, clock).create(actor, dept.id, draft, checkpoint);
     const saved = await store.record(actor, focus.id);
     if (saved.focus.version !== focus.version)
       throw new AccessError(
@@ -169,7 +170,7 @@ export function coachRoutes(
       id = String(req.params.id);
     versionBody(req.body, ["version"]);
     const access = await store.access(db, actor, id);
-    await focusStore(db).confirm(actor, access.owner, id, req.body.version, () => logFocusConfirmation(req));
+    await focusStore(db, clock).confirm(actor, access.owner, id, req.body.version, () => logFocusConfirmation(req));
     res.json(await store.record(actor, id));
   });
   const active = new Set<string>(),
@@ -217,7 +218,7 @@ export function coachRoutes(
         !Number.isSafeInteger(body.version)
       )
         throw new AccessError(400, "Supply the draft version.");
-      const current = await focusStore(db).get(
+      const current = await focusStore(db, clock).get(
         actor,
         department.id,
         body.focusId,
@@ -250,7 +251,7 @@ export function coachRoutes(
       if ((await membership(db, actor))?.id !== department.id)
         throw new AccessError(403, "Active department membership is required.");
       if (body.focusId) {
-        const current = await focusStore(db).get(
+        const current = await focusStore(db, clock).get(
           actor,
           department.id,
           body.focusId,

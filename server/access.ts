@@ -147,8 +147,8 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   router.use(slackSettingsRoutes(db, requireUser, features, config.flagOwnerEmail, config.slack, config.origin, config.now));
   router.use(changelogRoutes(db, requireUser, features, config.pullRequest, config.discoverPullRequests, config.pullContext, config.writeChangelog));
   router.use(reviewActivityRoutes(db, requireUser, features));
-  router.use(coachRoutes(db, requireUser, config.coach, (user) => featureEnabled(features, 'coach', user.email), (user) => featureEnabled(features, 'coach-redesign', user.email)));
-  router.use(focusRoutes(db, requireUser, features, config.progressLog));
+  router.use(coachRoutes(db, requireUser, config.coach, (user) => featureEnabled(features, 'coach', user.email), (user) => featureEnabled(features, 'coach-redesign', user.email), config.now));
+  router.use(focusRoutes(db, requireUser, features, config.progressLog, config.now));
   router.use(directionRoutes(db, requireUser));
   router.use(weeklyRoutes(db, requireUser, features, config.now, () => config.slack?.goalCoaching?.memberIds));
   router.use(teamWeeklyRoutes(db, requireUser));

@@ -245,7 +245,7 @@ export async function runAcceptanceBrowser(
       "Help the synthetic team prepare useful position focuses.";
     const goal = "Publish two synthetic examples by December.";
     const targetDates = identities.member.features?.includes("smart-goal-target-date");
-    const periodEnd = "2026-12-31";
+    const periodEnd = `${new Date().getUTCFullYear() + 1}-12-31`;
     await memberPage
       .getByRole("button", { name: "New position focus", exact: true })
       .click();
@@ -333,7 +333,7 @@ export async function runAcceptanceBrowser(
     );
     if (targetDates) {
       assert.deepEqual(saved.sections[0].goalTargetDates, [{ goal: 0, targetDate: periodEnd }]);
-      await expect(memberPage.getByText("Target date · 31 December 2026", { exact: true })).toBeVisible();
+      await expect(memberPage.getByText(`Target date · 31 December ${periodEnd.slice(0, 4)}`, { exact: true })).toBeVisible();
     } else {
       assert.equal(saved.sections[0].goalTargetDates, undefined);
     }
@@ -365,7 +365,7 @@ export async function runAcceptanceBrowser(
       await write(outsider, "post", "/api/focuses", {
         title: `Outside department ${runId}`,
         start: "2026-01-01",
-        end: "2026-12-31",
+        end: periodEnd,
         sections: [],
       }),
       201,
@@ -510,7 +510,7 @@ export async function runAcceptanceBrowser(
     );
     const own = await json(await write(lead, "post", "/api/focuses", {
       title: `Lead self-review ${runId}`,
-      start: "2027-01-01", end: "2027-06-30",
+      start: "2026-01-01", end: periodEnd,
       sections: [{ kind: "normal", objective: "Support team development", goals: ["Discuss development with every team member by March."] }],
     }), 201);
     const ownPath = `/api/focuses/${own.id}`;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { X } from 'lucide-react';
+import { lockPageScroll } from "./scrollLock.js";
 export function Dialog({
   title,
   children,
@@ -9,6 +10,7 @@ export function Dialog({
   saveLabel = "Save changes",
   saveIcon,
   saveDisabled = false,
+  destructive = false,
   fullScreen = false,
   closeLabel = 'Close dialog',
 }: {
@@ -19,6 +21,7 @@ export function Dialog({
   saveLabel?: string;
   saveIcon?: ReactNode;
   saveDisabled?: boolean;
+  destructive?: boolean;
   fullScreen?: boolean;
   closeLabel?: string;
 }) {
@@ -28,7 +31,11 @@ export function Dialog({
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
-    return () => el.close();
+    const unlock = lockPageScroll();
+    return () => {
+      unlock();
+      el.close();
+    };
   }, []);
   return (
     <dialog
@@ -65,7 +72,7 @@ export function Dialog({
           <button type="button" disabled={busy} onClick={onClose}>
             Cancel
           </button>
-          <button className={saveIcon ? "primary button-with-icon" : "primary"} disabled={busy || saveDisabled}>
+          <button className={[saveIcon ? "primary button-with-icon" : "primary", destructive && "danger"].filter(Boolean).join(" ")} disabled={busy || saveDisabled}>
             {!busy && saveIcon}
             {busy ? "Saving…" : saveLabel}
           </button>

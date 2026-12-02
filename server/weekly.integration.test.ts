@@ -1,3 +1,4 @@
+import { fixtureEnd, fixtureYear } from "./fixture-dates.js";
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { coachingFixture } from './coach-test-support.js';
@@ -142,7 +143,7 @@ test('every active member can use My week and My team with production defaults a
 test('weekly goals retain typed work links and stable identity through edits without trusting foreign focuses', async () => {
   const f = await coachingFixture();
   try {
-    const draft = { title: 'Engineering focus', start: '2026-01-01', end: '2026-12-31', sections: [] };
+    const draft = { title: 'Engineering focus', start: '2026-01-01', end: fixtureEnd, sections: [] };
     const focus = await (await f.request('member', '/api/focuses', 'POST', draft)).json();
     const peer = await (await f.request('peer', '/api/focuses', 'POST', draft)).json();
     const outsider = await (await f.request('outsider', '/api/focuses', 'POST', draft)).json();
@@ -187,7 +188,7 @@ test('weekly goals retain typed work links and stable identity through edits wit
 
 test('weekly work targets a saved objective or SMART goal with trusted labels and privacy-filtered backlinks', async t => {
   const f = await coachingFixture(); t.after(() => f.close());
-  const draft = { title: 'Testing focus', start: '2026-01-01', end: '2026-12-31', sections: [{ kind: 'normal', objective: 'Improve release confidence', goals: ['Smoke test the apps'] }] };
+  const draft = { title: 'Testing focus', start: '2026-01-01', end: fixtureEnd, sections: [{ kind: 'normal', objective: 'Improve release confidence', goals: ['Smoke test the apps'] }] };
   const created = await (await f.request('member', '/api/focuses', 'POST', draft)).json();
   await f.request('member', '/api/coach/focuses/' + created.id + '/request', 'POST', {version: created.version});
   const focus = (await (await f.request('lead', '/api/coach/focuses/' + created.id + '/confirm', 'POST', {version: created.version})).json()).focus;
@@ -217,7 +218,7 @@ test('weekly work targets a saved objective or SMART goal with trusted labels an
 test('hidden focus targets reject new targeting but keep existing targeted links editable',async t=>{
  const config=resolveFeatureConfig({},'local'),states=new Map(config.states);
  const f=await coachingFixture(undefined,{...config,states});t.after(()=>f.close());
- const draft={title:'Locked targets',start:'2026-01-01',end:'2026-12-31',sections:[{kind:'normal',objective:'Test releases',goals:['Smoke apps']}]};
+ const draft={title:'Locked targets',start:'2026-01-01',end:fixtureEnd,sections:[{kind:'normal',objective:'Test releases',goals:['Smoke apps']}]};
  const focus=await(await f.request('member','/api/focuses','POST',draft)).json();
  await f.request('member','/api/coach/focuses/'+focus.id+'/request','POST',{version:focus.version});const confirmed=await(await f.request('lead','/api/coach/focuses/'+focus.id+'/confirm','POST',{version:focus.version})).json();
  const link={kind:'focus',focusId:focus.id,target:{version:confirmed.focus.version,section:0,goal:0}},path='/api/weeks/2026-11-23';
@@ -232,7 +233,7 @@ test('date-only revisions freeze distinct review snapshots and keep progress and
   const f = await coachingFixture();
   t.after(() => f.close());
   const draft = await f.request('member', '/api/focuses', 'POST', {
-    title: 'December releases', start: '2026-12-01', end: '2026-12-06',
+    title: 'December releases', start: `${fixtureYear}-12-01`, end: `${fixtureYear}-12-06`,
     sections: [{ kind: 'normal', objective: 'Improve releases', goals: ['Review the checklist'] }],
   });
   assert.equal(draft.status, 201);
@@ -241,16 +242,16 @@ test('date-only revisions freeze distinct review snapshots and keep progress and
   const review = '/api/coach/focuses/' + id;
   const goals = path + '/sections/0/goals';
   const text = 'Record the causes of failed deployments';
-  const added = await f.request('member', goals, 'POST', { version, text, targetDate: '2026-12-01' });
+  const added = await f.request('member', goals, 'POST', { version, text, targetDate: `${fixtureYear}-12-01` });
   assert.equal(added.status, 201);
   const first = await added.json();
   assert.equal((await f.request('member', review + '/request', 'POST', { version: first.version })).status, 200);
-  const edited = await f.request('member', goals + '/1', 'PATCH', { version: first.version, targetDate: '2026-12-06' });
+  const edited = await f.request('member', goals + '/1', 'PATCH', { version: first.version, targetDate: `${fixtureYear}-12-06` });
   assert.equal(edited.status, 200);
   const second = await edited.json();
   const before = await (await f.request('lead', review)).json();
-  assert.deepEqual(before.requests[0].document.sections[0].goalTargetDates, [{ goal: 1, targetDate: '2026-12-01' }]);
-  assert.deepEqual(before.focus.sections[0].goalTargetDates, [{ goal: 1, targetDate: '2026-12-06' }]);
+  assert.deepEqual(before.requests[0].document.sections[0].goalTargetDates, [{ goal: 1, targetDate: `${fixtureYear}-12-01` }]);
+  assert.deepEqual(before.focus.sections[0].goalTargetDates, [{ goal: 1, targetDate: `${fixtureYear}-12-06` }]);
   for (const version of [first.version, second.version]) {
     assert.equal((await f.request('lead', review + '/confirm', 'POST', { version })).status, 409);
   }
@@ -260,7 +261,7 @@ test('date-only revisions freeze distinct review snapshots and keep progress and
   const frozen = await (await f.request('lead', review)).json();
   assert.equal(frozen.focus.status, 'confirmed');
   assert.deepEqual(frozen.requests.map(({ document }: { document: PositionFocus }) => document.sections[0]?.goalTargetDates), [
-    [{ goal: 1, targetDate: '2026-12-01' }], [{ goal: 1, targetDate: '2026-12-06' }],
+    [{ goal: 1, targetDate: `${fixtureYear}-12-01` }], [{ goal: 1, targetDate: `${fixtureYear}-12-06` }],
   ]);
   assert.deepEqual(frozen.focus.sections[0], second.sections[0]);
 

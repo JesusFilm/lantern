@@ -1,11 +1,12 @@
 import { formatFocusDate } from "./focusDate.js";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SessionView } from "../../shared/access.js";
 import type { PositionFocus } from "../../shared/focus.js";
 import { useFocusRecord } from "../coach/useFocusRecord.js";
 import { CoachWorkspace } from "../coach/CoachWorkspace.js";
 import {
   useDraftFocusWorkflow,
+  hasUnsavedInput,
   type EditTarget,
 } from "./useDraftFocusWorkflow.js";
 import { ObjectiveEditor, type AuthoringMethod } from "./ObjectiveEditor.js";
@@ -15,6 +16,7 @@ import { FocusProgress } from "./FocusProgress.js";
 import { FocusHeading } from "./FocusHeading.js";
 import { FocusObjectives } from "./FocusObjectives.js";
 import { Dialog } from "./Dialog.js";
+import { FocusMetadataFields } from "./FocusMetadataFields.js";
 import { MissionBanner } from "./MissionBanner.js";
 function GoalTargetDate({ value, source, onChange }: {
   value: string;
@@ -40,16 +42,35 @@ function GoalTargetDate({ value, source, onChange }: {
   );
 }
 
+const removalPreviewLength = 120;
+// Name what is about to be removed. Long wording is shortened for sight but
+// stays complete for assistive technology.
+function RemovalTarget({ text }: { text: string }) {
+  const shortened = text.length > removalPreviewLength;
+  const preview = shortened ? text.slice(0, removalPreviewLength).trimEnd() + "…" : text;
+  return (
+    <p className="removal-target">
+      <span aria-hidden={shortened || undefined}>“{preview}”</span>
+      {shortened && <span className="removal-full">“{text}”</span>}
+    </p>
+  );
+}
+
 export function FocusWorkspace({
   member,
   canConfirm,
   onGuide,
+  startDraft = false,
+  onStartDraftHandled,
   coachAvailable = false,
   session,
 }: {
   member: { id: string; name: string };
   canConfirm: boolean;
   onGuide: () => void;
+  // The Guide asked to land here with the New position focus dialog open.
+  startDraft?: boolean;
+  onStartDraftHandled?: () => void;
   coachAvailable?: boolean;
   session: SessionView;
   departmentId: string;
@@ -78,15 +99,28 @@ export function FocusWorkspace({
   const [method, setMethod] = useState<AuthoringMethod>("manual"),
     [reviewing, setReviewing] = useState(false);
   useEffect(() => setReviewing(false), [focus?.id]);
+  // The objective editor keeps its drafting state itself and reports whether it holds changes.
+  const objectiveChanged = useRef(false);
+  const openEdit = useRef(edit);
+  openEdit.current = edit;
   useEffect(() => {
+    if (!startDraft) return;
+    begin({ type: "create" });
+    onStartDraftHandled?.();
+  }, [startDraft]);
+  useEffect(() => {
+    const unsaved = () => {
+      const open = openEdit.current;
+      return !!open && (open.type === "objective" ? objectiveChanged.current : hasUnsavedInput(open));
+    };
     const leave = (e: BeforeUnloadEvent) => {
-      if (edit) {
+      if (unsaved()) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
     const nav = (e: Event) => {
-      if (edit && !window.confirm("Leave without saving your changes?"))
+      if (unsaved() && !window.confirm("Leave without saving your changes?"))
         e.preventDefault();
     };
     window.addEventListener("beforeunload", leave);
@@ -95,7 +129,7 @@ export function FocusWorkspace({
       window.removeEventListener("beforeunload", leave);
       window.removeEventListener("lantern-coach-leave", nav);
     };
-  }, [edit]);
+  }, []);
   function start(
     target: EditTarget,
     chosen?: AuthoringMethod,
@@ -122,6 +156,7 @@ export function FocusWorkspace({
         available={coachAvailable}
         redesigned={session.features.includes("coach-redesign")}
         onChange={change}
+        onDirtyChange={(dirty) => { objectiveChanged.current = dirty; }}
         onSave={saveEdit}
         onCancel={cancel}
         onRetryInitiatives={retryInitiatives}
@@ -201,7 +236,7 @@ export function FocusWorkspace({
               <h1>Position focuses</h1>
             </div>
             <button
-              className="primary"
+              className={items.length ? "primary" : undefined}
               onClick={() => begin({ type: "create" })}
             >
               New position focus
@@ -251,9 +286,15 @@ export function FocusWorkspace({
                 The Guide explains the process and shows what a useful objective
                 and SMART goals can look like.
               </p>
-              <button className="primary" onClick={onGuide}>
-                Start here
-              </button>
+              <div className="empty-base-actions">
+                <button
+                  className="primary"
+                  onClick={() => begin({ type: "create" })}
+                >
+                  Start my draft
+                </button>
+                <button onClick={onGuide}>Read the Guide</button>
+              </div>
               <p className="muted">
                 An incomplete draft is a useful starting point.
               </p>
@@ -276,6 +317,7 @@ export function FocusWorkspace({
                 "?"
           }
           saveLabel={edit.type.startsWith("remove") ? "Remove" : "Save changes"}
+          destructive={edit.type.startsWith("remove")}
           onClose={cancel}
           onSave={saveEdit}
         >
@@ -309,6 +351,13 @@ export function FocusWorkspace({
           ) : (
             <>
               <p className="muted">Position focus: {edit.source.title}</p>
+              <RemovalTarget
+                text={
+                  edit.type === "remove-goal"
+                    ? edit.source.sections[edit.section]!.goals[edit.goal]!
+                    : edit.source.sections[edit.section]!.objective
+                }
+              />
               <p>This removes the content from your saved position focus.</p>
             </>
           )}
@@ -324,54 +373,11 @@ export function FocusWorkspace({
           {edit.source && (
             <p className="muted">Position focus: {edit.source.title}</p>
           )}
-          <label htmlFor="title">Document title</label>
-          <input
-            id="title"
-            name="title"
-            required
-            maxLength={200}
-            value={edit.values.title}
-            onChange={(event) =>
-              change({
-                type: "metadata",
-                values: { title: event.target.value },
-              })
-            }
+          <FocusMetadataFields
+            values={edit.values}
+            savedEnd={edit.source?.end}
+            onChange={(values) => change({ type: "metadata", values })}
           />
-          <div className="metadata">
-            <div>
-              <label htmlFor="start">Period starts</label>
-              <input
-                id="start"
-                name="start"
-                type="date"
-                required
-                value={edit.values.start}
-                onChange={(event) =>
-                  change({
-                    type: "metadata",
-                    values: { start: event.target.value },
-                  })
-                }
-              />
-            </div>
-            <div>
-              <label htmlFor="end">Period ends</label>
-              <input
-                id="end"
-                name="end"
-                type="date"
-                required
-                value={edit.values.end}
-                onChange={(event) =>
-                  change({
-                    type: "metadata",
-                    values: { end: event.target.value },
-                  })
-                }
-              />
-            </div>
-          </div>
         </Dialog>
       )}
     </>

@@ -37,8 +37,9 @@ const pageTitles = {
   department: "Department",
   reviews: "Review requests",
 };
-function pageHref(page: string) {
+function pageHref(page: string, clearFocus = false) {
   const url = new URL(location.href);
+  if (clearFocus) url.searchParams.delete("focus");
   url.searchParams.delete("view");
   url.searchParams.delete("reviewFocus");
   url.searchParams.delete("member");
@@ -49,21 +50,23 @@ function pageHref(page: string) {
   else url.searchParams.set("page", page);
   return url.pathname + url.search + url.hash;
 }
-function navigatePage(page: string) {
-  if(!window.dispatchEvent(new Event("lantern-coach-leave", {cancelable:true})))return;
+function navigatePage(page: string, clearFocus = false) {
+  if(!window.dispatchEvent(new Event("lantern-coach-leave", {cancelable:true})))return false;
   history.pushState(
     { lanternHistoryIndex: workspaceHistoryIndex() + 1 },
     "",
-    pageHref(page),
+    pageHref(page, clearFocus),
   );
   window.dispatchEvent(new PopStateEvent("popstate"));
+  return true;
 }
 function App() {
   const { appearance, choose } = useAppearance();
   const [session, setSession] = useState<SessionView>(),
     [error, setError] = useState(""),
     [requestedPage, setPage] = useState(currentPage),
-    [sessionScope, setSessionScope] = useState("signed-out");
+    [sessionScope, setSessionScope] = useState("signed-out"),
+    [startDraft, setStartDraft] = useState(false);
   useEffect(() => {
     if (session?.browserDiagnostics) return observeBrowserErrors(currentPage);
   }, [session?.browserDiagnostics, session?.user?.id]);
@@ -207,7 +210,7 @@ function App() {
               ) : page === "focuses" ||
                 (page === "department" &&
                   session.department.role !== "career-lead") ? (
-                <FocusWorkspace member={session.user} departmentId={session.department.id} canConfirm={session.department.role === "career-lead"} coachAvailable={!!session.coachAvailable} session={session} onGuide={() => navigatePage("guide")} />
+                <FocusWorkspace member={session.user} departmentId={session.department.id} canConfirm={session.department.role === "career-lead"} coachAvailable={!!session.coachAvailable} session={session} onGuide={() => navigatePage("guide")} startDraft={startDraft} onStartDraftHandled={() => setStartDraft(false)} />
               ) : page === "department" &&
                 session.department.role === "career-lead" ? (
                 <Department
@@ -216,7 +219,7 @@ function App() {
                   session={{ ...session, department: session.department }}
                 />
               ) : (
-                <LearningGuide onFocuses={() => navigatePage("focuses")} />
+                <LearningGuide onFocuses={() => navigatePage("focuses")} onStartDraft={() => { if (navigatePage("focuses", true)) setStartDraft(true); }} />
               )}
             </>
           )}

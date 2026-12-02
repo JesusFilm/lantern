@@ -1,3 +1,4 @@
+import { fixtureEnd, fixtureYear } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -8,6 +9,7 @@ import { migrate } from "./schema.js";
 import type { PositionFocus } from "../shared/focus.js";
 import type { SessionView } from "../shared/access.js";
 import { resolveFeatureConfig } from "./features.js";
+import { earliestCurrentDate, focusStore, validateFocus } from "./focus.js";
 
 test("local account and persisted position focuses", async (t) => {
   const fixture = await privilegeFixture();
@@ -70,7 +72,7 @@ test("local account and persisted position focuses", async (t) => {
         const draft = {
           title: "2026 focus",
           start: "2026-01-01",
-          end: "2026-12-31",
+          end: fixtureEnd,
           sections: [
             {
               kind: "normal",
@@ -121,12 +123,103 @@ test("local account and persisted position focuses", async (t) => {
     );
 
     await t.test(
+      "a blank title is reported as a title problem, other invalid input keeps the general message",
+      async () => {
+        // Starts long ago so later tests that read the newest focus are unaffected.
+        const valid = { title: "Valid", start: "2000-01-01", end: fixtureEnd, sections: [] };
+        for (const title of ["", "   ", "\t\n"]) {
+          const response = await request("/api/focuses", "POST", { ...valid, title });
+          assert.equal(response.status, 400);
+          assert.equal(((await response.json()) as { error: string }).error, "Enter a document title.");
+        }
+        const created = (await (await request("/api/focuses", "POST", valid)).json()) as PositionFocus;
+        const update = await request("/api/focuses/" + created.id, "PUT", { ...valid, title: "  ", version: created.version });
+        assert.equal(update.status, 400);
+        assert.equal(((await update.json()) as { error: string }).error, "Enter a document title.");
+        for (const body of [{ ...valid, start: "2026-02-30" }, { ...valid, title: undefined }, { ...valid, userId: other }]) {
+          const response = await request("/api/focuses", "POST", body);
+          assert.equal(response.status, 400);
+          assert.equal(((await response.json()) as { error: string }).error, "Enter a title, valid date range, and non-empty objectives and goals.");
+        }
+      },
+    );
+
+    await t.test(
+      "an end date before today is rejected when a focus is created or its end date changes, nowhere else",
+      async () => {
+        const message = "Choose an end date of today or later.";
+        const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+        const body = { title: "Dated", start: "2000-01-01", end: day(0), sections: [] };
+        const failure = async (response: Response) => {
+          assert.equal(response.status, 400);
+          assert.equal(((await response.json()) as { error: string }).error, message);
+        };
+        await failure(await request("/api/focuses", "POST", { ...body, end: day(-2) }));
+        assert.equal((await request("/api/focuses", "POST", body)).status, 201);
+        assert.equal((await request("/api/focuses", "POST", { ...body, end: day(30) })).status, 201);
+
+        // A focus whose period ended before today (created earlier, or imported).
+        const ended = async (title: string) => {
+          const id = randomUUID();
+          await admin.query(
+            "INSERT INTO position_focuses(id,user_id,department_id,title,period_start,period_end,sections) VALUES($1,$2,$3,$4,'2000-01-01','2000-06-30',$5)",
+            [id, user, dept, title, JSON.stringify([{ kind: "normal", objective: "Keep releases dependable", goals: ["Review monthly"] }])],
+          );
+          return (await (await request("/api/focuses/" + id)).json()) as PositionFocus;
+        };
+        const draftOf = (focus: PositionFocus, change: object) => ({
+          title: focus.title, start: focus.start, end: focus.end,
+          sections: focus.sections.map(({ goalTargetDates: _dates, alignment: _alignment, ...section }) => section),
+          version: focus.version, ...change,
+        });
+        const focus = await ended("Ended focus");
+        const path = "/api/focuses/" + focus.id;
+        const objective = [{ kind: "normal", objective: "Keep releases dependable and fast", goals: ["Review fortnightly"] }];
+        assert.equal((await request(path, "PUT", draftOf(focus, { sections: objective }))).status, 200);
+        let current = (await (await request(path)).json()) as PositionFocus;
+        assert.equal(current.end, "2000-06-30");
+        assert.equal((await request(path, "PUT", draftOf(current, { title: "Ended focus, renamed" }))).status, 200);
+        current = (await (await request(path)).json()) as PositionFocus;
+        await failure(await request(path, "PUT", draftOf(current, { end: "2000-07-31" })));
+        await failure(await request(path, "PUT", draftOf(current, { end: day(-2) })));
+        assert.equal(((await (await request(path)).json()) as PositionFocus).end, "2000-06-30");
+        assert.equal((await request(path, "PUT", draftOf(current, { end: day(0) }))).status, 200);
+        assert.equal(((await (await request(path)).json()) as PositionFocus).end, day(0));
+
+        const dated = await ended("Ended focus with dated goals");
+        const goal = await request("/api/focuses/" + dated.id + "/sections/0/goals", "POST", {
+          version: dated.version, text: "Log every deploy", targetDate: "2000-03-01",
+        });
+        assert.equal(goal.status, 201);
+
+        // Stored-record validation has no date rule, so an ended focus can still be confirmed.
+        assert.doesNotThrow(() => validateFocus({ title: "Old", start: "2000-01-01", end: "2000-06-30", sections: [] }, "stored"));
+        assert.doesNotThrow(() => validateFocus({ title: "Old", start: "2000-01-01", end: "2000-06-30", sections: [] }, "create"));
+      },
+    );
+    await t.test(
+      "today is the earliest calendar date in effect anywhere (UTC-12)",
+      async () => {
+        assert.equal(earliestCurrentDate(new Date("2026-12-02T11:59:59Z")), "2026-12-01");
+        assert.equal(earliestCurrentDate(new Date("2026-12-02T12:00:00Z")), "2026-12-02");
+        assert.equal(earliestCurrentDate(new Date("2026-12-02T23:59:59Z")), "2026-12-02");
+        const at = (iso: string) => focusStore(db, () => new Date(iso));
+        const draft = (end: string) => ({ title: "Midnight", start: "2000-01-01", end, sections: [] });
+        // 23:00 on 1 Dec in UTC-12 is still 1 December somewhere, so a 1 December end date is allowed.
+        await at("2026-12-02T11:00:00Z").create(user, dept, draft("2026-12-01"));
+        await assert.rejects(at("2026-12-02T11:00:00Z").create(user, dept, draft("2026-11-30")), { status: 400, message: "Choose an end date of today or later." });
+        await assert.rejects(at("2026-12-02T12:00:00Z").create(user, dept, draft("2026-12-01")), { status: 400 });
+        await at("2026-12-02T12:00:00Z").create(user, dept, draft("2026-12-02"));
+      },
+    );
+
+    await t.test(
       "reject invalid fields, ownership injection, impossible dates and oversized text",
       async () => {
         const valid = {
           title: "Valid",
           start: "2026-01-01",
-          end: "2026-12-31",
+          end: fixtureEnd,
           sections: [],
         };
         for (const body of [
@@ -215,21 +308,21 @@ test("local account and persisted position focuses", async (t) => {
       },
     );
     const targetDraft = {
-      title: "Deployment review", start: "2026-12-01", end: "2026-12-06",
+      title: "Deployment review", start: `${fixtureYear}-12-01`, end: `${fixtureYear}-12-06`,
       sections: [{ kind: "normal", objective: "Improve reliability", goals: ["Existing goal"] }],
     };
     await t.test("append a dated goal at the period boundary and reopen the saved version", async () => {
       const created = await (await request("/api/focuses", "POST", targetDraft)).json() as PositionFocus;
       const path = "/api/focuses/" + created.id;
       const response = await request(path + "/sections/0/goals", "POST", {
-        version: 1, text: "Log deploy failures", targetDate: "2026-12-06",
+        version: 1, text: "Log deploy failures", targetDate: `${fixtureYear}-12-06`,
       });
       assert.equal(response.status, 201);
       const reopened = await (await request(path)).json() as PositionFocus;
       assert.deepEqual(reopened, await response.json());
       assert.equal(reopened.version, 2);
       assert.deepEqual(reopened.sections[0]!.goals, ["Existing goal", "Log deploy failures"]);
-      assert.deepEqual(reopened.sections[0]!.goalTargetDates, [{ goal: 1, targetDate: "2026-12-06" }]);
+      assert.deepEqual(reopened.sections[0]!.goalTargetDates, [{ goal: 1, targetDate: `${fixtureYear}-12-06` }]);
     });
 
     await t.test(
@@ -322,4 +415,17 @@ test("local account and persisted position focuses", async (t) => {
     await new Promise<void>((r) => server.close(() => r()));
     await fixture.close();
   }
+});
+
+test("injected HTTP clock controls focus end-date validation for direct and coach saves", async () => {
+  const { coachingFixture, checkpoint, draft } = await import("./coach-test-support.js");
+  const f = await coachingFixture(undefined, undefined, { now: () => new Date("2020-11-02T12:00:00Z") });
+  try {
+    const historic = { ...draft, start: "2020-01-01", end: "2020-12-31" };
+    const past = { ...historic, end: "2020-10-31" };
+    assert.equal((await f.request("member", "/api/focuses", "POST", historic)).status, 201);
+    assert.equal((await f.request("member", "/api/focuses", "POST", past)).status, 400);
+    assert.equal((await f.request("member", "/api/coach/save", "POST", { draft: historic, checkpoint })).status, 200);
+    assert.equal((await f.request("member", "/api/coach/save", "POST", { draft: past, checkpoint })).status, 400);
+  } finally { await f.close(); }
 });

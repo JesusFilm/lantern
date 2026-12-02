@@ -60,6 +60,27 @@ type PendingEdit = { key: number } & (
 
 export type ObjectiveEdit = Extract<PendingEdit, { type: "objective" }>;
 
+/**
+ * Whether a goal or metadata edit holds input that differs from what is saved. An objective
+ * edit keeps its drafting state in the editor, which reports its own changes.
+ */
+export function hasUnsavedInput(edit: PendingEdit): boolean {
+  if (edit.type === "metadata")
+    return (["title", "start", "end"] as const).some(
+      (field) => edit.values[field] !== (edit.source?.[field] ?? ""),
+    );
+  if (edit.type !== "goal") return false;
+  const section = edit.source.sections[edit.section];
+  const saved = edit.adding ? "" : (section?.goals[edit.goal!] ?? "");
+  const savedDate =
+    edit.targetDate === undefined
+      ? undefined
+      : edit.adding
+        ? ""
+        : goalTargetDate(section, edit.goal);
+  return edit.text !== saved || edit.targetDate !== savedDate;
+}
+
 export type EditChange =
   | {
       type: "objective-values";
@@ -205,8 +226,9 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
       // Pending editors survive focus history traversal. Review composers do
       // not: guard before either reload or App's page listener can unmount one.
       // Menu navigation already asks before pushing its synthetic popstate.
+      const browser = (event as CustomEvent<{ browser: boolean }>).detail.browser;
       if (
-        (event as CustomEvent<{ browser: boolean }>).detail.browser &&
+        browser &&
         !retainedEdit.current &&
         !window.dispatchEvent(new Event("lantern-coach-leave", { cancelable: true }))
       ) {
@@ -214,6 +236,12 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
         restoring = true;
         history.go(historyIndex.current - destination);
         return;
+      }
+      // A menu navigation has already been confirmed: it leaves any open editor.
+      if (!browser && retainedEdit.current) {
+        ++editRevision.current;
+        ++initiativeRevision.current;
+        setEdit(undefined);
       }
       historyIndex.current = destination;
       void reload();

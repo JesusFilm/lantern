@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import sharp from "sharp";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -224,7 +225,7 @@ test("department direction persists through the authenticated HTTP interface", a
     await t.test("objective alignment persists, validates department choices and preserves confirmed history", async () => {
       let direction = await (await request(member)).json() as DepartmentDirection;
       const [first, second] = direction.initiatives;
-      const draft = { title: "Aligned focus", start: "2026-01-01", end: "2026-12-31",
+      const draft = { title: "Aligned focus", start: "2026-01-01", end: fixtureEnd,
         sections: [{ kind: "normal", objective: "Share useful media.", goals: ["Publish a guide by June."],
           alignment: { initiatives: [{ id: first!.id, name: "Forged label" }, { id: second!.id, name: second!.name }], other: false } }] };
       const response = await request(member, "/api/focuses", "POST", draft);
@@ -283,7 +284,7 @@ test("department direction persists through the authenticated HTTP interface", a
       direction.initiatives[1]!.appearance = { icon: "sprout", color: "#267c65" };
       direction = await (await request(lead, undefined, "PUT", direction)).json() as DepartmentDirection;
       const choice = direction.initiatives[1]!;
-      const draft = { title: "Visual alignment", start: "2026-01-01", end: "2026-12-31",
+      const draft = { title: "Visual alignment", start: "2026-01-01", end: fixtureEnd,
         sections: [{ kind: "normal", objective: "Grow capability", goals: ["Finish a guide by June"],
           alignment: { other: false, initiatives: [{ id: choice.id, name: "Forged",
             appearance: { icon: "flag", color: "#000000" } }] } }] };
@@ -310,7 +311,7 @@ test("department direction persists through the authenticated HTTP interface", a
       assert.equal(configured.status, 200);
       const direction = await configured.json() as DepartmentDirection;
       const choice = direction.initiatives.at(-1)!;
-      const draft = { title: "Member intent", start: "2026-01-01", end: "2026-12-31", sections: [
+      const draft = { title: "Member intent", start: "2026-01-01", end: fixtureEnd, sections: [
         { kind: "normal", objective: "Choose by identity", goals: ["Deliver by June"], alignment: { other: false, initiatives: [{ id: choice.id }] } },
       ] };
       const created = await request(member, "/api/focuses", "POST", draft);
@@ -344,7 +345,7 @@ test("department direction persists through the authenticated HTTP interface", a
       assert.equal(configured.status, 200);
       direction = await configured.json() as DepartmentDirection;
       const archived = direction.initiatives.at(-2)!, active = direction.initiatives.at(-1)!;
-      const draft = { title: "Retained identities", start: "2026-01-01", end: "2026-12-31", sections: [
+      const draft = { title: "Retained identities", start: "2026-01-01", end: fixtureEnd, sections: [
         { kind: "normal", objective: "Original objective", goals: [], alignment: { other: false, initiatives: [archived, active].map(({ id, name }) => ({ id, name })) } },
       ] };
       const created = await request(member, "/api/focuses", "POST", draft);
@@ -379,7 +380,7 @@ test("department direction persists through the authenticated HTTP interface", a
         assert.equal(configured.status, 200);
         const direction = await configured.json() as DepartmentDirection;
         const choice = direction.initiatives.at(-1)!;
-        const draft = { title: `Concurrent ${first}`, start: "2026-01-01", end: "2026-12-31", sections: [] };
+        const draft = { title: `Concurrent ${first}`, start: "2026-01-01", end: fixtureEnd, sections: [] };
         const created = await request(member, "/api/focuses", "POST", draft);
         assert.equal(created.status, 201);
         const focus = await created.json() as PositionFocus;

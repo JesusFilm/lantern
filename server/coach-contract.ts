@@ -1,4 +1,5 @@
 import type { CoachCheckpoint, CoachSuggestion } from "../shared/coach.js";
+import { lowerCaseOrdinaryOpening } from "../shared/goal-wording.js";
 import { AccessError } from "./membership.js";
 export type CoachStage = "clarify" | "objective" | "actions" | "goal" | "review";
 export const date = (value: unknown): value is string =>
@@ -98,10 +99,12 @@ const modelDeadline = new RegExp(`^By (?:\\d{4}-\\d{2}-\\d{2}|${day} ${month} \\
  */
 export function datedGoal(text: string, selected: string): string | undefined {
   if (!date(selected)) return undefined;
-  const action = text.trim().replace(modelDeadline, "");
+  const original = text.trim();
+  const matchedDeadline = modelDeadline.test(original);
+  const action = original.replace(modelDeadline, "");
   if (!action.trim()) return undefined;
   const label = new Date(selected + "T12:00:00Z").toLocaleDateString("en-NZ", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  return 'By ' + label + ', ' + action;
+  return 'By ' + label + ', ' + (matchedDeadline ? action : lowerCaseOrdinaryOpening(action));
 }
 export function validateCheckpoint(value: unknown, maxAnswers = 3, maxCharacters = 32000): CoachCheckpoint {
   const fail = (): never => {

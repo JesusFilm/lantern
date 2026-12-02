@@ -5,12 +5,16 @@ import { InitiativeIdentity } from "./InitiativeIdentity.js";
 import { useEffect, useRef, useState } from "react";
 import { useSwipeNavigation } from "./useSwipeNavigation.js";
 import { usePhoneLayout } from "./usePhoneLayout.js";
+import { useAfterDelay } from "./useAfterDelay.js";
 import { lessons } from "./lessons.js";
 import { FocusExample } from "./FocusExample.js";
 import { FocusProcess } from "./FocusProcess.js";
 const topics = ["Start here", "Objectives", "SMART goals", "Example", "Strategic initiatives", "Procedures"] as const;
 type Topic = typeof topics[number];
-export function LearningGuide({ onFocuses }: { onFocuses: () => void }) {
+export function LearningGuide({ onFocuses, onStartDraft }: {
+  onFocuses: () => void;
+  onStartDraft: () => void;
+}) {
   const compact = usePhoneLayout();
   const [engineering, setEngineering] = useState(false);
   const [example, setExample] = useState<"weak" | "strong">("strong");
@@ -26,6 +30,7 @@ export function LearningGuide({ onFocuses }: { onFocuses: () => void }) {
   const [direction, setDirection] = useState<DepartmentDirection>();
   const [directionError, setDirectionError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const showLoading = useAfterDelay(topic === "Strategic initiatives" && !direction && !directionError);
   useEffect(() => {
     if (topic !== "Strategic initiatives") return;
     let active = true;
@@ -138,7 +143,7 @@ export function LearningGuide({ onFocuses }: { onFocuses: () => void }) {
                 {topic === t && t === "Procedures" && <div id="procedure-guide-steps" className="lesson-steps procedure-guide-steps" aria-label="Steps within Procedures">
                   {procedureSections.map((label, i) => <button key={label} aria-current={step === i ? "step" : undefined} onClick={() => advance(i)}>{label}</button>)}
                 </div>}
-                {topic === t && t === "Strategic initiatives" && <div className="lesson-steps initiative-guide-steps" aria-label="Strategic initiatives">
+                {topic === t && t === "Strategic initiatives" && initiatives.length > 0 && <div className="lesson-steps initiative-guide-steps" aria-label="Strategic initiatives">
                   {initiatives.map((item, i) => <button key={item.id} aria-current={step === i ? "step" : undefined}
                     onClick={() => advance(i)}><InitiativeIdentity name={item.name} appearance={item.appearance} /></button>)}
                 </div>}
@@ -172,7 +177,7 @@ export function LearningGuide({ onFocuses }: { onFocuses: () => void }) {
         <div className="lesson-body" {...swipe}>
           {topic === "Procedures" ? <ProceduresGuide section={procedureSections[step] ?? "The year"} headingRef={heading} /> : topic === "Strategic initiatives" ? <section className="lesson-card initiative-guide-reader">
             {directionError ? <div role="alert"><p>{directionError}</p><button onClick={() => setAttempt(n => n + 1)}>Try again</button></div>
-              : !direction ? <p role="status">Loading initiatives…</p>
+              : !direction ? (showLoading ? <p role="status">Loading initiatives…</p> : null)
               : initiative ? <>
                 <h2 ref={heading} tabIndex={-1}><InitiativeIdentity name={initiative.name} appearance={initiative.appearance} /></h2>
                 <p className="lesson-intro initiative-description">{initiative.description || "Your career lead hasn’t added a description yet."}</p>
@@ -199,7 +204,7 @@ export function LearningGuide({ onFocuses }: { onFocuses: () => void }) {
                 <button className="guide-example-link" onClick={() => { setEngineering(true); choose("Example"); }}>See an engineering example →</button>
               </section>
               <div className="lesson-footer">
-                <button onClick={onFocuses}>Start my draft</button>
+                <button onClick={onStartDraft}>Start my draft</button>
                 <button className="primary" onClick={() => choose("Objectives")}>Explore objectives →</button>
               </div>
             </>

@@ -1,3 +1,4 @@
+import { fixtureYear } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createServer } from "node:http";
@@ -704,7 +705,7 @@ test("mixed focus replacements retain dates by source position and update coachi
     assert.equal(title.status, 200);
     assert.deepEqual((await title.json()).sections, before.focus.sections);
     const unchanged = await record();
-    assert.equal((await put(4, { ...plain, end: "2027-03-30" })).status, 400);
+    assert.equal((await put(4, { ...plain, end: `${fixtureYear}-12-30` })).status, 400);
     const edited = { ...plain, sections: [{ ...plain.sections[0], goals: ["Same wording", "Edited"] }] };
     const coachReplace = (replacement: object) => save({ id: created.focus.id, version: 4, draft: replacement, checkpoint: created.checkpoint });
     assert.equal((await coachReplace(edited)).status, 409);
@@ -761,7 +762,7 @@ test("dated commands enforce ownership, version, period and confirmed status", a
     }, body: JSON.stringify(input) })).status, 403);
     for (const body of [{ ...input, start: draft.start }, { ...input, departmentId: f.ids.member },
       { ...input, version: 0 }, { ...input, text: " " }, { ...input, text: "a".repeat(10001) },
-      { ...input, targetDate: "2026-09-30" }, { ...input, targetDate: "2027-04-01" },
+      { ...input, targetDate: "2026-09-30" }, { ...input, targetDate: `${fixtureYear + 1}-01-01` },
       { ...input, targetDate: "2027-02-29" }, { ...input, targetDate: draft.start + "\n" }])
       assert.equal((await write(body)).status, 400);
     for (const section of ["1", "-1", "0.1", "none"])

@@ -1,4 +1,5 @@
 import { goalTargetDate } from "../../shared/focus.js";
+import { lowerCaseOrdinaryOpening } from "../../shared/goal-wording.js";
 import { useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { coachContextLimits, type CoachCheckpoint, type CoachSuggestion, type ObjectiveAssessment } from "../../shared/coach.js";
@@ -9,13 +10,10 @@ import { CoachPreparing, type CoachStage } from "../coach/CoachPreparing.js";
 import { api } from "./api.js";
 import { FocusObjective } from "./FocusDocument.js";
 import { Dialog } from "./Dialog.js";
+import { localToday } from "./focusDate.js";
 
 const alignmentError = "Select an initiative or Other before saving this objective.";
 const typeError = "Choose an objective type before continuing.";
-const localToday = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-};
 
 export type AuthoringMethod = "choose" | "manual" | "guided";
 type Stage =
@@ -51,6 +49,7 @@ export function ObjectiveEditor({
   available,
   redesigned = false,
   onChange,
+  onDirtyChange,
   onSave,
   onCancel,
   onRetryInitiatives,
@@ -60,6 +59,7 @@ export function ObjectiveEditor({
   available: boolean;
   redesigned?: boolean;
   onChange: (change: EditChange) => void;
+  onDirtyChange?: (dirty: boolean) => void;
   onSave: () => Promise<unknown>;
   onCancel: () => void;
   onRetryInitiatives: () => void;
@@ -104,6 +104,8 @@ export function ObjectiveEditor({
   const controller = useRef<AbortController | null>(null),
     epoch = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const initiativeGroup = useRef<HTMLFieldSetElement>(null);
+  const [alignmentAttempt, setAlignmentAttempt] = useState(0);
   useEffect(
     () => () => {
       epoch.current++;
@@ -115,6 +117,12 @@ export function ObjectiveEditor({
     heading.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [stage, method]);
+  // A rejected save or Next brings the member to the Strategic initiatives box the message is about.
+  useEffect(() => {
+    if (!alignmentAttempt) return;
+    initiativeGroup.current?.querySelector("input")?.focus({ preventScroll: true });
+    initiativeGroup.current?.scrollIntoView({ block: "start" });
+  }, [alignmentAttempt]);
   const busy = saving || !!preparing;
   const update = (
     values: Parameters<typeof onChange>[0] & { type: "objective-values" },
@@ -123,7 +131,9 @@ export function ObjectiveEditor({
     update({ type: "objective-values", values: { goals } });
   const goalTexts = edit.goals.map(row => row.text);
   const source = edit.adding ? undefined : edit.source.sections[edit.section];
-  const changed =
+  // Blank rows the member added but has not written in are not changes.
+  const writtenGoals = edit.goals.filter((row) => row.sourceGoal !== undefined || row.text.trim());
+  const changed = !!(
     work.trim() ||
     improvement.trim() ||
     concernDetails.trim() ||
@@ -132,13 +142,16 @@ export function ObjectiveEditor({
     plan.action.trim() ||
     edit.text !== (source?.objective ?? "") ||
     edit.kind !== (source?.kind ?? "normal") ||
-    JSON.stringify(edit.goals) !== JSON.stringify(source?.goals.map((text, sourceGoal) => ({ text, sourceGoal })) ?? []) ||
+    JSON.stringify(writtenGoals) !== JSON.stringify(source?.goals.map((text, sourceGoal) => ({ text, sourceGoal })) ?? []) ||
     JSON.stringify(edit.alignment) !==
       JSON.stringify({
         other: source?.alignment?.other ?? false,
         initiatives:
           source?.alignment?.initiatives.map(({ id }) => ({ id })) ?? [],
-      });
+      })
+  );
+  useEffect(() => onDirtyChange?.(changed), [changed]);
+  useEffect(() => () => onDirtyChange?.(false), []);
   function cancel() {
     if (
       !changed ||
@@ -224,15 +237,18 @@ export function ObjectiveEditor({
       if (requestId === epoch.current) setPreparing(null);
     }
   }
-  const missingAlignment = edit.initiatives.status === "ready" &&
-    !edit.alignment.other && !edit.alignment.initiatives.length;
+  const missingAlignment = !edit.alignment.other && !edit.alignment.initiatives.length;
   const missingType = redesigned && chosenKind === "unsure";
   const unsentDetails = redesigned && !!concernDetails.trim();
+  function rejectAlignment() {
+    setError(alignmentError);
+    setAlignmentAttempt((attempt) => attempt + 1);
+  }
   async function save() {
     setError("");
     if (missingType) { setError(typeError); if (method === "guided") setStage("objective"); return; }
     if (missingAlignment) {
-      setError(alignmentError);
+      rejectAlignment();
       if (method === "guided") setStage("objective");
       return;
     }
@@ -273,7 +289,9 @@ export function ObjectiveEditor({
   }
   function plannedGoal() {
     return plan.action.trim()
-      ? `${plan.date ? "By " + dateLabel(plan.date) + ", " : ""}${plan.action}`
+      ? plan.date
+        ? "By " + dateLabel(plan.date) + ", " + lowerCaseOrdinaryOpening(plan.action.trim())
+        : plan.action
       : "";
   }
   function finishManualGoal(text: string) {
@@ -461,7 +479,7 @@ export function ObjectiveEditor({
     } else if (stage === "objective") {
       if (missingType) { setError(typeError); return; }
       if (missingAlignment) {
-        setError(alignmentError);
+        rejectAlignment();
         return;
       }
       await openGoals();
@@ -618,6 +636,8 @@ export function ObjectiveEditor({
         selection={edit.alignment}
         readiness={edit.initiatives}
         recommended={method === "guided" ? recommendedInitiatives : []}
+        error={error === alignmentError ? alignmentError : undefined}
+        groupRef={initiativeGroup}
         onInitiative={(id, checked) => {
           onChange({ type: "initiative", id, checked });
           if (checked && error === alignmentError) setError("");
@@ -669,14 +689,17 @@ export function ObjectiveEditor({
   );
   const assessmentStale = !!assessment && (assessment.text !== edit.text || assessment.kind !== edit.kind);
   const checks = assessmentStale ? undefined : assessment?.checks;
-  const stageNumber =
-    stage === "work" || stage === "question"
+  const stepOf = (value: Stage) =>
+    value === "work" || value === "question"
       ? 0
-      : stage === "objective" || stage === "refine"
+      : value === "objective" || value === "refine"
         ? 1
-        : stage === "check"
+        : value === "check"
           ? 3
           : 2;
+  // A question shows the step it was asked on: goal questions stay on SMART goals and
+  // questions about the draft stay on Objective. Questions about the member's work stay on Your work.
+  const stageNumber = stepOf(stage === "question" ? pendingReply.current?.origin ?? "work" : stage);
   const canSave =
     method === "manual" ||
     stage === "objective" ||
@@ -960,7 +983,7 @@ export function ObjectiveEditor({
             </div> : <button type="button" disabled={busy} onClick={() => setAddressingConcern(true)}>Help me address this</button>)}
           </section>}
           {redesigned && canSave && !goalTexts.some(g => g.trim()) && <p role="status">No SMART goals yet. You can save this draft and add goals later. Goals make the objective actionable.</p>}
-          {error && <p role="alert">{error}</p>}
+          {error && error !== alignmentError && <p role="alert">{error}</p>}
           <div className="authoring-actions">
             <button type="button" disabled={busy} onClick={cancel}>
               Cancel

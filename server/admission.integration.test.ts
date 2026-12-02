@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import { lanternEnvironment } from './runtime.js';
 import { privilegeFixture } from './privilege-test-support.js';
 import type { SessionView } from '../shared/access.js';
@@ -136,7 +137,7 @@ test('stage lead assigns approved personal members; revoked eligibility and forg
       await approveEmail(db, personal.email);
       assert.equal((await request('/api/department/members', lead.cookie, { userId })).status, 204);
       assert.equal((await (await request('/api/session', member.cookie)).json() as SessionView).department!.role, 'member');
-      const focus = await request('/api/focuses', member.cookie, { title: 'Retained draft', start: '2026-01-01', end: '2026-12-31', sections: [] });
+      const focus = await request('/api/focuses', member.cookie, { title: 'Retained draft', start: '2026-01-01', end: fixtureEnd, sections: [] });
       assert.equal(focus.status, 201);
       const id = (await focus.json() as { id: string }).id;
       await migrate(db); // Repeat migration with accounts, sessions, membership and a retained document.

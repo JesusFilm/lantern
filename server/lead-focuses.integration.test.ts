@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -72,7 +73,7 @@ test("career lead reads current members through scoped HTTP routes", async (t) =
     const draft = {
       title: "Alice annual focus",
       start: "2026-01-01",
-      end: "2026-12-31",
+      end: fixtureEnd,
       sections: [
         {
           kind: "normal",

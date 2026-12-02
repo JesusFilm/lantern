@@ -314,7 +314,7 @@ export const chapters: Chapter[] = [
         check: [
           "The mission matches Department → Mission & initiatives.",
           "Focuses are listed by period, newest first.",
-          "A member with no focuses sees a first-focus prompt linking to the Guide.",
+          "A member with no focuses sees a first-focus prompt: **Start my draft** opens New position focus; **Read the Guide** opens the Guide.",
         ],
         shots: [{ id: "focus-list", persona: "member", ready: heading("Position focuses"), highlight: ['role=region[name="Our mission"]', 'role=button[name="Open"] >> nth=0'], caption: "Home" }],
       },
@@ -326,7 +326,8 @@ export const chapters: Chapter[] = [
         tryIt: ["Choose **New position focus**.", "Enter a title and the start and end dates.", "Choose **Save changes**."],
         check: [
           "The new focus opens as a Draft and appears in the list.",
-          "An end date before the start date cannot be saved.",
+          "An end date before the start date, or before today, cannot be saved; today is accepted.",
+          "A blank or spaces-only title shows \"Enter a document title.\" beside the field.",
           "Cancel closes the dialog without creating a focus.",
         ],
         shots: [
@@ -353,7 +354,7 @@ export const chapters: Chapter[] = [
         check: [
           "Contribution, Personal development and Leadership labels match what was saved.",
           "Initiative badges show the configured icon and color.",
-          "Remove asks before deleting an objective or goal.",
+          "Remove names the objective or goal in a dialog with a red Remove button; Cancel keeps it.",
         ],
         shots: [{ id: "focus-draft", persona: "member", path: draft, ready: heading("First half 2027"), mode: longPage, highlight: ['role=button[name="Edit title & dates"]', 'role=button[name="+ Add objective"]'], caption: "Draft focus" }],
       },
@@ -377,10 +378,10 @@ export const chapters: Chapter[] = [
         summary: "The objective page holds the objective, its ① type, its ② strategic initiatives and its SMART goals. **Save objective** saves them together.",
         tryIt: ["Choose **Edit objective** on an objective.", "Change the text, type and initiatives.", "Edit, add or remove SMART goals, then **Save objective**."],
         check: [
-          "Saving without an initiative or Other shows “Select an initiative or Other”.",
+          "A missing choice shows “Select an initiative or Other” inside Strategic initiatives, even if loading fails.",
           "Choosing Other clears the named initiatives.",
           "Other objectives in the focus are unchanged after saving.",
-          "Leaving with unsaved changes asks for confirmation.",
+          "Leaving after typing or changing something asks first; an untouched page does not.",
         ],
         shots: [{ id: "objective-manual", persona: "member", path: draft, act: click("Edit objective"), ready: heading("Edit objective"), mode: longPage, highlight: ['role=group[name="Objective type"]', 'role=group[name="Strategic initiatives"]'], caption: "Edit objective" }],
       },
@@ -717,6 +718,7 @@ export const chapters: Chapter[] = [
         tryIt: ["Open **Department → Mission & initiatives**.", "Edit the ① mission and watch the preview.", "Add, edit, archive or restore an ② initiative, then save."],
         check: [
           "A blank mission hides the banner for members.",
+          "The image help text sits under the banner preview, next to Change image.",
           "Archived initiatives disappear from new choices; saved objectives keep them.",
           "Saving after someone else saved shows a conflict instead of overwriting.",
         ],
@@ -760,7 +762,7 @@ export const chapters: Chapter[] = [
         roles: ["Member", "Career lead"],
         summary: "The first topic explains the process, initiative choices, draft visibility and why the career lead agrees development goals pursued in work time.",
         tryIt: ["Open **Guide** in the sidebar.", "Read **Start here**.", "Move between topics with the topic buttons."],
-        check: ["Personal means your own growth, not private goals.", "Saved development drafts are visible; review sends the whole focus.", "The first-focus prompt opens this topic; text is readable at 200% zoom."],
+        check: ["Personal means your own growth, not private goals.", "Saved development drafts are visible; review sends the whole focus.", "**Read the Guide** on the first-focus prompt opens this topic. **Start my draft** here returns to Position focuses with New position focus open.", "Text is readable at 200% zoom."],
         shots: [{ id: "guide-start", persona: "member", path: "/?page=guide", ready: heading("Your first position focus"), mode: longPage, caption: "Start here" }],
       },
       {
@@ -769,7 +771,7 @@ export const chapters: Chapter[] = [
         roles: ["Member"],
         summary: "Objectives and SMART goals each have a lesson with common problems. Example offers a simple and an engineering focus.",
         tryIt: ["Open **Objectives**, then **SMART goals**.", "Open **Example** and switch between the two examples."],
-        check: ["Lesson steps move forward and back.", "Example badges use the team's initiative icons and colors."],
+        check: ["Lesson steps move forward and back.", "Example initiatives are labelled as examples, and example goal dates include the year."],
         shots: [
           { id: "guide-objectives", persona: "member", path: "/?page=guide", act: click("Objectives"), ready: role("button", "Objectives"), caption: "Objectives lesson" },
           { id: "guide-example", persona: "member", path: "/?page=guide", act: click("Example"), ready: role("button", "Example"), caption: "Example" },
@@ -781,7 +783,7 @@ export const chapters: Chapter[] = [
         roles: ["Member", "Career lead"],
         summary: "Strategic initiatives lists the department’s active initiatives with their current descriptions.",
         tryIt: ["Open **Strategic initiatives** and choose an initiative."],
-        check: ["Archived initiatives are not listed.", "A missing description shows a clear empty state."],
+        check: ["Archived initiatives are not listed.", "A missing description shows a clear empty state.", "With no active initiatives, the topic menu shows no blank row."],
         shots: [
           { id: "guide-initiatives", persona: "member", path: "/?page=guide", act: click("Strategic initiatives"), ready: role("button", "Strategic initiatives"), caption: "Strategic initiatives" },
         ],

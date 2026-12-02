@@ -16,6 +16,8 @@
 [data-theme="dark"] button:hover, [data-theme="dark"] .link:hover { background: #294b5b; }
 [data-theme="dark"] .primary { background: #00778a; border-color: #00778a; color: white; }
 [data-theme="dark"] .primary:hover { background: #006477; }
+[data-theme="dark"] button.primary.danger { background: #b3403a; border-color: #b3403a; color: white; }
+[data-theme="dark"] button.primary.danger:hover:not(:disabled) { background: #9a3530; }
 [data-theme="dark"] .link { background: transparent; }
 [data-theme="dark"] :is(.mission-banner, .focus-list, .empty-base, .lesson-card, .guide-navigation, .topic-entry > button, .member-context, .procedure-year, .procedure-flow-panel, .initiative-icon-grid button, .objective-pager, .lesson-footer, .cp-coach-wait) { background: var(--surface); color: var(--ink); }
 [data-theme="dark"] :is(.goal, .footer, .notice, .unread, .mission-editor-preview, .area-heading, .lesson-steps, .confirmation-summary, .focus-process, .explanation, .initiative-table th, .initiative-table .archived, .focus-list th, .guided-choices label:has(input:checked)) { background: var(--surface-subtle); color: var(--ink); }

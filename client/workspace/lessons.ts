@@ -72,7 +72,7 @@ export const lessons: Record<"Objectives" | "SMART goals", string[][]> = {
       "Set a clear completion date or period. Agree timing that fits the work rather than adding an arbitrary deadline.",
       "Start ───── Finish",
       "Test the checklist soon.",
-      "By 30 June, test the checklist with five new team members and record the results.",
+      "By 30 June 2027, test the checklist with five new team members and record the results.",
       "A clear finish point lets you plan the work and review progress.",
     ],
   ],

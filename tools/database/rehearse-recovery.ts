@@ -24,7 +24,7 @@ try {
   await source.bootstrap.query('DELETE FROM public.schema_migrations WHERE version IN (3,4,5,6,7,8)');
   const user = await prepareLocalAccount(source.bootstrap);
   const department = (await membership(source.bootstrap,user))!;
-  await focusStore(source.bootstrap).create(user,department.id,{title:'Synthetic recovery focus',start:'2026-01-01',end:'2026-12-31',sections:[]});
+  await focusStore(source.bootstrap).create(user,department.id,{title:'Synthetic recovery focus',start:'2026-01-01',end:`${new Date().getUTCFullYear() + 1}-12-31`,sections:[]});
   await source.bootstrap.query('ALTER TABLE public.position_focuses DROP COLUMN status, DROP COLUMN confirmed_at, DROP COLUMN confirmed_by');
   await source.bootstrap.query('DROP TABLE public.department_direction');
   const owner = (await source.bootstrap.query('SELECT current_user AS name')).rows[0].name;

@@ -1,3 +1,4 @@
+import { fixtureEnd, fixtureYear } from "./fixture-dates.js";
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {createServer} from 'node:http';
@@ -11,7 +12,7 @@ import {resolveFeatureConfig} from './features.js';
 import type {PositionFocus,MemberFocusList,MemberFocusDetail} from '../shared/focus.js';
 import type {CoachRecord} from '../shared/coach.js';
 
-const draft = {title:'Agreed annual focus',start:'2026-01-01',end:'2026-12-31',sections:[
+const draft = {title:'Agreed annual focus',start:'2026-01-01',end:fixtureEnd,sections:[
   {kind:'normal',objective:'Support onboarding',goals:['Publish a guide by June']},
 ]};
 async function fixture(feature = 'on', progressLog?: (event: unknown) => void, logging?: ApplicationLogging) {
@@ -138,7 +139,7 @@ test('duplicate confirmation preserves original metadata and concurrent save/con
         assert.equal((await f.confirm(racing.id,2)).status,200);
       }
       const baseline=await (await f.request(f.member,`/api/focuses/${racing.id}`)).json() as PositionFocus;
-      for(const patch of [{title:'Changed'}, {start:'2026-02-01'}, {end:'2026-11-01'}, {sections:[]}, {sections:[{kind:'normal',objective:'Changed objective',goals:['Changed goal']}]}]) {
+      for(const patch of [{title:'Changed'}, {start:'2026-02-01'}, {end: `${fixtureYear}-11-01`}, {sections:[]}, {sections:[{kind:'normal',objective:'Changed objective',goals:['Changed goal']}]}]) {
         const rejected=await f.request(f.member,`/api/focuses/${racing.id}`,'PUT',{...draft,...patch,version:baseline.version});
         assert.equal(rejected.status,409);
       }
