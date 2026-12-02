@@ -82,6 +82,7 @@ test(
           ).toHaveCount(0);
           const startDraft = firstFocus.getByRole("button", { name: "Start my draft", exact: true }),
             readGuide = firstFocus.getByRole("button", { name: "Read the Guide", exact: true });
+          await expect(page.getByRole("button", { name: "New position focus", exact: true })).not.toHaveClass(/primary/);
           await expect(startDraft).toHaveClass(/primary/);
           await expect(readGuide).not.toHaveClass(/primary/);
           const reassurance = await firstFocus
@@ -615,6 +616,7 @@ test(
         assert.equal(new URL(page.url()).searchParams.has("focus"), false);
         await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
         await expect(page.locator(".focus-list")).toBeVisible();
+        await expect(page.getByRole("button", { name: "New position focus", exact: true })).toHaveClass(/primary/);
       });
 
       assert.deepEqual(errors, []);

@@ -236,7 +236,7 @@ export function FocusWorkspace({
               <h1>Position focuses</h1>
             </div>
             <button
-              className="primary"
+              className={items.length ? "primary" : undefined}
               onClick={() => begin({ type: "create" })}
             >
               New position focus
