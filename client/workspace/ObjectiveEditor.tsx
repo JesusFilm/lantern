@@ -1,4 +1,5 @@
 import { goalTargetDate } from "../../shared/focus.js";
+import { lowerCaseOrdinaryOpening } from "../../shared/goal-wording.js";
 import { useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { coachContextLimits, type CoachCheckpoint, type CoachSuggestion, type ObjectiveAssessment } from "../../shared/coach.js";
@@ -273,7 +274,9 @@ export function ObjectiveEditor({
   }
   function plannedGoal() {
     return plan.action.trim()
-      ? `${plan.date ? "By " + dateLabel(plan.date) + ", " : ""}${plan.action}`
+      ? plan.date
+        ? "By " + dateLabel(plan.date) + ", " + lowerCaseOrdinaryOpening(plan.action)
+        : plan.action
       : "";
   }
   function finishManualGoal(text: string) {
