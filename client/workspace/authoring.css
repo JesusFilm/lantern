@@ -599,6 +599,18 @@ dialog [role="alert"] {
   border-radius: var(--radius);
   background: var(--surface);
 }
+.initiative-choices[aria-invalid="true"] {
+  scroll-margin-top: var(--space-4);
+}
+.initiative-choices[aria-invalid="true"] .initiative-options {
+  border-color: #9a302a;
+}
+[data-theme="dark"] .initiative-choices[aria-invalid="true"] .initiative-options {
+  border-color: #ffb2aa;
+}
+.initiative-choices > [role="alert"] {
+  margin: var(--space-2) 0 0;
+}
 .initiative-option,
 .type-choice {
   display: flex;
