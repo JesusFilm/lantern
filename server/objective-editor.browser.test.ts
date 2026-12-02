@@ -85,3 +85,161 @@ test("Guide with AI shows the initiative error beside the initiatives on Next an
   } finally { await f.close(); }
 });
 
+
+function watchDialogs(page: Page) {
+  const seen: string[] = [];
+  const state = { answer: "accept" as "accept" | "dismiss" };
+  page.on("dialog", dialog => {
+    seen.push(dialog.type() + ": " + dialog.message());
+    void (state.answer === "accept" ? dialog.accept() : dialog.dismiss());
+  });
+  return { seen, state };
+}
+const leaveWarning = "confirm: Leave without saving your changes?";
+const discardWarning = "confirm: Discard your unsaved changes to this objective?";
+const withCoach = { async suggest() { throw new Error("Unexpected suggestion"); } };
+const sidebar = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
+
+async function openAddObjective(f: Awaited<ReturnType<typeof browserFixture>>) {
+  const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+  await f.page.goto(f.origin + "/?focus=" + saved.id);
+  await f.page.getByRole("button", { name: "+ Add objective", exact: true }).click();
+  await expect(f.page.getByRole("button", { name: "Write myself", exact: true })).toBeVisible();
+  return saved;
+}
+
+test("an Add objective screen with nothing entered leaves without a warning", async () => {
+  const f = await browserFixture(withCoach);
+  try {
+    const { seen } = watchDialogs(f.page);
+    await openAddObjective(f);
+    await sidebar(f.page, "Account").click();
+    await expect(f.page.locator("main h1")).toHaveText("Account");
+    await f.page.goBack();
+    await f.page.getByRole("button", { name: "+ Add objective", exact: true }).click();
+    await sidebar(f.page, "Position focuses").click();
+    await expect(f.page.getByRole("heading", { name: draft.title, exact: true })).toBeVisible();
+    await expect(f.page.getByRole("region", { name: "Add objective", exact: true })).toHaveCount(0);
+    assert.deepEqual(seen, []);
+  } finally { await f.close(); }
+});
+
+test("empty goal rows and an untouched Add objective chooser do not count as changes", async () => {
+  const f = await browserFixture(withCoach);
+  try {
+    const { seen } = watchDialogs(f.page);
+    const saved = await openAddObjective(f);
+    // The chooser's own Cancel closes it without asking.
+    await f.page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(f.page.getByRole("button", { name: "+ Add objective", exact: true })).toBeVisible();
+    await f.page.getByRole("button", { name: "+ Add objective", exact: true }).click();
+    await f.page.getByRole("button", { name: "Write myself", exact: true }).click();
+    await f.page.getByRole("button", { name: "Add SMART goal", exact: true }).click();
+    await expect(f.page.getByLabel("SMART goal 1", { exact: true })).toHaveValue("");
+    // Nothing is typed, so neither the page's Cancel nor leaving the site warns.
+    const unload = f.page.waitForEvent("close", { timeout: 2000 });
+    await f.page.close({ runBeforeUnload: true });
+    await unload;
+    assert.deepEqual(seen, []);
+    assert.deepEqual(await (await f.request("member", "/api/focuses/" + saved.id)).json(), saved);
+  } finally { await f.close(); }
+});
+
+test("the page's Cancel does not ask about an empty goal row", async () => {
+  const f = await browserFixture(withCoach);
+  try {
+    const { seen } = watchDialogs(f.page);
+    await openAddObjective(f);
+    await f.page.getByRole("button", { name: "Write myself", exact: true }).click();
+    await f.page.getByRole("button", { name: "Add SMART goal", exact: true }).click();
+    await f.page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(f.page.getByRole("button", { name: "+ Add objective", exact: true })).toBeVisible();
+    assert.deepEqual(seen, []);
+  } finally { await f.close(); }
+});
+
+test("typed content still warns once, stays on Cancel and leaves on OK", async () => {
+  const f = await browserFixture(withCoach);
+  try {
+    const { seen, state } = watchDialogs(f.page);
+    const saved = await openAddObjective(f);
+    await f.page.getByRole("button", { name: "Write myself", exact: true }).click();
+    await f.page.getByLabel("Objective", { exact: true }).fill("Help engineers diagnose failures");
+    // The page's own Cancel asks, and Cancel keeps the screen.
+    state.answer = "dismiss";
+    await f.page.getByRole("button", { name: "Cancel", exact: true }).click();
+    assert.deepEqual(seen, [discardWarning]);
+    await expect(f.page.getByLabel("Objective", { exact: true })).toHaveValue("Help engineers diagnose failures");
+    // One sidebar click shows one prompt; dismissing it keeps the typed text.
+    seen.length = 0;
+    await sidebar(f.page, "Account").click();
+    assert.deepEqual(seen, [leaveWarning]);
+    await expect(f.page.getByLabel("Objective", { exact: true })).toHaveValue("Help engineers diagnose failures");
+    // Leaving the site asks too.
+    const prompt = f.page.waitForEvent("dialog");
+    void f.page.close({ runBeforeUnload: true });
+    assert.equal((await prompt).type(), "beforeunload");
+    // OK leaves for the chosen page: one prompt, then the editor is gone and nothing is saved.
+    seen.length = 0;
+    state.answer = "accept";
+    await sidebar(f.page, "Position focuses").click();
+    await expect(f.page.getByRole("heading", { name: draft.title, exact: true })).toBeVisible();
+    assert.deepEqual(seen, [leaveWarning]);
+    await expect(f.page.getByRole("region", { name: "Add objective", exact: true })).toHaveCount(0);
+    await expect(f.page.getByLabel("Objective", { exact: true })).toHaveCount(0);
+    assert.deepEqual(await (await f.request("member", "/api/focuses/" + saved.id)).json(), saved);
+    // The same for another page.
+    await f.page.getByRole("button", { name: "+ Add objective", exact: true }).click();
+    await f.page.getByRole("button", { name: "Write myself", exact: true }).click();
+    await f.page.getByLabel("Objective", { exact: true }).fill("Another objective");
+    seen.length = 0;
+    await sidebar(f.page, "Account").click();
+    await expect(f.page.locator("main h1")).toHaveText("Account");
+    assert.deepEqual(seen, [leaveWarning]);
+  } finally { await f.close(); }
+});
+
+test("editing a goal warns on leaving only after a change", async () => {
+  const f = await browserFixture(withCoach);
+  try {
+    const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    for (const typed of [false, true]) {
+      const page = await f.page.context().newPage();
+      page.setDefaultTimeout(3000);
+      const { seen, state } = watchDialogs(page);
+      // Dismissing the unload warning keeps the page open.
+      state.answer = "dismiss";
+      await page.goto(f.origin + "/?focus=" + saved.id);
+      await page.locator(".read-goal").first().getByRole("button", { name: "Edit", exact: true }).click();
+      if (typed) await page.getByLabel("SMART goal", { exact: true }).fill("Something else");
+      const closed = page.waitForEvent("close", { timeout: 1500 }).then(() => true, () => false);
+      await page.close({ runBeforeUnload: true });
+      assert.equal(await closed, !typed);
+      assert.deepEqual(seen, typed ? ["beforeunload: "] : []);
+    }
+  } finally { await f.close(); }
+});
+
+
+test("editing an existing objective warns on leaving only after a change", async () => {
+  const f = await browserFixture(withCoach);
+  try {
+    const { seen, state } = watchDialogs(f.page);
+    const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    await f.page.goto(f.origin + "/?focus=" + saved.id);
+    await f.page.getByRole("button", { name: "Edit objective", exact: true }).click();
+    // An added but empty goal row is not a change to a saved objective either.
+    await f.page.getByRole("button", { name: "Add SMART goal", exact: true }).click();
+    state.answer = "dismiss";
+    await sidebar(f.page, "Account").click();
+    assert.deepEqual(seen, []);
+    await expect(f.page.locator("main h1")).toHaveText("Account");
+    await f.page.goBack();
+    await f.page.getByRole("button", { name: "Edit objective", exact: true }).click();
+    await f.page.getByLabel("Objective", { exact: true }).fill("A rewritten objective");
+    await sidebar(f.page, "Account").click();
+    assert.deepEqual(seen, [leaveWarning]);
+    await expect(f.page.getByLabel("Objective", { exact: true })).toHaveValue("A rewritten objective");
+  } finally { await f.close(); }
+});
+

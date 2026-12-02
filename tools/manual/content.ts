@@ -380,7 +380,7 @@ export const chapters: Chapter[] = [
           "Saving without an initiative or Other shows “Select an initiative or Other” below the Strategic initiatives box.",
           "Choosing Other clears the named initiatives.",
           "Other objectives in the focus are unchanged after saving.",
-          "Leaving with unsaved changes asks for confirmation.",
+          "Leaving after typing or changing something asks first; an untouched page does not.",
         ],
         shots: [{ id: "objective-manual", persona: "member", path: draft, act: click("Edit objective"), ready: heading("Edit objective"), mode: longPage, highlight: ['role=group[name="Objective type"]', 'role=group[name="Strategic initiatives"]'], caption: "Edit objective" }],
       },

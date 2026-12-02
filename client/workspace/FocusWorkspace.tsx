@@ -1,11 +1,12 @@
 import { formatFocusDate } from "./focusDate.js";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SessionView } from "../../shared/access.js";
 import type { PositionFocus } from "../../shared/focus.js";
 import { useFocusRecord } from "../coach/useFocusRecord.js";
 import { CoachWorkspace } from "../coach/CoachWorkspace.js";
 import {
   useDraftFocusWorkflow,
+  hasUnsavedInput,
   type EditTarget,
 } from "./useDraftFocusWorkflow.js";
 import { ObjectiveEditor, type AuthoringMethod } from "./ObjectiveEditor.js";
@@ -78,15 +79,23 @@ export function FocusWorkspace({
   const [method, setMethod] = useState<AuthoringMethod>("manual"),
     [reviewing, setReviewing] = useState(false);
   useEffect(() => setReviewing(false), [focus?.id]);
+  // The objective editor keeps its drafting state itself and reports whether it holds changes.
+  const objectiveChanged = useRef(false);
+  const openEdit = useRef(edit);
+  openEdit.current = edit;
   useEffect(() => {
+    const unsaved = () => {
+      const open = openEdit.current;
+      return !!open && (open.type === "objective" ? objectiveChanged.current : hasUnsavedInput(open));
+    };
     const leave = (e: BeforeUnloadEvent) => {
-      if (edit) {
+      if (unsaved()) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
     const nav = (e: Event) => {
-      if (edit && !window.confirm("Leave without saving your changes?"))
+      if (unsaved() && !window.confirm("Leave without saving your changes?"))
         e.preventDefault();
     };
     window.addEventListener("beforeunload", leave);
@@ -95,7 +104,7 @@ export function FocusWorkspace({
       window.removeEventListener("beforeunload", leave);
       window.removeEventListener("lantern-coach-leave", nav);
     };
-  }, [edit]);
+  }, []);
   function start(
     target: EditTarget,
     chosen?: AuthoringMethod,
@@ -122,6 +131,7 @@ export function FocusWorkspace({
         available={coachAvailable}
         redesigned={session.features.includes("coach-redesign")}
         onChange={change}
+        onDirtyChange={(dirty) => { objectiveChanged.current = dirty; }}
         onSave={saveEdit}
         onCancel={cancel}
         onRetryInitiatives={retryInitiatives}

@@ -52,6 +52,7 @@ export function ObjectiveEditor({
   available,
   redesigned = false,
   onChange,
+  onDirtyChange,
   onSave,
   onCancel,
   onRetryInitiatives,
@@ -61,6 +62,7 @@ export function ObjectiveEditor({
   available: boolean;
   redesigned?: boolean;
   onChange: (change: EditChange) => void;
+  onDirtyChange?: (dirty: boolean) => void;
   onSave: () => Promise<unknown>;
   onCancel: () => void;
   onRetryInitiatives: () => void;
@@ -132,7 +134,9 @@ export function ObjectiveEditor({
     update({ type: "objective-values", values: { goals } });
   const goalTexts = edit.goals.map(row => row.text);
   const source = edit.adding ? undefined : edit.source.sections[edit.section];
-  const changed =
+  // Blank rows the member added but has not written in are not changes.
+  const writtenGoals = edit.goals.filter((row) => row.sourceGoal !== undefined || row.text.trim());
+  const changed = !!(
     work.trim() ||
     improvement.trim() ||
     concernDetails.trim() ||
@@ -141,13 +145,16 @@ export function ObjectiveEditor({
     plan.action.trim() ||
     edit.text !== (source?.objective ?? "") ||
     edit.kind !== (source?.kind ?? "normal") ||
-    JSON.stringify(edit.goals) !== JSON.stringify(source?.goals.map((text, sourceGoal) => ({ text, sourceGoal })) ?? []) ||
+    JSON.stringify(writtenGoals) !== JSON.stringify(source?.goals.map((text, sourceGoal) => ({ text, sourceGoal })) ?? []) ||
     JSON.stringify(edit.alignment) !==
       JSON.stringify({
         other: source?.alignment?.other ?? false,
         initiatives:
           source?.alignment?.initiatives.map(({ id }) => ({ id })) ?? [],
-      });
+      })
+  );
+  useEffect(() => onDirtyChange?.(changed), [changed]);
+  useEffect(() => () => onDirtyChange?.(false), []);
   function cancel() {
     if (
       !changed ||
