@@ -1,4 +1,4 @@
-import { blankTitleMessage, maxGoalWordingLength, validFocusVersion } from "../shared/focus.js";
+import { blankTitleMessage, maxGoalWordingLength, pastEndDateMessage, validFocusVersion } from "../shared/focus.js";
 import { validateGoalWording } from "./goal-wording.js";
 import { applyGoalCommand, calendarDate, retainTargetDates, validTargetDates, validTargetMoves, type GoalCommand } from "./goal-targets.js";
 import type { CoachCheckpoint } from "../shared/coach.js";
@@ -31,8 +31,20 @@ export async function readOwnedFocus(
   return result.rows[0];
 }
 
+// The earliest calendar date in effect anywhere right now (UTC-12). Members enter
+// dates in their own time zone, so this is the most lenient reading of "today".
+export function earliestCurrentDate(now: Date): string {
+  return new Date(now.getTime() - 12 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+// Applies when a focus is created or its end date is changed. Saved periods that
+// have ended stay editable, and stored records are never re-checked against today.
+function requireCurrentEndDate(end: string, now: Date) {
+  if (end < earliestCurrentDate(now)) throw new AccessError(400, pastEndDateMessage);
+}
+
 // A focus is saved atomically as one versioned document. Ownership never comes from its payload.
-export function focusStore(db: Pool) {
+export function focusStore(db: Pool, now: () => Date = () => new Date()) {
   async function revise(
     userId: string, departmentId: string, id: string, version: number,
     change: (current: PositionFocus) => FocusDraft,
@@ -62,6 +74,7 @@ export function focusStore(db: Pool) {
           "This focus changed in another window. Close this dialog and reopen the focus before editing.",
         );
       const draft = change(current);
+      if (draft.end !== current.end) requireCurrentEndDate(draft.end, now());
       validateGoalWording(draft.sections, current.sections);
       const sections = await resolveAlignment(client, userId, draft.sections, current.sections);
       const result = await client.query(
@@ -109,6 +122,7 @@ export function focusStore(db: Pool) {
             403,
             "Active department membership is required.",
           );
+        requireCurrentEndDate(draft.end, now());
         validateGoalWording(draft.sections);
         const sections = await resolveAlignment(client, userId, draft.sections);
         const saved = (

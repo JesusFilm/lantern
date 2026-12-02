@@ -18,6 +18,7 @@ export function goalTargetDate(section: Pick<FocusSection, "goalTargetDates"> | 
 
 export const maxGoalWordingLength = 10000;
 export const blankTitleMessage = "Enter a document title.";
+export const pastEndDateMessage = "Choose an end date of today or later.";
 
 export function validFocusVersion(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;

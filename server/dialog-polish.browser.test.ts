@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { test } from "node:test";
-import { chromium, expect } from "@playwright/test";
+import { chromium, expect, type Page } from "@playwright/test";
 import { createServer as createViteServer } from "vite";
 import type { PositionFocus } from "../shared/focus.js";
 import { hash } from "./access.js";
@@ -131,6 +131,96 @@ test("dialog polish: destructive removal, validation messages and scrolling", { 
         const stored = (await (await context.request.get(origin + "/api/focuses/" + source.id)).json()) as PositionFocus;
         assert.equal(stored.title, "Title validation");
         assert.equal(stored.version, source.version);
+      } finally { await page.close(); }
+    });
+
+    // Dates are read in the member's own time zone: Auckland is a day ahead of UTC for part of every day.
+    const aucklandContext = await browser.newContext({ timezoneId: "Pacific/Auckland" });
+    await aucklandContext.addCookies([{ name: "lantern-session", value: lead, url: origin }]);
+    const localDate = (page: Page, days: number) => page.evaluate((offset) => {
+      const date = new Date();
+      date.setDate(date.getDate() + offset);
+      return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+    }, days);
+    const listFocuses = async () => (await (await context.request.get(origin + "/api/focuses")).json()) as PositionFocus[];
+    async function endedFocus(title: string) {
+      const id = randomUUID();
+      await f.admin.query(
+        "INSERT INTO position_focuses(id,user_id,department_id,title,period_start,period_end,sections) VALUES($1,$2,$3,$4,'2026-01-01','2026-07-01',$5)",
+        [id, lead, team, title, JSON.stringify([{ kind: "normal", objective: "Keep releases dependable", goals: ["Review the pipeline monthly"] }])],
+      );
+      return id;
+    }
+
+    await t.test("#88 New position focus blocks an end date before today and accepts today", async () => {
+      const page = await aucklandContext.newPage();
+      page.setDefaultTimeout(5000);
+      const before = (await listFocuses()).length;
+      try {
+        await page.goto(origin + "/");
+        await page.getByRole("button", { name: "New position focus", exact: true }).click();
+        const dialog = page.getByRole("dialog", { name: "New position focus" });
+        const end = dialog.getByLabel("Period ends", { exact: true });
+        await dialog.getByLabel("Document title", { exact: true }).fill("Date validation");
+        await dialog.getByLabel("Period starts", { exact: true }).fill("2026-01-01");
+        await end.fill(await localDate(page, -1));
+        await dialog.getByRole("button", { name: "Save changes", exact: true }).click();
+        await expect(dialog.locator("#end-error")).toHaveText("Choose an end date of today or later.");
+        await expect(end).toHaveAttribute("aria-invalid", "true");
+        await expect(end).toHaveAttribute("aria-describedby", "end-error");
+        await expect(end).toBeFocused();
+        assert.equal((await listFocuses()).length, before);
+        await end.fill(await localDate(page, 0));
+        await expect(dialog.locator("#end-error")).toHaveCount(0);
+        await dialog.getByRole("button", { name: "Save changes", exact: true }).click();
+        await expect(page.getByRole("heading", { name: "Date validation", exact: true })).toBeVisible();
+        assert.equal((await listFocuses()).length, before + 1);
+      } finally { await page.close(); }
+    });
+
+    await t.test("#88 Edit title & dates blocks moving the end date into the past", async () => {
+      const source = await createFocus("Edit date validation");
+      const page = await aucklandContext.newPage();
+      page.setDefaultTimeout(5000);
+      try {
+        await page.goto(origin + "/?focus=" + source.id);
+        await page.getByRole("button", { name: "Edit title & dates" }).click();
+        const dialog = page.getByRole("dialog", { name: "Edit title & dates" });
+        const end = dialog.getByLabel("Period ends", { exact: true });
+        await end.fill("2026-07-01");
+        await dialog.getByRole("button", { name: "Save changes", exact: true }).click();
+        await expect(dialog.locator("#end-error")).toHaveText("Choose an end date of today or later.");
+        await expect(end).toBeFocused();
+        const stored = (await (await context.request.get(origin + "/api/focuses/" + source.id)).json()) as PositionFocus;
+        assert.equal(stored.end, "2099-12-31");
+        assert.equal(stored.version, source.version);
+      } finally { await page.close(); }
+    });
+
+    await t.test("#88 a focus whose period has ended keeps its dates and can still be edited", async () => {
+      const id = await endedFocus("Ended period");
+      const page = await aucklandContext.newPage();
+      page.setDefaultTimeout(5000);
+      try {
+        await page.goto(origin + "/?focus=" + id);
+        await page.locator(".read-goal").getByRole("button", { name: "Edit", exact: true }).click();
+        await page.getByLabel("SMART goal", { exact: true }).fill("Review the pipeline every fortnight");
+        await page.getByRole("button", { name: "Save changes", exact: true }).click();
+        await expect(page.locator(".read-goal")).toContainText("every fortnight");
+        await page.locator(".read-section").first().getByRole("button", { name: "Edit objective", exact: true }).click();
+        await page.getByLabel("Objective", { exact: true }).fill("Keep releases dependable and fast");
+        await page.getByRole("checkbox", { name: "Other — none of these apply", exact: true }).check();
+        await page.getByRole("button", { name: /^Save (changes|objective)$/ }).click();
+        await expect(page.locator(".read-section").first()).toContainText("dependable and fast");
+        await page.getByRole("button", { name: "Edit title & dates" }).click();
+        const dialog = page.getByRole("dialog", { name: "Edit title & dates" });
+        await dialog.getByLabel("Document title", { exact: true }).fill("Ended period, renamed");
+        await dialog.getByRole("button", { name: "Save changes", exact: true }).click();
+        await expect(page.getByRole("heading", { name: "Ended period, renamed", exact: true })).toBeVisible();
+        const stored = (await (await context.request.get(origin + "/api/focuses/" + id)).json()) as PositionFocus;
+        assert.equal(stored.end, "2026-07-01");
+        assert.equal(stored.sections[0]!.objective, "Keep releases dependable and fast");
+        assert.deepEqual(stored.sections[0]!.goals, ["Review the pipeline every fortnight"]);
       } finally { await page.close(); }
     });
   } finally {

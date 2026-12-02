@@ -349,6 +349,7 @@ export function FocusWorkspace({
           )}
           <FocusMetadataFields
             values={edit.values}
+            savedEnd={edit.source?.end}
             onChange={(values) => change({ type: "metadata", values })}
           />
         </Dialog>
