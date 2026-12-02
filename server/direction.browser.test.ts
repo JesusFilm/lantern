@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import sharp from "sharp";
 import { chromium, expect } from "@playwright/test";
 import { createServer as createViteServer } from "vite";
@@ -733,7 +734,7 @@ test(
             .click();
           await memberPage.getByLabel("Document title").fill("My contribution");
           await memberPage.getByLabel("Period starts").fill("2026-01-01");
-          await memberPage.getByLabel("Period ends").fill("2026-12-31");
+          await memberPage.getByLabel("Period ends").fill(fixtureEnd);
           await memberPage
             .getByRole("button", { name: "Save changes", exact: true })
             .click();

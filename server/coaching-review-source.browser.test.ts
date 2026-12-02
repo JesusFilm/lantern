@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
@@ -12,7 +13,7 @@ test("member review status distinguishes unsent changes from confirmation", asyn
   const browser = await chromium.launch();
   try {
     const draft = {
-      title: "Review status", start: "2026-10-01", end: "2027-03-31",
+      title: "Review status", start: "2026-10-01", end: fixtureEnd,
       sections: [{ kind: "normal", objective: "Support engineers", goals: ["Review failures"], alignment: { initiatives: [], other: true } }],
     };
     const created = await f.request("member", "/api/focuses", "POST", draft);
@@ -75,7 +76,7 @@ test("member requests review alongside the saved focus", async () => {
   const browser = await chromium.launch();
   try {
     const source = await (await f.request("member", "/api/focuses", "POST", {
-      title: "Integrated review", start: "2026-10-01", end: "2027-03-31",
+      title: "Integrated review", start: "2026-10-01", end: fixtureEnd,
       sections: [{ kind: "normal", objective: "Support engineers", goals: ["Review failures"], alignment: { initiatives: [], other: true } }],
     })).json();
     const context = await browser.newContext();
@@ -146,7 +147,7 @@ test("review navigation preserves dirty notes when discard is declined", async (
     const created = await f.request("member", "/api/focuses", "POST", {
       title: "Dirty review note",
       start: "2026-10-01",
-      end: "2027-03-31",
+      end: fixtureEnd,
       sections: [
         {
           kind: "normal",
@@ -234,7 +235,7 @@ test("hidden earlier notes persist through a metadata save", async () => {
     const created = await f.request("member", "/api/focuses", "POST", {
       title: "Keep cancelled coaching",
       start: "2026-10-01",
-      end: "2027-03-31",
+      end: fixtureEnd,
       sections: [
         {
           kind: "normal",

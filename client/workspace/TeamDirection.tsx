@@ -49,10 +49,10 @@ export function TeamDirection() {
                   <button type="button" onClick={() => setChoosingImage(true)}>Choose banner image</button>
                 </div>}
               </div>
+              {draft.mission.trim() && <p className="muted">Change the image directly in the preview. The whole image fits without cropping.</p>}
               <label htmlFor="organizational-mission">Mission statement</label>
               <textarea id="organizational-mission" aria-label="Organizational mission" maxLength={1000} rows={3} value={draft.mission}
                 onChange={event => change({ ...draft, mission: event.target.value })} />
-              <p className="muted">Change the image directly in the preview. The whole image fits without cropping.</p>
             </section>
             <section className="card">
               <div className="row">

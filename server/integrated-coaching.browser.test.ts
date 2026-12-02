@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
@@ -7,7 +8,7 @@ import { coachingFixture } from "./coach-test-support.js";
 const original = {
   title: "Nested focus",
   start: "2026-10-01",
-  end: "2027-03-31",
+  end: fixtureEnd,
   sections: [
     {
       kind: "normal",

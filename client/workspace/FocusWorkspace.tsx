@@ -16,6 +16,7 @@ import { FocusProgress } from "./FocusProgress.js";
 import { FocusHeading } from "./FocusHeading.js";
 import { FocusObjectives } from "./FocusObjectives.js";
 import { Dialog } from "./Dialog.js";
+import { FocusMetadataFields } from "./FocusMetadataFields.js";
 import { MissionBanner } from "./MissionBanner.js";
 function GoalTargetDate({ value, source, onChange }: {
   value: string;
@@ -38,6 +39,20 @@ function GoalTargetDate({ value, source, onChange }: {
         onChange={event => onChange(event.target.value)} />
       {error && <p id="goal-date-error" role="alert">{error}</p>}
     </div>
+  );
+}
+
+const removalPreviewLength = 120;
+// Name what is about to be removed. Long wording is shortened for sight but
+// stays complete for assistive technology.
+function RemovalTarget({ text }: { text: string }) {
+  const shortened = text.length > removalPreviewLength;
+  const preview = shortened ? text.slice(0, removalPreviewLength).trimEnd() + "…" : text;
+  return (
+    <p className="removal-target">
+      <span aria-hidden={shortened || undefined}>“{preview}”</span>
+      {shortened && <span className="removal-full">“{text}”</span>}
+    </p>
   );
 }
 
@@ -302,6 +317,7 @@ export function FocusWorkspace({
                 "?"
           }
           saveLabel={edit.type.startsWith("remove") ? "Remove" : "Save changes"}
+          destructive={edit.type.startsWith("remove")}
           onClose={cancel}
           onSave={saveEdit}
         >
@@ -335,6 +351,13 @@ export function FocusWorkspace({
           ) : (
             <>
               <p className="muted">Position focus: {edit.source.title}</p>
+              <RemovalTarget
+                text={
+                  edit.type === "remove-goal"
+                    ? edit.source.sections[edit.section]!.goals[edit.goal]!
+                    : edit.source.sections[edit.section]!.objective
+                }
+              />
               <p>This removes the content from your saved position focus.</p>
             </>
           )}
@@ -350,54 +373,11 @@ export function FocusWorkspace({
           {edit.source && (
             <p className="muted">Position focus: {edit.source.title}</p>
           )}
-          <label htmlFor="title">Document title</label>
-          <input
-            id="title"
-            name="title"
-            required
-            maxLength={200}
-            value={edit.values.title}
-            onChange={(event) =>
-              change({
-                type: "metadata",
-                values: { title: event.target.value },
-              })
-            }
+          <FocusMetadataFields
+            values={edit.values}
+            savedEnd={edit.source?.end}
+            onChange={(values) => change({ type: "metadata", values })}
           />
-          <div className="metadata">
-            <div>
-              <label htmlFor="start">Period starts</label>
-              <input
-                id="start"
-                name="start"
-                type="date"
-                required
-                value={edit.values.start}
-                onChange={(event) =>
-                  change({
-                    type: "metadata",
-                    values: { start: event.target.value },
-                  })
-                }
-              />
-            </div>
-            <div>
-              <label htmlFor="end">Period ends</label>
-              <input
-                id="end"
-                name="end"
-                type="date"
-                required
-                value={edit.values.end}
-                onChange={(event) =>
-                  change({
-                    type: "metadata",
-                    values: { end: event.target.value },
-                  })
-                }
-              />
-            </div>
-          </div>
         </Dialog>
       )}
     </>

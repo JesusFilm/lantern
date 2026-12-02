@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect, type Page } from "@playwright/test";
@@ -21,7 +22,7 @@ test("member and lead read the same objective hierarchy while requested versions
     const created = await f.request("member", "/api/focuses", "POST", {
       title: "A clearly structured focus",
       start: "2026-10-01",
-      end: "2027-03-31",
+      end: fixtureEnd,
       sections: [
         {
           kind: "normal",
@@ -104,7 +105,7 @@ test("member and lead read the same objective hierarchy while requested versions
       ).toBeVisible();
       await expect(
         page
-          .getByText("1 Oct 2026 – 31 Mar 2027", { exact: true })
+          .getByText(`1 Oct 2026 – 31 Dec ${fixtureEnd.slice(0, 4)}`, { exact: true })
           .filter({ visible: true }),
       ).toHaveCount(1);
       await expect(
@@ -210,7 +211,7 @@ test("review shows the document title and only compares versions with content ch
     const draft = {
       title: "A named focus for discussion",
       start: "2026-10-01",
-      end: "2027-03-31",
+      end: fixtureEnd,
       sections: [
         {
           kind: "normal",

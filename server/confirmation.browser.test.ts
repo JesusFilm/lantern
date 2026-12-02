@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import { chromium, expect } from "@playwright/test";
 import { createServer as createViteServer } from "vite";
 import assert from "node:assert/strict";
@@ -74,7 +75,7 @@ test(
       const draft = {
         title: "Annual agreement",
         start: "2026-01-01",
-        end: "2026-12-31",
+        end: fixtureEnd,
         sections: [
           {
             kind: "normal",
@@ -157,7 +158,7 @@ test(
         }),
       ).toContainText("It cannot be edited or unlocked here.");
       await expect(
-        dialog.getByText("1 Jan 2026 – 31 Dec 2026", { exact: true }),
+        dialog.getByText(`1 Jan 2026 – 31 Dec ${fixtureEnd.slice(0, 4)}`, { exact: true }),
       ).toBeVisible();
       await leadPage.screenshot({
         path: "/tmp/lantern-confirm-dialog.png",

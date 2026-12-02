@@ -326,7 +326,8 @@ export const chapters: Chapter[] = [
         tryIt: ["Choose **New position focus**.", "Enter a title and the start and end dates.", "Choose **Save changes**."],
         check: [
           "The new focus opens as a Draft and appears in the list.",
-          "An end date before the start date cannot be saved.",
+          "An end date before the start date, or before today, cannot be saved; today is accepted.",
+          "A blank or spaces-only title shows \"Enter a document title.\" beside the field.",
           "Cancel closes the dialog without creating a focus.",
         ],
         shots: [
@@ -337,7 +338,7 @@ export const chapters: Chapter[] = [
               await click("New position focus")(page);
               await page.getByLabel("Document title").fill("Second half 2027");
               await page.getByLabel("Period starts").fill("2027-07-01");
-              await page.getByLabel("Period ends").fill("2027-12-31");
+              await page.getByLabel("Period ends").fill(`${new Date().getUTCFullYear() + 1}-12-31`);
             },
             ready: role("button", "Save changes"),
             caption: "New focus dialog",
@@ -353,7 +354,7 @@ export const chapters: Chapter[] = [
         check: [
           "Contribution, Personal development and Leadership labels match what was saved.",
           "Initiative badges show the configured icon and color.",
-          "Remove asks before deleting an objective or goal.",
+          "Remove names the objective or goal in a dialog with a red Remove button; Cancel keeps it.",
         ],
         shots: [{ id: "focus-draft", persona: "member", path: draft, ready: heading("First half 2027"), mode: longPage, highlight: ['role=button[name="Edit title & dates"]', 'role=button[name="+ Add objective"]'], caption: "Draft focus" }],
       },
@@ -717,6 +718,7 @@ export const chapters: Chapter[] = [
         tryIt: ["Open **Department → Mission & initiatives**.", "Edit the ① mission and watch the preview.", "Add, edit, archive or restore an ② initiative, then save."],
         check: [
           "A blank mission hides the banner for members.",
+          "The image help text sits under the banner preview, next to Change image.",
           "Archived initiatives disappear from new choices; saved objectives keep them.",
           "Saving after someone else saved shows a conflict instead of overwriting.",
         ],

@@ -1,3 +1,4 @@
+import { fixtureEnd } from "./fixture-dates.js";
 import sharp from "sharp";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
@@ -59,7 +60,7 @@ test("private browser state follows the current server session", { timeout: 6000
       await signIn(userId);
       const response = await context.request.post(`${origin}/api/focuses`, {
         headers: { Origin: origin },
-        data: { title, start: "2026-01-01", end: "2026-12-31", sections: [
+        data: { title, start: "2026-01-01", end: fixtureEnd, sections: [
           { kind: "normal", objective: `${title} objective`, goals: [] },
         ] },
       });

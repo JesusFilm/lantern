@@ -29,7 +29,7 @@ export function MissionImageDialog({ initial, onClose, onSave }: {
       }} />
       <p className="muted">PNG, JPEG or WebP, up to 10 MB and 16 million pixels. Images are resized automatically.</p>
       <div className="row"><button type="button" onClick={() => choose(DEFAULT_MISSION_IMAGE)}>Use default</button>
-        <button type="button" onClick={() => choose(null)}>Remove image</button></div>
+        <button type="button" className="danger" onClick={() => choose(null)}>Remove image</button></div>
       {processing && <p role="status">Preparing image…</p>}
       {error && <p role="alert">{error}</p>}
       <p className="muted">The whole image fits without cropping or stretching. Use Save changes on the department panel to save it.</p>
