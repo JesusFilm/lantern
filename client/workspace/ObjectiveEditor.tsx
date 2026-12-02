@@ -294,7 +294,7 @@ export function ObjectiveEditor({
   function plannedGoal() {
     return plan.action.trim()
       ? plan.date
-        ? "By " + dateLabel(plan.date) + ", " + lowerCaseOrdinaryOpening(plan.action)
+        ? "By " + dateLabel(plan.date) + ", " + lowerCaseOrdinaryOpening(plan.action.trim())
         : plan.action
       : "";
   }
