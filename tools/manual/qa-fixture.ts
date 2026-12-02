@@ -7,7 +7,7 @@ import type { StrategicInitiative } from "../../shared/direction.js";
 const qaDepartmentId = "e2a42cf2-e1ba-4e71-992d-61c080d1e8d0";
 /** Reset a QA-only department inside a transaction. Participants are matched by
  * exact approved email; ambiguous, unapproved and foreign memberships fail closed. */
-export async function resetQaDepartment(db: Pool, options: { participants: string[]; lead?: string }) {
+export async function resetQaDepartment(db: Pool, options: { participants: string[]; lead?: string; now?: () => Date }) {
   const names = options.participants.map((name) => name.trim());
   if (names.length < 2 || names.some((name) => !name) || new Set(names.map((name) => name.toLowerCase())).size !== names.length)
     throw new Error("At least two distinct participant names are required.");
@@ -68,14 +68,16 @@ export async function resetQaDepartment(db: Pool, options: { participants: strin
     await client.query("UPDATE memberships SET role='member' WHERE department_id=$1 AND role='career-lead'", [id]);
     for (const user of users)
       await client.query("INSERT INTO memberships(user_id,department_id,role) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET department_id=EXCLUDED.department_id,role=EXCLUDED.role", [user.id, id, user.id === lead.id ? "career-lead" : "member"]);
+    const year = (options.now?.() ?? new Date()).getUTCFullYear();
+    const start = `${year}-01-01`, end = `${year + 1}-12-31`;
     for (const user of users) {
-      const sections = [{ kind: "normal", objective: "Improve the team's release process.", goals: ["By 30 November, review three release failures."] }];
+      const sections = [{ kind: "normal", objective: "Improve the team's release process.", goals: [`By 30 November ${year + 1}, review three release failures.`] }];
       for (const state of user.id === lead.id ? ["draft"] : ["draft", "review", "confirmed"]) {
         const focusId = randomUUID(), requestId = randomUUID();
         const title = state === "draft" ? "Draft example" : state === "review" ? "Ready for review" : "Agreed example";
-        await client.query("INSERT INTO position_focuses(id,user_id,department_id,title,period_start,period_end,sections) VALUES($1,$2,$3,$4,$5,$6,$7)", [focusId,user.id,id,title,"2026-07-01","2026-12-31",JSON.stringify(sections)]);
+        await client.query("INSERT INTO position_focuses(id,user_id,department_id,title,period_start,period_end,sections) VALUES($1,$2,$3,$4,$5,$6,$7)", [focusId,user.id,id,title,start,end,JSON.stringify(sections)]);
         if (state !== "draft") {
-          const snapshot = { id: focusId, title, start: "2026-07-01", end: "2026-12-31", sections, version: 1, updatedAt: new Date().toISOString(), status: "draft", confirmedAt: null, confirmedBy: null };
+          const snapshot = { id: focusId, title, start, end, sections, version: 1, updatedAt: new Date().toISOString(), status: "draft", confirmedAt: null, confirmedBy: null };
           await client.query("INSERT INTO focus_review_requests(id,focus_id,version,document) VALUES($1,$2,1,$3)", [requestId,focusId,JSON.stringify(snapshot)]);
           await client.query("INSERT INTO focus_review_notes(id,request_id,author_id,body) VALUES($1,$2,$3,$4)", [randomUUID(),requestId,lead.id,"This is a useful starting point. Let's discuss the measures together."]);
           if (state === "confirmed") await client.query("UPDATE position_focuses SET status='confirmed',confirmed_by=$2,confirmed_at=now(),version=2 WHERE id=$1", [focusId,lead.id]);

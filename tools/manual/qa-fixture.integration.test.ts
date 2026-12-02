@@ -217,3 +217,28 @@ for (const reference of ["note", "read receipt", "request read receipt"] as cons
     await f.close();
   }
 });
+
+test("QA examples use one current period and dated goal in both focus and review snapshot", async () => {
+  const f = await coachingFixture();
+  try {
+    const participants = ["periodqa0@example.test", "periodqa1@example.test"];
+    for (const email of participants) {
+      const id = randomUUID();
+      await f.admin.query("INSERT INTO users(id,google_sub,email,name) VALUES($1,$2,$3,'QA')", [id, id, email]);
+      await f.admin.query("INSERT INTO approved_emails VALUES($1)", [email]);
+    }
+    await resetQaDepartment(f.migration, { participants, lead: participants[0], now: () => new Date("2032-12-31T23:59:59Z") });
+    const rows = (await f.admin.query(`SELECT f.period_start::text AS start, f.period_end::text AS end, f.sections, r.document
+      FROM position_focuses f JOIN focus_review_requests r ON r.focus_id=f.id
+      JOIN users u ON u.id=f.user_id WHERE u.email=ANY($1::text[])`, [participants])).rows;
+    assert.ok(rows.length);
+    for (const row of rows) {
+      assert.equal(row.start, "2032-01-01");
+      assert.equal(row.end, "2033-12-31");
+      assert.equal(row.sections[0].goals[0], "By 30 November 2033, review three release failures.");
+      assert.equal(row.document.start, row.start);
+      assert.equal(row.document.end, row.end);
+      assert.deepEqual(row.document.sections, row.sections);
+    }
+  } finally { await f.close(); }
+});
