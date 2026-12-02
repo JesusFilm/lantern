@@ -15,6 +15,7 @@ import { FocusProgress } from "./FocusProgress.js";
 import { FocusHeading } from "./FocusHeading.js";
 import { FocusObjectives } from "./FocusObjectives.js";
 import { Dialog } from "./Dialog.js";
+import { FocusMetadataFields } from "./FocusMetadataFields.js";
 import { MissionBanner } from "./MissionBanner.js";
 function GoalTargetDate({ value, source, onChange }: {
   value: string;
@@ -346,54 +347,10 @@ export function FocusWorkspace({
           {edit.source && (
             <p className="muted">Position focus: {edit.source.title}</p>
           )}
-          <label htmlFor="title">Document title</label>
-          <input
-            id="title"
-            name="title"
-            required
-            maxLength={200}
-            value={edit.values.title}
-            onChange={(event) =>
-              change({
-                type: "metadata",
-                values: { title: event.target.value },
-              })
-            }
+          <FocusMetadataFields
+            values={edit.values}
+            onChange={(values) => change({ type: "metadata", values })}
           />
-          <div className="metadata">
-            <div>
-              <label htmlFor="start">Period starts</label>
-              <input
-                id="start"
-                name="start"
-                type="date"
-                required
-                value={edit.values.start}
-                onChange={(event) =>
-                  change({
-                    type: "metadata",
-                    values: { start: event.target.value },
-                  })
-                }
-              />
-            </div>
-            <div>
-              <label htmlFor="end">Period ends</label>
-              <input
-                id="end"
-                name="end"
-                type="date"
-                required
-                value={edit.values.end}
-                onChange={(event) =>
-                  change({
-                    type: "metadata",
-                    values: { end: event.target.value },
-                  })
-                }
-              />
-            </div>
-          </div>
         </Dialog>
       )}
     </>

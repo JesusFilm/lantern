@@ -94,6 +94,45 @@ test("dialog polish: destructive removal, validation messages and scrolling", { 
         await expect(dialog.getByRole("button", { name: "Use default", exact: true })).not.toHaveCSS("color", DESTRUCTIVE);
       } finally { await page.close(); }
     });
+
+    await t.test("#155 a blank title is explained next to the Document title field and nothing is saved", async () => {
+      const source = await createFocus("Title validation");
+      const before = ((await (await context.request.get(origin + "/api/focuses")).json()) as PositionFocus[]).length;
+      const page = await context.newPage();
+      page.setDefaultTimeout(5000);
+      try {
+        await page.goto(origin + "/");
+        await page.getByRole("button", { name: "New position focus", exact: true }).click();
+        const dialog = page.getByRole("dialog", { name: "New position focus" });
+        const title = dialog.getByLabel("Document title", { exact: true });
+        await title.fill("   ");
+        await dialog.getByLabel("Period starts", { exact: true }).fill("2099-01-01");
+        await dialog.getByLabel("Period ends", { exact: true }).fill("2099-12-31");
+        await dialog.getByRole("button", { name: "Save changes", exact: true }).click();
+        const message = dialog.locator("#title-error");
+        await expect(message).toHaveText("Enter a document title.");
+        await expect(title).toHaveAttribute("aria-invalid", "true");
+        await expect(title).toHaveAttribute("aria-describedby", "title-error");
+        await expect(title).toBeFocused();
+        await expect(dialog.getByRole("alert")).toHaveCount(1);
+        assert.equal(((await (await context.request.get(origin + "/api/focuses")).json()) as PositionFocus[]).length, before);
+        await title.fill("A real title");
+        await expect(message).toHaveCount(0);
+        await expect(title).not.toHaveAttribute("aria-invalid", "true");
+        await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+
+        await page.goto(origin + "/?focus=" + source.id);
+        await page.getByRole("button", { name: "Edit title & dates" }).click();
+        const edit = page.getByRole("dialog", { name: "Edit title & dates" });
+        await edit.getByLabel("Document title", { exact: true }).fill("	  ");
+        await edit.getByRole("button", { name: "Save changes", exact: true }).click();
+        await expect(edit.locator("#title-error")).toHaveText("Enter a document title.");
+        await expect(edit.getByLabel("Document title", { exact: true })).toBeFocused();
+        const stored = (await (await context.request.get(origin + "/api/focuses/" + source.id)).json()) as PositionFocus;
+        assert.equal(stored.title, "Title validation");
+        assert.equal(stored.version, source.version);
+      } finally { await page.close(); }
+    });
   } finally {
     await browser.close();
     await vite?.close();

@@ -121,6 +121,28 @@ test("local account and persisted position focuses", async (t) => {
     );
 
     await t.test(
+      "a blank title is reported as a title problem, other invalid input keeps the general message",
+      async () => {
+        // Starts long ago so later tests that read the newest focus are unaffected.
+        const valid = { title: "Valid", start: "2000-01-01", end: "2099-12-31", sections: [] };
+        for (const title of ["", "   ", "\t\n"]) {
+          const response = await request("/api/focuses", "POST", { ...valid, title });
+          assert.equal(response.status, 400);
+          assert.equal(((await response.json()) as { error: string }).error, "Enter a document title.");
+        }
+        const created = (await (await request("/api/focuses", "POST", valid)).json()) as PositionFocus;
+        const update = await request("/api/focuses/" + created.id, "PUT", { ...valid, title: "  ", version: created.version });
+        assert.equal(update.status, 400);
+        assert.equal(((await update.json()) as { error: string }).error, "Enter a document title.");
+        for (const body of [{ ...valid, start: "2026-02-30" }, { ...valid, title: undefined }, { ...valid, userId: other }]) {
+          const response = await request("/api/focuses", "POST", body);
+          assert.equal(response.status, 400);
+          assert.equal(((await response.json()) as { error: string }).error, "Enter a title, valid date range, and non-empty objectives and goals.");
+        }
+      },
+    );
+
+    await t.test(
       "reject invalid fields, ownership injection, impossible dates and oversized text",
       async () => {
         const valid = {

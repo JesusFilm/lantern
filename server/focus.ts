@@ -1,4 +1,4 @@
-import { maxGoalWordingLength, validFocusVersion } from "../shared/focus.js";
+import { blankTitleMessage, maxGoalWordingLength, validFocusVersion } from "../shared/focus.js";
 import { validateGoalWording } from "./goal-wording.js";
 import { applyGoalCommand, calendarDate, retainTargetDates, validTargetDates, validTargetMoves, type GoalCommand } from "./goal-targets.js";
 import type { CoachCheckpoint } from "../shared/coach.js";
@@ -239,6 +239,9 @@ export function validateFocus(
     )
   )
     return fail();
+  // A blank title is the one mistake a member can easily make in the dialog, so name it.
+  if (mode !== "stored" && typeof data.title === "string" && !data.title.trim())
+    throw new AccessError(400, blankTitleMessage);
   const text = (v: unknown, max: number): v is string =>
     typeof v === "string" && !!v.trim() && v.length <= max;
   if (
