@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { coachingFixture } from './coach-test-support.js';
 import { resolveFeatureConfig } from './features.js';
+import type { PositionFocus } from '../shared/focus.js';
+import type { ProgressRecord } from '../shared/progress.js';
 import type { WeeklyGoal } from '../shared/weekly.js';
 import { removeMember } from './membership.js';
 
@@ -224,4 +226,59 @@ test('hidden focus targets reject new targeting but keep existing targeted links
  assert.equal((await f.request('member','/api/focuses/'+focus.id+'/weekly-work')).status,404);
  assert.equal((await f.request('member',path+'/plans','POST',{version:1,goals:[{id:first.plans[0].goals[0].id,text:'Smoke again',links:[link]}]})).status,201);
  assert.equal((await f.request('member','/api/weeks/2026-11-30/plans','POST',{version:0,goals:[{text:'New target',links:[link]}]})).status,404);
+});
+
+test('date-only revisions freeze distinct review snapshots and keep progress and weekly links at the confirmed goal', async t => {
+  const f = await coachingFixture();
+  t.after(() => f.close());
+  const draft = await f.request('member', '/api/focuses', 'POST', {
+    title: 'December releases', start: '2026-12-01', end: '2026-12-06',
+    sections: [{ kind: 'normal', objective: 'Improve releases', goals: ['Review the checklist'] }],
+  });
+  assert.equal(draft.status, 201);
+  const { id, version } = await draft.json();
+  const path = '/api/focuses/' + id;
+  const review = '/api/coach/focuses/' + id;
+  const goals = path + '/sections/0/goals';
+  const text = 'Record the causes of failed deployments';
+  const added = await f.request('member', goals, 'POST', { version, text, targetDate: '2026-12-01' });
+  assert.equal(added.status, 201);
+  const first = await added.json();
+  assert.equal((await f.request('member', review + '/request', 'POST', { version: first.version })).status, 200);
+  const edited = await f.request('member', goals + '/1', 'PATCH', { version: first.version, targetDate: '2026-12-06' });
+  assert.equal(edited.status, 200);
+  const second = await edited.json();
+  const before = await (await f.request('lead', review)).json();
+  assert.deepEqual(before.requests[0].document.sections[0].goalTargetDates, [{ goal: 1, targetDate: '2026-12-01' }]);
+  assert.deepEqual(before.focus.sections[0].goalTargetDates, [{ goal: 1, targetDate: '2026-12-06' }]);
+  for (const version of [first.version, second.version]) {
+    assert.equal((await f.request('lead', review + '/confirm', 'POST', { version })).status, 409);
+  }
+  assert.equal((await f.request('member', review + '/request', 'POST', { version: second.version })).status, 200);
+  const confirmed = await f.request('lead', review + '/confirm', 'POST', { version: second.version });
+  assert.equal(confirmed.status, 200);
+  const frozen = await (await f.request('lead', review)).json();
+  assert.equal(frozen.focus.status, 'confirmed');
+  assert.deepEqual(frozen.requests.map(({ document }: { document: PositionFocus }) => document.sections[0]?.goalTargetDates), [
+    [{ goal: 1, targetDate: '2026-12-01' }], [{ goal: 1, targetDate: '2026-12-06' }],
+  ]);
+  assert.deepEqual(frozen.focus.sections[0], second.sections[0]);
+
+  const position = { section: 0, goal: 1 };
+  assert.equal((await f.request('member', path + '/progress-entry', 'PUT', {
+    ...position, status: 'achieved', body: 'Logged all causes', revision: null, noteRevision: null,
+  })).status, 200);
+  const progress: ProgressRecord = await (await f.request('lead', '/api/department/members/' + f.ids.member + '/focuses/' + id + '/progress')).json();
+  assert.deepEqual(progress.statuses.map(({ section, goal, status }) => ({ section, goal, status })), [{ ...position, status: 'achieved' }]);
+
+  const week = '/api/weeks/2026-11-30';
+  const target = { ...position, version: frozen.focus.version };
+  assert.equal((await f.request('member', week + '/plans', 'POST', {
+    version: 0, goals: [{ text: 'Investigate release failures', links: [{ kind: 'focus', focusId: id, target }] }],
+  })).status, 201);
+  const savedWeek = await (await f.request('member', week)).json();
+  assert.deepEqual(savedWeek.plans[0].goals[0].links[0].target, { ...target, objective: 'Improve releases', goalText: text });
+  const after = await (await f.request('lead', review)).json();
+  assert.deepEqual(after.focus, frozen.focus);
+  assert.deepEqual(after.requests, frozen.requests);
 });

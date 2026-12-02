@@ -1,5 +1,5 @@
 import { useId, type Ref } from "react";
-import type { PositionFocus } from "../../shared/focus.js";
+import { goalTargetDate, type PositionFocus } from "../../shared/focus.js";
 import type { EditTarget } from "./useDraftFocusWorkflow.js";
 import { FocusStatus } from "./FocusProgress.js";
 import { AlignmentSummary } from "./InitiativeChoices.js";
@@ -80,44 +80,50 @@ export function FocusObjective({
         <h3 id={id + "-goals"}>SMART goals</h3>
         {section.goals.length ? (
           <ol className="read-goal-list" aria-labelledby={id + "-goals"}>
-            {section.goals.map((goal, goalIndex) => (
-              <li className="read-goal" key={goalIndex}>
-                <span className="goal-number" aria-hidden="true">
-                  {goalIndex + 1}
-                </span>
-                <p className="read-text">{goal} {showProgress && <FocusStatus section={index} goal={goalIndex} />}</p>
-                {editable && (
-                  <div className="goal-tools">
-                    <button
-                      className="link"
-                      onClick={() =>
-                        onEdit(
-                          { type: "goal", section: index, goal: goalIndex },
-                          focus,
-                        )
-                      }
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="link danger small-action"
-                      onClick={() =>
-                        onEdit(
-                          {
-                            type: "remove-goal",
-                            section: index,
-                            goal: goalIndex,
-                          },
-                          focus,
-                        )
-                      }
-                    >
-                      Remove
-                    </button>
+            {section.goals.map((goal, goalIndex) => {
+              const targetDate = goalTargetDate(section, goalIndex);
+              return (
+                <li className="read-goal" key={goalIndex}>
+                  <span className="goal-number" aria-hidden="true">
+                    {goalIndex + 1}
+                  </span>
+                  <div>
+                    <p className="read-text">{goal} {showProgress && <FocusStatus section={index} goal={goalIndex} />}</p>
+                    {targetDate && <p className="muted">Target date · <time dateTime={targetDate}>{formatFocusDate(targetDate, "long")}</time></p>}
                   </div>
-                )}
-              </li>
-            ))}
+                  {editable && (
+                    <div className="goal-tools">
+                      <button
+                        className="link"
+                        onClick={() =>
+                          onEdit(
+                            { type: "goal", section: index, goal: goalIndex },
+                            focus,
+                          )
+                        }
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className="link danger small-action"
+                        onClick={() =>
+                          onEdit(
+                            {
+                              type: "remove-goal",
+                              section: index,
+                              goal: goalIndex,
+                            },
+                            focus,
+                          )
+                        }
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         ) : (
           <p className="muted">No goals yet.</p>

@@ -244,12 +244,14 @@ export async function runAcceptanceBrowser(
     const objective =
       "Help the synthetic team prepare useful position focuses.";
     const goal = "Publish two synthetic examples by December.";
+    const targetDates = identities.member.features?.includes("smart-goal-target-date");
+    const periodEnd = "2026-12-31";
     await memberPage
       .getByRole("button", { name: "New position focus", exact: true })
       .click();
     await memberPage.getByLabel("Document title").fill(initialTitle);
     await memberPage.getByLabel("Period starts").fill("2026-01-01");
-    await memberPage.getByLabel("Period ends").fill("2026-12-31");
+    await memberPage.getByLabel("Period ends").fill(periodEnd);
     await saveDialog(memberPage);
     await expect(
       memberPage.getByRole("heading", { name: initialTitle, exact: true }),
@@ -302,8 +304,16 @@ export async function runAcceptanceBrowser(
     await memberPage
       .getByLabel("SMART goal", { exact: true })
       .fill("Publish one synthetic example by June.");
+    const dateField = memberPage.getByRole("dialog").getByLabel("Target date", { exact: true });
+    if (targetDates) {
+      await expect(dateField).toHaveValue("");
+      await dateField.fill(periodEnd);
+    } else {
+      await expect(dateField).toHaveCount(0);
+    }
     await saveDialog(memberPage);
     await memberPage.getByRole("button", { name: "Edit", exact: true }).click();
+    if (targetDates) await expect(dateField).toHaveValue(periodEnd);
     await memberPage.getByLabel("SMART goal", { exact: true }).fill(goal);
     await saveDialog(memberPage);
     await memberPage.reload();
@@ -321,6 +331,12 @@ export async function runAcceptanceBrowser(
       })),
       [{ objective, goals: [goal] }],
     );
+    if (targetDates) {
+      assert.deepEqual(saved.sections[0].goalTargetDates, [{ goal: 0, targetDate: periodEnd }]);
+      await expect(memberPage.getByText("Target date · 31 December 2026", { exact: true })).toBeVisible();
+    } else {
+      assert.equal(saved.sections[0].goalTargetDates, undefined);
+    }
     assert.equal(saved.sections[0].alignment.initiatives[0].name, initiative);
     checks.push(checkpoint);
 

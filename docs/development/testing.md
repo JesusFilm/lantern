@@ -55,7 +55,7 @@ The [browser runner](../../tools/release/acceptance-browser.mjs) records these t
 | `authenticated-identities` | Verify four distinct authenticated identities, their roles and department boundaries. |
 | `department-direction` | Lead saves a mission and initiative; reload verifies persistence and the member sees the mission. |
 | `mission-image` | Upload a synthetic PNG through the browser; save/reload and verify the converted WebP renders for lead and member. |
-| `focus-authoring-persistence` | Create a focus, edit title, add/edit an initiative-aligned objective and SMART goal; reload and check browser plus API persistence. |
+| `focus-authoring-persistence` | Create a focus, edit title, add/edit an initiative-aligned objective and SMART goal; reload and check browser plus API persistence. When the member has `smart-goal-target-date`, select the period end and verify the date survives a wording edit in both the document and the API response. |
 | `authorization-isolation` | Reject another person's direct focus reads/writes and cross-department lead access; allow the scoped lead view; reject member confirmation. |
 | `stale-and-forged-writes` | Reject an old version, forged ownership and foreign Origin; verify the document is unchanged. |
 | `review-requests-and-notes` | Reject confirmation before a review request and verify the draft is unchanged. Member requests review of a saved focus; lead adds a note; member reads it; verify snapshot persistence, read acknowledgments and participant isolation. No live model is called. |

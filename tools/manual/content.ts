@@ -23,6 +23,17 @@ const draft = (ids: { draftFocus: string }) => "/?focus=" + ids.draftFocus;
 /** Long desktop pages: scroll frames cropped to the content column, so text stays legible on a slide. */
 const longPage = { kind: "frames", crop: ".workspace", maxFrames: 3 } as const;
 const dialog = { crop: "role=dialog", cropPadding: 0 } as const;
+const datedGoalText = "Log deployment failures to identify common causes.";
+const manualDatedGoal = (page: Page) => page.locator(".read-goal").filter({ hasText: datedGoalText });
+const saveDatedGoal = async (page: Page) => {
+  await click("+ Add SMART goal")(page);
+  await page.getByLabel("SMART goal", { exact: true }).fill(datedGoalText);
+  await page.getByLabel("Target date", { exact: true }).fill("2027-06-30");
+  await click("Save changes")(page);
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page.reload();
+  await manualDatedGoal(page).getByText("Target date · 30 June 2027", { exact: true }).waitFor();
+};
 const confirmed = (ids: { confirmedFocus: string }) => "/?focus=" + ids.confirmedFocus;
 
 const jesusFilmSignIn: Supplied = {
@@ -386,14 +397,27 @@ export const chapters: Chapter[] = [
         kind: "feature",
         title: "Quick SMART goal edits",
         roles: ["Member"],
-        summary: "Each goal has its own **Edit** and **Remove** actions for small changes, shown with the objective for context.",
-        tryIt: ["Choose **Edit** beside a SMART goal.", "Change the wording and choose **Save changes**."],
+        summary: "**smart-goal-target-date** is hidden in production until released. With it enabled, the **+ Add SMART goal** shortcut requires a target date.",
+        tryIt: ["Add a goal from a draft objective. Try saving with the date blank or outside the focus period.", "Choose the first or last day of the period, save, then reload.", "Try adding the same wording with different case, extra spaces and another date."],
         check: [
-          "Only that goal changes; the objective and other goals stay the same.",
-          "A failed save keeps your text in the dialog.",
-          "Cancel discards the change.",
+          "An invalid date or repeated wording keeps both entries in the dialog.",
+          "Edit the saved goal. Its date is prefilled and can change independently.",
+          "Cancel discards edits. Older undated goals still allow wording edits.",
         ],
-        shots: [{ id: "goal-edit", persona: "member", path: draft, act: async (page) => { await page.locator(".read-goal").first().getByRole("button", { name: "Edit", exact: true }).click(); }, ready: heading("Edit SMART goal", 2), caption: "Edit SMART goal" }],
+        shots: [{
+          id: "goal-edit", persona: "member", path: draft, mutates: true,
+          act: async (page) => {
+            await saveDatedGoal(page);
+            await manualDatedGoal(page).getByRole("button", { name: "Edit", exact: true }).click();
+          },
+          ready: heading("Edit SMART goal", 2), mode: { kind: "element", target: "role=dialog", padding: 12 },
+          caption: "Editing a saved goal at the end of the focus period",
+        }, {
+          id: "goal-date-saved", persona: "member", path: draft, mutates: true,
+          act: saveDatedGoal, ready: manualDatedGoal,
+          mode: { kind: "element", target: manualDatedGoal, padding: 12 },
+          caption: "Goal wording and selected date after reload",
+        }],
       },
       {
         kind: "feature",
@@ -810,7 +834,7 @@ export const chapters: Chapter[] = [
       summary: "The read-only page lists each registered feature as off, preview or on. Preview email addresses are not shown.",
       tryIt: ["Sign in as the configured owner with active department membership.", "Open **/ops/feature-flags** in this environment."],
       check: ["Registered flags show their current states.", "A different member or signed-out visitor cannot open the page.", "Railway remains the place to change a flag."],
-      shots: [{ id: "feature-flags-owner", persona: "lead", path: "/ops/feature-flags", ready: heading("Feature flags"), mode: { kind: "element", target: "main", padding: 16 }, caption: "Owner-only flag states" }],
+      shots: [{ id: "feature-flags-owner", persona: "lead", path: "/ops/feature-flags", ready: heading("Feature flags"), mode: { kind: "tall", crop: "main", cropPadding: 16 }, caption: "Owner-only flag states" }],
     }],
   },
   {

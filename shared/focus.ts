@@ -9,8 +9,19 @@ export interface FocusSection {
   kind: ObjectiveKind;
   objective: string;
   goals: string[];
+  goalTargetDates?: Array<{ goal: number; targetDate: string }>;
   alignment?: ObjectiveAlignment;
 }
+export function goalTargetDate(section: Pick<FocusSection, "goalTargetDates"> | undefined, goal: number | undefined) {
+  return section?.goalTargetDates?.find(entry => entry.goal === goal)?.targetDate;
+}
+
+export const maxGoalWordingLength = 10000;
+
+export function validFocusVersion(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
 // Member intent contains no historical labels or appearance.
 export interface ObjectiveAlignmentChoice {
   initiatives: Array<{ id: string }>;
@@ -19,13 +30,18 @@ export interface ObjectiveAlignmentChoice {
 export interface FocusDraftSection extends Omit<FocusSection, "alignment"> {
   alignment?: ObjectiveAlignmentChoice;
 }
+export interface TargetMove {
+  from: [number, number];
+  to: [number, number] | null;
+}
 export interface FocusDraft {
+  targetMoves?: TargetMove[];
   title: string;
   start: string;
   end: string;
   sections: FocusDraftSection[];
 }
-export interface PositionFocus extends Omit<FocusDraft, "sections"> {
+export interface PositionFocus extends Omit<FocusDraft, "sections" | "targetMoves"> {
   sections: FocusSection[];
   id: string;
   version: number;

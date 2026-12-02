@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CoachRecord } from "../../shared/coach.js";
-import type { PositionFocus } from "../../shared/focus.js";
+import { goalTargetDate, type PositionFocus } from "../../shared/focus.js";
 import type { SessionView } from "../../shared/access.js";
 import { objectiveTypes } from "../workspace/ObjectiveType.js";
 import { FocusDocument } from "../workspace/FocusDocument.js";
@@ -343,16 +343,22 @@ export function CoachWorkspace({
                       b?.goals.length || 0,
                     ),
                   },
-                  (_, j) =>
-                    a?.goals[j] === b?.goals[j] ? null : (
+                  (_, j) => {
+                    const previousDate = goalTargetDate(a, j);
+                    const nextDate = goalTargetDate(b, j);
+                    const wordingChanged = a?.goals[j] !== b?.goals[j];
+                    if (!wordingChanged && previousDate === nextDate) return null;
+                    return (
                       <div key={j}>
                         <h3>Goal {j + 1}</h3>
-                        <Diff
-                          before={a?.goals[j] || ""}
-                          after={b?.goals[j] || ""}
-                        />
+                        {wordingChanged && <Diff before={a?.goals[j] || ""} after={b?.goals[j] || ""} />}
+                        {previousDate !== nextDate && <p>Target date ·{" "}
+                          <del>{previousDate ? formatFocusDate(previousDate, "long") : "No target date"}</del>{" "}
+                          <ins>{nextDate ? formatFocusDate(nextDate, "long") : "No target date"}</ins>
+                        </p>}
                       </div>
-                    ),
+                    );
+                  },
                 )}
               </div>
             );

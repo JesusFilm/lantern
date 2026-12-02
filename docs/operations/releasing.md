@@ -21,6 +21,12 @@ Implementation: [CI](../../.github/workflows/ci.yml), [production workflow](../.
 
 New behavior can reach production hidden behind a feature flag. Making it visible is a separate step the owner takes in the webapp's Railway variables after the release; see [feature flags](../development/feature-flags.md).
 
+### SMART goal target dates
+
+The `smart-goal-target-date` flag enables dated goal writes. Dates live in the existing focus section JSONB. No schema migration or backfill is required. In environments where old and new instances may serve traffic together, keep the flag explicitly `off` until every instance can read and preserve dates on whole-document saves. Staging and local environments otherwise enable registered flags by default.
+
+Once a date has been saved, roll back only to a revision that preserves `goalTargetDates` during editing, review and confirmation. An older writer can erase dates or reject a dated document. To suspend new dated writes, turn the flag off on the compatible revision. Existing dates remain readable.
+
 ## Manual release and schema changes
 
 1. Review compatibility with the application still serving: migrations run **before** app replacement. Check expected schema settings in both workflows when adding a migration. Destructive changes may need a compatibility release first and a production backup; for installations still before schema 6, use the [legacy domain-removal procedure](remove-hosted-domain.md). Staging cannot prove a production backfill is safe.

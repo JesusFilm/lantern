@@ -1,3 +1,4 @@
+import { formatFocusDate } from "./focusDate.js";
 import { useEffect, useState } from "react";
 import type { SessionView } from "../../shared/access.js";
 import type { PositionFocus } from "../../shared/focus.js";
@@ -15,12 +16,30 @@ import { FocusHeading } from "./FocusHeading.js";
 import { FocusObjectives } from "./FocusObjectives.js";
 import { Dialog } from "./Dialog.js";
 import { MissionBanner } from "./MissionBanner.js";
-const date = (value: string) =>
-  new Date(value + "T12:00:00").toLocaleDateString("en-NZ", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+function GoalTargetDate({ value, source, onChange }: {
+  value: string;
+  source: PositionFocus;
+  onChange: (value: string) => void;
+}) {
+  const [attempted, setAttempted] = useState(false);
+  const message = !value ? "Choose a target date."
+    : value < source.start || value > source.end
+      ? `Choose a target date between ${formatFocusDate(source.start)} and ${formatFocusDate(source.end)}.`
+      : "";
+  const error = attempted && message;
+  return (
+    <div className="field">
+      <label htmlFor="goal-target-date">Target date</label>
+      <input id="goal-target-date" name="targetDate" type="date" required
+        min={source.start} max={source.end} value={value}
+        aria-invalid={!!error} aria-describedby={error ? "goal-date-error" : undefined}
+        onInvalid={() => setAttempted(true)}
+        onChange={event => onChange(event.target.value)} />
+      {error && <p id="goal-date-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 export function FocusWorkspace({
   member,
   canConfirm,
@@ -50,7 +69,7 @@ export function FocusWorkspace({
     save,
     retryInitiatives,
     acceptConfirmed,
-  } = useDraftFocusWorkflow();
+  } = useDraftFocusWorkflow(session.features.includes("smart-goal-target-date"));
   const {
     record,
     error: recordError,
@@ -212,7 +231,7 @@ export function FocusWorkspace({
                       </button>
                     </td>
                     <td>
-                      {date(x.start)} – {date(x.end)}
+                      {formatFocusDate(x.start)} – {formatFocusDate(x.end)}
                     </td>
                     <td>
                       <button onClick={() => select(x.id)}>Open</button>
@@ -282,6 +301,10 @@ export function FocusWorkspace({
                   }
                 />
               </div>
+              {edit.targetDate !== undefined && (
+                <GoalTargetDate value={edit.targetDate} source={edit.source}
+                  onChange={value => change({ type: "target-date", value })} />
+              )}
             </div>
           ) : (
             <>

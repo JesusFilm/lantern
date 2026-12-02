@@ -1,3 +1,4 @@
+import { validFocusVersion } from "../shared/focus.js";
 import { logRequest, logFocusConfirmation } from './request-logging.js';
 import { coachContextLimits } from "../shared/coach.js";
 import { Router } from "express";
@@ -45,11 +46,10 @@ export function coachRoutes(
       ) ||
       (body.id !== undefined &&
         (typeof body.id !== "string" ||
-          !Number.isSafeInteger(body.version) ||
-          body.version < 1))
+          !validFocusVersion(body.version)))
     )
       throw new AccessError(400, "Supply the saved draft version.");
-    const draft = validateFocus(body.draft),
+    const draft = validateFocus(body.draft, body.id ? "coach-update" : "create"),
       checkpoint = validateCheckpoint(body.checkpoint);
     const sectionIndex = checkpoint.sectionIndex ?? 0,
       goalIndex = checkpoint.goalIndex ?? 0;
@@ -82,8 +82,7 @@ export function coachRoutes(
       typeof body !== "object" ||
       Array.isArray(body) ||
       Object.keys(body).some((k) => !allowed.includes(k)) ||
-      !Number.isSafeInteger(body.version) ||
-      body.version < 1
+      !validFocusVersion(body.version)
     )
       throw new AccessError(400, "Supply the current version.");
   };

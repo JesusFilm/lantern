@@ -406,6 +406,7 @@ test("clearing then explicitly removing a goal preserves its siblings on later s
     await page
       .getByLabel("SMART goal", { exact: true })
       .fill("A new goal after reopening");
+    await page.getByLabel("Target date", { exact: true }).fill("2026-12-06");
     await page
       .getByRole("button", { name: "Save changes", exact: true })
       .click();
