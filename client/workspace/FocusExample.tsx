@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import type { ObjectiveAlignment } from "../../shared/focus.js";
 import { AlignmentSummary } from "./InitiativeChoices.js";
+import { exampleGoalDates } from "./focusDate.js";
 
 // Illustrative alignment, independent of a member's live department settings.
 const exampleAlignment: Record<"simple" | "engineering", ObjectiveAlignment> = {
@@ -17,12 +18,13 @@ export function FocusExample({ engineering, heading }: {
   engineering: boolean;
   heading: Ref<HTMLHeadingElement>;
 }) {
+  const [firstDate, secondDate] = exampleGoalDates();
   const goals = engineering ? [
-    "By 12 February 2027, agree the intended next step with Product, test the current screen with five viewers, and record where they struggle.",
-    "By 26 March 2027, release an agreed improvement with QA checks and repeat the task with five viewers. Aim for at least four to find the next step without help; record remaining difficulties.",
+    `By ${firstDate}, agree the intended next step with Product, test the current screen with five viewers, and record where they struggle.`,
+    `By ${secondDate}, release an agreed improvement with QA checks and repeat the task with five viewers. Aim for at least four to find the next step without help; record remaining difficulties.`,
   ] : [
-    "By 31 May 2027, publish a one-page checklist covering the five essential onboarding tasks, checked by the onboarding lead.",
-    "By 30 June 2027, test the checklist with five new team members; at least four can find all five tasks without help.",
+    `By ${firstDate}, publish a one-page checklist covering the five essential onboarding tasks, checked by the onboarding lead.`,
+    `By ${secondDate}, test the checklist with five new team members; at least four can find all five tasks without help.`,
   ];
   return <>
     <section className="read-section">

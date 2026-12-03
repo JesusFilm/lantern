@@ -711,7 +711,15 @@ test(
             await expect(
               page.getByLabel("SMART goal", { exact: true }),
             ).toHaveValue("Saved while navigating");
+            // The write is still awaiting acknowledgement. Confirm leaving with
+            // the edited goal, then check its late completion cannot navigate.
+            const leavePrompt = page.waitForEvent("dialog").then(async dialog => {
+              const message = dialog.message();
+              await dialog.accept();
+              return message;
+            });
             await page.goBack();
+            assert.equal(await leavePrompt, "Leave without saving your changes?");
             await expect(
               page.getByRole("heading", {
                 name: "A draft, a conversation, an agreed focus.",

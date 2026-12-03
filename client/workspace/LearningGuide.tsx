@@ -68,7 +68,7 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
   }, [topic, step, engineering, direction]);
   const initiatives = direction?.initiatives.filter(item => !item.archived) ?? [];
   const initiative = initiatives[step];
-  const steps = topic === "Objectives" || topic === "SMART goals" ? lessons[topic] : [],
+  const steps = topic === "Objectives" || topic === "SMART goals" ? lessons()[topic] : [],
     x = steps[step];
   const weak =
     topic === "Objectives"
@@ -103,7 +103,7 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
     else if (topic !== "Start here") {
       const previousTopic = topics[topics.indexOf(topic) - 1]!;
       choose(previousTopic);
-      if (previousTopic === "Objectives" || previousTopic === "SMART goals") setStep(lessons[previousTopic].length - 1);
+      if (previousTopic === "Objectives" || previousTopic === "SMART goals") setStep(lessons()[previousTopic].length - 1);
     }
   }, () => {
     if (step < steps.length - 1) advance(step + 1);
@@ -253,7 +253,7 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
                 ) : compact ? (
                   <button onClick={() => {
                     choose(topic === "Objectives" ? "Start here" : "Objectives");
-                    if (topic !== "Objectives") setStep(lessons.Objectives.length - 1);
+                    if (topic !== "Objectives") setStep(lessons().Objectives.length - 1);
                   }}>← Previous</button>
                 ) : <span /> }
                 {step < steps.length - 1 ? (
@@ -280,7 +280,7 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
               <div className="lesson-footer">
                 <button onClick={() => {
                   choose("SMART goals");
-                  if (compact) setStep(lessons["SMART goals"].length - 1);
+                  if (compact) setStep(lessons()["SMART goals"].length - 1);
                 }}>
                   ← Review SMART goals
                 </button>

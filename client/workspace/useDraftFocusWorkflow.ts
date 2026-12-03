@@ -223,13 +223,15 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
         event.preventDefault();
         return;
       }
-      // Pending editors survive focus history traversal. Review composers do
-      // not: guard before either reload or App's page listener can unmount one.
+      // Editors retain their source during traversal inside Position focuses.
+      // Guard when the destination would unmount an editor or review composer.
       // Menu navigation already asks before pushing its synthetic popstate.
-      const browser = (event as CustomEvent<{ browser: boolean }>).detail.browser;
+      const { browser, keepsFocusWorkspace } = (event as CustomEvent<{
+        browser: boolean; keepsFocusWorkspace: boolean;
+      }>).detail;
       if (
         browser &&
-        !retainedEdit.current &&
+        (!retainedEdit.current || !keepsFocusWorkspace) &&
         !window.dispatchEvent(new Event("lantern-coach-leave", { cancelable: true }))
       ) {
         event.preventDefault();

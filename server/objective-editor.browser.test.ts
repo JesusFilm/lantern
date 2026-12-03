@@ -265,3 +265,92 @@ test("editing an existing objective warns on leaving only after a change", async
   } finally { await f.close(); }
 });
 
+
+test("Back from a new focus preserves the title on Cancel and returns to the Guide on OK", async () => {
+  const f = await browserFixture();
+  try {
+    const { page } = f;
+    const { seen, state } = watchDialogs(page);
+    const guideUrl = f.origin + "/?page=guide";
+    await page.goto(guideUrl);
+    const start = page.getByRole("button", { name: "Start my draft", exact: true });
+    await start.click();
+    const title = page.getByLabel("Document title");
+    await title.fill("Draft for the design team");
+    const editorUrl = page.url();
+    state.answer = "dismiss";
+    await page.goBack();
+    await expect(page).toHaveURL(editorUrl);
+    await expect(title).toHaveValue("Draft for the design team");
+    assert.deepEqual(seen, [leaveWarning]);
+
+    state.answer = "accept";
+    await page.goBack();
+    await expect(page).toHaveURL(guideUrl);
+    await expect(start).toBeVisible();
+    assert.deepEqual(seen, [leaveWarning, leaveWarning]);
+    await start.click();
+    await expect(title).toHaveValue("");
+    await page.goBack();
+    await expect(start).toBeVisible();
+    assert.deepEqual(seen, [leaveWarning, leaveWarning]);
+    assert.deepEqual(await (await f.request("member", "/api/focuses")).json(), []);
+  } finally { await f.close(); }
+});
+
+test("Back keeps an objective open inside Position focuses and warns before leaving for Account", async () => {
+  const f = await browserFixture(withCoach);
+  try {
+    const { page } = f;
+    const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const { seen, state } = watchDialogs(page);
+    await page.goto(f.origin + "/?page=account");
+    await sidebar(page, "Position focuses").click();
+    const listUrl = page.url();
+    await page.getByRole("button", { name: draft.title, exact: true }).click();
+    await page.getByRole("button", { name: "+ Add objective", exact: true }).click();
+    await page.getByRole("button", { name: "Write myself", exact: true }).click();
+    const objective = page.getByLabel("Objective", { exact: true });
+    await objective.fill("Make failures easier to diagnose");
+    state.answer = "dismiss";
+    await page.goBack();
+    await expect(page).toHaveURL(listUrl);
+    await expect(objective).toHaveValue("Make failures easier to diagnose");
+    assert.deepEqual(seen, []);
+
+    await page.goBack();
+    await expect(page).toHaveURL(listUrl);
+    await expect(objective).toHaveValue("Make failures easier to diagnose");
+    assert.deepEqual(seen, [leaveWarning]);
+    state.answer = "accept";
+    await page.goBack();
+    await expect(page.locator("main h1")).toHaveText("Account");
+    assert.deepEqual(seen, [leaveWarning, leaveWarning]);
+    assert.deepEqual(await (await f.request("member", "/api/focuses/" + saved.id)).json(), saved);
+  } finally { await f.close(); }
+});
+
+test("Back to Department keeps a member's editor and guards a career lead's editor", async () => {
+  const f = await browserFixture();
+  try {
+    const { page } = f;
+    const departmentUrl = f.origin + "/?page=department";
+    const { seen, state } = watchDialogs(page);
+    state.answer = "dismiss";
+    for (const role of ["member", "lead"]) {
+      await page.context().addCookies([{ name: "lantern-session", value: role, url: f.origin }]);
+      await page.goto(departmentUrl);
+      await sidebar(page, "Position focuses").click();
+      await page.getByRole("button", { name: "New position focus", exact: true }).click();
+      const title = page.getByLabel("Document title");
+      await title.fill("Keep this working title");
+      const editorUrl = page.url();
+      await page.goBack();
+      await expect(page).toHaveURL(role === "member" ? departmentUrl : editorUrl);
+      await expect(title).toHaveValue("Keep this working title");
+      assert.deepEqual(seen, role === "member" ? [] : [leaveWarning]);
+      // End the edit before switching the fixture session.
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    }
+  } finally { await f.close(); }
+});

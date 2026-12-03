@@ -196,6 +196,59 @@ test("sending explains the busy state, a failed request preserves its note, and 
 });
 
 
+test("leaving warns while a review note is unsent and not once it has been sent", async () => {
+  const f = await browserFixture();
+  let release = () => {};
+  try {
+    const focus = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const path = `/api/coach/focuses/${focus.id}`;
+    const page = await f.page("member");
+    const prompts: string[] = [];
+    page.on("dialog", dialog => { prompts.push(dialog.message()); void dialog.dismiss(); });
+    const form = await openRequest(page, f.origin, focus.id);
+    const note = form.getByLabel("Note to career lead · optional");
+    const send = form.getByRole("button", { name: "Send request", exact: true });
+    const back = page.getByRole("button", { name: "← Position focuses", exact: true });
+    await note.fill("Please read before our catch-up");
+
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**" + path + "/request", async route => {
+      await held;
+      await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Review temporarily unavailable." }) });
+    });
+    await send.click();
+    await blocked(form, "Sending your review request. Please wait.");
+    await back.click();
+    assert.deepEqual(prompts.splice(0), ["Leave without saving your note?"], "A note still being sent warns before leaving");
+    release();
+    await expect(page.getByRole("alert")).toContainText("Review temporarily unavailable.");
+    await back.click();
+    assert.deepEqual(prompts.splice(0), ["Leave without saving your note?"], "A note that failed to send warns before leaving");
+    await expect(note).toHaveValue("Please read before our catch-up");
+    await page.unroute("**" + path + "/request");
+
+    // Leave in the same task that shows the sent note, before React runs its effects for that render.
+    await page.evaluate(`new MutationObserver((changes, observer) => {
+      if (![...document.querySelectorAll("p")].some(p => p.textContent === "Please read before our catch-up")) return;
+      observer.disconnect();
+      const unload = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(unload);
+      document.body.dataset.unloadBlocked = String(unload.defaultPrevented);
+      [...document.querySelectorAll("button")].find(button => button.textContent === "← Position focuses").click();
+    }).observe(document.body, { childList: true, subtree: true, characterData: true })`);
+    await send.click();
+    await expect(page.getByRole("heading", { name: "Position focuses", level: 1 })).toBeVisible();
+    assert.deepEqual(prompts, [], "A sent note does not warn before leaving");
+    assert.equal(await page.evaluate("document.body.dataset.unloadBlocked"), "false", "A sent note does not block unloading");
+    const saved = await (await f.request("member", path)).json();
+    assert.deepEqual(saved.notes.map((n: { body: string }) => n.body), ["Please read before our catch-up"]);
+    await page.close();
+  } finally {
+    release();
+    await f.close();
+  }
+});
+
 test("saving a Contribution makes a development-only focus ready for review", async () => {
   const f = await browserFixture();
   try {
