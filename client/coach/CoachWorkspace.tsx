@@ -148,13 +148,17 @@ export function CoachWorkspace({
       .catch(e => { if (active && mounted.current) setError((e as Error).message); });
     return () => { active = false; controller.abort(); };
   }, [displayedFocus, unreadIds, actor, readRetry]);
+  // Leave listeners read the rendered note: a note cleared after sending must
+  // not warn before an effect could re-register listeners.
+  const unsentNote = useRef(note);
+  unsentNote.current = note;
   useEffect(() => {
     const nav = (e: Event) => {
-      if (note.trim() && !window.confirm("Leave without saving your note?"))
+      if (unsentNote.current.trim() && !window.confirm("Leave without saving your note?"))
         e.preventDefault();
     };
     const unload = (e: BeforeUnloadEvent) => {
-      if (note.trim()) {
+      if (unsentNote.current.trim()) {
         e.preventDefault();
         e.returnValue = "";
       }
@@ -165,7 +169,7 @@ export function CoachWorkspace({
       window.removeEventListener("lantern-coach-leave", nav);
       window.removeEventListener("beforeunload", unload);
     };
-  }, [note]);
+  }, []);
   function canLeaveNote() {
     return !note.trim() || window.confirm("Discard this unsaved note?");
   }

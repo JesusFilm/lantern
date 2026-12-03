@@ -328,7 +328,7 @@ export const chapters: Chapter[] = [
           "The new focus opens as a Draft and appears in the list.",
           "An end date before the start date, or before today, cannot be saved; today is accepted.",
           "A blank or spaces-only title shows \"Enter a document title.\" beside the field.",
-          "Cancel closes the dialog without creating a focus.",
+          "Cancel closes the dialog without creating a focus. From Guide, Back after typing warns. Cancel keeps the title. OK returns to Guide.",
         ],
         shots: [
           {
@@ -500,12 +500,12 @@ export const chapters: Chapter[] = [
         kind: "feature",
         title: "Ask your career lead for a review",
         roles: ["Member"],
-        summary: "Saved drafts, including Personal development and Leadership, are visible to your career lead. **Review & discussion** sends the whole focus; saving alone never requests review.",
+        summary: "Your lead can see all saved drafts, including development goals. Request review to send the whole focus.",
         tryIt: ["Open a draft with a Contribution objective and at least one goal.", "Choose **Review & discussion**.", "Add an optional ① note and choose ② **Send request**."],
         check: [
-          "The career lead sees the request under Review requests.",
-          "Sending disables note entry; a failed send retains the note for retry.",
-          "A request without a note succeeds and leaves an editable draft.",
+          "The lead sees the request. After sending, return to Position focuses without a warning.",
+          "Sending locks the note. Failure keeps it for retry.",
+          "Notes are optional. Sent drafts stay editable.",
           "After edits, send the newer saved version before confirmation.",
         ],
         shots: [{ id: "review-request", persona: "member", path: draft, act: click("Review & discussion"), ready: heading("Request review", 2), mode: longPage, highlight: ['role=textbox[name="Note to career lead · optional"]', 'role=button[name="Send request"]'], caption: "Review & discussion" }],
@@ -771,7 +771,7 @@ export const chapters: Chapter[] = [
         roles: ["Member"],
         summary: "Objectives and SMART goals each have a lesson with common problems. Example offers a simple and an engineering focus.",
         tryIt: ["Open **Objectives**, then **SMART goals**.", "Open **Example** and switch between the two examples."],
-        check: ["Lesson steps move forward and back.", "Example initiatives are labelled as examples, and example goal dates include the year."],
+        check: ["Lesson steps move forward and back.", "Example initiatives are labelled as examples. Both focuses and the Time-bound lesson show future dates with a year."],
         shots: [
           { id: "guide-objectives", persona: "member", path: "/?page=guide", act: click("Objectives"), ready: role("button", "Objectives"), caption: "Objectives lesson" },
           { id: "guide-example", persona: "member", path: "/?page=guide", act: click("Example"), ready: role("button", "Example"), caption: "Example" },

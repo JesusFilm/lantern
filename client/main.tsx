@@ -37,6 +37,11 @@ const pageTitles = {
   department: "Department",
   reviews: "Review requests",
 };
+function showsFocusWorkspace(page: keyof typeof pageTitles, session?: SessionView) {
+  return page === "focuses" ||
+    (page === "changelog" && !session?.features.includes("changelog")) ||
+    (page === "department" && session?.department?.role !== "career-lead");
+}
 function pageHref(page: string, clearFocus = false) {
   const url = new URL(location.href);
   if (clearFocus) url.searchParams.delete("focus");
@@ -104,22 +109,25 @@ function App() {
         setSession(undefined);
       void refresh();
     };
-    const pop = (event: PopStateEvent) => {
-      const traversal = new CustomEvent("lantern-focus-history", {
-        cancelable: true,
-        detail: { browser: event.isTrusted },
-      });
-      if (window.dispatchEvent(traversal)) setPage(currentPage());
-    };
     window.addEventListener("focus", run);
     window.addEventListener("lantern-access-changed", denied);
-    window.addEventListener("popstate", pop);
     return () => {
       window.removeEventListener("lantern-access-changed", denied);
       window.removeEventListener("focus", run);
-      window.removeEventListener("popstate", pop);
     };
   }, []);
+  useEffect(() => {
+    const pop = (event: PopStateEvent) => {
+      const nextPage = currentPage();
+      const traversal = new CustomEvent("lantern-focus-history", {
+        cancelable: true,
+        detail: { browser: event.isTrusted, keepsFocusWorkspace: showsFocusWorkspace(nextPage, session) },
+      });
+      if (window.dispatchEvent(traversal)) setPage(nextPage);
+    };
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, [session]);
   const page = requestedPage === "changelog" && !session?.features?.includes("changelog") ? "focuses" : requestedPage;
   const activePage = session?.user ? page : "";
   const pageTitle = !session?.user ? "Lantern" : `${pageTitles[page]} — Lantern`;
@@ -207,9 +215,7 @@ function App() {
                 <MyTeam pointsEnabled={session.features.includes("weekly-publishing")} />
               ) : page === "week" ? (
                 <MyWeek guidanceEnabled={session.features.includes("weekly-goal-guidance") && session.features.includes("slack-updates")} timezone={session.timezone} publishingEnabled={session.features.includes("weekly-publishing")} targetEnabled={session.features.includes("weekly-focus-links")} privacyEnabled={session.features.includes("weekly-goal-privacy")} />
-              ) : page === "focuses" ||
-                (page === "department" &&
-                  session.department.role !== "career-lead") ? (
+              ) : showsFocusWorkspace(page, session) ? (
                 <FocusWorkspace member={session.user} departmentId={session.department.id} canConfirm={session.department.role === "career-lead"} coachAvailable={!!session.coachAvailable} session={session} onGuide={() => navigatePage("guide")} startDraft={startDraft} onStartDraftHandled={() => setStartDraft(false)} />
               ) : page === "department" &&
                 session.department.role === "career-lead" ? (
