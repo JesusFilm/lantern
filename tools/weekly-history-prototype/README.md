@@ -1,10 +1,12 @@
 # Weekly history discovery trial
 
-Open Rowan Vale’s **Caption review · discovery trial** focus. Choose **Add objective → Write myself → Look back at my weekly goals**. Read the plans and dated status reports. Write down the direction you would choose before asking for suggestions.
+Open Rowan Vale’s **Caption review · discovery trial** and choose **Add objective → Suggest objectives**. Pick the objective you would actually pursue. To inspect the reasoning first, expand **Why this idea?**. Picking fills the ordinary Objective field. Review the suggested wording, type and initiative, then choose **Save objective**. Each is editable. If no initiative fits clearly, select one or **Other** before saving. **Change idea** reopens the picker, and **Undo replacement** restores text you had already written.
 
-Try **Guide with AI** on another objective. Under **Your work**, choose an objective type and open the same history. Tick relevant entries, write what you want to continue or change, then choose **Add to Your work**. Edit the resulting context before **Next**. To compare synthesis, choose **Suggest directions with AI** before advancing, inspect the dated sources and choose or dismiss a direction. Review the objective wording and select an initiative or **Other** before **Save objective**.
+The same picker is available in **Write myself** and **Guide with AI**. In guided authoring, picking skips the blank Your work step and opens Objective. The coach can then help check wording and develop SMART goals. Browsing earlier weekly plans is available in **My week**.
 
-The list covers the member’s current calendar week plus three preceding weeks. It shows the latest plan per week, up to 600 characters of each goal’s details, and its most recent posted goal status. The same records go to the local trial’s configured model only when requested. An edit in **My week** changes the next read. The server asks you to reopen the look-back if records changed since opening it. The member’s chosen wording and selected working context remain editable. Career leads see the saved focus through the ordinary review flow.
+Each request reads the signed-in member’s latest weekly plans for the current and three preceding calendar weeks in their active department. It uses goal titles, up to 600 characters of details, completion marks and the most recent posted goal status, including Only me goals. The model also gets the member’s objectives in focuses whose end date has not passed. It is asked to exclude equivalent outcomes. A server-side wording comparison filters close matches against both saved objectives and the other suggestions. Matching different wording to the same intended outcome still depends on model judgment.
+
+The server verifies activity and checks for changes before returning the ideas. Only cited goal titles and dates are displayed beside the short explanation. Selecting an idea carries only its objective sentence into the editor. The career lead sees the saved wording.
 
 ## Run locally
 
@@ -17,12 +19,18 @@ npm run build
 npm run history:start
 ```
 
-Setup creates the dedicated local database `lantern_weekly_history_320`, scoped roles and a private `.env.history` runtime file. Run setup once. Seed prints the focus link and skips weeks that already have plans, including any goals edited during the trial. The demo focus anchors the three weeks. The local coach uses the same private settings as the coach evaluation tool. The app listens on loopback port 45320. Set `APP_ORIGIN` to the browser-facing origin when using a private reverse proxy.
+Setup creates the dedicated local database `lantern_weekly_history_320`, scoped roles and a private `.env.history` runtime file. Run setup once. Seed prints the focus link. Original weekly plans are created only for empty weeks. Supplemental engineering goals use stable IDs and respect edits and removals. The demo focus anchors the three weeks. The local coach uses the same private settings as the coach evaluation tool. The standalone app listens on loopback port 45320. The registered viewer uses its configured service port. Set `APP_ORIGIN` to the browser-facing origin when using a private reverse proxy.
 
 To restart an installed preview service, use `systemctl --user restart lantern-weekly-history-320.service`. To reseed, run `npm run history:seed` from its checkout. The normal start and restart commands retain Rowan’s work.
 
-## Evidence from the fictional trial
+## Optional personal export after UX review
 
-On 4 December 2026, live Qwen returned one direction about a speaker/pronunciation cue sheet and cited the weeks of 16, 23 and 30 November. All three records concern the caption handoff. Its wording proposed designing a sheet, although the middle week already planned a trial. Rowan could correct the emphasis to testing the packet. The model left the finished festival loan and paused dubbing dashboard out. After Rowan supplied the intended benefit, the ordinary coach asked what would change and drafted an objective about reviewers finding references without a walkthrough. Both manual wording and an edited guided objective were saved in a separate test focus.
+The read-only psql script in this directory exports the current version of every weekly plan for one member in their active department. It includes titles, descriptions, visibility, completion flags and dated posted statuses. Earlier revisions, daily prose, unpublished drafts, names of other members and linked records are omitted. Use your authorized read-only connection on your own machine. Keep the resulting JSON private for review. A missing or ambiguous identity returns an empty list.
 
-The browser and HTTP fixtures also exercise empty history, a failed model request followed by retry, private source isolation, changed evidence, membership removal and the saved career-lead view. These checks establish trial mechanics. Whether the suggestions help a member choose a real objective is still open.
+```sh
+PGOPTIONS='-c search_path=lantern' psql -XqAt --set=ON_ERROR_STOP=1 \
+  --set=member_email='your sign-in email' \
+  --file=export-my-weekly-goals.sql > weekly-goals.json
+```
+
+The active trial uses fictional records. The export was checked against Rowan’s local data.

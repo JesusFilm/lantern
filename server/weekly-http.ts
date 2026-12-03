@@ -75,25 +75,25 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
   router.post('/api/weekly-lookback/directions', async (req,res) => {
     const user = await requireUser(req);
     requireFeature(features,'coach',user.email);
+    requireFeature(features,'objective-ideas',user.email);
     if (!coach) throw new AccessError(503, new CoachUnavailable().message);
-    object(req.body,['revision']);
-    if (typeof req.body.revision !== 'string' || !/^[a-f0-9]{64}$/.test(req.body.revision))
-      throw new AccessError(400,'Reopen your weekly goals.');
+    object(req.body,['kind']);
+    const kind = req.body.kind;
+    if (kind !== undefined && kind !== 'normal' && kind !== 'personal-development' && kind !== 'leadership')
+      throw new AccessError(400,'Choose a valid objective type.');
     const history = await store.recentHistory(user.id);
-    const stale = () => new AccessError(409,'Your weekly goals changed. Close and reopen the look-back for fresh evidence.');
-    if (history.revision !== req.body.revision) throw stale();
     res.set('Cache-Control','private, no-store');
-    if (!history.goals.length) return void res.json({directions:[]});
+    if (!history.goals.length) return void res.json({hasHistory:false,directions:[]});
     if (synthesizing.has(user.id) || synthesizing.size >= 4) throw new AccessError(429,'The coach is busy. Try again shortly.');
     synthesizing.add(user.id);
     const controller = new AbortController();
     const closed = () => controller.abort();
     res.on('close',closed);
     try {
-      const directions = await suggestDirections(coach,history,controller.signal);
+      const directions = await suggestDirections(coach,history,controller.signal,kind);
       const currentUser = await requireUser(req);
-      if (currentUser.id !== user.id || (await store.recentHistory(user.id)).revision !== history.revision) throw stale();
-      res.json({directions});
+      if (currentUser.id !== user.id || (await store.recentHistory(user.id)).revision !== history.revision) throw new AccessError(409,'Your work changed while the ideas were being prepared. Try again.');
+      res.json({hasHistory:true,directions});
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof AccessError) throw error;
@@ -102,10 +102,6 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
       synthesizing.delete(user.id);
       res.off('close',closed);
     }
-  });
-  router.get('/api/weekly-lookback', async (req,res) => {
-    const user = await requireUser(req);
-    res.set('Cache-Control','private, no-store').json(await store.recentHistory(user.id));
   });
   router.get('/api/weeks', async (req, res) => {
     const user = await requireUser(req);

@@ -1,4 +1,4 @@
-import { WeeklyLookback } from "./WeeklyLookback.js";
+import { ObjectiveIdeasPicker } from "./WeeklyLookback.js";
 import { goalTargetDate } from "../../shared/focus.js";
 import { lowerCaseOrdinaryOpening } from "../../shared/goal-wording.js";
 import { useEffect, useRef, useState } from "react";
@@ -47,6 +47,7 @@ const dateLabel = (date: string) =>
 export function ObjectiveEditor({
   edit,
   initialMethod,
+  ideasAvailable = false,
   available,
   redesigned = false,
   onChange,
@@ -57,6 +58,7 @@ export function ObjectiveEditor({
 }: {
   edit: ObjectiveEdit;
   initialMethod: AuthoringMethod;
+  ideasAvailable?: boolean;
   available: boolean;
   redesigned?: boolean;
   onChange: (change: EditChange) => void;
@@ -82,6 +84,11 @@ export function ObjectiveEditor({
   );
   const objectiveBasis = useRef<string | undefined>(undefined);
   const [work, setWork] = useState("");
+  const [pickedIdea, setPickedIdea] = useState<{
+    before: Pick<ObjectiveEdit,"text"|"kind"|"alignment">;
+    applied: Pick<ObjectiveEdit,"text"|"kind"|"alignment">;
+    beforeChoice: typeof chosenKind;
+  }>();
   const [answers, setAnswers] = useState<CoachCheckpoint["answers"]>([]);
   const [feedbackAnswers, setFeedbackAnswers] = useState<CoachCheckpoint["answers"]>([]);
   const [question, setQuestion] = useState(""),
@@ -613,17 +620,63 @@ export function ObjectiveEditor({
       };
     }),
   };
+  const ideasPicker = ideasAvailable && edit.adding && <ObjectiveIdeasPicker
+    kind={method === "manual" ? edit.kind : chosenKind === "unsure" ? undefined : chosenKind}
+    changing={!!pickedIdea}
+    replacing={!!edit.text.trim()}
+    onPick={idea => {
+      const before = {text:edit.text,kind:edit.kind,alignment:edit.alignment};
+      const matchesLastAlignment = pickedIdea && JSON.stringify(edit.alignment) === JSON.stringify(pickedIdea.applied.alignment);
+      const priorAlignment = matchesLastAlignment ? pickedIdea.before.alignment : edit.alignment;
+      const suggested = edit.initiatives.status === "ready" && edit.initiatives.choices.find(i => i.id === idea.initiative?.id);
+      const alignment = !priorAlignment.other && !priorAlignment.initiatives.length && suggested
+        ? {other:false,initiatives:[{id:suggested.id}]} : priorAlignment;
+      const applied = {text:idea.wording,kind:idea.kind ?? edit.kind,alignment};
+      setPickedIdea({before,applied,beforeChoice:chosenKind});
+      onChange({type:"objective-values",values:applied});
+      if (idea.kind) setChosenKind(idea.kind);
+      setError("");
+      if (method === "choose") setMethod("manual");
+      if (method === "guided") {
+        setAddressingConcern(false);
+        setConcernDetails("");
+        setAnswers([]);
+        setFeedbackAnswers([]);
+        setConcern("");
+        setAssessment(undefined);
+        setRecommended(undefined);
+        setRecommendedInitiatives([]);
+        pendingReply.current = null;
+        objectiveBasis.current = undefined;
+
+        setStage("objective");
+      }
+      requestAnimationFrame(() => document.getElementById("objective-label")?.focus({preventScroll:true}));
+    }}
+  />;
   const fields = (
     <>
-      <div className="lookback-writing"><div className="field">
-        <label htmlFor="objective-text">Objective</label>
+      <div className="field">
+        <label id="objective-label" tabIndex={-1} htmlFor="objective-text">Objective</label>
         <textarea
           id="objective-text"
           maxLength={10000}
           value={edit.text}
           onChange={(e) => onChange({ type: "text", text: e.target.value })}
         />
-      </div>{method === "manual" && <WeeklyLookback available={available} value={edit.text} onChange={text => onChange({type:"text",text})} />}</div>
+      </div>
+      {(method === "manual" || pickedIdea) && ideasPicker}
+      {pickedIdea?.before.text && edit.text === pickedIdea.applied.text && <button type="button" className="link" onClick={() => {
+        const {before,applied} = pickedIdea;
+        const keepKind = edit.kind !== applied.kind;
+        onChange({type:"objective-values",values:{
+          text:before.text,kind:keepKind ? edit.kind : before.kind,
+          alignment:JSON.stringify(edit.alignment) === JSON.stringify(applied.alignment) ? before.alignment : edit.alignment
+        }});
+        if (!keepKind) setChosenKind(pickedIdea.beforeChoice);
+        setPickedIdea(undefined);
+      }}>Undo replacement</button>}
+      {pickedIdea && missingAlignment && <p role="status">Choose an initiative or Other before saving.</p>}
       <ObjectiveTypeChoices
         kind={missingType ? undefined : edit.kind}
         recommended={method === "guided" ? recommended : undefined}
@@ -745,6 +798,7 @@ export function ObjectiveEditor({
       </header>
       {method === "choose" ? (
         <>
+          {ideasPicker}
           <div className="objective-methods">
             <button type="button" onClick={() => switchMethod("manual")}>
               Write myself
@@ -786,6 +840,7 @@ export function ObjectiveEditor({
               <>
                 {stage === "work" && (
                   <div className="field">
+                    {ideasPicker}
                     {redesigned && <fieldset className="objective-types">
                       <legend>What type of objective are you drafting?</legend>
                       {([...Object.keys(objectiveTypes), "unsure"] as Array<keyof typeof objectiveTypes | "unsure">).map(kind => <label className="type-choice" key={kind}>
@@ -793,13 +848,13 @@ export function ObjectiveEditor({
                         <span>{kind === "unsure" ? "Not sure" : objectiveTypes[kind].label}</span>
                       </label>)}
                     </fieldset>}
-                    <div className="lookback-writing"><div className="field"><label htmlFor="project-work">Your work</label>
+                    <div className="field"><label htmlFor="project-work">Your work</label>
                     <textarea
                       id="project-work"
                       value={work}
                       maxLength={10000}
                       onChange={(e) => setWork(e.target.value)}
-                    /></div><WeeklyLookback guided available={available} value={work} onChange={setWork} /></div>
+                    /></div>
                   </div>
                 )}
                 {stage === "question" && (
@@ -972,7 +1027,7 @@ export function ObjectiveEditor({
                     </li>;
                   })}
                 </ul>
-              </> : <p role="status">The coach did not provide an assessment for this draft. You can continue or add context.</p>)}
+              </> : <p role="status">{pickedIdea ? "You can ask the coach to check this wording." : "The coach did not provide an assessment for this draft. You can continue or add context."}</p>)}
             {concern && <p role="status">{stage === "objective" && assessmentStale ? "Earlier feedback: " : ""}{concern}</p>}
             {stage === "objective" && !checks && <button type="button" disabled={busy || !edit.text.trim()} onClick={() => void suggest("review", { ...context(), entry: "objective" })}>Check this objective</button>}
             {stage === "objective" && (addressingConcern || concern || (checks && Object.values(checks).some(check => check.status !== "met"))) && (addressingConcern ? <div className="field">
@@ -1000,7 +1055,7 @@ export function ObjectiveEditor({
             {canSave && (
               <button
                 type="button"
-                disabled={busy || !edit.text.trim() || unsentDetails}
+                disabled={busy || !edit.text.trim() || unsentDetails || (!!pickedIdea && missingAlignment)}
                 className={
                   method === "manual" || stage === "check"
                     ? "primary"

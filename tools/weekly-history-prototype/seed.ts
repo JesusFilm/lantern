@@ -26,6 +26,14 @@ const weeks: {offset:number;goals:WeeklyGoalDraft[];statuses:GoalStatus[];update
     goal("Check whether the studio still needs the dashboard","At the next planning conversation, ask whether the paused dubbing pilot has an owner. Keep the build off the schedule.")
   ],statuses:["on-track","blocked"],update:"Willow packet is ready for a walkthrough. No decision on the dubbing pilot."}
 ];
+// Additional fictional engineering work for the second trial. Stable IDs preserve trial edits on reseed.
+const engineeringWork = [
+  {offset:-14,id:"968fae51-23ad-4b32-9c80-8ebf006c0b01",text:"Watch QA reproduce a sign-in bug",description:"QA rebuilds the same test accounts for each retest. Observe where the setup instructions leave them guessing."},
+  {offset:-7,id:"968fae51-23ad-4b32-9c80-8ebf006c0b02",text:"Try reusable test accounts with QA",description:"Pair with a tester to reset a fictional member and lead before replaying the sign-in issue."},
+  {offset:0,id:"968fae51-23ad-4b32-9c80-8ebf006c0b03",text:"Ask QA to rerun the test setup independently",description:"Let a tester start from a fresh checkout and record which account setup steps still require an engineer."},
+  {offset:-7,id:"968fae51-23ad-4b32-9c80-8ebf006c0b04",text:"Review two confusing release alerts",description:"On-call engineers saw both a delayed deploy and a failed one reported as failed. Trace which signals distinguish the two."},
+  {offset:0,id:"968fae51-23ad-4b32-9c80-8ebf006c0b05",text:"Try clearer release notifications",description:"Show the on-call engineer example delayed and failed deploy messages. Ask which needs action and why."},
+];
 const shift = (day: string, days: number) => new Date(Date.parse(day)+days*86400000).toISOString().slice(0,10);
 try {
   const id = await localAccount(db);
@@ -46,6 +54,12 @@ try {
       const date = shift(week,Math.min(2,Math.floor((Date.parse(today)-Date.parse(week))/86400000)));
       await store.addUpdate(id,week,{date,body:data.update,planVersion:plan.version,
         goalStatuses:plan.goals.map((g,i) => ({goalId:g.id,status:data.statuses[i]!}))});
+    }
+    for (const {offset,id:goalId,text,description} of engineeringWork) {
+      const week = shift(focus.start,offset);
+      const {plans} = await store.get(id,week);
+      if (plans.some(plan => plan.goals.some(g => g.id === goalId))) continue;
+      await store.changeGoal(id,week,plans.at(-1)!.version,goalId,true,{text,description,visibility:"team"});
     }
   });
   console.log("Rowan Vale · Caption review · discovery trial · /?focus="+focus.id);

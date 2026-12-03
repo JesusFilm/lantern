@@ -11,12 +11,17 @@ export interface HistoryGoal {
   reported: string | null;
 }
 
-export interface WeeklyLookback {
-  revision: string;
-  goals: HistoryGoal[];
-}
+export type IdeaInitiative = Pick<import("./direction.js").StrategicInitiative,"id"|"name"|"description">;
 
 export interface HistoryDirection {
+  kind?: import("./focus.js").ObjectiveKind;
+  initiative?: Pick<IdeaInitiative,"id"|"name">;
   wording: string;
-  sources: string[];
+  why: string;
+  sources: Pick<HistoryGoal,"week" | "title">[];
+}
+
+export interface ObjectiveIdeas {
+  hasHistory: boolean;
+  directions: HistoryDirection[];
 }

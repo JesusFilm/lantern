@@ -1,7 +1,7 @@
 import type {FeatureConfig} from './features.js';
 import { memberCalendarDay } from './slack-preferences.js';
 import {isDeepStrictEqual} from 'node:util';
-import type { HistoryGoal } from '../shared/weekly-lookback.js';
+import type { HistoryGoal, IdeaInitiative } from '../shared/weekly-lookback.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { DailyUpdate, SavedDailyUpdateDraft, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoal, WeeklyGoalDraft, WeeklyGoalLink, WeeklyGoalLinkDraft, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
@@ -84,7 +84,18 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transa
           ORDER BY update_date DESC LIMIT 1
         ) report ON true
         ORDER BY p.week_start DESC,ord LIMIT 40`, [userId,department,day]);
-      return { goals, revision: createHash('sha256').update(JSON.stringify(goals)).digest('hex') };
+      const { rows } = await client.query<{objective:string}>(`
+        SELECT DISTINCT section->>'objective' AS objective
+        FROM position_focuses f CROSS JOIN LATERAL jsonb_array_elements(f.sections) section
+        WHERE f.user_id=$1 AND f.department_id=$2 AND f.period_end >= $3::date
+          AND btrim(section->>'objective') <> ''
+        ORDER BY objective`, [userId,department,day]);
+      const existingObjectives = rows.map(row => row.objective);
+      const {rows: initiatives} = await client.query<IdeaInitiative>(`
+        SELECT i->>'id' AS id,i->>'name' AS name,coalesce(i->>'description','') AS description
+        FROM department_direction d CROSS JOIN LATERAL jsonb_array_elements(d.initiatives) i
+        WHERE department_id=$1 AND (i->>'archived')::boolean=false ORDER BY id`,[department]);
+      return {goals, existingObjectives, initiatives, revision: createHash('sha256').update(JSON.stringify([department, goals, existingObjectives, initiatives])).digest('hex')};
     }),
     linkedWork: (userId:string,focusId:string):Promise<FocusWeeklyWork> => owned(userId,async(client,department)=>{
       const access=await coachStore(db).access(client,userId,focusId);
