@@ -183,3 +183,36 @@ test("direct idea saves in three taps on desktop and mobile; replacing manual wo
     }
   } finally {await browser.close(); await vite.close(); await f.close();}
 });
+
+test("the planning trial supplies two weeks of work and distinguishes posted progress from completion", async () => {
+  const { seedPlanningHistory } = await import("../tools/weekly-history-prototype/planning-history.js");
+  const f = await coachingFixture({ async suggest(_system, text, validate) {
+    const { goals, existingObjectives } = JSON.parse(text);
+    assert.equal(goals.length, 12);
+    assert.deepEqual(existingObjectives, []);
+    const rollout = goals.find((goal: { title: string }) => goal.title === "Help the pilot team start its first planning drafts");
+    assert.equal(rollout.status, "at-risk");
+    assert.equal(rollout.reported, "2026-12-04");
+    assert.match(rollout.detail, /coach/);
+    const monitoring = goals.find((goal: { title: string }) => goal.title === "Make service health visible to the support rotation");
+    assert.equal(monitoring.status, "done");
+    assert.equal(monitoring.completed, false);
+    return validate({directions:[{wording:"Help pilot members draft a useful first objective",why:"The kickoff needs guidance.",sources:[rollout.id]}]});
+  } }, resolveFeatureConfig({LANTERN_FEATURES:"coach=on,objective-ideas=on"}, "local"),
+  {now:() => new Date("2026-12-04T12:00:00Z")});
+  try {
+    await seedPlanningHistory(f.runtime, f.ids.member);
+    await seedPlanningHistory(f.runtime, f.ids.member);
+    for (const [week, goals, posts, statuses] of [["2026-11-23",8,4,19],["2026-11-30",4,5,15]] as const) {
+      const record = await (await f.request("member", "/api/weeks/"+week)).json();
+      assert.equal(record.plans.length, 1);
+      assert.equal(record.plans[0].goals.length, goals);
+      assert.equal(record.updates.length, posts);
+      assert.equal(record.updates.flatMap((update: {goalStatuses:unknown[]}) => update.goalStatuses).length, statuses);
+    }
+    const response = await f.request("member", "/api/weekly-lookback/directions", "POST", {});
+    assert.equal(response.status, 200);
+    const {directions} = await response.json();
+    assert.deepEqual(directions[0].sources, [{week:"2026-11-30",title:"Help the pilot team start its first planning drafts"}]);
+  } finally { await f.close(); }
+});

@@ -6,8 +6,12 @@ import { memberCalendarDay } from "../../server/slack-preferences.js";
 import { weeklyStore } from "../../server/weekly.js";
 import { focusStore } from "../../server/focus.js";
 
+import { seedPlanningHistory } from "./planning-history.js";
+
 const url = new URL(process.env.DATABASE_URL!);
-if (process.env.LANTERN_ENV !== "local" || url.hostname !== "127.0.0.1" || url.pathname !== "/lantern_weekly_history_320" || url.username !== "lh320_runtime")
+const planning = url.pathname === "/lantern_planning_trial_320" && url.username === "lh320_planning_runtime";
+const caption = url.pathname === "/lantern_weekly_history_320" && url.username === "lh320_runtime";
+if (process.env.LANTERN_ENV !== "local" || url.hostname !== "127.0.0.1" || !(planning || caption))
   throw Error("Use the dedicated local prototype database.");
 const db = createDatabase(url.href);
 const goal = (text: string, description: string, visibility: WeeklyGoalDraft["visibility"] = "team", completed = false): WeeklyGoalDraft =>
@@ -42,10 +46,12 @@ try {
   const monday = shift(today,-((new Date(today).getUTCDay()+6)%7));
   const focuses = focusStore(db);
   const existing = await focuses.list(id,dept.id);
-  const focus = existing.find(f => f.title === "Caption review · discovery trial") ?? await focuses.create(id,dept.id,{
-    title:"Caption review · discovery trial",start:monday,end:shift(monday,175),sections:[]
+  const title = planning ? "Team planning pilot" : "Caption review · discovery trial";
+  const focus = existing.find(f => f.title === title) ?? await focuses.create(id,dept.id,{
+    title,start:monday,end:shift(monday,175),sections:[]
   });
-  await membershipWrite(db,async client => {
+  if (planning) await seedPlanningHistory(db, id);
+  else await membershipWrite(db,async client => {
     const store = weeklyStore(db,undefined,client);
     for (const data of weeks) {
       const week = shift(focus.start,data.offset);
@@ -62,5 +68,5 @@ try {
       await store.changeGoal(id,week,plans.at(-1)!.version,goalId,true,{text,description,visibility:"team"});
     }
   });
-  console.log("Rowan Vale · Caption review · discovery trial · /?focus="+focus.id);
+  console.log(title+" · /?focus="+focus.id);
 } finally { await db.end(); }

@@ -23,14 +23,16 @@ Setup creates the dedicated local database `lantern_weekly_history_320`, scoped 
 
 To restart an installed preview service, use `systemctl --user restart lantern-weekly-history-320.service`. To reseed, run `npm run history:seed` from its checkout. The normal start and restart commands retain Rowan’s work.
 
+## Team planning pilot
+
+Ellis Lane's trial has eight weekly goals for 23 November 2026 and four for 30 November, with daily reports about assistant tools, a planning kickoff, maintenance and feedback. These fictional records live in a separate local database. Use **Add objective → Write myself** or **Guide with AI**, then **Suggest objectives** to try either flow.
+
+Run `npm run history:setup -- --planning` once, then run `node --env-file=.env.history-planning --import tsx tools/weekly-history-prototype/seed.ts`. The seed prints the focus link and preserves existing weeks on reruns. Use the same runtime file with `tools/weekly-history-prototype/start.ts --production` to start the trial. Suggestions follow the app's normal four-week lookback.
+
 ## Optional personal export after UX review
 
-The read-only psql script in this directory exports the current version of every weekly plan for one member in their active department. It includes titles, descriptions, visibility, completion flags and dated posted statuses. Earlier revisions, daily prose, unpublished drafts, names of other members and linked records are omitted. Use your authorized read-only connection on your own machine. Keep the resulting JSON private for review. A missing or ambiguous identity returns an empty list.
+Open [the export query](export-my-weekly-goals.sql) in your PostgreSQL console using your authorized read-only connection. Replace `you@example.com` with your Lantern sign-in email and run the query. Copy the single `weekly_goals` cell to a private file named `weekly-goals.json`.
 
-```sh
-PGOPTIONS='-c search_path=lantern' psql -XqAt --set=ON_ERROR_STOP=1 \
-  --set=member_email='your sign-in email' \
-  --file=export-my-weekly-goals.sql > weekly-goals.json
-```
+The result includes the latest plan for each week in your active department, with goal titles, descriptions, visibility, completion flags and dated posted statuses. A missing or ambiguous identity returns an empty list.
 
 The active trial uses fictional records. The export was checked against Rowan’s local data.
