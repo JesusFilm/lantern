@@ -1,3 +1,5 @@
+import { CoachUnavailable, type CoachProvider } from './coach-provider.js';
+import { suggestDirections } from './weekly-history-synthesis.js';
 import {readGoalGuidance} from './slack-goal-coaching.js';
 import { memberCalendarDay } from './slack-preferences.js';
 import { Router, type Request } from 'express';
@@ -58,7 +60,7 @@ function goalDraft(value: unknown): WeeklyGoalDraft {
     ...(typeof value.description === 'string' ? { description: value.description } : {}),
     ...(typeof value.completed === 'boolean' ? { completed: value.completed } : {}), links: value.links.map(goalLink) };
 }
-export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promise<{ id: string; email: string }>, features: FeatureConfig, now: () => Date = () => new Date(), coachingMembers: () => ReadonlySet<string> | undefined = () => undefined) {
+export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promise<{ id: string; email: string }>, features: FeatureConfig, now: () => Date = () => new Date(), coachingMembers: () => ReadonlySet<string> | undefined = () => undefined, coach?: CoachProvider) {
   const router = Router(), store = weeklyStore(db, now,undefined,features);
   async function owner(req: Request) {
     const user = await requireUser(req);
@@ -68,6 +70,42 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
   router.get('/api/focuses/:id/weekly-work',async(req,res)=>{
     const user=await requireUser(req);requireFeature(features,'weekly-focus-links',user.email);
     res.json(await store.linkedWork(user.id,String(req.params.id)));
+  });
+  const synthesizing = new Set<string>();
+  router.post('/api/weekly-lookback/directions', async (req,res) => {
+    const user = await requireUser(req);
+    requireFeature(features,'coach',user.email);
+    if (!coach) throw new AccessError(503, new CoachUnavailable().message);
+    object(req.body,['revision']);
+    if (typeof req.body.revision !== 'string' || !/^[a-f0-9]{64}$/.test(req.body.revision))
+      throw new AccessError(400,'Reopen your weekly goals.');
+    const history = await store.recentHistory(user.id);
+    const stale = () => new AccessError(409,'Your weekly goals changed. Close and reopen the look-back for fresh evidence.');
+    if (history.revision !== req.body.revision) throw stale();
+    res.set('Cache-Control','private, no-store');
+    if (!history.goals.length) return void res.json({directions:[]});
+    if (synthesizing.has(user.id) || synthesizing.size >= 4) throw new AccessError(429,'The coach is busy. Try again shortly.');
+    synthesizing.add(user.id);
+    const controller = new AbortController();
+    const closed = () => controller.abort();
+    res.on('close',closed);
+    try {
+      const directions = await suggestDirections(coach,history,controller.signal);
+      const currentUser = await requireUser(req);
+      if (currentUser.id !== user.id || (await store.recentHistory(user.id)).revision !== history.revision) throw stale();
+      res.json({directions});
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof AccessError) throw error;
+      throw new AccessError(503,new CoachUnavailable().message);
+    } finally {
+      synthesizing.delete(user.id);
+      res.off('close',closed);
+    }
+  });
+  router.get('/api/weekly-lookback', async (req,res) => {
+    const user = await requireUser(req);
+    res.set('Cache-Control','private, no-store').json(await store.recentHistory(user.id));
   });
   router.get('/api/weeks', async (req, res) => {
     const user = await requireUser(req);

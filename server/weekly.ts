@@ -1,7 +1,8 @@
 import type {FeatureConfig} from './features.js';
 import { memberCalendarDay } from './slack-preferences.js';
 import {isDeepStrictEqual} from 'node:util';
-import { randomUUID } from 'node:crypto';
+import type { HistoryGoal } from '../shared/weekly-lookback.js';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { DailyUpdate, SavedDailyUpdateDraft, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoal, WeeklyGoalDraft, WeeklyGoalLink, WeeklyGoalLinkDraft, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
 import { coachStore } from './coach-store.js';
@@ -58,6 +59,33 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transa
     }), ...(drafts.rows.length ? {drafts:drafts.rows} : {}) };
   }
   return {
+    recentHistory: (userId: string) => owned(userId, async (client, department) => {
+      const day = await memberCalendarDay(client, userId, now(), features);
+      const { rows: goals } = await client.query<HistoryGoal>(`
+        WITH plans AS (
+          SELECT DISTINCT ON (week_start) week_start, goals FROM weekly_plans
+          WHERE user_id=$1 AND department_id=$2 AND week_start BETWEEN
+            date_trunc('week',$3::date)::date-21 AND $3::date
+          ORDER BY week_start DESC, version DESC
+        ), updates AS (
+          SELECT DISTINCT ON (update_date) week_start,update_date,goal_statuses FROM daily_updates
+          WHERE user_id=$1 AND department_id=$2 AND update_date BETWEEN
+            date_trunc('week',$3::date)::date-21 AND $3::date
+          ORDER BY update_date,created_at DESC,id DESC
+        )
+        SELECT to_char(p.week_start,'YYYY-MM-DD') AS week, g->>'id' AS id, g->>'text' AS title,
+          left(coalesce(g->>'description',''),600) AS detail, coalesce(g->>'visibility','team') AS visibility,
+          coalesce((g->>'completed')::boolean,false) AS completed, report.status, report.reported
+        FROM plans p CROSS JOIN LATERAL jsonb_array_elements(p.goals) WITH ORDINALITY entries(g,ord)
+        LEFT JOIN LATERAL (
+          SELECT s->>'status' AS status,to_char(update_date,'YYYY-MM-DD') AS reported
+          FROM updates u CROSS JOIN LATERAL jsonb_array_elements(u.goal_statuses) s
+          WHERE u.week_start=p.week_start AND s->>'goalId'=g->>'id'
+          ORDER BY update_date DESC LIMIT 1
+        ) report ON true
+        ORDER BY p.week_start DESC,ord LIMIT 40`, [userId,department,day]);
+      return { goals, revision: createHash('sha256').update(JSON.stringify(goals)).digest('hex') };
+    }),
     linkedWork: (userId:string,focusId:string):Promise<FocusWeeklyWork> => owned(userId,async(client,department)=>{
       const access=await coachStore(db).access(client,userId,focusId);
       const ownerId:string=access.owner;

@@ -1,0 +1,10 @@
+.lookback { margin: .55rem 0 1rem; min-width: 0; }
+.lookback-panel { margin-top: .6rem; padding: 1rem; border: 1px solid #bbc9c7; border-radius: .6rem; background: var(--surface-subtle, #f7faf9); color: var(--ink, #233b37); max-height: 25rem; overflow: auto; overflow-wrap: anywhere; }
+.lookback-panel h3, .lookback-panel h4 { margin: 0 0 .5rem; }
+.lookback-panel h4 { margin-top: 1.2rem; }
+.lookback-panel article { background: var(--surface, white); border-left: 3px solid #abcac2; padding: .65rem .8rem; margin: .4rem 0; }
+.lookback-panel p { margin: .3rem 0 .55rem; }
+@media (min-width: 800px) {
+  .lookback-writing:has(.lookback-panel) { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: start; gap: 1rem; }
+  .lookback-writing:has(.lookback-panel) textarea { min-height: 9rem; }
+}

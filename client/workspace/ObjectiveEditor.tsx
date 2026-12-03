@@ -1,3 +1,4 @@
+import { WeeklyLookback } from "./WeeklyLookback.js";
 import { goalTargetDate } from "../../shared/focus.js";
 import { lowerCaseOrdinaryOpening } from "../../shared/goal-wording.js";
 import { useEffect, useRef, useState } from "react";
@@ -614,7 +615,7 @@ export function ObjectiveEditor({
   };
   const fields = (
     <>
-      <div className="field">
+      <div className="lookback-writing"><div className="field">
         <label htmlFor="objective-text">Objective</label>
         <textarea
           id="objective-text"
@@ -622,7 +623,7 @@ export function ObjectiveEditor({
           value={edit.text}
           onChange={(e) => onChange({ type: "text", text: e.target.value })}
         />
-      </div>
+      </div>{method === "manual" && <WeeklyLookback available={available} value={edit.text} onChange={text => onChange({type:"text",text})} />}</div>
       <ObjectiveTypeChoices
         kind={missingType ? undefined : edit.kind}
         recommended={method === "guided" ? recommended : undefined}
@@ -792,13 +793,13 @@ export function ObjectiveEditor({
                         <span>{kind === "unsure" ? "Not sure" : objectiveTypes[kind].label}</span>
                       </label>)}
                     </fieldset>}
-                    <label htmlFor="project-work">Your work</label>
+                    <div className="lookback-writing"><div className="field"><label htmlFor="project-work">Your work</label>
                     <textarea
                       id="project-work"
                       value={work}
                       maxLength={10000}
                       onChange={(e) => setWork(e.target.value)}
-                    />
+                    /></div><WeeklyLookback guided available={available} value={work} onChange={setWork} /></div>
                   </div>
                 )}
                 {stage === "question" && (
