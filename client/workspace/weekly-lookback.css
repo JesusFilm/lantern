@@ -24,6 +24,7 @@ dialog.idea-dialog { width: min(38rem, calc(100vw - 2rem)); max-height: 86dvh; b
 .idea-heading button { flex: none; }
 .idea-meta { display: block; margin: 0 1rem .2rem; color: var(--muted,#496479); }
 .idea-dialog footer, .idea-card .idea-sources { color: var(--muted,#496479); font-size: .84rem; }
-.idea-card .idea-sources { padding: 0; }
+.idea-sources h3 { margin: .75rem 0 .25rem; font-size: .84rem; font-weight: 600; }
+.idea-sources ul { margin-top: 0; }
 .idea-card:focus-within { border-color: var(--border,#ccdce3); }
 .idea-card:has(details[open]) { background: var(--surface-subtle,#f4f8fa); }

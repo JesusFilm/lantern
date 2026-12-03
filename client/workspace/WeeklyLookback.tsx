@@ -59,7 +59,12 @@ export function ObjectiveIdeasPicker({kind, replacing, changing, onPick}: {
             {idea.kind && <small className="idea-meta">{objectiveTypes[idea.kind].label}{idea.initiative && " · " + idea.initiative.name}</small>}
             <details><summary>Why this idea?</summary>
               <p>{idea.why}</p>
-              <details className="idea-sources"><summary>View weekly goals ({idea.sources.length})</summary><ul>{idea.sources.map((source,index) => <li key={index}>Week of {formatFocusDate(source.week)} · {source.title}</li>)}</ul></details>
+              <div className="idea-sources">
+                <h3>Weekly goals behind this idea</h3>
+                <ul>{idea.sources.map((source,index) =>
+                  <li key={index}>Week of {formatFocusDate(source.week)} · {source.title}</li>
+                )}</ul>
+              </div>
             </details>
           </article>)}</div>
         </>}

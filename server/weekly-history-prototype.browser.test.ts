@@ -98,6 +98,8 @@ test("guided author picks an objective in one click and saves only reviewed word
     await expect(page.getByText("You planned to trace handoff delays.")).toBeHidden();
     await page.getByText("Why this idea?",{exact:true}).click();
     await expect(page.getByText("You planned to trace handoff delays.")).toBeVisible();
+    await expect(page.getByRole("listitem").filter({hasText:"Trace handoff delays"})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Weekly goals behind this idea"})).toBeVisible();
     await page.getByRole("button",{name:"Find where approval stalls",exact:true}).click();
     await expect(page.getByLabel("Objective",{exact:true})).toHaveValue("Find where approval stalls");
     await page.getByLabel("Objective",{exact:true}).fill("Understand the approval delay");
