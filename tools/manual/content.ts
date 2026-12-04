@@ -115,6 +115,15 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "feature",
+        title: "Suspended access",
+        roles: ["Anyone"],
+        summary: "An owner can temporarily suspend a registered person's access and retain their membership and work.",
+        tryIt: ["Sign in as the suspended staging test account.", "Open a saved link to a focus."],
+        check: ["Only the suspension notice appears.", "After the owner reinstates access, sign in again. An enrolled member returns to the same department.", "A career lead must be demoted or replaced before suspension."],
+        shots: [{id:"account-suspended",persona:"suspended",ready:heading("Your Lantern account is suspended."),caption:"Account suspension notice"}],
+      },
+      {
+        kind: "feature",
         title: "Waiting to join a department",
         roles: ["Anyone"],
         summary: "A newly signed-in account has no department, so it cannot write focuses until a career lead adds it.",

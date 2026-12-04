@@ -403,3 +403,16 @@ test('Slack accepts the encoded source view for ten maximum-length Unicode goals
   assert.equal((await f.signed('/integrations/slack/actions',{payload:'x'.repeat(270000)})).status,413);
  } finally {await f.close();}
 });
+
+test('a suspended Slack member cannot submit an open form or open another one', async (t) => {
+  const f = await world();
+  t.after(f.close);
+  const view = await f.open();
+  await f.migration.query('SELECT owner_set_suspension($1,true)', [f.ids.member]);
+  const submitted = await f.submit(f.payload(view));
+  const count = f.views.length;
+  await f.signed('/integrations/slack/commands', f.command);
+  assert.equal(f.views.length, count);
+  assert.equal((await f.admin.query('SELECT FROM daily_updates WHERE user_id=$1', [f.ids.member])).rowCount, 0);
+  assert.ok(submitted.status === 403 || (await submitted.text()).includes('errors'));
+});

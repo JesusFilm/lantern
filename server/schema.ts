@@ -1,3 +1,4 @@
+import { migrateOwnerPeople } from './owner-people-migration.js';
 import { migrateDepartmentLifecycle } from './department-migration.js';
 import type { Pool, PoolClient } from 'pg';
 import { grantApplicationPrivileges, type DatabaseRoles } from './database-privileges.js';
@@ -347,6 +348,7 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
     if (!(await client.query('SELECT version FROM schema_migrations WHERE version=26')).rowCount) {
       await migrateDepartmentLifecycle(client);
     }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version=27')).rowCount) await migrateOwnerPeople(client);
     if (roles) await grantApplicationPrivileges(client, roles);
     await client.query('COMMIT');
   } catch (error) {
@@ -356,11 +358,12 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
 }
 
 export async function assertSchemaReady(database: Pool | PoolClient) {
-  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26)');
-  if (result.rowCount !== 26) throw new Error('Required migration is missing.');
+  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27)');
+  if (result.rowCount !== 27) throw new Error('Required migration is missing.');
   await database.query(`SELECT 'owner_audit'::regclass, 'owner_rate_limits'::regclass, 'department_creation_keys'::regclass,
     'change_owner_department(uuid,integer,text,text)'::regprocedure, 'create_owner_department(uuid,text)'::regprocedure,
-    'expire_owner_receipts()'::regprocedure, revision FROM departments LIMIT 0`);
+    'owner_approve_email(text)'::regprocedure, 'owner_set_lead(uuid,uuid,uuid)'::regprocedure,
+    'owner_set_suspension(uuid,boolean)'::regprocedure, 'expire_owner_receipts()'::regprocedure, revision FROM departments LIMIT 0`);
   await database.query('SELECT goal_id,fingerprint,questions FROM weekly_goal_assessments LIMIT 0');
   await database.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
   await database.query('SELECT timezone,workdays,notifications_enabled FROM slack_preferences LIMIT 0');
@@ -388,6 +391,6 @@ export async function assertSchemaReady(database: Pool | PoolClient) {
     OR EXISTS (SELECT 1 FROM information_schema.columns
       WHERE table_schema=current_schema() AND table_name='users' AND column_name='hosted_domain') AS present`);
   if (legacy.rows[0].present) throw new Error('Legacy domain storage must be removed.');
-  await database.query(`SELECT u.id, d.id, m.user_id, f.id, f.status, f.confirmed_at, f.confirmed_by, s.token_hash, l.state_hash, e.email
-    FROM users u, departments d, memberships m, position_focuses f, sessions s, login_attempts l, approved_emails e LIMIT 0`);
+  await database.query(`SELECT u.id, d.id, m.user_id, f.id, f.status, f.confirmed_at, f.confirmed_by, s.token_hash, l.state_hash, e.email,
+    e.approval_id, u.suspended_at, u.access_revision FROM users u, departments d, memberships m, position_focuses f, sessions s, login_attempts l, approved_emails e LIMIT 0`);
 }

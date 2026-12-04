@@ -30,7 +30,7 @@ export async function coachingPlan(db:Pool|PoolClient,userId:string,departmentId
    WHERE coalesce(g.value->>'visibility','team')='team'),'[]'::jsonb) AS goals
   FROM weekly_plans p WHERE p.user_id=$1 AND p.department_id=$2 AND p.week_start=$3::date
   AND EXISTS(SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id
-   JOIN approved_emails a ON a.email=lower(btrim(u.email)) JOIN departments d ON d.id=m.department_id AND d.deleted_at IS NULL
+   JOIN approved_emails a ON u.suspended_at IS NULL AND a.email=lower(btrim(u.email)) JOIN departments d ON d.id=m.department_id AND d.deleted_at IS NULL
    WHERE m.user_id=$1 AND m.department_id=$2 AND m.deleted_at IS NULL)
   ORDER BY version DESC LIMIT 1`,[userId,departmentId,week]);
  return result.rows[0];

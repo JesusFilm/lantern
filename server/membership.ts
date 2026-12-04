@@ -21,7 +21,7 @@ export async function membershipWrite<T>(db: Pool, work: (client: PoolClient) =>
 }
 
 export async function membership(db: Pool | PoolClient, userId: string) {
-  const { rows } = await db.query(`SELECT d.id, d.name, m.role FROM memberships m
+  const { rows } = await db.query(`SELECT d.id, d.name, m.role FROM memberships m JOIN users u ON u.id=m.user_id AND u.suspended_at IS NULL
     JOIN departments d ON d.id = m.department_id
     WHERE m.user_id = $1 AND m.deleted_at IS NULL AND d.deleted_at IS NULL`, [userId]);
   return rows[0] as { id: string; name: string; role: 'member' | 'career-lead' } | undefined;

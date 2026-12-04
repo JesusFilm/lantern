@@ -1,3 +1,4 @@
+import { peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
 import { randomUUID } from 'node:crypto';
 import { DepartmentError, isId, isObject, type DepartmentAction } from './department-lifecycle.js';
 import { logFailure } from './request-logging.js';
@@ -23,7 +24,8 @@ const metadataPath = '/.well-known/oauth-protected-resource';
 const departmentsPath = '/api/v1/departments';
 const mcpPath = '/mcp';
 const detailPath = departmentsPath + '/:id';
-const paths = [departmentsPath, detailPath, mcpPath, metadataPath];
+const peoplePaths = peopleActions.map(a=>peopleTools[a].path);
+const paths = [...peoplePaths,departmentsPath, detailPath, mcpPath, metadataPath];
 
 export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig | undefined, config: OwnerApiConfig | undefined) {
   const router = Router();
@@ -42,7 +44,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   });
   const { host } = new URL(origin);
 
-  const requireOwner = async (req: Request, res: Response, adapter: 'rest' | 'mcp') => {
+  const requireOwner = async (req: Request, res: Response, adapter: 'rest' | 'mcp', peopleAction?:PeopleAction) => {
     const token = /^Bearer +([\w-]+\.[\w-]+\.[\w-]+)$/i.exec(req.headers.authorization ?? '')?.[1];
     let payload;
     if (token && token.length <= 16384) {
@@ -80,7 +82,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     let action = 'authenticate';
     if (adapter === 'rest') {
       const resourceAction: Record<string, string> = { GET: id ? 'get' : 'list', POST: 'create', PATCH: 'change', DELETE: 'delete' };
-      action = resourceAction[req.method] ?? 'request';
+      action = peopleAction ?? resourceAction[req.method] ?? 'request';
     }
     const clientId = payload.client_id ?? payload.azp;
     const owner = await linkedOwner(
@@ -101,6 +103,35 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     return owner;
   };
 
+  for (const action of peopleActions) {
+    const { method, path } = peopleTools[action];
+    router[method](
+      path,
+      async (req: Request, res: Response, next: NextFunction) => {
+        res.locals.owner = await requireOwner(req, res, 'rest', action);
+        next();
+      },
+      json({ limit: '16kb' }),
+      async (error: unknown, req: Request, res: Response, next: NextFunction) => {
+        const status = isObject(error) ? error.status : undefined;
+        if (!res.locals.owner || (status !== 400 && status !== 413 && status !== 415)) return next(error);
+        await res.locals.owner.run(
+          action,
+          req.params,
+          new DepartmentError(status, 'invalid_input', 'Invalid request body.'),
+        );
+      },
+      async (req: Request, res: Response) => {
+        const input: unknown = method === 'get' ? req.query : (req.body ?? {});
+        const pathArgs = req.params;
+        const args =
+          isObject(input) && Object.keys(pathArgs).every((k) => !Object.hasOwn(input, k))
+            ? { ...input, ...pathArgs }
+            : null;
+        res.json(await res.locals.owner.run(action, args));
+      },
+    );
+  }
   router.all(
     [departmentsPath, detailPath],
     async (req: Request, res: Response, next: NextFunction) => {

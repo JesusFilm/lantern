@@ -53,7 +53,7 @@ test('schema 22 and Slack schema 23 installations upgrade to changelog schema 24
   await assert.rejects(assertSchemaReady(db));
   await Promise.all([migrate(db),migrate(db)]);
   await assertSchemaReady(db);
-  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25},{version:26}]);
+  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25},{version:26},{version:27}]);
   await db.query('SELECT change_type,goal_refs FROM changelog_entries LIMIT 0');
   await db.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
  } finally {await db.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}
@@ -92,7 +92,12 @@ test('upgrading the hosted baseline preserves existing accounts and requires the
   try {
     await migrate(db);
     // Reconstruct migration 1's deployed shape without destroying its legacy account.
-    await db.query('DROP TABLE IF EXISTS approved_emails');
+    await db.query(`DROP FUNCTION guard_suspended_membership() CASCADE;
+      DROP FUNCTION owner_set_suspension(uuid,boolean), owner_set_lead(uuid,uuid,uuid), owner_approve_email(text);
+      ALTER TABLE owner_audit DROP COLUMN incoming_account_id,DROP COLUMN outgoing_account_id;
+      ALTER TABLE users DROP COLUMN suspended_at,DROP COLUMN access_revision;
+      DELETE FROM schema_migrations WHERE version=27;
+      DROP TABLE approved_emails`);
     await db.query('DELETE FROM schema_migrations WHERE version IN (2,3,5,6)');
     await db.query('ALTER TABLE users ADD COLUMN hosted_domain text NOT NULL; CREATE TABLE allowed_domains(domain text PRIMARY KEY); DROP FUNCTION enroll_member(uuid,text)');
     const userId = randomUUID();

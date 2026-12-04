@@ -1,9 +1,13 @@
+import { peopleActions, peopleTools } from './owner-people.js';
 import { actions, fields, DepartmentError } from './department-lifecycle.js';
 import type { Request, Response } from 'express';
 import type { OwnerPrincipal } from './owner-administration.js';
 
 const protocolVersions = ['2025-11-25', '2025-06-18'] as const;
 const properties = {
+  accountId:{type:'string',format:'uuid'},
+  expectedLeadId:{type:'string',format:'uuid'},
+  email: { type:'string',format:'email' },
   id: { type: 'string', format: 'uuid' },
   name: { type: 'string', minLength: 1, maxLength: 160 },
   revision: { type: 'integer', minimum: 1 },
@@ -19,7 +23,7 @@ const descriptions = {
   restore: 'Restore an archived department.',
   delete: 'Permanently remove an archived department and its owned data at the supplied revision.',
 };
-const tools = actions.map((action) => ({
+const departmentTools = actions.map((action) => ({
   name: 'departments.' + action,
   description: descriptions[action],
   inputSchema: {
@@ -36,6 +40,28 @@ const tools = actions.map((action) => ({
     openWorldHint: false,
   },
 }));
+
+const tools = [
+  ...departmentTools,
+  ...peopleActions.map((name) => {
+    const tool = peopleTools[name];
+    return {
+      name,
+      description: tool.description,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: tool.fields,
+        properties: Object.fromEntries(tool.fields.map((k) => [k, properties[k as keyof typeof properties]])),
+      },
+      annotations: {
+        readOnlyHint: tool.method === 'get',
+        destructiveHint: tool.method !== 'get',
+        openWorldHint: false,
+      },
+    };
+  }),
+];
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -88,7 +114,7 @@ export async function handleOwnerMcp(req: Request, res: Response, owner: OwnerPr
       return;
     case 'tools/call': {
       const params = body.params;
-      const action = actions.find((candidate) => object(params) && params.name === 'departments.' + candidate);
+      const action = actions.find((candidate) => object(params) && params.name === 'departments.' + candidate) ?? peopleActions.find(name=>object(params) && params.name===name);
       if (!action || !object(params)) {
         res.json({ ...reply, error: { code: -32602, message: 'Unknown department tool.' } });
         return;

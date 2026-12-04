@@ -19,7 +19,7 @@ export async function prepareDigest(db:Pool,departmentId:string,start:Date,end:D
  const result=await db.query<DigestSource&{name:string}>(`SELECT DISTINCT ON (d.user_id,d.update_date) d.id AS "updateId",d.body,u.name
   FROM daily_updates d JOIN users u ON u.id=d.user_id
   JOIN memberships m ON m.user_id=d.user_id AND m.department_id=d.department_id AND m.deleted_at IS NULL
-  JOIN approved_emails a ON a.email=lower(btrim(u.email))
+  JOIN approved_emails a ON u.suspended_at IS NULL AND a.email=lower(btrim(u.email))
   WHERE d.department_id=$1 AND d.created_at>$2 AND d.created_at<=$3
   ORDER BY d.user_id,d.update_date,d.created_at DESC,d.id DESC`,[departmentId,start,end]);
  const lines=['Daily team update · '+date];

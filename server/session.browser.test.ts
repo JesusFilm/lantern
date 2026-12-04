@@ -255,6 +255,15 @@ test("private browser state follows the current server session", { timeout: 6000
       await expect(page.getByRole("heading", { name: "Your account is ready", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Current department focus", exact: true })).toHaveCount(0);
     });
+    await t.test("a suspended member sees only the account notice, including on a direct focus link", async () => {
+      await signIn(memberA);
+      await db.query('SELECT owner_set_suspension($1,true)',[memberA]);
+      await page.goto(origin+'/?focus='+focusA);
+      await expect(page.getByRole('heading',{name:'Your Lantern account is suspended.'})).toBeVisible();
+      await expect(page.locator('aside')).toHaveCount(0);
+      await expect(page.getByText('Private member A focus',{exact:true})).toHaveCount(0);
+      assert.equal((await context.request.get(origin+'/api/focuses/'+focusA)).status(),403);
+    });
   } finally {
     await browser?.close();
     await vite?.close();

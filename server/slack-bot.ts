@@ -148,7 +148,7 @@ export function createSlackBot(options:{onOperationError?:(operation:string)=>vo
    if(sourceIds.length) {
     const allowed=await client.query(`SELECT d.id FROM daily_updates d JOIN users u ON u.id=d.user_id
      JOIN memberships m ON m.user_id=d.user_id AND m.department_id=d.department_id AND m.deleted_at IS NULL
-     JOIN approved_emails a ON a.email=lower(btrim(u.email))
+     JOIN approved_emails a ON u.suspended_at IS NULL AND a.email=lower(btrim(u.email))
      WHERE d.department_id=$1 AND d.id=ANY($2::uuid[])`,[actor.departmentId,sourceIds]);
     if(allowed.rowCount!==sourceIds.length)throw new AccessError(409,'Team access changed while preparing the digest.');
    }
@@ -218,7 +218,7 @@ export function createSlackBot(options:{onOperationError?:(operation:string)=>vo
    const coachingWork:Array<()=>Promise<void>>=[];
    for(const setting of settings.rows) {
     const people=await db.query<{id:string;email:string}>(`SELECT u.id,u.email FROM users u JOIN memberships m ON m.user_id=u.id
-     JOIN approved_emails a ON a.email=lower(btrim(u.email)) WHERE m.department_id=$1 AND m.deleted_at IS NULL
+     JOIN approved_emails a ON u.suspended_at IS NULL AND a.email=lower(btrim(u.email)) WHERE m.department_id=$1 AND m.deleted_at IS NULL
      AND ($2='team' OR u.id=$3) ORDER BY u.id`,[setting.departmentId,setting.mode,setting.engineerId]);
     for(const person of people.rows) {
      if(!featureEnabled(features,'slack-updates',person.email))continue;

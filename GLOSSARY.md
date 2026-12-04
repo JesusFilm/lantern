@@ -6,8 +6,7 @@ Language for the member position-focus workflow. This glossary distinguishes the
 
 **Owner**:
 A person entrusted to oversee Lantern in an environment. The current configured
-owner can inspect feature-flag states. The planned administration API extends this
-to a list of owners who can set up departments and grant agent access; owner
+owner can inspect feature-flag states. The administration API uses an environment owner list for department setup, email approvals, career-lead appointments and account suspension. Owner
 authority alone does not grant access to position focuses. An owner may separately
 be a career lead.
 
@@ -20,11 +19,14 @@ The person supporting members' development who can read their focuses and confir
 **Approved account**:
 A verified Jesus Film account whose exact normalized email is approved in the environment’s database. All environments admit approved personal and work accounts without a domain restriction. Approval permits eligible sign-in; membership and career-lead authority are separate grants. Jesus Film sign-in creates the account; approval alone creates neither an account nor a membership.
 
+**Suspended account**:
+A registered person whose access an owner has paused. Authentication displays a suspension notice. Their approval, membership, settings and history remain. Reinstatement requires fresh sign-in. A career lead must hand over or relinquish the role before suspension.
+
 **GitHub username**:
 A **Member**'s self-entered GitHub account name, used to find potentially related work and contributions. It is not verified proof of account ownership and grants no access.
 
 **Department**:
-The team boundary within which membership and position focuses belong. An account has at most one department membership. Setup currently supports one department; transfer and rejoining workflows are unsupported. Ending membership preserves its history and department-scoped focuses.
+The team boundary within which membership and position focuses belong. An account has at most one department membership. Owners can create additional departments and appoint their first leads. Transfer and rejoining workflows are unsupported. Ending membership preserves its history and department-scoped focuses.
 
 **Beneficiary**:
 A person or group whose needs a member's contribution serves, including colleagues within the team.

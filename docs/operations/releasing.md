@@ -27,6 +27,10 @@ The `smart-goal-target-date` flag enables dated goal writes. Dates live in the e
 
 Once a date has been saved, roll back only to a revision that preserves `goalTargetDates` during editing, review and confirmation. An older writer can erase dates or reject a dated document. To suspend new dated writes, turn the flag off on the compatible revision. Existing dates remain readable.
 
+## Owner access administration (schema 27)
+
+Use the manual schema-change release and the [staging agent journey and rollback restrictions](../api/owner-people.md#manual-staging-acceptance). Complete application replacement before suspending accounts. Keep suspension-aware enforcement in service for as long as any account is suspended.
+
 ## Manual release and schema changes
 
 1. Review compatibility with the application still serving: migrations run **before** app replacement. Check expected schema settings in both workflows when adding a migration. Destructive changes may need a compatibility release first and a production backup; for installations still before schema 6, use the [legacy domain-removal procedure](remove-hosted-domain.md). Staging cannot prove a production backfill is safe.
