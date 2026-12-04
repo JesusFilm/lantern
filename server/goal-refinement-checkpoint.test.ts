@@ -10,15 +10,17 @@ test("a temporary goal refinement cannot become a saved coaching checkpoint", as
     const created = await f.request("member", "/api/coach/save", "POST", { draft, checkpoint });
     assert.equal(created.status, 200);
     const saved = await created.json();
-    const transient = { ...checkpoint, entry: "goal-refinement" };
     const path = "/api/coach/focuses/" + saved.focus.id;
-    const progress = await f.request("member", path + "/progress", "PUT", {
-      version: saved.focus.version, checkpointRevision: saved.checkpoint.revision, checkpoint: transient,
-    });
-    assert.equal(progress.status, 400);
+    for (const entry of ["goal-refinement", ["work"]]) {
+      const invalid = { ...checkpoint, entry };
+      const progress = await f.request("member", path + "/progress", "PUT", {
+        version: saved.focus.version, checkpointRevision: saved.checkpoint.revision, checkpoint: invalid,
+      });
+      assert.equal(progress.status, 400);
+      assert.equal((await f.request("member", "/api/coach/save", "POST", { draft, checkpoint: invalid })).status, 400);
+    }
     const after = await (await f.request("member", path)).json();
     assert.equal(after.checkpoint.revision, saved.checkpoint.revision);
-    assert.equal((await f.request("member", "/api/coach/save", "POST", { draft, checkpoint: transient })).status, 400);
   } finally {
     await f.close();
   }

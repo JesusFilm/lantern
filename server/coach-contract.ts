@@ -189,7 +189,7 @@ export function validateCheckpoint(value: unknown, maxAnswers = 3, maxCharacters
     return fail();
   if (
     (value.entry !== undefined &&
-      !["work", "objective", "goal", "goal-refinement"].includes(String(value.entry))) ||
+      (typeof value.entry !== "string" || !["work", "objective", "goal", "goal-refinement"].includes(value.entry))) ||
     (value.adding !== undefined && typeof value.adding !== "boolean") ||
     (value.siblings !== undefined &&
       (!Array.isArray(value.siblings) ||
