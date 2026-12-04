@@ -8,7 +8,7 @@ Each request reads the signed-in member’s latest weekly plans for the current 
 
 The server verifies activity and checks for changes before returning the ideas. Only cited goal titles and dates are displayed beside the short explanation. Selecting an idea carries only its objective sentence into the editor. The career lead sees the saved wording.
 
-On the guided SMART goals step, choose a suggestion or write your own goal. A suggested action opens with its target date. **Draft goal** places the wording in the objective. **Refine this goal with AI** opens a separate proposal beside the goal and its feedback. **Use this wording** applies it. **Keep original** and **Review objective** leave the current wording in place.
+On the guided SMART goals step, choose a suggestion or write your own goal. A suggested action opens with its target date. **Draft goal** places the wording in the objective. **Refine this goal with AI** opens a separate proposal beside the goal and its feedback. **Use this wording** applies it. **Keep original** and **Review draft** leave the current wording in place. The final step shows the objective, its initiative alignment and its SMART goals together before **Save draft**.
 
 ## Run locally
 

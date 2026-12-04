@@ -469,6 +469,36 @@ dialog [role="alert"] {
 .authoring-fields + [role="alert"] {
   margin-top: var(--space-4);
 }
+/* A compact progress readout stays next to the task heading on each guided screen. */
+.guided-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.guided-progress strong {
+  padding-inline-start: var(--space-2);
+  border-inline-start: 1px solid var(--border);
+  color: var(--ink);
+}
+.guided-progress-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-end: var(--space-1);
+}
+.guided-progress-track > span {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.guided-progress-track .past { background: var(--muted); }
+.guided-progress-track .current { height: 8px; background: var(--accent); }
+
 .authoring-stages {
   display: flex;
   flex-wrap: wrap;

@@ -14,6 +14,8 @@ import { FocusObjective } from "./FocusDocument.js";
 import { Dialog } from "./Dialog.js";
 import { localToday } from "./focusDate.js";
 
+const guidedSteps = ["Your work", "Objective", "SMART goals", "Review & save"] as const;
+
 const alignmentError = "Select an initiative or Other before saving this objective.";
 const typeError = "Choose an objective type before continuing.";
 
@@ -786,6 +788,21 @@ export function ObjectiveEditor({
   // A question shows the step it was asked on: goal questions stay on SMART goals and
   // questions about the draft stay on Objective. Questions about the member's work stay on Your work.
   const stageNumber = stepOf(stage === "question" ? pendingReply.current?.origin ?? "work" : stage);
+  let screenTitle = edit.adding ? "Add objective" : "Edit objective";
+  if (trial) {
+    switch (stage) {
+      case "work": screenTitle = "Describe your work"; break;
+      case "objective": screenTitle = "Draft your objective"; break;
+      case "refine": screenTitle = "Refine your objective"; break;
+      case "question": screenTitle = "Add a detail"; break;
+      case "goals": screenTitle = edit.goals.length ? "Your SMART goals" : "Choose your first goal"; break;
+      case "action": screenTitle = "Plan your goal"; break;
+      case "goal": screenTitle = "Review this goal"; break;
+      case "check": screenTitle = "Review objective and goals"; break;
+    }
+  } else if (method === "guided" && stage === "check") {
+    screenTitle = "Check objective";
+  }
   const canSave =
     method === "manual" ||
     stage === "objective" ||
@@ -803,18 +820,23 @@ export function ObjectiveEditor({
         <p className="muted">
           {edit.source.title} · Objective {edit.section + 1}
         </p>
-        <h1 ref={heading} tabIndex={-1}>
-          {goalSelection ? (edit.goals.length ? "Your SMART goals" : "Choose your first goal")
-            : trial && stage === "action" ? "Plan your goal"
-            : method === "guided" && stage === "check"
-            ? "Check objective"
-            : edit.adding
-              ? "Add objective"
-              : "Edit objective"}
+        {trial && (
+          <div id="objective-authoring-progress" className="guided-progress" aria-current="step">
+            <span className="guided-progress-track" aria-hidden="true">
+              {guidedSteps.map((label, index) => (
+                <span key={label} className={index === stageNumber ? "current" : index < stageNumber ? "past" : undefined} />
+              ))}
+            </span>
+            <span>Step {stageNumber + 1} of {guidedSteps.length}</span>
+            <strong>{guidedSteps[stageNumber]}</strong>
+          </div>
+        )}
+        <h1 ref={heading} tabIndex={-1} aria-describedby={trial ? "objective-authoring-progress" : undefined}>
+          {screenTitle}
         </h1>
         {method !== "choose" && (
           <div className="authoring-method">
-            <span aria-current={redesigned ? "true" : undefined}>{pickingGoal ? "Guide with AI" : redesigned ? `Current method: ${method === "guided" ? "Guide with AI" : "Write myself"}` : method === "guided" ? "AI guided" : "Manual"}</span>
+            <span aria-current={redesigned ? "true" : undefined}>{trial ? "Guide with AI" : redesigned ? `Current method: ${method === "guided" ? "Guide with AI" : "Write myself"}` : method === "guided" ? "AI guided" : "Manual"}</span>
             {available && (
               <button
                 type="button"
@@ -849,7 +871,7 @@ export function ObjectiveEditor({
         </>
       ) : (
         <>
-          {method === "guided" && !pickingGoal && (
+          {method === "guided" && !trial && (
             <nav className="authoring-stages" aria-label="Objective stages">
               {["Your work", "Objective", "SMART goals", "Check objective"].map(
                 (label, i) => (
@@ -1097,7 +1119,7 @@ export function ObjectiveEditor({
                 }
                 onClick={() => void save()}
               >
-                {saving ? "Saving…" : "Save objective"}
+                {saving ? "Saving…" : trial && stage === "check" ? "Save draft" : "Save objective"}
               </button>
             )}
             {method === "guided" && stage === "goal" && (
@@ -1137,7 +1159,7 @@ export function ObjectiveEditor({
                 }
                 onClick={() => void next()}
               >
-                {goalSelection ? (edit.goals.length ? "Review objective" : "Review without goals") : trial && stage === "action" ? "Draft goal" : returnToDraft ? "Return to draft" : redesigned && stage === "refine" ? "Improve objective" : "Next"}
+                {goalSelection ? (edit.goals.length ? "Review draft" : "Review without goals") : trial && stage === "action" ? "Draft goal" : returnToDraft ? "Return to draft" : redesigned && stage === "refine" ? "Improve objective" : "Next"}
               </button>
             )}
           </div>
