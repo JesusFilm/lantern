@@ -1,5 +1,6 @@
 import { validFocusVersion } from "../shared/focus.js";
 import { logRequest, logFocusConfirmation } from './request-logging.js';
+import type { CoachAdmission } from "./coach-admission.js";
 import { coachContextLimits } from "../shared/coach.js";
 import { Router } from "express";
 import type { Request } from "express";
@@ -12,13 +13,21 @@ import { readDirection } from "./direction.js";
 import { CoachUnavailable, type CoachProvider } from "./coach-provider.js";
 import { date, type CoachStage, validateCheckpoint } from "./coach-contract.js";
 
+function savedCheckpoint(value: unknown) {
+  const checkpoint = validateCheckpoint(value);
+  if (checkpoint.entry === "goal-refinement") throw new AccessError(400, "A wording proposal cannot be saved as coaching progress.");
+  return checkpoint;
+}
+
 export function coachRoutes(
   db: Pool,
   requireUser: (req: Request) => Promise<{ id: string; email: string }>,
+  admission: CoachAdmission,
   provider?: CoachProvider,
   offered: (user: { email: string }) => boolean = () => true,
   redesigned: (user: { email: string }) => boolean = () => false,
   clock?: () => Date,
+  goalRefinement: (user: {email:string}) => boolean = () => false,
 ) {
   const router = Router(),
     store = coachStore(db);
@@ -51,7 +60,7 @@ export function coachRoutes(
     )
       throw new AccessError(400, "Supply the saved draft version.");
     const draft = validateFocus(body.draft, body.id ? "coach-update" : "create"),
-      checkpoint = validateCheckpoint(body.checkpoint);
+      checkpoint = savedCheckpoint(body.checkpoint);
     const sectionIndex = checkpoint.sectionIndex ?? 0,
       goalIndex = checkpoint.goalIndex ?? 0;
     if (
@@ -107,7 +116,7 @@ export function coachRoutes(
           req.body.version,
           req.body.checkpointRevision,
           method === "put"
-            ? validateCheckpoint(req.body.checkpoint)
+            ? savedCheckpoint(req.body.checkpoint)
             : undefined,
         ),
       );
@@ -173,9 +182,8 @@ export function coachRoutes(
     await focusStore(db, clock).confirm(actor, access.owner, id, req.body.version, () => logFocusConfirmation(req));
     res.json(await store.record(actor, id));
   });
-  const active = new Set<string>(),
-    usage = new Map<string, { at: number; count: number }>();
   router.post("/api/coach/suggest", async (req, res) => {
+    const { signal } = req;
     const user = await requireUser(req),
       actor = user.id,
       department = await membership(db, actor);
@@ -199,6 +207,10 @@ export function coachRoutes(
       throw new AccessError(400, "Choose a valid coaching step.");
     const context = validateCheckpoint(body.context, enhanced ? coachContextLimits.answers : 3, enhanced ? coachContextLimits.characters : 32000),
       stage = body.stage as CoachStage;
+    if (context.entry === "goal-refinement") {
+      if (!enhanced || !goalRefinement(user)) throw new AccessError(404, "Not found.");
+      if (stage !== "goal" || !context.goal.trim()) throw new AccessError(400, "Choose a goal to refine.");
+    }
     if (enhanced && stage === "goal") {
       let today: string;
       try {
@@ -209,8 +221,11 @@ export function coachRoutes(
       } catch {
         throw new AccessError(400, "Choose a valid time zone.");
       }
-      if (!date(context.date) || context.date < today || context.date < context.start || context.date > context.end)
-        throw new AccessError(400, "Choose a target date today or later, within this position focus period.");
+      const refining = context.entry === "goal-refinement";
+      const earliest = refining || context.start > today ? context.start : today;
+      if (!date(context.date) || context.date < earliest || context.date > context.end)
+        throw new AccessError(400, refining ? "Choose a target date within this position focus period." :
+          "Choose a target date today or later, within this position focus period.");
     }
     if (body.focusId !== undefined) {
       if (
@@ -229,23 +244,13 @@ export function coachRoutes(
           "This focus changed. Reopen your saved draft before coaching.",
         );
     }
-    const now = Date.now();
-    for (const [id, bucket] of usage)
-      if (now - bucket.at >= 60000) usage.delete(id);
-    const bucket = usage.get(actor) ?? { at: now, count: 0 };
-    if (active.has(actor) || active.size >= 4 || bucket.count >= 20)
-      throw new AccessError(429, "The coach is busy. Try again shortly.");
-    bucket.count++;
-    usage.set(actor, bucket);
-    active.add(actor);
-    const abort = new AbortController(),
-      closed = () => {
-        if (!res.writableEnded) abort.abort();
-      };
-    res.on("close", closed);
+    if (signal.aborted) return;
+    const release = admission.acquire(actor);
     try {
       const direction = await readDirection(db, actor);
-      const suggestion = await coachTurn({ ask: providerAsk(provider, direction, enhanced), direction, stage, context, enhanced, signal: abort.signal });
+      if (signal.aborted) return;
+      const suggestion = await coachTurn({ ask: providerAsk(provider, direction, enhanced), direction, stage, context, enhanced, signal });
+      if (signal.aborted) return;
       // Revoked sessions, membership removal and concurrent edits invalidate results.
       await requireUser(req);
       if ((await membership(db, actor))?.id !== department.id)
@@ -264,12 +269,11 @@ export function coachRoutes(
       }
       res.json(suggestion);
     } catch (error) {
-      if (abort.signal.aborted) return;
+      if (signal.aborted) return;
       if (error instanceof AccessError) throw error;
       throw new AccessError(503, new CoachUnavailable().message);
     } finally {
-      active.delete(actor);
-      res.off("close", closed);
+      release();
     }
   });
   return router;

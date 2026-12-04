@@ -13,7 +13,7 @@ async function world(reply: (stage: string, context: CoachCheckpoint) => CoachSu
   const coach: CoachProvider = { async suggest(_system, text, validate) {
     const input = JSON.parse(text); calls.push(input); return validate(reply(input.stage, input.context));
   } };
-  const f = await coachingFixture(coach, resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on" }, "local"));
+  const f = await coachingFixture(coach, resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on,objective-ideas=off" }, "local"));
   const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "spa" });
   f.app.use(vite.middlewares);
   const browser = await chromium.launch();

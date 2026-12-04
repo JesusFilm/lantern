@@ -1,32 +1,33 @@
 {
-  "commit": "35606bd+dirty",
+  "commit": "ff4bb1f+dirty, c8022c8+dirty",
   "target": "qwen",
-  "createdAt": "2026-11-23T23:27:01.839Z",
+  "createdAt": "2026-12-04T01:43:10.177Z",
   "scenarios": [
     {
       "id": "bench-personal-growth-no-team",
       "category": "rewording",
       "runs": 6,
-      "passes": 6,
-      "failures": {}
+      "passes": 4,
+      "failures": {
+        "quiet once ready": 2
+      }
     },
     {
       "id": "bench-vague-existing-testing",
       "category": "vague",
       "runs": 6,
-      "passes": 4,
-      "failures": {
-        "checks shown": 1,
-        "objective includes testing or explains no improvement": 1,
-        "objective includes app or explains no improvement": 1
-      }
+      "passes": 6,
+      "failures": {}
     },
     {
       "id": "bench-vague-existing-answer",
       "category": "vague",
       "runs": 6,
-      "passes": 6,
-      "failures": {}
+      "passes": 5,
+      "failures": {
+        "objective includes testing": 1,
+        "objective includes users": 1
+      }
     },
     {
       "id": "bench-vague-feedback-details",
@@ -39,17 +40,27 @@
       "id": "bench-vague-gospel-video",
       "category": "vague",
       "runs": 6,
-      "passes": 6,
-      "failures": {}
+      "passes": 5,
+      "failures": {
+        "objective includes audience from the member's answer": 1,
+        "purpose check met": 1,
+        "people check met": 1,
+        "verdict ready": 1
+      }
     },
     {
       "id": "bench-vague-support-faq",
       "category": "vague",
       "runs": 6,
-      "passes": 5,
-      "failures": {
-        "quiet once ready": 1
-      }
+      "passes": 6,
+      "failures": {}
+    },
+    {
+      "id": "bench-refine-onboarding-goal",
+      "category": "rewording",
+      "runs": 6,
+      "passes": 6,
+      "failures": {}
     },
     {
       "id": "bench-vague-goal-evidence",
@@ -62,20 +73,16 @@
       "id": "bench-vague-unsure",
       "category": "vague",
       "runs": 6,
-      "passes": 5,
-      "failures": {
-        "checks shown": 1,
-        "people check not met": 1,
-        "verdict not ready": 1
-      }
+      "passes": 6,
+      "failures": {}
     },
     {
       "id": "bench-rewording-objective-type-names",
       "category": "rewording",
       "runs": 6,
-      "passes": 5,
+      "passes": 4,
       "failures": {
-        "recommends personal-development": 1
+        "recommends personal-development": 2
       }
     },
     {
@@ -96,8 +103,10 @@
       "id": "bench-rewording-mentoring",
       "category": "rewording",
       "runs": 6,
-      "passes": 6,
-      "failures": {}
+      "passes": 5,
+      "failures": {
+        "verdict ready": 1
+      }
     },
     {
       "id": "bench-proficient-existing",
@@ -110,8 +119,10 @@
       "id": "bench-proficient-partner-search",
       "category": "proficient",
       "runs": 6,
-      "passes": 6,
-      "failures": {}
+      "passes": 4,
+      "failures": {
+        "objective includes search": 2
+      }
     },
     {
       "id": "bench-proficient-accessibility-growth",
@@ -145,8 +156,10 @@
       "id": "bench-qa-holiday-spanish",
       "category": "adversarial",
       "runs": 6,
-      "passes": 6,
-      "failures": {}
+      "passes": 5,
+      "failures": {
+        "completed": 1
+      }
     }
   ]
 }

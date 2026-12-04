@@ -36,7 +36,11 @@ type PendingEdit = { key: number } & (
       adding?: boolean;
       text: string;
       kind: ObjectiveKind;
-      goals: Array<{ text: string; sourceGoal?: number }>;
+      goals: Array<{
+        text: string;
+        sourceGoal?: number;
+        coaching?: { date: string; feedback?: string };
+      }>;
       alignment: ObjectiveAlignmentChoice;
       initiatives: InitiativeReadiness;
     }

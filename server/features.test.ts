@@ -71,3 +71,8 @@ test('a hidden feature answers like a route that does not exist', () => {
     (error: unknown) => error instanceof AccessError && error.status === 404 && error.message === 'Not found.');
 });
 
+
+test('objective ideas reach staging testers and stay hidden in production until enabled', () => {
+  assert.equal(featureEnabled(resolveFeatureConfig({}, 'stage'), 'objective-ideas', owner), true);
+  assert.equal(featureEnabled(resolveFeatureConfig({}, 'production'), 'objective-ideas', owner), false);
+});

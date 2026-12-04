@@ -6,6 +6,8 @@ import { createServer as createViteServer } from "vite";
 import { coachingFixture } from "./coach-test-support.js";
 import { createCoachProvider } from "./coach-provider.js";
 import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
+import express from "express";
 
 test("member coaches, edits the date, saves, requests review; lead replies and confirms in a separate view", async () => {
   const upstream = createServer(async (req, res) => {
@@ -55,12 +57,9 @@ test("member coaches, edits the date, saves, requests review; lead replies and c
     },
     () => {},
   );
-  const f = await coachingFixture(provider),
-    vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
-    });
-  f.app.use(vite.middlewares);
+  const f = await coachingFixture(provider);
+  // This journey spans two browser contexts and asserts that the shipped app has no page errors.
+  f.app.use(express.static(fileURLToPath(new URL("../dist/client/", import.meta.url))));
   const browser = await chromium.launch({ headless: true });
   try {
     const member = await browser.newContext();
@@ -191,7 +190,6 @@ test("member coaches, edits the date, saves, requests review; lead replies and c
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
-    await vite.close();
     await f.close();
     upstream.closeAllConnections();
     await new Promise<void>((r) => upstream.close(() => r()));

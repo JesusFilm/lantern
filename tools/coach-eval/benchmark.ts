@@ -126,6 +126,15 @@ export const benchmarkScenarios: BenchmarkScenario[] = [
     },
   },
   {
+    ...base, id: "bench-refine-onboarding-goal", category: "rewording", role: "Pilot coordinator",
+    summary: "The member asks the coach for a more observable onboarding goal and reviews its suggested edit.",
+    work: "Help new starters find their way through onboarding. I want to learn what they find useful.",
+    member: { replies: [{ when: /./, say: "I can ask new starters which onboarding step helped them." }] },
+    typeChoice: "normal", goals: [{action:"Document one onboarding step", refinement:"use"}],
+    expect: {criteria:["Offer an editable refinement which preserves the goal's scope and target date."]},
+    contract: {includes:[{label:"onboarding",pattern:/onboarding|new starters/i}], goals:1},
+  },
+  {
     ...base, id: "bench-vague-goal-evidence", category: "vague", role: "Video editor",
     summary: "A clear objective, but the member cannot say how a goal's success will be shown.",
     work: "I edit our gospel films. I want to cut a short version of each new film for social media so young people who haven't heard the gospel actually watch it.",
@@ -359,6 +368,10 @@ export function evaluate(transcript: Transcript, scenario: BenchmarkScenario): {
 
   add("completed", transcript.outcome.completed, transcript.outcome.failure);
   add("draft shown", !!objective.trim());
+  if (scenario.goals.some(choice => choice.refinement)) {
+    const preview = [...transcript.turns].reverse().find(turn => turn.type === "coach" && turn.step === "refine" && turn.stage === "goal");
+    add("refinement offers new wording for the selected goal", preview?.type === "coach" && !!preview.suggestion?.goal && preview.suggestion.goal !== preview.context.goal);
+  }
   add("checks shown", !!checks, "No assessment for the visible objective.");
   if (contract.requiresFeedback) add("feedback sent to coach", transcript.turns.some(turn => turn.type === "coach" && turn.stage === "objective" && !!turn.context.answer?.trim()));
   if (contract.feedbackIncludes) add("feedback includes member details", transcript.turns.some(turn => turn.type === "coach" && turn.stage === "objective" && contract.feedbackIncludes!.test(turn.context.answer ?? "")));

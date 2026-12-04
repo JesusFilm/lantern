@@ -1,7 +1,9 @@
+import { GoalRefinement } from "./GoalRefinement.js";
+import { ObjectiveIdeasPicker } from "./WeeklyLookback.js";
 import { goalTargetDate } from "../../shared/focus.js";
 import { lowerCaseOrdinaryOpening } from "../../shared/goal-wording.js";
 import { useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { ChevronRight, Sparkles } from "lucide-react";
 import { coachContextLimits, type CoachCheckpoint, type CoachSuggestion, type ObjectiveAssessment } from "../../shared/coach.js";
 import type { EditChange, ObjectiveEdit } from "./useDraftFocusWorkflow.js";
 import { objectiveTypes, ObjectiveType, ObjectiveTypeChoices } from "./ObjectiveType.js";
@@ -11,6 +13,8 @@ import { api } from "./api.js";
 import { FocusObjective } from "./FocusDocument.js";
 import { Dialog } from "./Dialog.js";
 import { localToday } from "./focusDate.js";
+
+const guidedSteps = ["Your work", "Objective", "SMART goals", "Review & save"] as const;
 
 const alignmentError = "Select an initiative or Other before saving this objective.";
 const typeError = "Choose an objective type before continuing.";
@@ -46,6 +50,7 @@ const dateLabel = (date: string) =>
 export function ObjectiveEditor({
   edit,
   initialMethod,
+  ideasAvailable = false,
   available,
   redesigned = false,
   onChange,
@@ -56,6 +61,7 @@ export function ObjectiveEditor({
 }: {
   edit: ObjectiveEdit;
   initialMethod: AuthoringMethod;
+  ideasAvailable?: boolean;
   available: boolean;
   redesigned?: boolean;
   onChange: (change: EditChange) => void;
@@ -74,6 +80,9 @@ export function ObjectiveEditor({
   const [stage, setStage] = useState<Stage>(
     edit.text.trim() ? "refine" : "work",
   );
+  const trial = ideasAvailable && redesigned && method === "guided";
+  const goalSelection = trial && stage === "goals";
+  const pickingGoal = trial && (stage === "goals" || stage === "action");
   const enteredGuidance = useRef(initialMethod === "guided");
   const [improvement, setImprovement] = useState("");
   const exploration = useRef(
@@ -81,6 +90,11 @@ export function ObjectiveEditor({
   );
   const objectiveBasis = useRef<string | undefined>(undefined);
   const [work, setWork] = useState("");
+  const [pickedIdea, setPickedIdea] = useState<{
+    before: Pick<ObjectiveEdit,"text"|"kind"|"alignment">;
+    applied: Pick<ObjectiveEdit,"text"|"kind"|"alignment">;
+    beforeChoice: typeof chosenKind;
+  }>();
   const [answers, setAnswers] = useState<CoachCheckpoint["answers"]>([]);
   const [feedbackAnswers, setFeedbackAnswers] = useState<CoachCheckpoint["answers"]>([]);
   const [question, setQuestion] = useState(""),
@@ -503,6 +517,14 @@ export function ObjectiveEditor({
         // A new goal request starts without the previous step's question and answer.
         await guidedRequest("goal", { ...context(), entry: "goal", question: "", answer: "" }, reply => {
           if (!reply.goal) return;
+          if (trial) {
+            const row = { text: reply.goal, coaching: { date: plan.date, feedback: reply.concern } };
+            setGoals([...edit.goals,row]);
+            setPlan({actions:[], action:"", text:"", date:plan.date});
+            setConcern("");
+            setStage("goals");
+            return;
+          }
           setPlan(old => ({ ...old, text: reply.goal!, generatedFor: signature, edited: false }));
           setStage("goal");
         });
@@ -540,7 +562,7 @@ export function ObjectiveEditor({
       await guidedRequest("actions", clean, reply => {
         if (!reply.actions?.length) return;
         setPlan({ actions: reply.actions, action: "", date: boundedDate(reply.suggestedDate), text: "" });
-        setStage("action");
+        setStage(trial ? "goals" : "action");
       });
       return;
     }
@@ -612,10 +634,44 @@ export function ObjectiveEditor({
       };
     }),
   };
+  const ideasPicker = ideasAvailable && edit.adding && <ObjectiveIdeasPicker
+    kind={method === "manual" ? edit.kind : chosenKind === "unsure" ? undefined : chosenKind}
+    changing={!!pickedIdea}
+    replacing={!!edit.text.trim()}
+    onPick={idea => {
+      const before = {text:edit.text,kind:edit.kind,alignment:edit.alignment};
+      const matchesLastAlignment = pickedIdea && JSON.stringify(edit.alignment) === JSON.stringify(pickedIdea.applied.alignment);
+      const priorAlignment = matchesLastAlignment ? pickedIdea.before.alignment : edit.alignment;
+      const suggested = edit.initiatives.status === "ready" && edit.initiatives.choices.find(i => i.id === idea.initiative?.id);
+      const alignment = !priorAlignment.other && !priorAlignment.initiatives.length && suggested
+        ? {other:false,initiatives:[{id:suggested.id}]} : priorAlignment;
+      const applied = {text:idea.wording,kind:idea.kind ?? edit.kind,alignment};
+      setPickedIdea({before,applied,beforeChoice:chosenKind});
+      onChange({type:"objective-values",values:applied});
+      if (idea.kind) setChosenKind(idea.kind);
+      setError("");
+      if (method === "choose") setMethod("manual");
+      if (method === "guided") {
+        setAddressingConcern(false);
+        setConcernDetails("");
+        setAnswers([]);
+        setFeedbackAnswers([]);
+        setConcern("");
+        setAssessment(undefined);
+        setRecommended(undefined);
+        setRecommendedInitiatives([]);
+        pendingReply.current = null;
+        objectiveBasis.current = undefined;
+
+        setStage("objective");
+      }
+      requestAnimationFrame(() => document.getElementById("objective-label")?.focus({preventScroll:true}));
+    }}
+  />;
   const fields = (
     <>
       <div className="field">
-        <label htmlFor="objective-text">Objective</label>
+        <label id="objective-label" tabIndex={-1} htmlFor="objective-text">Objective</label>
         <textarea
           id="objective-text"
           maxLength={10000}
@@ -623,6 +679,18 @@ export function ObjectiveEditor({
           onChange={(e) => onChange({ type: "text", text: e.target.value })}
         />
       </div>
+      {(method === "manual" || pickedIdea) && ideasPicker}
+      {pickedIdea?.before.text && edit.text === pickedIdea.applied.text && <button type="button" className="link" onClick={() => {
+        const {before,applied} = pickedIdea;
+        const keepKind = edit.kind !== applied.kind;
+        onChange({type:"objective-values",values:{
+          text:before.text,kind:keepKind ? edit.kind : before.kind,
+          alignment:JSON.stringify(edit.alignment) === JSON.stringify(applied.alignment) ? before.alignment : edit.alignment
+        }});
+        if (!keepKind) setChosenKind(pickedIdea.beforeChoice);
+        setPickedIdea(undefined);
+      }}>Undo replacement</button>}
+      {pickedIdea && missingAlignment && <p role="status">Choose an initiative or Other before saving.</p>}
       <ObjectiveTypeChoices
         kind={missingType ? undefined : edit.kind}
         recommended={method === "guided" ? recommended : undefined}
@@ -650,10 +718,28 @@ export function ObjectiveEditor({
       />
     </>
   );
+  function refineGoalRow(row: ObjectiveEdit["goals"][number], index: number) {
+    if (!row.text.trim()) return null;
+    const note = row.coaching;
+    const deadline = /^By (\d{1,2} [A-Za-z]+ \d{4}),/i.exec(row.text)?.[1];
+    const parsed = deadline ? Date.parse(deadline + " 12:00 UTC") : NaN;
+    const date = goalTargetDate(source, row.sourceGoal)
+      ?? (Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : note?.date ?? "");
+    // Rephrasing keeps an existing in-period deadline, even after that day has passed.
+    const earliest = date >= edit.source.start && date <= edit.source.end ? edit.source.start : earliestDate();
+    return <GoalRefinement key={JSON.stringify([index,row.text,date,note?.feedback])}
+      focusId={edit.source.id} version={edit.source.version} earliest={earliest} feedback={note?.feedback}
+      context={{...context(),entry:"goal-refinement",action:row.text,goal:row.text,date,concern:note?.feedback ?? "",
+        actions:[], options:[], question:"", answer:"", siblings:goalTexts.filter((_,i) => i !== index)}}
+      onUse={text => {
+        setGoals(edit.goals.map((g,i) => i === index ? {...g,text} : g));
+        document.getElementById("objective-goal-" + index)?.focus();
+      }} />;
+  }
   const goals = (
     <section className="authoring-section">
-      <h2>SMART goals</h2>
-      {!edit.goals.length && <p className="muted">No goals yet.</p>}
+      {!goalSelection && <h2>SMART goals</h2>}
+      {!goalSelection && !edit.goals.length && <p className="muted">No goals yet.</p>}
       <div className="goal-editor-list">
         {edit.goals.map((goal, i) => (
           <div className="field" key={i}>
@@ -668,9 +754,10 @@ export function ObjectiveEditor({
                 )
               }
             />
+            {goalSelection && refineGoalRow(goal,i)}
             <button
               type="button"
-              className="link"
+              className="link remove-goal"
               onClick={() => setGoals(edit.goals.filter((_, j) => i !== j))}
             >
               Remove goal {i + 1}
@@ -678,13 +765,18 @@ export function ObjectiveEditor({
           </div>
         ))}
       </div>
-      {redesigned && method === "guided" && stage === "goals" && !!plan.actions.length && <div className="guided-choices">
-        <h3>Possible goals</h3>
-        {plan.actions.map(action => <button type="button" key={action} onClick={() => { setPlan({ ...plan, action, text: "" }); setStage("action"); }}>{action}</button>)}
+      {redesigned && method === "guided" && stage === "goals" && !!plan.actions.length && <div className={trial ? "goal-options" : "guided-choices"}>
+        {!trial && <h3>Possible goals</h3>}
+        {plan.actions.map(action => <button type="button" key={action} onClick={() => { setPlan({ ...plan, action, text: "" }); setStage("action"); }}><span>{action}</span>{trial && <ChevronRight size={17} aria-hidden="true" />}</button>)}
       </div>}
-      <button type="button" onClick={() => void addGoal()}>
-        Add SMART goal
-      </button>
+      {goalSelection ? <div className="goal-add-actions">
+        {!plan.actions.length && <button type="button" onClick={() => void addGoal()}>{edit.goals.length ? "Suggest another goal" : "Suggest goals"}</button>}
+        <button type="button" className="link" onClick={() => {
+          setPlan({...plan,actions:[]});
+          setGoals([...edit.goals,{text:""}]);
+          requestAnimationFrame(() => document.getElementById("objective-goal-"+edit.goals.length)?.focus());
+        }}>Write my own goal</button>
+      </div> : <button type="button" onClick={() => void addGoal()}>Add SMART goal</button>}
     </section>
   );
   const assessmentStale = !!assessment && (assessment.text !== edit.text || assessment.kind !== edit.kind);
@@ -700,6 +792,21 @@ export function ObjectiveEditor({
   // A question shows the step it was asked on: goal questions stay on SMART goals and
   // questions about the draft stay on Objective. Questions about the member's work stay on Your work.
   const stageNumber = stepOf(stage === "question" ? pendingReply.current?.origin ?? "work" : stage);
+  let screenTitle = edit.adding ? "Add objective" : "Edit objective";
+  if (trial) {
+    switch (stage) {
+      case "work": screenTitle = "Describe your work"; break;
+      case "objective": screenTitle = "Draft your objective"; break;
+      case "refine": screenTitle = "Refine your objective"; break;
+      case "question": screenTitle = "Add a detail"; break;
+      case "goals": screenTitle = edit.goals.length ? "Your SMART goals" : "Choose your first goal"; break;
+      case "action": screenTitle = "Plan your goal"; break;
+      case "goal": screenTitle = "Review this goal"; break;
+      case "check": screenTitle = "Review objective and goals"; break;
+    }
+  } else if (method === "guided" && stage === "check") {
+    screenTitle = "Check objective";
+  }
   const canSave =
     method === "manual" ||
     stage === "objective" ||
@@ -708,25 +815,34 @@ export function ObjectiveEditor({
   const returnToDraft = redesigned && !pendingReply.current && !!edit.text.trim() && objectiveBasis.current !== undefined &&
     ((stage === "work" && objectiveBasis.current === JSON.stringify([work, answers, chosenKind])) ||
       (stage === "question" && objectiveBasis.current === JSON.stringify([work, [...answers, { question, answer }], chosenKind])));
+  const returnToIdea = method === "guided" && stage === "work" && !!pickedIdea && !returnToDraft;
+  const workReady = !!work.trim() && (!redesigned || !!chosenKind);
   return (
     <section
-      className="objective-editor"
+      className={pickingGoal ? "objective-editor goal-workspace" : "objective-editor"}
       aria-label={edit.adding ? "Add objective" : "Edit objective"}
     >
       <header className="authoring-header">
         <p className="muted">
           {edit.source.title} · Objective {edit.section + 1}
         </p>
-        <h1 ref={heading} tabIndex={-1}>
-          {method === "guided" && stage === "check"
-            ? "Check objective"
-            : edit.adding
-              ? "Add objective"
-              : "Edit objective"}
+        {trial && (
+          <div id="objective-authoring-progress" className="guided-progress" aria-current="step">
+            <span className="guided-progress-track" aria-hidden="true">
+              {guidedSteps.map((label, index) => (
+                <span key={label} className={index === stageNumber ? "current" : index < stageNumber ? "past" : undefined} />
+              ))}
+            </span>
+            <span>Step {stageNumber + 1} of {guidedSteps.length}</span>
+            <strong>{guidedSteps[stageNumber]}</strong>
+          </div>
+        )}
+        <h1 ref={heading} tabIndex={-1} aria-describedby={trial ? "objective-authoring-progress" : undefined}>
+          {screenTitle}
         </h1>
         {method !== "choose" && (
           <div className="authoring-method">
-            <span aria-current={redesigned ? "true" : undefined}>{redesigned ? `Current method: ${method === "guided" ? "Guide with AI" : "Write myself"}` : method === "guided" ? "AI guided" : "Manual"}</span>
+            <span aria-current={redesigned ? "true" : undefined}>{trial ? "Guide with AI" : redesigned ? `Current method: ${method === "guided" ? "Guide with AI" : "Write myself"}` : method === "guided" ? "AI guided" : "Manual"}</span>
             {available && (
               <button
                 type="button"
@@ -744,6 +860,7 @@ export function ObjectiveEditor({
       </header>
       {method === "choose" ? (
         <>
+          {ideasPicker}
           <div className="objective-methods">
             <button type="button" onClick={() => switchMethod("manual")}>
               Write myself
@@ -760,7 +877,7 @@ export function ObjectiveEditor({
         </>
       ) : (
         <>
-          {method === "guided" && (
+          {method === "guided" && !trial && (
             <nav className="authoring-stages" aria-label="Objective stages">
               {["Your work", "Objective", "SMART goals", "Check objective"].map(
                 (label, i) => (
@@ -785,6 +902,7 @@ export function ObjectiveEditor({
               <>
                 {stage === "work" && (
                   <div className="field">
+                    {ideasPicker}
                     {redesigned && <fieldset className="objective-types">
                       <legend>What type of objective are you drafting?</legend>
                       {([...Object.keys(objectiveTypes), "unsure"] as Array<keyof typeof objectiveTypes | "unsure">).map(kind => <label className="type-choice" key={kind}>
@@ -792,13 +910,13 @@ export function ObjectiveEditor({
                         <span>{kind === "unsure" ? "Not sure" : objectiveTypes[kind].label}</span>
                       </label>)}
                     </fieldset>}
-                    <label htmlFor="project-work">Your work</label>
+                    <div className="field"><label htmlFor="project-work">Your work</label>
                     <textarea
                       id="project-work"
                       value={work}
                       maxLength={10000}
                       onChange={(e) => setWork(e.target.value)}
-                    />
+                    /></div>
                   </div>
                 )}
                 {stage === "question" && (
@@ -853,7 +971,7 @@ export function ObjectiveEditor({
                 {stage === "goals" && (
                   <>
                     <div className="goal-parent">
-                      <ObjectiveType kind={edit.kind} />
+                      {trial ? <small>Objective</small> : <ObjectiveType kind={edit.kind} />}
                       <p>{edit.text}</p>
                     </div>
                     {goals}
@@ -862,11 +980,11 @@ export function ObjectiveEditor({
                 {stage === "action" && (
                   <section className="authoring-section">
                     <div className="goal-parent">
-                      <ObjectiveType kind={edit.kind} />
+                      {trial ? <small>Objective</small> : <ObjectiveType kind={edit.kind} />}
                       <p>{edit.text}</p>
                     </div>
-                    <h2>Plan a SMART goal</h2>
-                    <fieldset className="guided-choices">
+                    {!trial && <h2>Plan a SMART goal</h2>}
+                    {!trial && <fieldset className="guided-choices">
                       <legend>Choose an action</legend>
                       {plan.actions.map((action) => (
                         <label key={action}>
@@ -879,7 +997,7 @@ export function ObjectiveEditor({
                           <span>{action}</span>
                         </label>
                       ))}
-                    </fieldset>
+                    </fieldset>}
                     <div className="field">
                       <label htmlFor="goal-action">Action</label>
                       <textarea
@@ -971,7 +1089,7 @@ export function ObjectiveEditor({
                     </li>;
                   })}
                 </ul>
-              </> : <p role="status">The coach did not provide an assessment for this draft. You can continue or add context.</p>)}
+              </> : <p role="status">{pickedIdea ? "You can ask the coach to check this wording." : "The coach did not provide an assessment for this draft. You can continue or add context."}</p>)}
             {concern && <p role="status">{stage === "objective" && assessmentStale ? "Earlier feedback: " : ""}{concern}</p>}
             {stage === "objective" && !checks && <button type="button" disabled={busy || !edit.text.trim()} onClick={() => void suggest("review", { ...context(), entry: "objective" })}>Check this objective</button>}
             {stage === "objective" && (addressingConcern || concern || (checks && Object.values(checks).some(check => check.status !== "met"))) && (addressingConcern ? <div className="field">
@@ -982,24 +1100,24 @@ export function ObjectiveEditor({
               <div className="coach-detail-actions"><button type="button" className="primary" disabled={busy || !concernDetails.trim()} onClick={() => void addressConcern()}>Update objective</button>{unsentDetails && <button type="button" disabled={busy} onClick={() => { setConcernDetails(""); setError(""); }}>Clear details</button>}</div>
             </div> : <button type="button" disabled={busy} onClick={() => setAddressingConcern(true)}>Help me address this</button>)}
           </section>}
-          {redesigned && canSave && !goalTexts.some(g => g.trim()) && <p role="status">No SMART goals yet. You can save this draft and add goals later. Goals make the objective actionable.</p>}
+          {redesigned && !goalSelection && canSave && !goalTexts.some(g => g.trim()) && <p role="status">No SMART goals yet. You can save this draft and add goals later. Goals make the objective actionable.</p>}
           {error && error !== alignmentError && <p role="alert">{error}</p>}
           <div className="authoring-actions">
-            <button type="button" disabled={busy} onClick={cancel}>
+            <button type="button" className={pickingGoal ? "link" : undefined} disabled={busy} onClick={cancel}>
               Cancel
             </button>
             {method === "guided" &&
               stage !== "work" &&
               stage !== "refine" &&
               !(stage === "objective" && !redesigned && !edit.adding && !work) && (
-                <button type="button" disabled={busy} onClick={back}>
+                <button type="button" className={pickingGoal ? "link" : undefined} disabled={busy} onClick={back}>
                   Back
                 </button>
               )}
             {canSave && (
               <button
                 type="button"
-                disabled={busy || !edit.text.trim() || unsentDetails}
+                disabled={busy || !edit.text.trim() || unsentDetails || (!!pickedIdea && missingAlignment)}
                 className={
                   method === "manual" || stage === "check"
                     ? "primary"
@@ -1007,7 +1125,7 @@ export function ObjectiveEditor({
                 }
                 onClick={() => void save()}
               >
-                {saving ? "Saving…" : "Save objective"}
+                {saving ? "Saving…" : trial && stage === "check" ? "Save draft" : "Save objective"}
               </button>
             )}
             {method === "guided" && stage === "goal" && (
@@ -1033,21 +1151,23 @@ export function ObjectiveEditor({
             {method === "guided" && returnToDraft && (
               <button type="button" disabled={busy || (stage === "work" ? !work.trim() || !chosenKind : !answer.trim())} onClick={() => void next(true)}>Try again</button>
             )}
-            {method === "guided" && stage !== "goal" && stage !== "check" && (
+            {returnToIdea && <button type="button" className={workReady ? undefined : "primary"} disabled={busy}
+              onClick={() => { setError(""); setStage("objective"); }}>Return to draft</button>}
+            {method === "guided" && stage !== "goal" && stage !== "check" && (!returnToIdea || workReady) && (
               <button
                 type="button"
-                className="primary"
+                className={goalSelection && !edit.goals.length ? undefined : "primary"}
                 disabled={
                   busy ||
                   (stage === "objective" && unsentDetails) ||
-                  (stage === "work" && (!work.trim() || (redesigned && !chosenKind))) ||
+                  (stage === "work" && !workReady) ||
                   (stage === "question" && !answer.trim()) ||
                   (stage === "objective" && !edit.text.trim()) ||
                   (stage === "action" && (!plan.action.trim() || !plan.date))
                 }
                 onClick={() => void next()}
               >
-                {returnToDraft ? "Return to draft" : redesigned && stage === "refine" ? "Improve objective" : "Next"}
+                {goalSelection ? (edit.goals.length ? "Review draft" : "Review without goals") : trial && stage === "action" ? "Draft goal" : returnToDraft ? "Return to draft" : redesigned && stage === "refine" ? "Improve objective" : "Next"}
               </button>
             )}
           </div>

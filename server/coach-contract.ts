@@ -92,18 +92,38 @@ const day = "\\d{1,2}(?:st|nd|rd|th)?";
 // exact dates, and month, quarter or year phrases such as "By the end of March 2027" or "By mid-2027".
 const part = "(?:(?:the )?(?:end|start|beginning|middle) of |mid-?|early |late )";
 const period = `(?:${part}?(?:${month}|Q[1-4]),? |${part})\\d{4}`;
-const modelDeadline = new RegExp(`^By (?:\\d{4}-\\d{2}-\\d{2}|${day} ${month} \\d{4}|${month} ${day},? \\d{4}|${period}),\\s*`, "i");
+const deadlineDate = `(?:\\d{4}-\\d{2}-\\d{2}|${day} ${month} \\d{4}|${month} ${day},? \\d{4}|${period})`;
+const modelDeadline = new RegExp(`^By ${deadlineDate},\\s*`, "i");
+const numericDate = "\\d{1,4}[-/.]\\d{1,2}(?:[-/.]\\d{1,4})?";
+const weekday = "(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
+const unit = "(?:day|week|month|quarter|year)";
+const relativeDate = `(?:today|tomorrow|yesterday|tonight|(?:(?:this|next|last) )?${weekday}|(?:this|next|last) ${unit}|(?:the )?(?:start|end) of (?:the |this |next )?${unit})`;
+const refinementDate = `(?:${deadlineDate}|${day} ${month}|${month} ${day}|${numericDate}|${relativeDate})`;
+const refinementPrefix = new RegExp(`^By ${refinementDate},\\s*`, "i");
+const calendarReference = new RegExp(`\\b${refinementDate}\\b`, "gi");
+
+function calendarReferences(wording: string): string[] {
+  return wording.toLowerCase().match(calendarReference) ?? [];
+}
+
 /**
  * Prefixes a goal with the member-selected date, replacing any deadline phrase the
  * model wrote. Returns undefined when the date is invalid or no wording remains.
  */
-export function datedGoal(text: string, selected: string): string | undefined {
+export function datedGoal(text: string, selected: string, refiningFrom?: string): string | undefined {
   if (!date(selected)) return undefined;
   const original = text.trim();
-  const matchedDeadline = modelDeadline.test(original);
-  const action = original.replace(modelDeadline, "");
-  if (!action.trim()) return undefined;
+  const prefix = refiningFrom === undefined ? modelDeadline : refinementPrefix;
+  const matchedDeadline = prefix.test(original);
   const label = new Date(selected + "T12:00:00Z").toLocaleDateString("en-NZ", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const action = original.replace(prefix, "");
+  if (refiningFrom !== undefined) {
+    // Dates within the action can define its scope. Decline a changed date rather than editing the member's meaning.
+    const before = calendarReferences(refiningFrom.trim().replace(prefix, ""));
+    const after = calendarReferences(action);
+    if (before.length !== after.length || before.some((value, index) => value !== after[index])) return undefined;
+  }
+  if (!action.trim()) return undefined;
   return 'By ' + label + ', ' + (matchedDeadline ? action : lowerCaseOrdinaryOpening(action));
 }
 export function validateCheckpoint(value: unknown, maxAnswers = 3, maxCharacters = 32000): CoachCheckpoint {
@@ -186,7 +206,7 @@ export function validateCheckpoint(value: unknown, maxAnswers = 3, maxCharacters
     return fail();
   if (
     (value.entry !== undefined &&
-      !["work", "objective", "goal"].includes(String(value.entry))) ||
+      (typeof value.entry !== "string" || !["work", "objective", "goal", "goal-refinement"].includes(value.entry))) ||
     (value.adding !== undefined && typeof value.adding !== "boolean") ||
     (value.siblings !== undefined &&
       (!Array.isArray(value.siblings) ||
@@ -220,7 +240,7 @@ export function validateSuggestion(
   value: unknown,
   initiativeIds: string[],
   redesigned = false,
-  context?: Pick<CoachCheckpoint, "date" | "end"> & Partial<Pick<CoachCheckpoint, "work" | "objective" | "action" | "goal" | "answer" | "title" | "answers" | "siblings">>,
+  context?: Pick<CoachCheckpoint, "date" | "end"> & Partial<Pick<CoachCheckpoint, "work" | "objective" | "action" | "goal" | "answer" | "title" | "answers" | "siblings" | "entry">>,
 ): ModelSuggestion {
   const fail = (): never => {
     throw new Error("Invalid coach response");
@@ -302,7 +322,7 @@ export function validateSuggestion(
   // A review assesses supplied wording; it never rewrites it.
   if (redesigned && stage === "review") delete result.objective;
   if (redesigned && context && result.goal && date(context.date)) {
-    const dated = datedGoal(result.goal, context.date);
+    const dated = datedGoal(result.goal, context.date, context.entry === "goal-refinement" ? context.goal ?? "" : undefined);
     if (!dated) return fail();
     result.goal = dated;
   }
