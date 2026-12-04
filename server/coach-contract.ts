@@ -94,18 +94,31 @@ const part = "(?:(?:the )?(?:end|start|beginning|middle) of |mid-?|early |late )
 const period = `(?:${part}?(?:${month}|Q[1-4]),? |${part})\\d{4}`;
 const deadlineDate = `(?:\\d{4}-\\d{2}-\\d{2}|${day} ${month} \\d{4}|${month} ${day},? \\d{4}|${period})`;
 const modelDeadline = new RegExp(`^By ${deadlineDate},\\s*`, "i");
-const inlineDeadline = new RegExp(`\\s+by (?:${deadlineDate}|${day} ${month}|${month} ${day})\\b`, "gi");
+const refinementDate = `(?:${deadlineDate}|${day} ${month}|${month} ${day})`;
+const refinementPrefix = new RegExp(`^By ${refinementDate},\\s*`, "i");
+const byDate = new RegExp(`\\bby ${refinementDate}\\b`, "gi");
 /**
  * Prefixes a goal with the member-selected date, replacing any deadline phrase the
  * model wrote. Returns undefined when the date is invalid or no wording remains.
  */
-export function datedGoal(text: string, selected: string, refinement = false): string | undefined {
+export function datedGoal(text: string, selected: string, refiningFrom?: string): string | undefined {
   if (!date(selected)) return undefined;
   const original = text.trim();
-  const matchedDeadline = modelDeadline.test(original);
+  const prefix = refiningFrom === undefined ? modelDeadline : refinementPrefix;
+  const matchedDeadline = prefix.test(original);
   const label = new Date(selected + "T12:00:00Z").toLocaleDateString("en-NZ", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  const body = original.replace(modelDeadline, "");
-  const action = refinement ? body.replace(inlineDeadline, "") : body;
+  let action = original.replace(prefix, "");
+  if (refiningFrom !== undefined) {
+    // A cutoff in the member's work (e.g. "applications received by May 8") is part of the action.
+    const sourceDates = new Set((refiningFrom.replace(prefix, "").match(byDate) ?? []).map(value => value.toLowerCase()));
+    const selectedDates = new Set(["by " + label.toLowerCase(), "by " + selected]);
+    for (const clause of action.match(byDate) ?? []) {
+      if (sourceDates.has(clause.toLowerCase())) continue;
+      if (!selectedDates.has(clause.toLowerCase())) return undefined;
+    }
+    action = action.replace(byDate, clause => sourceDates.has(clause.toLowerCase()) ? clause : "")
+      .replace(/ {2,}/g, " ").replace(/ +([.,!?])/g, "$1").trim();
+  }
   if (!action.trim()) return undefined;
   return 'By ' + label + ', ' + (matchedDeadline ? action : lowerCaseOrdinaryOpening(action));
 }
@@ -305,7 +318,7 @@ export function validateSuggestion(
   // A review assesses supplied wording; it never rewrites it.
   if (redesigned && stage === "review") delete result.objective;
   if (redesigned && context && result.goal && date(context.date)) {
-    const dated = datedGoal(result.goal, context.date, context.entry === "goal-refinement");
+    const dated = datedGoal(result.goal, context.date, context.entry === "goal-refinement" ? context.goal ?? "" : undefined);
     if (!dated) return fail();
     result.goal = dated;
   }
