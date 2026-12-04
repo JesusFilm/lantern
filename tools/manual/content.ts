@@ -61,6 +61,7 @@ const planGoal = async (page: Page) => {
 
 const recoveryIdea = "Help on-call engineers recover a release using the guide";
 const recoveryAction = "Test the recovery guide with two engineers";
+const ideasRollout = "**objective-ideas** is hidden in production until release.";
 const ideasShot = { persona: "member", path: draft, objectiveIdeas: true } as const;
 const openGoalIdeas = async (page: Page) => {
   await click("+ Add objective", "Guide with AI", "Suggest objectives", recoveryIdea, "Next")(page);
@@ -503,7 +504,7 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "feature", title: "Find ideas in recent weekly goals", roles: ["Member"],
-        summary: "**objective-ideas** and **coach** compare your goals from this week and the three previous weeks with your existing objectives. Only me goals are included.",
+        summary: `${ideasRollout} The **coach** compares this week’s goals and the prior three weeks’ goals, including Only me, with your existing objectives.`,
         tryIt: [
           "In **My week**, browse two weeks of goals. Name an objective you might pursue.",
           "Open a draft → **+ Add objective** → **Suggest objectives**.",
@@ -525,7 +526,7 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "feature", title: "Choose and edit a suggested objective", roles: ["Member"],
-        summary: "Picking an idea from **Add objective** opens the writing form. The same picker is available in **Write myself** and **Guide with AI**.",
+        summary: `${ideasRollout} Picking from **Add objective** opens the writing form. **Write myself** and **Guide with AI** also offer the picker.`,
         tryIt: [
           "In **Write myself**, enter a sentence. Choose **Suggest objectives** and pick an idea.",
           "Try **Undo replacement**, then pick again. Use **Change idea** to reopen the picker.",
@@ -547,7 +548,7 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "feature", title: "Plan a goal from a weekly idea", roles: ["Member"],
-        summary: "With **coach**, **coach-redesign** and **objective-ideas**, guided writing shows your current step out of four. The same objective carries through each step.",
+        summary: `${ideasRollout} With **coach** and **coach-redesign**, guided writing shows your current step out of four for the same objective.`,
         tryIt: [
           "Choose **Guide with AI**. On **Your work**, suggest objectives and pick one.",
           "On **Objective**, check the wording, type and initiative. Choose **Next**.",
@@ -566,7 +567,7 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "feature", title: "Compare two versions of a SMART goal", roles: ["Member"],
-        summary: "In the guided weekly-ideas flow, each written goal has its own **Refine this goal with AI** action. A proposal appears alongside the editable goal.",
+        summary: `${ideasRollout} **Refine this goal with AI** shows proposed wording beside each editable goal in guided writing.`,
         tryIt: [
           "Draft a goal, read its feedback and choose **Refine this goal with AI**.",
           "Supply a target date or answer a question if asked. Choose **Suggest wording**.",
@@ -584,7 +585,7 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "feature", title: "Review the objective and its goals", roles: ["Member"],
-        summary: "Step 4, **Review & save**, shows the pending objective with its type, initiative alignment and SMART goals. Saving updates your draft focus.",
+        summary: `${ideasRollout} Step 4, **Review & save**, shows the objective, type, initiative alignment and SMART goals before you save the draft.`,
         tryIt: [
           "After choosing the goal wording, select **Review draft**. With no goals, use **Review without goals**.",
           "Compare the objective, initiative and each goal with what you chose. Use **Back** to edit.",

@@ -1,9 +1,9 @@
 {
   "edition": 112,
   "editionDate": "2026-12-04",
-  "deck": "4ecf1d9e99bdf94245c361940abcd73b3eb464d8deebc52efd3392cf68f8808c",
+  "deck": "43acc9d95aedf5b12d17edf627fb9e6b43aca696f1aaa8aacbff8fdbb4c45603",
   "sources": {
-    "fingerprint": "b3029997f5f6ea3ec64d25d482934474aade989c4156616e761201af3454a96a",
+    "fingerprint": "d3cb694b0ab80d2349307e6b71d9365c8fd509efd06e874b8b1b075221fcea65",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -118,7 +118,7 @@
       "server/changelog-pr.ts": "ed243f5e2d5212543d2ecc5a4bc84cf7193b44e349c25527b9a7ce8f8378cae0",
       "server/changelog.ts": "a07ffa3f67930f6b462ed8f73a769da350f4d1a1c1aa9cc2996853160e4e29d6",
       "server/coach-admission.ts": "f880f250e084e171be6ef0fc630e8badd730120ef984627aefa694b08464af55",
-      "server/coach-contract.ts": "fb61f8dba078d79a5ca52a6d23ecef022f870f69ec0cd695d11f67cdb9cd1bbd",
+      "server/coach-contract.ts": "a10e84c72cb1c69ca4357167d58c1861ba713ba0564a55e2a0a668ebb71e962f",
       "server/coach-guidance.ts": "139d873526e15b335c97c43001bd7aac241ac57bd2eca2594b6856db9dfffb2f",
       "server/coach-http.ts": "b4ef04fcbd4911ccc64083f6e293abce67046768ea9b61c46c0d2b2c2b662da8",
       "server/coach-prompt.ts": "4409e664dc0a6899104af5adde2f005feb1a3ef243689eca03a909c57bbe5564",
@@ -224,7 +224,7 @@
       "shared/weekly.ts": "417308598cda8f0d72927da199e13a3c91573969c807f7f6b0bb68bcd3dfbf98",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "4462c1c17d4ba04c462e542a7fcb33c12a6823f6ecdfcd9c202da4e1b90fc271",
+      "tools/manual/content.ts": "7175a106eeb34d21ef00d65f69a30ab43dc8f0f54b6244686547f278b12db7e4",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "184b895fe8498f934e3350d69749c67375182f3ea5f4ab9c102432a83e864b70",
@@ -377,9 +377,9 @@
       }
     }
   },
-  "pdf": "f3a8e2b63d3a51f84b53db46a4a0b1f55a49c03c93f79dc67157a24e014791a7",
+  "pdf": "ec2ee708efe05e24e6365d7d2e8fd1b551468ad885c6f12e6987a6d2384cad8e",
   "verification": {
-    "generatedAt": "2026-12-04T01:47:58.672Z",
+    "generatedAt": "2026-12-04T01:58:57.363Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -495,7 +495,7 @@
       "server/changelog-pr.ts": "ed243f5e2d5212543d2ecc5a4bc84cf7193b44e349c25527b9a7ce8f8378cae0",
       "server/changelog.ts": "a07ffa3f67930f6b462ed8f73a769da350f4d1a1c1aa9cc2996853160e4e29d6",
       "server/coach-admission.ts": "f880f250e084e171be6ef0fc630e8badd730120ef984627aefa694b08464af55",
-      "server/coach-contract.ts": "fb61f8dba078d79a5ca52a6d23ecef022f870f69ec0cd695d11f67cdb9cd1bbd",
+      "server/coach-contract.ts": "a10e84c72cb1c69ca4357167d58c1861ba713ba0564a55e2a0a668ebb71e962f",
       "server/coach-guidance.ts": "139d873526e15b335c97c43001bd7aac241ac57bd2eca2594b6856db9dfffb2f",
       "server/coach-http.ts": "b4ef04fcbd4911ccc64083f6e293abce67046768ea9b61c46c0d2b2c2b662da8",
       "server/coach-prompt.ts": "4409e664dc0a6899104af5adde2f005feb1a3ef243689eca03a909c57bbe5564",
@@ -601,7 +601,7 @@
       "shared/weekly.ts": "417308598cda8f0d72927da199e13a3c91573969c807f7f6b0bb68bcd3dfbf98",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "4462c1c17d4ba04c462e542a7fcb33c12a6823f6ecdfcd9c202da4e1b90fc271",
+      "tools/manual/content.ts": "7175a106eeb34d21ef00d65f69a30ab43dc8f0f54b6244686547f278b12db7e4",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "184b895fe8498f934e3350d69749c67375182f3ea5f4ab9c102432a83e864b70",
