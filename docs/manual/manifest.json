@@ -3,7 +3,7 @@
   "editionDate": "2026-12-04",
   "deck": "675f4c9e697bf16bd372920d42f556450be44cd96eb6e05eb62a9a83c28ec759",
   "sources": {
-    "fingerprint": "3ff72523f6dba2a40abff2199114dd9c460618957d3d1ab51f8853f77d3263bc",
+    "fingerprint": "5819617b1deead8c20c6937b5406522d3a44fc4abbea60e31114f43bd036cc74",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -96,7 +96,7 @@
       "client/workspace/weekly-lookback.css": "0ec7f298a3648f4dfd076477cc2848c5d77247df3f503074f2fa56ee7452b943",
       "client/workspace/weekly.css": "aa56b607aa6563fa0191b7f96e2745a436ef6dc72b732423830d06e47f9de35e",
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
-      "docs/PRD.md": "0accb01c8f933486ba23bf74a4a8850f28df89da74ee0395cdf64fb5a831dd13",
+      "docs/PRD.md": "80fb92fa31f7e2485137d83d802ae80136817c5da8f9c7a9e9f7f4f486c7a6cd",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "d72ef06932d37e0aeafb97d9d59e767987b92ca793eb72d95183d478852fb12e",
       "package.json": "5d97734c3040786e037e0ad1a2c4c46bfc5ddb4c0a3dd945b52ecf8a017ce3f5",
@@ -382,7 +382,7 @@
   },
   "pdf": "b79ddc1f0739ff2867dd06cf70153472f7ace0c2309d3cbb0eac72d2020fd403",
   "verification": {
-    "generatedAt": "2026-12-04T02:48:29.131Z",
+    "generatedAt": "2026-12-04T05:10:18.893Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -476,7 +476,7 @@
       "client/workspace/weekly-lookback.css": "0ec7f298a3648f4dfd076477cc2848c5d77247df3f503074f2fa56ee7452b943",
       "client/workspace/weekly.css": "aa56b607aa6563fa0191b7f96e2745a436ef6dc72b732423830d06e47f9de35e",
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
-      "docs/PRD.md": "0accb01c8f933486ba23bf74a4a8850f28df89da74ee0395cdf64fb5a831dd13",
+      "docs/PRD.md": "80fb92fa31f7e2485137d83d802ae80136817c5da8f9c7a9e9f7f4f486c7a6cd",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "70a53649b32fbe257c275c1501a867c847253d15a211e2419b06a78aae4d199b",
       "package.json": "a015ad5729eb2fe20bd8ba532cda126383982e28b7eb3e23acb198a2348768d3",

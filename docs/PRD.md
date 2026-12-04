@@ -93,11 +93,10 @@ Current work prioritizes reliable delivery and a usable hosted product. New prod
 
 ## Planned owner administration API
 
-The first slice lists active department IDs and names through a versioned HTTP
-API and MCP, with `owner-api` enabled explicitly per environment. The production
-rollout covers this read under [#270](https://github.com/JesusFilm/lantern/issues/270). The remaining increment covers
-department and career-lead setup, auditing, rate limiting and an OpenAPI
-description. An interactive API page, a full CLI, and member-facing focus
+Owners administer departments, career leads, sign-in approvals and account
+suspensions through the versioned HTTP API and MCP when `owner-api` is enabled
+for the environment. Both interfaces enforce owner authorization and rate limits
+and record audit receipts. An OpenAPI description is planned. An interactive API page, a full CLI, and member-facing focus
 operations are deferred. An agent may perform the requested administrative
 actions on the owner's behalf without an additional confirmation for each write.
 
@@ -122,10 +121,12 @@ actions on the owner's behalf without an additional confirmation for each write.
 
 ### Departments, accounts and membership
 
-- Owners can list, create and view departments, list their members, find
-  registered accounts by email, add eligible registered accounts as members,
-  assign or replace a career lead, demote a lead to member, and list or add
-  approved sign-in emails. Approval can precede the person's first sign-in.
+- Owners can list, create and view departments, find registered accounts by
+  exact email, assign or replace a career lead, demote a lead to member, and
+  list or add approved sign-in emails. Approval can precede first sign-in.
+- Career leads use the Lantern UI to list their department's members and add
+  eligible registered accounts as ordinary members. Listing members and adding
+  ordinary members through owner MCP are planned. [Operation inventory](api/inventory.md#departments-and-membership)
 - An account search returns name, email, account ID and membership status.
   Assignments target a specific registered account. When an email matches multiple
   Lantern accounts, do not silently choose or link them; resolve the ambiguity.
