@@ -10,7 +10,7 @@ import { migrate } from '../../dist/server/schema.js';
 import { runAcceptanceBrowser } from './acceptance-browser.mjs';
 import { withAcceptanceFixture } from './acceptance-fixture.mjs';
 
-async function fixture(work, { rejectFocusSave = false, rejectImageSave = false, allowUnrequestedConfirmation = false, rejectSelfReview = false, directionDelay = 0, targetDates = false, dropTargetDate, coach, redesigned = true } = {}) {
+async function fixture(work, { rejectFocusSave = false, rejectImageSave = false, allowUnrequestedConfirmation = false, rejectSelfReview = false, directionDelay = 0, targetDates = false, dropTargetDate, coach, coachingFlags = '' } = {}) {
   const database = await privilegeFixture();
   const server = createServer();
   try {
@@ -61,7 +61,9 @@ async function fixture(work, { rejectFocusSave = false, rejectImageSave = false,
         else next();
       });
     }
-    app.use(createApp(database.runtime, { origin, coach, features: resolveFeatureConfig({ LANTERN_FEATURES: `coach-redesign=${redesigned ? 'on' : 'off'},smart-goal-target-date=${targetDates ? 'on' : 'off'}` }, 'stage') }));
+    const flags = [coachingFlags, `smart-goal-target-date=${targetDates ? 'on' : 'off'}`].filter(Boolean);
+    const features = resolveFeatureConfig({ LANTERN_FEATURES: flags.join(',') }, 'stage');
+    app.use(createApp(database.runtime, { origin, coach, features }));
     app.use(express.static('dist/client'));
     server.on('request', app);
     await withAcceptanceFixture(database.migration, async fixture => {
@@ -160,7 +162,7 @@ async function withProvider(work, { primaryFails = false, bothFail = false, budg
     for await (const chunk of request) raw += chunk;
     const body = JSON.parse(raw);
     const { stage, context } = JSON.parse(body.messages.at(-1).content);
-    calls.push({ path: request.url, stage });
+    calls.push({ path: request.url, stage, context });
     if (bothFail || (primaryFails && request.url === '/primary/v1/messages')) {
       response.writeHead(503).end('{}'); return;
     }
@@ -201,8 +203,12 @@ async function withProvider(work, { primaryFails = false, bothFail = false, budg
   }
 }
 
-for (const redesigned of [false, true]) for (const primaryFails of [false, true]) {
-  test(`deployed coaching journey saves and submits generated work (${primaryFails ? 'fallback' : 'primary'}, ${redesigned ? 'redesigned' : 'legacy'})`, { timeout: 120000 }, async () => {
+for (const [mode, coachingFlags] of [
+  ['legacy', 'coach-redesign=off,objective-ideas=off'],
+  ['legacy with objective suggestions', 'coach-redesign=off,objective-ideas=on'],
+  ['redesigned', 'coach-redesign=on,objective-ideas=off'],
+]) for (const primaryFails of [false, true]) {
+  test(`deployed coaching journey saves and submits generated work (${primaryFails ? 'fallback' : 'primary'}, ${mode})`, { timeout: 120000 }, async () => {
     await withProvider(async (coach, calls) => {
       await fixture(async input => {
         const checks = await runAcceptanceBrowser(input);
@@ -210,15 +216,25 @@ for (const redesigned of [false, true]) for (const primaryFails of [false, true]
         assert.ok(!checks.includes('coaching-disabled-manual'));
         assert.ok(calls.some(call => call.stage === 'goal'));
         const reviews = calls.map((call, index) => call.stage === 'review' ? index : -1).filter(index => index >= 0);
-        if (redesigned) {
+        if (mode === 'redesigned') {
           assert.ok(reviews.length > 0, 'The missing assessment is requested automatically.');
           assert.ok(reviews.every(index => index < calls.findIndex(call => call.stage === 'actions')), 'The final check makes no model call.');
         } else assert.equal(reviews.length, 0);
         assert.equal(calls.some(call => call.path.startsWith('/fallback')), primaryFails);
-      }, { coach, redesigned });
+      }, { coach, coachingFlags });
     }, { primaryFails });
   });
 }
+
+test('turning coaching off with a configured provider submits a manual draft without inference', { timeout: 120000 }, async () => {
+  await withProvider(async (coach, calls) => {
+    await fixture(async input => {
+      const checks = await runAcceptanceBrowser(input);
+      assert.ok(checks.includes('coaching-disabled-manual'));
+      assert.equal(calls.length, 0);
+    }, { coach, coachingFlags: 'coach=off' });
+  });
+});
 
 test('a provider outage blocks enabled coaching acceptance and revokes synthetic sessions', { timeout: 120000 }, async () => {
   await withProvider(async coach => {
@@ -243,7 +259,7 @@ test('when the redesigned coach gives only feedback at the goal step, the journe
       assert.ok(calls.filter(call => call.stage !== 'review').length <= 10);
       assert.equal(calls.filter(call => call.stage === 'goal').length, 2);
       assert.equal(calls.filter(call => call.stage === 'actions').length, 2);
-    }, { coach });
+    }, { coach, coachingFlags: 'objective-ideas=off' });
   }, { budgetProbe: true });
 });
 
@@ -258,21 +274,23 @@ test("deployed redesigned coaching drafts from the member's answers if clarifica
       assert.equal(calls.filter(call => call.stage === 'objective').length, 1);
       assert.equal(calls.filter(call => call.stage !== 'review').length, 5);
       assert.equal(calls.filter(call => call.stage === 'review').length, 1);
-    }, { coach });
+    }, { coach, coachingFlags: 'objective-ideas=off' });
   }, { clarificationQuestions: 4 });
 });
 
-test('when the redesigned coach offers no goal ideas after asking twice, the journey writes the goal itself', { timeout: 120000 }, async () => {
-  await withProvider(async (coach, calls) => {
-    await fixture(async input => {
-      const checks = await runAcceptanceBrowser(input);
-      assert.ok(checks.includes('coaching-enabled-journey'));
-      // Two browser requests; the server asks once more whenever ideas come back empty.
-      assert.equal(calls.filter(call => call.stage === 'actions').length, 4);
-      assert.equal(calls.filter(call => call.stage === 'goal').length, 0);
-    }, { coach });
-  }, { noIdeas: true });
-});
+for (const coachingFlags of ['objective-ideas=off', 'objective-ideas=on']) {
+  test(`when the redesigned coach offers no goal ideas after asking twice, the journey writes the goal itself (${coachingFlags})`, { timeout: 120000 }, async () => {
+    await withProvider(async (coach, calls) => {
+      await fixture(async input => {
+        const checks = await runAcceptanceBrowser(input);
+        assert.ok(checks.includes('coaching-enabled-journey'));
+        // Two browser requests; the server asks once more whenever ideas come back empty.
+        assert.equal(calls.filter(call => call.stage === 'actions').length, 4);
+        assert.equal(calls.filter(call => call.stage === 'goal').length, 0);
+      }, { coach, coachingFlags });
+    }, { noIdeas: true });
+  });
+}
 
 test('goal ideas and goal wording shown with coach feedback are used as normal', { timeout: 120000 }, async () => {
   await withProvider(async (coach, calls) => {
@@ -281,6 +299,23 @@ test('goal ideas and goal wording shown with coach feedback are used as normal',
       assert.ok(checks.includes('coaching-enabled-journey'));
       assert.equal(calls.filter(call => call.stage === 'actions').length, 1);
       assert.equal(calls.filter(call => call.stage === 'goal').length, 1);
-    }, { coach });
+    }, { coach, coachingFlags: 'objective-ideas=off' });
+  }, { concernWithOutput: true });
+});
+
+test('staging defaults submit a suggested action with the member-edited date through the objective ideas flow', { timeout: 120000 }, async () => {
+  await withProvider(async (coach, calls) => {
+    await fixture(async input => {
+      const session = await fetch(input.origin + '/api/session', { headers: { Cookie: `lantern-session=${input.sessions.peer}` } });
+      assert.equal(session.status, 200);
+      const { features } = await session.json();
+      assert.ok(features.includes('coach-redesign') && features.includes('objective-ideas'));
+      const checks = await runAcceptanceBrowser(input);
+      assert.ok(checks.includes('coaching-enabled-journey'));
+      const goals = calls.filter(call => call.stage === 'goal');
+      assert.equal(goals.length, 1);
+      assert.equal(goals[0].context.action, 'Review three failed builds');
+      assert.ok(goals[0].context.date > goals[0].context.start && goals[0].context.date < goals[0].context.end);
+    }, { coach, targetDates: true });
   }, { concernWithOutput: true });
 });

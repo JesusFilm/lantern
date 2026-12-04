@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { expect } from "@playwright/test";
 
 // Ordinary authenticated routes; the enclosing fixture owns synthetic cleanup.
-export async function runCoachingJourney({ context, origin, runId, enabled, redesigned = false }) {
+export async function runCoachingJourney({ context, origin, runId, enabled, redesigned = false, objectiveIdeas = false }) {
   const page = await context.newPage();
+  const button = name => page.getByRole("button", { name, exact: true });
+  const guidedIdeas = redesigned && objectiveIdeas;
   let modelTurns = 0;
   // Bound every POST, including retries started by ordinary editor controls.
-  await page.route("**/api/coach/suggest", async route => {
+  await page.route(/\/api\/(?:coach\/suggest|weekly-lookback\/directions)$/, async route => {
     if (route.request().method() === "POST" && ++modelTurns > 10) {
       await route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "Acceptance coaching turn limit reached." }) });
     } else await route.continue();
@@ -38,13 +40,16 @@ export async function runCoachingJourney({ context, origin, runId, enabled, rede
     ]);
     assert.equal(response.status(), 200);
     await expect(page.getByRole("dialog")).toBeHidden({ timeout: 60000 });
+    return response;
   }
-  async function answerFollowups() {
+  async function guidedTurn(control) {
+    let response = await modelTurn(control);
     const answer = page.getByLabel("Your answer", { exact: true });
     while (await answer.isVisible()) {
       await answer.fill("I maintain the synthetic build diagnostics tool. I can review three failed builds with engineers and record which troubleshooting steps help them find causes sooner.");
-      await modelTurn(page.getByRole("button", { name: "Next", exact: true }));
+      response = await modelTurn(button("Next"));
     }
+    return response.json();
   }
   await page
     .getByRole("button", { name: "Add objective", exact: true })
@@ -53,6 +58,12 @@ export async function runCoachingJourney({ context, origin, runId, enabled, rede
     await page
       .getByRole("button", { name: "Guide with AI", exact: true })
       .click();
+    if (objectiveIdeas) {
+      // The new synthetic peer has no weekly history and can continue from their own work.
+      await button("Suggest objectives").click();
+      await expect(page.getByRole("dialog")).toContainText("No weekly goals in the last four weeks.");
+      await button("Close suggestions").click();
+    }
     if (redesigned) await page.getByRole("radio", { name: "Contribution", exact: true }).check();
     await page
       .getByLabel("Your work", { exact: true })
@@ -60,17 +71,19 @@ export async function runCoachingJourney({ context, origin, runId, enabled, rede
         "I maintain a synthetic build diagnostics tool for engineers. I can review three failed builds with them and record which troubleshooting steps help.",
       );
     const next = page.getByRole("button", { name: "Next", exact: true });
-    await modelTurn(next);
     const objectiveField = page.getByLabel("Objective", { exact: true }),
       answer = page.getByLabel("Your answer", { exact: true });
-    if (redesigned) await answerFollowups();
-    else for (let turn = 0; turn < 3; turn++) {
-      await expect(objectiveField.or(answer)).toBeVisible();
-      if (await objectiveField.isVisible()) break;
-      await answer.fill(
-        "Engineers benefit by finding failed build causes sooner. I own the messages and can review three failures with them, recording useful next steps.",
-      );
+    if (redesigned) await guidedTurn(next);
+    else {
       await modelTurn(next);
+      for (let turn = 0; turn < 3; turn++) {
+        await expect(objectiveField.or(answer)).toBeVisible();
+        if (await objectiveField.isVisible()) break;
+        await answer.fill(
+          "Engineers benefit by finding failed build causes sooner. I own the messages and can review three failures with them, recording useful next steps.",
+        );
+        await modelTurn(next);
+      }
     }
     assert.ok((await objectiveField.inputValue()).trim());
     await page
@@ -98,6 +111,7 @@ export async function runCoachingJourney({ context, origin, runId, enabled, rede
     .getByLabel("Objective", { exact: true })
     .inputValue();
   let goal;
+  let save = button("Save objective");
   if (enabled) {
     const next = page.getByRole("button", { name: "Next", exact: true });
     const addGoal = page.getByRole("button", { name: "Add SMART goal", exact: true });
@@ -117,21 +131,20 @@ export async function runCoachingJourney({ context, origin, runId, enabled, rede
     }
     let ideas = true;
     if (redesigned) {
-      await modelTurn(next);
-      await answerFollowups();
-      const possibleGoals = page.getByRole("heading", { name: "Possible goals", exact: true });
-      await expect(possibleGoals.or(feedback).first()).toBeVisible();
-      if (await possibleGoals.isVisible()) await addGoal.click();
-      else {
-        // Without ideas, Add SMART goal asks the coach once more.
-        await modelTurn(addGoal);
-        await answerFollowups();
-        const targetField = page.getByLabel("Target date", { exact: true });
-        await expect(targetField.or(feedback).first()).toBeVisible();
-        if (!(await targetField.isVisible())) {
-          ideas = false;
-          goal = await writeGoalMyself("goal ideas", false);
-        }
+      let reply = await guidedTurn(next);
+      if (!reply.actions?.length) {
+        await expect(feedback).toBeVisible();
+        reply = await guidedTurn(guidedIdeas ? button("Suggest goals") : addGoal);
+      } else if (!guidedIdeas) {
+        await expect(page.getByRole("heading", { name: "Possible goals", exact: true })).toBeVisible();
+        await addGoal.click();
+      }
+      if (!reply.actions?.length) {
+        ideas = false;
+        goal = await writeGoalMyself("goal ideas", false);
+      } else if (guidedIdeas) {
+        await expect(page.getByRole("heading", { name: "Choose your first goal", exact: true })).toBeVisible();
+        await button(reply.actions[0]).click();
       }
     } else {
       await next.click();
@@ -142,26 +155,29 @@ export async function runCoachingJourney({ context, origin, runId, enabled, rede
         .toISOString()
         .slice(0, 10);
       await page.getByLabel("Target date", { exact: true }).fill(targetDate);
-      await page.getByRole("radio").first().check();
+      if (!guidedIdeas) await page.getByRole("radio").first().check();
       await expect(page.getByLabel("Target date", { exact: true })).toHaveValue(
         targetDate,
       );
-      await modelTurn(page.getByRole("button", { name: "Next", exact: true }));
-      if (redesigned) await answerFollowups();
-      const goalField = page.getByLabel("SMART goal", { exact: true });
+      if (redesigned) await guidedTurn(guidedIdeas ? button("Draft goal") : next);
+      else await modelTurn(next);
+      const goalField = page.getByLabel(guidedIdeas ? "SMART goal 1" : "SMART goal", { exact: true });
       if (redesigned) await expect(goalField.or(feedback).first()).toBeVisible();
       if (redesigned && !(await goalField.isVisible())) {
         // Write myself keeps the planned action and date as an editable goal.
         goal = await writeGoalMyself("goal wording", true);
       } else {
         goal = await goalField.inputValue();
-        await page
-          .getByRole("button", { name: "Add to objective", exact: true })
-          .click();
-        await next.click();
-        await expect(
-          page.getByRole("heading", { name: "Check objective", exact: true }),
-        ).toBeVisible();
+        if (guidedIdeas) {
+          await button("Review draft").click();
+          await expect(page.getByRole("heading", { name: "Review objective and goals", exact: true })).toBeVisible();
+          await expect(page.getByText(goal, { exact: true })).toBeVisible();
+          save = button("Save draft");
+        } else {
+          await button("Add to objective").click();
+          await next.click();
+          await expect(page.getByRole("heading", { name: "Check objective", exact: true })).toBeVisible();
+        }
       }
     }
     assert.ok(goal.trim());
@@ -179,9 +195,7 @@ export async function runCoachingJourney({ context, origin, runId, enabled, rede
   );
   assert.equal(beforeSave.status(), 200);
   assert.deepEqual((await beforeSave.json()).sections, []);
-  await page
-    .getByRole("button", { name: "Save objective", exact: true })
-    .click();
+  await save.click();
   await expect(
     page.getByRole("heading", { name: title, exact: true }),
   ).toBeVisible();
