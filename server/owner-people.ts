@@ -132,10 +132,11 @@ export async function peopleOperation(
     const found = await db.query(
       `SELECT u.id,u.name,lower(btrim(u.email)) AS email,
       m.department_id AS "departmentId",m.role,m.deleted_at IS NOT NULL AS former,
+      CASE WHEN d.id IS NOT NULL THEN d.deleted_at IS NOT NULL END AS "departmentArchived",
       u.access_revision AS revision,u.suspended_at IS NOT NULL AS suspended,a.email IS NOT NULL AS approved,
       EXISTS(SELECT 1 FROM auth_identity_candidates c WHERE c.email=lower(btrim(u.email)) AND c.subject<>u.google_sub
         AND c.verified_at>now()-interval '1 day') AS ambiguous FROM users u
-      LEFT JOIN memberships m ON m.user_id=u.id
+      LEFT JOIN memberships m ON m.user_id=u.id LEFT JOIN departments d ON d.id=m.department_id
       LEFT JOIN approved_emails a ON a.email=lower(btrim(u.email))
       WHERE lower(btrim(u.email))=$1`,
       [email],
@@ -159,10 +160,10 @@ async function leadOperation(db: PoolClient, action: PeopleAction, args: Record<
       `SELECT d.id,d.revision,
       CASE WHEN u.id IS NULL THEN NULL ELSE jsonb_build_object('id',u.id,'name',u.name) END AS lead
       FROM departments d LEFT JOIN memberships m ON m.department_id=d.id AND m.role='career-lead' AND m.deleted_at IS NULL
-      LEFT JOIN users u ON u.id=m.user_id WHERE d.id=$1 AND d.deleted_at IS NULL`,
-      [args.id],
+      LEFT JOIN users u ON u.id=m.user_id WHERE d.id=$1 AND (d.deleted_at IS NULL OR $2)`,
+      [args.id, action === 'careerLeads.get' || action === 'careerLeads.demote'],
     );
-    if (!rows.length) throw new DepartmentError(404, 'department_unavailable', 'Active department not found.');
+    if (!rows.length) throw new DepartmentError(404, 'department_unavailable', 'Department unavailable for this operation.');
     return rows[0]!;
   };
   const current = await read();

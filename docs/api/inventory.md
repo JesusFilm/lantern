@@ -27,7 +27,7 @@ Other operations wait for a need. The owner sets this order; record changes here
 | ACC-4 | Change own display name | U | Signed-in person | UI | `PATCH /api/account` | — | — | |
 | ACC-5 | Read or save own GitHub username | R U | Member | UI | `GET` and `PATCH /api/integrations/github/profile` | — | — | |
 | ACC-6 | Link a JFP One identity to an existing account | U | Operator | CLI | `link-auth` | — | — | Identity repair; see [ADR 0019](../adrs/0019-sign-in-collision-recovery.md). |
-| ACC-7 | Plan and apply recovery of a duplicate sign-in | R U D | Operator | CLI | `plan-auth-recovery-by-email`, `plan-auth-recovery`, `apply-auth-recovery` | — | — | Removes only a verified empty duplicate. |
+| ACC-7 | Plan and apply recovery of a duplicate sign-in | R U D | Operator | CLI | `plan-auth-recovery-by-email`, `plan-auth-recovery`, `apply-auth-recovery` | — | — | Removes only a verified empty duplicate with no suspension or reinstatement history. |
 | ACC-8 | Plan and apply a session cutover | D | Operator | CLI | `plan-auth-session-cutover`, `apply-auth-session-cutover` | — | n/a | Ends existing sessions during an identity cutover. |
 | ACC-9 | Prepare the synthetic local account | C | Developer | CLI | `local-account` | — | n/a | Local loopback database only. |
 | ACC-10 | Suspend or reinstate a registered account | U | Linked owner | API and MCP | PUT, DELETE `/api/v1/accounts/{id}/suspension` | v1 | `accounts.suspend`, `accounts.reinstate` | Retains identity and department history. |

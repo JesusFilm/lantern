@@ -148,7 +148,7 @@ export function createSlackBot(options:{onOperationError?:(operation:string)=>vo
    if(sourceIds.length) {
     const allowed=await client.query(`SELECT d.id FROM daily_updates d JOIN users u ON u.id=d.user_id
      JOIN memberships m ON m.user_id=d.user_id AND m.department_id=d.department_id AND m.deleted_at IS NULL
-     JOIN approved_emails a ON u.suspended_at IS NULL AND a.email=lower(btrim(u.email))
+     JOIN approved_emails a ON a.email=lower(btrim(u.email))
      WHERE d.department_id=$1 AND d.id=ANY($2::uuid[])`,[actor.departmentId,sourceIds]);
     if(allowed.rowCount!==sourceIds.length)throw new AccessError(409,'Team access changed while preparing the digest.');
    }

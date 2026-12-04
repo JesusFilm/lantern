@@ -116,7 +116,7 @@ export async function handleOwnerMcp(req: Request, res: Response, owner: OwnerPr
       const params = body.params;
       const action = actions.find((candidate) => object(params) && params.name === 'departments.' + candidate) ?? peopleActions.find(name=>object(params) && params.name===name);
       if (!action || !object(params)) {
-        res.json({ ...reply, error: { code: -32602, message: 'Unknown department tool.' } });
+        res.json({ ...reply, error: { code: -32602, message: 'Unknown owner tool.' } });
         return;
       }
       const requestRef = res.get('X-Lantern-Request-Ref');

@@ -103,6 +103,15 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     return owner;
   };
 
+  const invalidBody = (action?: PeopleAction) => async (
+    error: unknown, req: Request, res: Response, next: NextFunction,
+  ) => {
+    const status = isObject(error) ? error.status : undefined;
+    if (!res.locals.owner || (status !== 400 && status !== 413 && status !== 415)) return next(error);
+    const operation = action ?? (req.method === 'DELETE' ? 'delete' : req.method === 'POST' ? 'create' : 'rename');
+    await res.locals.owner.run(operation, req.params, new DepartmentError(status, 'invalid_input', 'Invalid request body.'));
+  };
+
   for (const action of peopleActions) {
     const { method, path } = peopleTools[action];
     router[method](
@@ -112,15 +121,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
         next();
       },
       json({ limit: '16kb' }),
-      async (error: unknown, req: Request, res: Response, next: NextFunction) => {
-        const status = isObject(error) ? error.status : undefined;
-        if (!res.locals.owner || (status !== 400 && status !== 413 && status !== 415)) return next(error);
-        await res.locals.owner.run(
-          action,
-          req.params,
-          new DepartmentError(status, 'invalid_input', 'Invalid request body.'),
-        );
-      },
+      invalidBody(action),
       async (req: Request, res: Response) => {
         const input: unknown = method === 'get' ? req.query : (req.body ?? {});
         const pathArgs = req.params;
@@ -139,12 +140,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       next();
     },
     json({ limit: '16kb' }),
-    async (error: unknown, req: Request, res: Response, next: NextFunction) => {
-      const status = isObject(error) ? error.status : undefined;
-      if (!res.locals.owner || (status !== 400 && status !== 413 && status !== 415)) return next(error);
-      const action = req.method === 'DELETE' ? 'delete' : req.method === 'POST' ? 'create' : 'rename';
-      await res.locals.owner.run(action, {id:req.params.id}, new DepartmentError(status,'invalid_input','Invalid request body.'));
-    },
+    invalidBody(),
   );
   router.get(departmentsPath, async (req, res) => res.json(await res.locals.owner.run('list', req.query)));
   router.post(departmentsPath, async (req, res) =>

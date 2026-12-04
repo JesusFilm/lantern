@@ -25,7 +25,7 @@ export async function migrateOwnerPeople(client: PoolClient) {
     CREATE FUNCTION owner_set_lead(team uuid, outgoing uuid, incoming uuid) RETURNS boolean LANGUAGE plpgsql ${definer} AS $$
     BEGIN
       PERFORM pg_advisory_xact_lock(603106);
-      IF NOT EXISTS(SELECT 1 FROM departments WHERE id=team AND deleted_at IS NULL)
+      IF NOT EXISTS(SELECT 1 FROM departments WHERE id=team AND (deleted_at IS NULL OR incoming IS NULL))
         OR (SELECT user_id FROM memberships WHERE department_id=team AND role='career-lead' AND deleted_at IS NULL)
             IS DISTINCT FROM outgoing THEN RETURN false; END IF;
       IF incoming IS NOT NULL AND NOT EXISTS (

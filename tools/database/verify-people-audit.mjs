@@ -35,16 +35,16 @@ async function verify(run) {
   const ids = ['owner', 'nonOwner', 'department', 'approval', 'a', 'b'];
   if (
     !ids.every((key) => uuid(run[key])) ||
-    run.owner === run.nonOwner ||
-    run.a === run.b ||
     !Array.isArray(run.refs) ||
     run.refs.length !== steps.length ||
     !run.refs.every(uuid) ||
-    new Set(run.refs).size !== steps.length ||
     !Number.isFinite(Date.parse(run.startedAt)) ||
     !(Date.parse(run.finishedAt) >= Date.parse(run.startedAt))
   )
     throw Error();
+  for (const key of ids) run[key] = run[key].toLowerCase();
+  run.refs = run.refs.map(ref => ref.toLowerCase());
+  if (run.owner === run.nonOwner || run.a === run.b || new Set(run.refs).size !== steps.length) throw Error();
   if (!process.env.OWNER_AUDIT_DATABASE_URL) throw Error();
   const db = new pg.Client({
     connectionString: process.env.OWNER_AUDIT_DATABASE_URL,

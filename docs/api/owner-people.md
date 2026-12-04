@@ -1,6 +1,6 @@
 # Owner access administration
 
-A linked owner uses the environment's existing `owner-api` gate and JFP One `lantern:admin` credential. REST and MCP call the same operations. Each authenticated operation consumes the shared owner limit and returns a request reference. A successful mutation commits with its audit receipt. Handover receipts include the department and both account IDs. An email approval has an opaque receipt target even before account registration.
+A linked owner uses the environment's existing `owner-api` gate and JFP One `lantern:admin` credential. REST and MCP call the same operations. Each authenticated operation consumes the shared owner limit and returns a request reference. A successful mutation commits with its audit receipt. Handover receipts include the department and both account IDs. An email approval has an opaque receipt target even before account registration. As with department creation, the runtime can execute narrowly scoped database functions. The linked-owner check runs in the application before invoking them. The runtime needs no direct approval or role-management table grants.
 
 ## Operations
 
@@ -9,8 +9,8 @@ A linked owner uses the environment's existing `owner-api` gate and JFP One `lan
 | `approvals.check` | GET `/api/v1/approved-emails/check?email=…` | Exact email. Returns normalized email, approved boolean and approval ID or null. |
 | `approvals.list` | GET `/api/v1/approved-emails` | Sorted approved emails. |
 | `approvals.add` | POST `/api/v1/approved-emails` | Email. Repeats return the same approval. First sign-in creates the account. |
-| `accounts.find` | GET `/api/v1/accounts?email=…` | Exact email. Returns registered ID, membership, approval, suspension and access revision. Missing or ambiguous identities return an error. |
-| `careerLeads.get` | GET `/api/v1/departments/{id}/career-lead` | Active department ID. Returns the current lead or null and department revision. |
+| `accounts.find` | GET `/api/v1/accounts?email=…` | Exact email. Returns registered ID, membership (including whether the department is archived), approval, suspension and access revision. Missing or ambiguous identities return an error. |
+| `careerLeads.get` | GET `/api/v1/departments/{id}/career-lead` | Active or archived department ID. Returns the retained lead or null and department revision. |
 | `careerLeads.assign` | PUT to the same resource | Supply revision and incoming accountId. Requires a vacancy. |
 | `careerLeads.replace` | POST to the same resource plus `/replacement` | Supply revision, expectedLeadId and incoming accountId. Both role changes commit together. |
 | `careerLeads.demote` | DELETE the career-lead resource | Supply revision and expectedLeadId. The outgoing lead remains a member. |
@@ -18,7 +18,7 @@ A linked owner uses the environment's existing `owner-api` gate and JFP One `lan
 
 For MCP, supply the resource ID as `id`. REST uses the URL ID and a JSON body for additional write inputs, including DELETE. Read the latest revision before a change. After a lost reply, read back the state before considering a retry. A stale revision is a conflict. Account and department revisions are independent.
 
-Suspension preserves membership, approval and work. Demote or replace any current lead first. Remove an environment-configured API owner from the owner list before suspending them. A suspended account also fails the owner check if subsequently added to the configuration. An authenticated suspended browser session sees the notice only. Reinstatement requires fresh browser sign-in. Previously issued team API tokens are retired on suspension and must be replaced deliberately. Ordinary department enrollment remains in the career-lead UI.
+Suspension preserves membership, approval and work. Demote or replace any current lead first. An archived department retains its lead. Read and demote that lead while the department stays archived. Appointment and replacement require an active department. Remove an environment-configured API owner from the owner list before suspending them. A suspended account also fails the owner check if subsequently added to the configuration. An authenticated suspended browser session sees the notice only. Reinstatement requires fresh browser sign-in. Previously issued team API tokens are retired on suspension and must be replaced deliberately. Ordinary department enrollment remains in the career-lead UI.
 
 ## Manual staging acceptance
 
@@ -30,9 +30,9 @@ Give the agent this prompt:
 >
 > Check A’s exact email, approve it twice, check again and confirm it appears in the approval list. Before first sign-in verify that account lookup reports missing. Pause while I complete JFP One sign-in as A and B. Look up both accounts and confirm their starting state. Exercise suspension and reinstatement once with A unenrolled, including the suspension screen and a fresh sign-in.
 >
-> Create the disposable department, read its vacancy, appoint A and verify the lead. Pause for me to use A’s career-lead browser session to enroll B and confirm a synthetic review for B. Record who confirmed it. Try suspending A while A leads and verify refusal. Replace A with B. Repeat the stale replacement and verify B is still lead. Demote B and verify the vacancy. Suspend A and try to appoint A. Verify refusal. Appoint B again. Read back the department and A’s account.
+> Create the disposable department, read its vacancy, appoint A and verify the lead. Pause for me to use A’s career-lead browser session to enroll B and confirm a synthetic review for B. Record who confirmed it. As A, save a synthetic position focus and note its ID and title. Where team API is enabled, issue A a synthetic token and verify a team read before suspension. Keep the token private. Try suspending A while A leads and verify refusal. Replace A with B. Repeat the stale replacement and verify B is still lead. Demote B and verify the vacancy. Suspend A and try to appoint A. Verify refusal. Appoint B again. Read back the department and A’s account.
 >
-> With A’s existing session, test a protected member action and the suspension notice. Where enabled, exercise A’s existing team credential and Slack interaction. Record which paths were available. Reinstate A, sign in afresh, verify the retained membership, work and historical attribution, and verify that B still leads. Confirm the previous team token stays invalid. Switch to the linked non-owner MCP identity and try initialization. Verify the denial. Switch back to the owner.
+> With A’s existing session, test a protected member action and the suspension notice. Where enabled, exercise A’s existing team credential and Slack interaction. Record which paths were available. Reinstate A, sign in afresh, verify A’s retained membership and saved focus by ID, and B’s historical review attribution, and verify that B still leads. Confirm the previous team token stays invalid. Switch to the linked non-owner MCP identity and try initialization. Verify the denial. Switch back to the owner.
 >
 > Restore the fixtures to their agreed end state. Archive and purge only the disposable department after checking its ID and revision, then confirm it is absent. Leave synthetic registrations and approvals accounted for. On interruption, look up the saved IDs and states before resuming. Report expected and observed results for each new tool and scenario, including passed, failed and skipped cases with reasons. Tool discovery alone earns no pass.
 

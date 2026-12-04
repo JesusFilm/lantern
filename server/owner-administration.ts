@@ -20,9 +20,9 @@ export interface OwnerPrincipal {
 async function findLinkedAccount(db: Pool | PoolClient, subject: string) {
   const {
     rows: [account],
-  } = await db.query<{ email: string; id: string }>(
-    `SELECT linked.id, lower(btrim(linked.email)) AS email FROM users linked
-     WHERE linked.google_sub=$1 AND linked.suspended_at IS NULL
+  } = await db.query<{ email: string; id: string; suspended: boolean }>(
+    `SELECT linked.id, lower(btrim(linked.email)) AS email, linked.suspended_at IS NOT NULL AS suspended FROM users linked
+     WHERE linked.google_sub=$1
        AND NOT EXISTS (
          SELECT 1 FROM users other
          WHERE other.id<>linked.id AND lower(btrim(other.email))=lower(btrim(linked.email))
@@ -57,7 +57,7 @@ export async function linkedOwner(
         'insufficient_scope',
         'The JFP One access token needs the Lantern admin scope.',
       );
-    if (!account || !ownerEmails.has(account.email) || (expectedId && account.id !== expectedId))
+    if (!account || account.suspended || !ownerEmails.has(account.email) || (expectedId && account.id !== expectedId))
       return new DepartmentError(403, 'owner_required', 'Lantern owner access is required.');
     if (!featureEnabled(features, 'owner-api', account.email))
       return new DepartmentError(404, 'not_found', 'Not found.');
@@ -77,10 +77,10 @@ export async function linkedOwner(
       const target =
         routeTarget ?? (supportedFields.includes('id') && isObject(args) && isId(args.id) ? args.id : null);
       const related =
-        isPeopleAction(action) && action.startsWith('careerLeads.') && isObject(args)
+        isObject(args) && (supportedFields.includes('accountId') || supportedFields.includes('expectedLeadId'))
           ? {
-              incoming: isId(args.accountId) ? args.accountId : null,
-              outgoing: isId(args.expectedLeadId) ? args.expectedLeadId : null,
+              incoming: supportedFields.includes('accountId') && isId(args.accountId) ? args.accountId : null,
+              outgoing: supportedFields.includes('expectedLeadId') && isId(args.expectedLeadId) ? args.expectedLeadId : null,
             }
           : undefined;
       try {

@@ -1134,6 +1134,7 @@ test('department lifecycle charges a rejected REST document before the next owne
 
 interface PeopleView {
   departmentId: string | null;
+  departmentArchived: boolean | null;
   id: string;
   code: string;
   revision: number;
@@ -1405,6 +1406,9 @@ test('owner people audit verifier correlates each staging action and rejects sub
     });
   };
   assert.match((await verify()).stdout, /PASS authenticate owner_required/);
+  manifest.refs = refs.map(ref => ref.toUpperCase());
+  manifest.owner = manifest.owner.toUpperCase();
+  assert.match((await verify()).stdout, /PASS authenticate owner_required/);
   [manifest.a, manifest.b] = [manifest.b, manifest.a];
   await assert.rejects(verify(), { code: 1 });
 });
@@ -1440,4 +1444,49 @@ test('owner people conflicts serialize suspension against assignment and audit f
     (await f.db.admin.query("SELECT FROM approved_emails WHERE email='rollback@example.test'")).rowCount,
     0,
   );
+});
+
+test('owner can demote the retained lead of an archived department before suspending them', async t => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  await f.signIn('member');
+  const call = peopleCaller(f, bearer(await f.sign()));
+  const account = await call('accounts.find', {email:'member@example.test'});
+  const dept = {id:departmentId};
+  const appointed = await call('careerLeads.assign', {...dept, revision:1, accountId:account.id});
+  const archived = await call('departments.archive', {...dept, revision:appointed.revision});
+  const pause = () => call('accounts.suspend', {id:account.id, revision:account.revision});
+  assert.equal((await pause()).code, 'career_lead_required_handover');
+  const lookup = () => call('accounts.find', {email:'member@example.test'});
+  assert.equal((await lookup()).departmentArchived, true);
+  const retained = await call('careerLeads.get', dept);
+  assert.equal(retained.lead?.id, account.id);
+  const vacancy = await call('careerLeads.demote', {...dept, revision:archived.revision, expectedLeadId:account.id});
+  assert.equal(vacancy.lead, null);
+  assert.equal((await pause()).suspended, true);
+  assert.equal((await call('careerLeads.assign', {...dept, revision:vacancy.revision, accountId:account.id})).code, 'department_unavailable');
+  await call('departments.restore', {...dept, revision:vacancy.revision});
+  const rest = await f.request('/api/v1/accounts?email=member%40example.test', {headers:bearer(await f.sign())});
+  assert.equal((await readJson<PeopleView>(rest)).departmentArchived, false);
+  assert.equal((await call('careerLeads.get', dept)).lead, null);
+});
+
+test('a linked suspended owner is denied with actor attribution in REST and MCP', async t => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const {rows:[owner]} = await f.db.migration.query("SELECT id FROM users WHERE email='owner@example.test'");
+  // Represents an already suspended user subsequently added to the environment owner list.
+  await f.db.migration.query('SELECT owner_set_suspension($1,true)', [owner.id]);
+  const headers = bearer(await f.sign());
+  for (const response of [
+    await f.request('/api/v1/approved-emails', {headers}),
+    await f.request('/mcp', mcpRequest(rpc('initialize', {}), headers)),
+  ]) {
+    assert.equal(response.status, 403);
+    const {rows} = await f.db.admin.query('SELECT actor_id,outcome FROM owner_audit WHERE request_ref=$1',
+      [response.headers.get('X-Lantern-Request-Ref')]);
+    assert.deepEqual(rows, [{actor_id:owner.id, outcome:'owner_required'}]);
+  }
 });
