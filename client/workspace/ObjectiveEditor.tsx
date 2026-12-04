@@ -81,7 +81,6 @@ export function ObjectiveEditor({
     edit.text.trim() ? "refine" : "work",
   );
   const trial = ideasAvailable && redesigned && method === "guided";
-  const goalNotes = useRef(new WeakMap<ObjectiveEdit["goals"][number], {date:string; feedback?:string}>());
   const goalSelection = trial && stage === "goals";
   const pickingGoal = trial && (stage === "goals" || stage === "action");
   const enteredGuidance = useRef(initialMethod === "guided");
@@ -519,8 +518,7 @@ export function ObjectiveEditor({
         await guidedRequest("goal", { ...context(), entry: "goal", question: "", answer: "" }, reply => {
           if (!reply.goal) return;
           if (trial) {
-            const row = {text:reply.goal};
-            goalNotes.current.set(row,{date:plan.date, feedback:reply.concern});
+            const row = { text: reply.goal, coaching: { date: plan.date, feedback: reply.concern } };
             setGoals([...edit.goals,row]);
             setPlan({actions:[], action:"", text:"", date:plan.date});
             setConcern("");
@@ -722,15 +720,21 @@ export function ObjectiveEditor({
   );
   function refineGoalRow(row: ObjectiveEdit["goals"][number], index: number) {
     if (!row.text.trim()) return null;
-    const note = goalNotes.current.get(row);
+    const note = row.coaching;
     const deadline = /^By (\d{1,2} [A-Za-z]+ \d{4}),/i.exec(row.text)?.[1];
     const parsed = deadline ? Date.parse(deadline + " 12:00 UTC") : NaN;
-    const date = note?.date ?? goalTargetDate(source, row.sourceGoal) ?? (Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0,10) : "");
+    const date = goalTargetDate(source, row.sourceGoal)
+      ?? (Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : note?.date ?? "");
+    // Rephrasing keeps an existing in-period deadline, even after that day has passed.
+    const earliest = date >= edit.source.start && date <= edit.source.end ? edit.source.start : earliestDate();
     return <GoalRefinement key={JSON.stringify([index,row.text,date,note?.feedback])}
-      focusId={edit.source.id} version={edit.source.version} earliest={earliestDate()} feedback={note?.feedback}
+      focusId={edit.source.id} version={edit.source.version} earliest={earliest} feedback={note?.feedback}
       context={{...context(),entry:"goal-refinement",action:row.text,goal:row.text,date,concern:note?.feedback ?? "",
         actions:[], options:[], question:"", answer:"", siblings:goalTexts.filter((_,i) => i !== index)}}
-      onUse={text => setGoals(edit.goals.map((g,i) => i === index ? {...g,text} : g))} />;
+      onUse={text => {
+        setGoals(edit.goals.map((g,i) => i === index ? {...g,text} : g));
+        document.getElementById("objective-goal-" + index)?.focus();
+      }} />;
   }
   const goals = (
     <section className="authoring-section">
@@ -811,6 +815,8 @@ export function ObjectiveEditor({
   const returnToDraft = redesigned && !pendingReply.current && !!edit.text.trim() && objectiveBasis.current !== undefined &&
     ((stage === "work" && objectiveBasis.current === JSON.stringify([work, answers, chosenKind])) ||
       (stage === "question" && objectiveBasis.current === JSON.stringify([work, [...answers, { question, answer }], chosenKind])));
+  const returnToIdea = method === "guided" && stage === "work" && !!pickedIdea && !returnToDraft;
+  const workReady = !!work.trim() && (!redesigned || !!chosenKind);
   return (
     <section
       className={pickingGoal ? "objective-editor goal-workspace" : "objective-editor"}
@@ -1145,14 +1151,16 @@ export function ObjectiveEditor({
             {method === "guided" && returnToDraft && (
               <button type="button" disabled={busy || (stage === "work" ? !work.trim() || !chosenKind : !answer.trim())} onClick={() => void next(true)}>Try again</button>
             )}
-            {method === "guided" && stage !== "goal" && stage !== "check" && (
+            {returnToIdea && <button type="button" className={workReady ? undefined : "primary"} disabled={busy}
+              onClick={() => { setError(""); setStage("objective"); }}>Return to draft</button>}
+            {method === "guided" && stage !== "goal" && stage !== "check" && (!returnToIdea || workReady) && (
               <button
                 type="button"
                 className={goalSelection && !edit.goals.length ? undefined : "primary"}
                 disabled={
                   busy ||
                   (stage === "objective" && unsentDetails) ||
-                  (stage === "work" && (!work.trim() || (redesigned && !chosenKind))) ||
+                  (stage === "work" && !workReady) ||
                   (stage === "question" && !answer.trim()) ||
                   (stage === "objective" && !edit.text.trim()) ||
                   (stage === "action" && (!plan.action.trim() || !plan.date))

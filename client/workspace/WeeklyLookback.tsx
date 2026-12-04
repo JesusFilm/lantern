@@ -26,6 +26,11 @@ export function ObjectiveIdeasPicker({kind, replacing, changing, onPick}: {
     const unlock = lockPageScroll();
     return () => { pending.current?.abort(); el.close(); unlock(); };
   }, [open]);
+  function dismiss() {
+    // Close before React removes the dialog so the browser can restore focus.
+    dialog.current?.close();
+    setOpen(false);
+  }
   async function generate() {
     pending.current?.abort();
     const controller = new AbortController();
@@ -43,9 +48,9 @@ export function ObjectiveIdeasPicker({kind, replacing, changing, onPick}: {
   return <div className="idea-entry">
     <button className={changing ? "idea-trigger" : "idea-trigger primary"} type="button" onClick={() => void generate()}><Sparkles size={16} aria-hidden="true"/>{changing ? "Change idea" : "Suggest objectives"}</button>
     {!changing && <small>AI compares your last four weeks of goals, including Only me entries, with your existing objectives.</small>}
-    {open && <dialog ref={dialog} className="idea-dialog" aria-labelledby="idea-title" onCancel={e => { e.preventDefault(); setOpen(false); }}>
+    {open && <dialog ref={dialog} className="idea-dialog" aria-labelledby="idea-title" onCancel={e => { e.preventDefault(); dismiss(); }}>
       <header className="idea-heading"><h2 id="idea-title">Choose an objective</h2>
-        <button type="button" onClick={() => setOpen(false)} aria-label="Close suggestions">Close</button>
+        <button type="button" onClick={dismiss} aria-label="Close suggestions">Close</button>
       </header>
       {error ? <><p role="alert">{error}</p><button type="button" onClick={() => void generate()}>Try again</button></> :
         !ideas ? <p className="idea-loading" role="status"><LoaderCircle aria-hidden="true" size={22}/>Finding starting points in your weekly goals…</p> :

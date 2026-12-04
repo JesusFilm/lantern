@@ -21,6 +21,7 @@ export function GoalRefinement({context, focusId, version, earliest, feedback, o
   const [notice, setNotice] = useState("");
   const [date, setDate] = useState(context.date);
   const request = useRef<AbortController | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => () => request.current?.abort(), []);
   function keep() {
     request.current?.abort();
@@ -30,6 +31,7 @@ export function GoalRefinement({context, focusId, version, earliest, feedback, o
     setAnswer("");
     setProposal("");
     setNotice("");
+    requestAnimationFrame(() => trigger.current?.focus());
   }
   async function refine() {
     setOpen(true);
@@ -56,7 +58,7 @@ export function GoalRefinement({context, focusId, version, earliest, feedback, o
   }
   return <section className="goal-coaching" aria-label="Goal coaching">
     {feedback && <><h3><Sparkles size={16} aria-hidden="true" />AI coach feedback</h3><p>{feedback}</p></>}
-    {!open ? <button type="button" className="link" onClick={() => void refine()}>Refine this goal with AI</button> : <>
+    {!open ? <button ref={trigger} type="button" className="link" onClick={() => void refine()}>Refine this goal with AI</button> : <>
       <div aria-live="polite">
         {busy ? <p role="status">Refining your goal…</p> : proposal ? <>
           <h3>Suggested wording</h3><p className="goal-proposal">{proposal}</p>
