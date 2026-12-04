@@ -95,7 +95,10 @@ const period = `(?:${part}?(?:${month}|Q[1-4]),? |${part})\\d{4}`;
 const deadlineDate = `(?:\\d{4}-\\d{2}-\\d{2}|${day} ${month} \\d{4}|${month} ${day},? \\d{4}|${period})`;
 const modelDeadline = new RegExp(`^By ${deadlineDate},\\s*`, "i");
 const numericDate = "\\d{1,4}[-/.]\\d{1,2}(?:[-/.]\\d{1,4})?";
-const refinementDate = `(?:${deadlineDate}|${day} ${month}|${month} ${day}|${numericDate})`;
+const weekday = "(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
+const unit = "(?:day|week|month|quarter|year)";
+const relativeDate = `(?:today|tomorrow|yesterday|tonight|(?:(?:this|next|last) )?${weekday}|(?:this|next|last) ${unit}|(?:the )?(?:start|end) of (?:the |this |next )?${unit})`;
+const refinementDate = `(?:${deadlineDate}|${day} ${month}|${month} ${day}|${numericDate}|${relativeDate})`;
 const refinementPrefix = new RegExp(`^By ${refinementDate},\\s*`, "i");
 const calendarReference = new RegExp(`\\b${refinementDate}\\b`, "gi");
 

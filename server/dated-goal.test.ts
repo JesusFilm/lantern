@@ -66,6 +66,8 @@ test("a rewrite declines added or omitted cutoff dates even when they match the 
     "Count applications received by May 8 and compare with all applications.",
     source + " Count applications received by 24 May 2027 separately.",
     source + " Record the results by 31/05/2027.",
+    source + " Circulate the results by next Friday.",
+    source + " Publish the totals by the end of the month.",
   ]) {
     assert.throws(() => validateSuggestion("goal", { goal }, [], true, ctx));
   }
