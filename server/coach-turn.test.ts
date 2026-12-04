@@ -27,3 +27,11 @@ test("empty goal ideas are retried only when the first reply left time for anoth
   const late = await coachTurn({ ask: slow.ask, direction, stage: "actions", context, enhanced: true, now: slow.now });
   assert.deepEqual([late.actions, late.concern, slow.calls()], [undefined, "Who reviews the plan?", 1]);
 });
+
+test("refinement feedback without a rewrite leaves the original as the member's only wording", async () => {
+  const reply = { concern: "Consider asking which part helped." };
+  const context = { ...checkpoint, entry: "goal-refinement" as const, action: "By May 31, collect intake feedback." };
+  const result = await coachTurn({ ask: async () => reply, direction, stage: "goal", context, enhanced: true });
+  assert.equal(result.goal, undefined);
+  assert.equal(result.concern, reply.concern);
+});

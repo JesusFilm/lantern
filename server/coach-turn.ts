@@ -78,7 +78,7 @@ async function turn(input: {
       const retry = await optional("actions", { ...context, question: "", answer: "" });
       if (retry?.actions?.length) suggestion = { ...asFeedback(retry), concern: joined(suggestion.concern, retry.concern, retry.question) };
     }
-    if (stage === "goal" && !suggestion.question && !suggestion.goal?.trim()) {
+    if (stage === "goal" && context.entry !== "goal-refinement" && !suggestion.question && !suggestion.goal?.trim()) {
       // The member may not know how success will be shown. They still get an editable goal of
       // their own action and selected date, with the coach's feedback beside it.
       const goal = context.action?.trim() ? datedGoal(context.action, context.date ?? "") : undefined;

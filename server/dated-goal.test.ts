@@ -39,8 +39,8 @@ test("a goal gets the selected date while preserving casing after a model deadli
   assert.equal(datedGoal("I will ship it", "2027-03-31"), "By 31 March 2027, I will ship it");
 });
 
-test("a refinement shows the member's chosen deadline once", () => {
-  const reply = validateSuggestion("goal", {goal:"Document the onboarding step by 24 May 2027 and record what helped."}, [], true,
+test("a refinement with a leading date shows the member's chosen deadline once", () => {
+  const reply = validateSuggestion("goal", {goal:"By May 24, 2027, document the onboarding step and record what helped."}, [], true,
     {entry:"goal-refinement",date:"2027-05-24",end:"2027-05-24"});
   assert.equal(reply.goal, "By 24 May 2027, document the onboarding step and record what helped.");
 });
@@ -57,4 +57,16 @@ test("refinement preserves the member's comparison cutoffs and strips a yearless
   const reply = validateSuggestion("goal", { goal: "By May 31, " + original + " Record the difference." }, [], true,
     { entry: "goal-refinement", date: "2027-05-24", end: "2027-05-24", goal: original });
   assert.equal(reply.goal, "By 24 May 2027, " + original + " Record the difference.");
+});
+
+test("a rewrite declines added or omitted cutoff dates even when they match the saved deadline", () => {
+  const source = "Count applications received by May 8 and compare with May 15.";
+  const ctx = { entry: "goal-refinement" as const, date: "2027-05-24", end: "2027-05-24", goal: source };
+  for (const goal of [
+    "Count applications received by May 8 and compare with all applications.",
+    source + " Count applications received by 24 May 2027 separately.",
+    source + " Record the results by 31/05/2027.",
+  ]) {
+    assert.throws(() => validateSuggestion("goal", { goal }, [], true, ctx));
+  }
 });

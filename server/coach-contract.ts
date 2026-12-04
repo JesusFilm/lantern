@@ -94,9 +94,15 @@ const part = "(?:(?:the )?(?:end|start|beginning|middle) of |mid-?|early |late )
 const period = `(?:${part}?(?:${month}|Q[1-4]),? |${part})\\d{4}`;
 const deadlineDate = `(?:\\d{4}-\\d{2}-\\d{2}|${day} ${month} \\d{4}|${month} ${day},? \\d{4}|${period})`;
 const modelDeadline = new RegExp(`^By ${deadlineDate},\\s*`, "i");
-const refinementDate = `(?:${deadlineDate}|${day} ${month}|${month} ${day})`;
+const numericDate = "\\d{1,4}[-/.]\\d{1,2}(?:[-/.]\\d{1,4})?";
+const refinementDate = `(?:${deadlineDate}|${day} ${month}|${month} ${day}|${numericDate})`;
 const refinementPrefix = new RegExp(`^By ${refinementDate},\\s*`, "i");
-const byDate = new RegExp(`\\bby ${refinementDate}\\b`, "gi");
+const calendarReference = new RegExp(`\\b${refinementDate}\\b`, "gi");
+
+function calendarReferences(wording: string): string[] {
+  return wording.toLowerCase().match(calendarReference) ?? [];
+}
+
 /**
  * Prefixes a goal with the member-selected date, replacing any deadline phrase the
  * model wrote. Returns undefined when the date is invalid or no wording remains.
@@ -107,17 +113,12 @@ export function datedGoal(text: string, selected: string, refiningFrom?: string)
   const prefix = refiningFrom === undefined ? modelDeadline : refinementPrefix;
   const matchedDeadline = prefix.test(original);
   const label = new Date(selected + "T12:00:00Z").toLocaleDateString("en-NZ", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  let action = original.replace(prefix, "");
+  const action = original.replace(prefix, "");
   if (refiningFrom !== undefined) {
-    // A cutoff in the member's work (e.g. "applications received by May 8") is part of the action.
-    const sourceDates = new Set((refiningFrom.replace(prefix, "").match(byDate) ?? []).map(value => value.toLowerCase()));
-    const selectedDates = new Set(["by " + label.toLowerCase(), "by " + selected]);
-    for (const clause of action.match(byDate) ?? []) {
-      if (sourceDates.has(clause.toLowerCase())) continue;
-      if (!selectedDates.has(clause.toLowerCase())) return undefined;
-    }
-    action = action.replace(byDate, clause => sourceDates.has(clause.toLowerCase()) ? clause : "")
-      .replace(/ {2,}/g, " ").replace(/ +([.,!?])/g, "$1").trim();
+    // Dates within the action can define its scope. Decline a changed date rather than editing the member's meaning.
+    const before = calendarReferences(refiningFrom.trim().replace(prefix, ""));
+    const after = calendarReferences(action);
+    if (before.length !== after.length || before.some((value, index) => value !== after[index])) return undefined;
   }
   if (!action.trim()) return undefined;
   return 'By ' + label + ', ' + (matchedDeadline ? action : lowerCaseOrdinaryOpening(action));
