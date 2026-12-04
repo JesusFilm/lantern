@@ -14,7 +14,7 @@ Other operations wait for a need. The owner sets this order; record changes here
 - **Op**: C create, R read, U update, D delete.
 - **Path today**: `UI` is the browser app through an internal route. `CLI` is an `npm run access:ops` command using the admin database connection. `SQL` is a manual operator script or direct database change. `Config` is an environment setting. `Integration` is a public API caller. `Not built` is agreed but has no implementation yet.
 - **API**: `v1` is available under `/api/v1`. `planned` is in an approved plan. `wanted` means the owner has asked for it but it is not yet planned. `—` means none yet.
-- **MCP**: A tool name identifies an implemented operation. `wanted` means the owner has asked for it. `candidate` fits a stated owner goal and awaits the owner's confirmation. `—` is undecided. `n/a` is a browser or deployment mechanism rather than an operation for agents.
+- **MCP**: A tool name identifies an implemented operation. `planned` identifies a tool in an approved plan. `wanted` means the owner has asked for it. `candidate` fits a stated owner goal and awaits the owner's confirmation. `—` is undecided. `n/a` is a browser or deployment mechanism rather than an operation for agents.
 - IDs are stable. When an operation is removed, mark the row removed instead of reusing its ID.
 
 ## Accounts and sign-in
@@ -58,9 +58,9 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 | DEP-1 | Create a department | C | Linked owner | API and MCP | `POST /api/v1/departments` | v1 | `departments.create` | No initial lead. The first-department operator setup remains available. |
 | DEP-2 | List departments or get one by ID | R | Linked owner | API and MCP | `GET /api/v1/departments`, `GET /api/v1/departments/{id}` | v1 | `departments.list`, `departments.get` | List defaults to active. Get returns status and revision. |
 | DEP-3 | Rename, archive, restore or permanently delete a department | U D | Linked owner | API and MCP | `PATCH` or `DELETE /api/v1/departments/{id}` | v1 | `departments.rename`, `departments.archive`, `departments.restore`, `departments.delete` | Revision required. Archive before purge. [Contract](department-lifecycle.md) |
-| DEP-4 | List a department's members | R | Career lead, own department | UI | `GET /api/department` | planned | wanted | Planned for owners across departments; career leads keep the UI. |
+| DEP-4 | List a department's members | R | Career lead, own department | UI | `GET /api/department` | planned | planned | Planned for owners across departments; career leads keep the UI. |
 | DEP-5 | Find a registered account | R | Linked owner, career lead | API, MCP, UI | GET `/api/v1/accounts?email=…` | v1 | `accounts.find` | Owner lookup includes membership, approval and suspension state. Career leads use the existing browser directory. |
-| DEP-6 | Add a registered account as a member | C | Career lead, own department | UI | `POST /api/department/members` | planned | wanted | Planned for owners across departments; career leads keep the UI. |
+| DEP-6 | Add a registered account as a member | C | Career lead, own department | UI | `POST /api/department/members` | planned | planned | Planned for owners across departments; career leads keep the UI. |
 | DEP-7 | Read, assign or replace the career lead | R C U | Linked owner | API and MCP | GET, PUT `/api/v1/departments/{id}/career-lead`, POST to its `/replacement` | v1 | `careerLeads.get`, `careerLeads.assign`, `careerLeads.replace` | Revision and expected outgoing lead protect a handover. |
 | DEP-8 | Demote the career lead | U | Linked owner | API and MCP | DELETE `/api/v1/departments/{id}/career-lead` | v1 | `careerLeads.demote` | Retains ordinary membership. |
 | DEP-9 | End a membership | U | Operator | CLI | `remove-member USER_UUID` | wanted | wanted | Sets `deleted_at` and keeps history; refuses the career lead. Owner administration outside the first increment. |

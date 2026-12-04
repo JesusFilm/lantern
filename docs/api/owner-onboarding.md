@@ -1,6 +1,11 @@
 # Set up Lantern owner API and MCP access
 
-The `owner-api` flag enables a linked owner to administer departments. Follow the [lifecycle journey and audit check](department-lifecycle.md#verify-on-staging-and-production) for schema 26. Use the same JFP One account for Lantern browser sign-in and agent consent.
+Use the same JFP One account for Lantern browser sign-in and agent consent.
+With `owner-api` enabled, a linked owner can manage departments, approve sign-in
+emails, look up accounts, manage career leads, and suspend or reinstate accounts.
+See the [department lifecycle and audit check](department-lifecycle.md#verify-on-staging-and-production)
+for schema 26 and the [owner-access tools and staging walkthrough](owner-people.md)
+for schema 27.
 The production environment owner coordinates activation and verification in
 [#270](https://github.com/JesusFilm/lantern/issues/270).
 
