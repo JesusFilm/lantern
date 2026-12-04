@@ -72,8 +72,14 @@ try {
   if (only && shots.length !== only.length) throw new Error(`Unknown shot in --only: ${only.filter((id) => !shots.some((s) => s.id === id)).join(", ")}`);
   const captured = new Map<string, CaptureFrame[]>();
   const failures: string[] = [];
-  world = await startWorld(client);
+  let objectiveIdeas = false;
   for (const shot of shots) {
+    if (!world || objectiveIdeas !== !!shot.objectiveIdeas) {
+      await world?.close();
+      world = undefined;
+      objectiveIdeas = !!shot.objectiveIdeas;
+      world = await startWorld(client, { objectiveIdeas });
+    }
     const started = Date.now();
     try {
       await world.guidance(shot.guidance ?? false);
@@ -86,7 +92,7 @@ try {
     }
     if (shot.mutates) {
       await world.close();
-      world = await startWorld(client);
+      world = undefined;
     }
   }
   if (failures.length) throw new Error(`${failures.length} scene(s) failed; nothing was written:\n  ${failures.join("\n  ")}`);

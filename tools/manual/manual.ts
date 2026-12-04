@@ -23,6 +23,8 @@ export interface Shot {
   caption: string;
   /** Saves data; the world is rebuilt afterwards so later shots are unaffected. */
   mutates?: boolean;
+  /** Use the weekly-history trial with two weeks of personal plans. */
+  objectiveIdeas?: boolean;
   guidance?: boolean;
   publishing?: boolean;
   publishingHistory?: boolean;
