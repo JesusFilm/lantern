@@ -11,15 +11,17 @@ import {
 import type { Pool, PoolClient } from 'pg';
 import { featureEnabled, type FeatureConfig } from './features.js';
 
+import { isPeopleAction, peopleOperation, peopleTools, type PeopleAction } from './owner-people.js';
+type OwnerAction = DepartmentAction | PeopleAction;
 export interface OwnerPrincipal {
-  run(action: DepartmentAction, args: unknown, inputFailure?: DepartmentError): ReturnType<typeof departmentOperation>;
+  run(action: OwnerAction, args: unknown, inputFailure?: DepartmentError): Promise<Record<string,unknown>>;
 }
 
 async function findLinkedAccount(db: Pool | PoolClient, subject: string) {
   const {
     rows: [account],
-  } = await db.query<{ email: string; id: string }>(
-    `SELECT linked.id, lower(btrim(linked.email)) AS email FROM users linked
+  } = await db.query<{ email: string; id: string; suspended: boolean }>(
+    `SELECT linked.id, lower(btrim(linked.email)) AS email, linked.suspended_at IS NOT NULL AS suspended FROM users linked
      WHERE linked.google_sub=$1
        AND NOT EXISTS (
          SELECT 1 FROM users other
@@ -55,7 +57,7 @@ export async function linkedOwner(
         'insufficient_scope',
         'The JFP One access token needs the Lantern admin scope.',
       );
-    if (!account || !ownerEmails.has(account.email) || (expectedId && account.id !== expectedId))
+    if (!account || account.suspended || !ownerEmails.has(account.email) || (expectedId && account.id !== expectedId))
       return new DepartmentError(403, 'owner_required', 'Lantern owner access is required.');
     if (!featureEnabled(features, 'owner-api', account.email))
       return new DepartmentError(404, 'not_found', 'Not found.');
@@ -69,7 +71,18 @@ export async function linkedOwner(
   return {
     async run(action, args, inputFailure) {
       const client = await db.connect();
-      const target = routeTarget ?? (fields[action].includes('id') && isObject(args) && isId(args.id) ? args.id : null);
+      const supportedFields: readonly string[] = isPeopleAction(action)
+        ? peopleTools[action].fields
+        : fields[action];
+      const target =
+        routeTarget ?? (supportedFields.includes('id') && isObject(args) && isId(args.id) ? args.id : null);
+      const related =
+        isObject(args) && (supportedFields.includes('accountId') || supportedFields.includes('expectedLeadId'))
+          ? {
+              incoming: supportedFields.includes('accountId') && isId(args.accountId) ? args.accountId : null,
+              outgoing: supportedFields.includes('expectedLeadId') && isId(args.expectedLeadId) ? args.expectedLeadId : null,
+            }
+          : undefined;
       try {
         await client.query('BEGIN');
         const limit = await consumeOwnerLimit(client, account.id, limits);
@@ -78,23 +91,23 @@ export async function linkedOwner(
         if (limit) throw limit;
         if (inputFailure) throw inputFailure;
         // Coordinate with identity changes through the operation and its receipt.
-        const readOnly = action === 'get' || action === 'list';
+        const readOnly = isPeopleAction(action) ? peopleTools[action].method === 'get' : action === 'get' || action === 'list';
         await client.query(readOnly
           ? 'SELECT pg_advisory_xact_lock_shared(603106)'
           : 'SELECT pg_advisory_xact_lock(603106)');
         const current = await findLinkedAccount(client, subject);
         const denied = refusal(current, account.id);
         if (denied) throw denied;
-        const result = await departmentOperation(client, account.id, action, args);
+        const result = isPeopleAction(action) ? await peopleOperation(client, action, args, ownerEmails) : await departmentOperation(client, account.id, action, args);
         const receiptTarget = 'id' in result && isId(result.id) ? result.id : target;
-        await recordReceipt(client, request, account.id, action, receiptTarget, 'success');
+        await recordReceipt(client, request, account.id, action, receiptTarget, 'success',related);
         await client.query('COMMIT');
         return result;
       } catch (error) {
         await client.query('ROLLBACK');
         const failure = departmentFailure(error);
         if (!failure) throw error;
-        await recordReceipt(client, request, account.id, inputFailure ? deniedAction : action, target, failure.code);
+        await recordReceipt(client, request, account.id, inputFailure ? deniedAction : action, target, failure.code,related);
         throw failure;
       } finally {
         client.release();

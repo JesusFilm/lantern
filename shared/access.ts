@@ -6,6 +6,7 @@ export interface SessionView {
   timezone?: string;
   slackBotOwner?: boolean;
   browserDiagnostics?: boolean;
+  suspended?: boolean;
   signInAvailable: boolean;
   localAccess?: boolean;
   coachAvailable?: boolean;

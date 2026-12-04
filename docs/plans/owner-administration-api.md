@@ -23,19 +23,9 @@ under the [release decision](../operations/releasing.md#owner-api-slice-1).
 Production activation is tracked in
 [#270](https://github.com/JesusFilm/lantern/issues/270).
 
-## Later versioned HTTP resources
+## People and access
 
-The owner API will publish an OpenAPI description. MCP calls use the same
-shared authorization, validation and audit as HTTP.
-
-| Method | Resource | Purpose |
-| --- | --- | --- |
-| GET | `/api/v1/departments/{departmentId}/members` | List its members. |
-| GET | `/api/v1/accounts?email=...` | Find registered accounts. |
-| PUT | `/api/v1/departments/{departmentId}/members/{accountId}` | Add an eligible member. |
-| PUT | `/api/v1/departments/{departmentId}/career-lead` | Assign or atomically replace the lead. |
-| DELETE | `/api/v1/departments/{departmentId}/career-lead` | Demote the lead to member. |
-| GET, POST | `/api/v1/approved-emails` | List or add exact email approvals. |
+The [owner access contract](../api/owner-people.md) covers the implemented sign-in approval, lookup, career-lead and suspension operations and their manual staging journey. Ordinary enrollment and member browsing remain available in the career lead’s UI. Per-person agent capability grants remain foundation work.
 
 ## Remaining work
 

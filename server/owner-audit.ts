@@ -17,11 +17,12 @@ export function recordReceipt(
   action: string,
   target: string | null,
   outcome: string,
+  related?: {incoming:string|null;outgoing:string|null},
 ) {
   return db.query(
-    `INSERT INTO owner_audit(request_ref,adapter,client_id,actor_id,action,target_id,outcome)
-    VALUES($1,$2,$3,$4,$5,$6,$7)`,
-    [request.ref, request.adapter, request.client, actor, action, target, outcome],
+    `INSERT INTO owner_audit(request_ref,adapter,client_id,actor_id,action,target_id,outcome,incoming_account_id,outgoing_account_id)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [request.ref, request.adapter, request.client, actor, action, target, outcome,related?.incoming??null,related?.outgoing??null],
   );
 }
 

@@ -134,7 +134,7 @@ function App() {
   useEffect(() => { document.title = pageTitle; }, [pageTitle]);
   return (
     <>
-      <Sidebar session={session} activePage={activePage} onNavigate={navigatePage} hrefForPage={pageHref} />
+      {!session?.suspended && <Sidebar session={session} activePage={activePage} onNavigate={navigatePage} hrefForPage={pageHref} />}
       <main className="main">
         <div className="workspace">
           <ProgressPendingProvider key={sessionScope}>
@@ -146,6 +146,8 @@ function App() {
           )}
           {!session ? (
             <p role="status">Loading…</p>
+          ) : session.suspended ? (
+            <section><h1>Your Lantern account is suspended.</h1><p>Contact your Lantern owner to restore access.</p></section>
           ) : !session.user ? (
             <section>
               <h1>Welcome to Lantern</h1>

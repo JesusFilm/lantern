@@ -18,7 +18,7 @@ Lantern moves toward API-first access gradually. In time, everything a person ca
 | --- | --- | --- | --- |
 | Lantern's browser app | Internal `/api/...` | Session cookie from JFP One sign-in | Live |
 | Unattended integration, such as the office TV | Team routes under `/api/v1` | Team API token | Live, behind the `team-api` flag |
-| An owner's app or agent | `/api/v1/departments` collection and items | JFP One access token | Opt-in per environment with `owner-api` |
+| An owner's app or agent | Department, account and approval resources under `/api/v1` | JFP One access token | Opt-in per environment with `owner-api` |
 | An owner's agent | `POST /mcp` | JFP One access token | Opt-in per environment with `owner-api` |
 
 - **JFP One proves identity; Lantern grants authority.** JFP One establishes who is calling, through which client, and which Lantern scopes the person approved. Lantern's approvals, active membership, roles and owner list decide what that person may do. A credential never adds to that authority.
@@ -27,6 +27,10 @@ Lantern moves toward API-first access gradually. In time, everything a person ca
 - **Each credential has its own routes.** Session cookies work on internal routes, where Lantern rejects bearer tokens. Team API tokens work only on the read-only team routes. JFP One access tokens must be issued for Lantern's API and carry the scope an operation requires.
 - **MCP acts for one person.** Every MCP connection signs a person in through JFP One, so the agent works within that person's Lantern authority and approved scopes. Lantern uses a separate consented resource registration in [Forge](https://github.com/JesusFilm/forge/pull/3345).
 - **Internal routes serve the browser app only.** They are unversioned and change with the interface. Other callers use `/api/v1`, whose versioning rules come with the foundation design.
+
+## Owner access administration
+
+See [email approval, career leads, account suspension and the agent-led staging journey](owner-people.md).
 
 ## Owner department list
 

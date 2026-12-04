@@ -37,7 +37,7 @@ export function teamAPITokenStore(db:Pool,localUserId?:string) {
     JOIN users u ON u.id=t.user_id LEFT JOIN approved_emails a ON a.email=lower(btrim(u.email))
     JOIN memberships m ON m.user_id=t.user_id AND m.department_id=t.department_id AND m.deleted_at IS NULL
     JOIN departments d ON d.id=t.department_id AND d.deleted_at IS NULL
-    WHERE t.token_hash=$1 AND t.revoked_at IS NULL AND t.expires_at>now()
+    WHERE u.suspended_at IS NULL AND t.token_hash=$1 AND t.revoked_at IS NULL AND t.expires_at>now()
     AND (a.email IS NOT NULL OR u.id=$2::uuid)`,[digest(token),localUserId??null]);
    if(!result.rows[0])throw new AccessError(401,'This team API token is invalid, expired or revoked.');
    return result.rows[0];

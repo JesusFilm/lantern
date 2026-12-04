@@ -68,7 +68,7 @@ async function requireEmptyDuplicate(client: PoolClient, id: string) {
 }
 async function inspect(client: PoolClient, mapping: Mapping, lock: boolean) {
   const principal = `jesusfilm:${mapping.authSubject}`;
-  const result = await client.query(`SELECT id,google_sub,email FROM users
+  const result = await client.query(`SELECT id,google_sub,email,suspended_at,access_revision FROM users
     WHERE id=$1 OR google_sub=$2 OR lower(btrim(email))=$3 OR id=$4 ORDER BY id${lock ? ' FOR UPDATE' : ''}`,
   [mapping.accountId, principal, mapping.email, mapping.duplicateAccountId ?? null]);
   const original = result.rows.find(row => row.id === mapping.accountId);
@@ -80,7 +80,7 @@ async function inspect(client: PoolClient, mapping: Mapping, lock: boolean) {
   if (original.google_sub === principal && !duplicate) return { principal, alreadyApplied: true };
   if (original.google_sub !== mapping.expectedSubject || original.google_sub.startsWith('jesusfilm:')) throw new Error(refused);
   if (mapping.duplicateAccountId) {
-    if (!duplicate || duplicate.google_sub !== principal || normalizeEmail(duplicate.email) !== mapping.email) throw new Error(refused);
+    if (!duplicate || duplicate.suspended_at || duplicate.access_revision !== 1 || duplicate.google_sub !== principal || normalizeEmail(duplicate.email) !== mapping.email) throw new Error(refused);
     await requireEmptyDuplicate(client, duplicate.id);
   }
   return { principal, alreadyApplied: false };

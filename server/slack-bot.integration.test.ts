@@ -82,6 +82,7 @@ test('scheduled digests include published posts since the last successful digest
    assert.equal((await f.request(role,`/api/weeks/${week}/updates`,'POST',{date,body:role==='outsider'?'SECRET outsider':'Published '+role,planVersion:1,goalStatuses:[]})).status,201);
   }
   await f.admin.query("UPDATE daily_updates SET created_at='2026-11-30T01:00:00Z'");
+  await f.migration.query('SELECT owner_set_suspension($1,true)', [f.ids.peer]);
   assert.deepEqual(await createSlackBot(options).tick(),{failures:0});
   assert.equal(external.messages.length,1);
   assert.equal(external.messages[0]!.channel,'CENGINEERING');

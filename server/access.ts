@@ -55,21 +55,22 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   async function currentUser(req: Request) {
     if (config.hostingOnly) return undefined;
     if (config.localUserId) {
-      const local = await db.query('SELECT id,name,email FROM users WHERE id=$1', [config.localUserId]);
-      return local.rows[0] as { id: string; name: string; email: string } | undefined;
+      const local = await db.query('SELECT id,name,email,suspended_at IS NOT NULL AS suspended FROM users WHERE id=$1', [config.localUserId]);
+      return local.rows[0] as { id: string; name: string; email: string; suspended?: boolean } | undefined;
     }
     const token = cookie(req, sessionCookie);
     if (!token) return undefined;
     identifyLogSession(req, token);
-    const result = await db.query(`SELECT u.id,u.name,u.email FROM sessions s JOIN users u ON u.id=s.user_id
+    const result = await db.query(`SELECT u.id,u.name,u.email,u.suspended_at IS NOT NULL AS suspended FROM sessions s JOIN users u ON u.id=s.user_id
       WHERE s.token_hash=$1 AND s.expires_at>now()`, [hash(token)]);
     const user = result.rows[0];
     if (!user || !await isAdmitted(db, user)) return undefined;
-    return { id: user.id as string, name: user.name as string, email: user.email as string };
+    return { ...(user.suspended ? {suspended:true} : {}), id: user.id as string, name: user.name as string, email: user.email as string };
   }
   async function requireUser(req: Request) {
     const user = await currentUser(req);
     if (!user) throw new AccessError(401, 'Sign in to continue.');
+    if (user.suspended) throw new AccessError(403, 'Your Lantern account is suspended.');
     return user;
   }
   router.get(['/', '/index.html'], async (req, res, next) => {
@@ -140,6 +141,7 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   }
   router.get('/api/session', async (req, res) => {
     const user = await currentUser(req);
+    if (user?.suspended) { res.json({user:null,suspended:true,signInAvailable:false,features:[]}); return; }
     const department = user ? await membership(db,user.id) : undefined;
     const timezone = user && department && featureEnabled(features,'slack-updates',user.email) ? await memberTimezone(db,user.id) : undefined;
     const slackBotOwner = !!(user && department && config.flagOwnerEmail && normalizeEmail(user.email) === normalizeEmail(config.flagOwnerEmail));
@@ -182,10 +184,10 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     const department = await membership(db, user.id);
     if (department?.role !== 'career-lead') throw new AccessError(403, 'Only the career lead can browse registered users.');
     const result = await db.query(`SELECT u.id,u.name,u.email,d.name AS department,m.department_id,m.deleted_at,
-      count(*) OVER (PARTITION BY lower(btrim(u.email)))>1 AS identity_conflict
+      u.suspended_at, count(*) OVER (PARTITION BY lower(btrim(u.email)))>1 AS identity_conflict
       FROM users u LEFT JOIN memberships m ON m.user_id=u.id LEFT JOIN departments d ON d.id=m.department_id
       ORDER BY lower(u.email),u.id`);
-    res.json(result.rows.map((row): RegisteredUser => ({ id: row.id, name: row.name, email: row.email, department: row.department,
+    res.json(result.rows.filter(row=>!row.suspended_at).map((row): RegisteredUser => ({ id: row.id, name: row.name, email: row.email, department: row.department,
       status: row.identity_conflict ? 'identity-conflict' : !row.department_id ? 'available' : row.department_id !== department.id ? 'other-department' : row.deleted_at ? 'former' : 'member' })));
   });
   router.post('/api/department/members', async (req, res) => {

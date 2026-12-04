@@ -44,6 +44,8 @@ Use TDD and a focused test while changing behavior; run typecheck, build and the
 
 Local browser tests largely use Vite/HTTP. Release integration tests additionally exercise built assets, HTTPS smoke and restricted database roles locally. These do not establish hosted networking/configuration or real Jesus Film interaction.
 
+The [owner access staging walkthrough](../api/owner-people.md#manual-staging-acceptance) exercises new MCP tools with an owner-driven agent, synthetic participant sign-ins and independent receipt checks. Local tests use isolated PostgreSQL, synthetic tokens and the real REST, MCP and browser entry points.
+
 ## Deployed staging journey
 
 The main CI stage job validates configuration, applies migrations and deploys the selected revision, then verifies readiness (below). With acceptance enabled, a private runner seeds four synthetic accounts: member, peer, career lead and an outsider in another department. It supplies ordinary 15-minute sessions, then uses the deployed browser and HTTP interfaces. This starts **after Jesus Film identity verification**; there is no public test-login endpoint.

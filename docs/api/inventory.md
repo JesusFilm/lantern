@@ -4,7 +4,7 @@ Every create, read, update and delete operation Lantern performs on its data, ho
 
 ## Priorities
 
-1. **Owner administration**: DEP-1, DEP-2, DEP-4 to DEP-8, APR-1 and APR-2. DEP-2 ships first on staging with the [Forge registration](https://github.com/JesusFilm/forge/pull/3345). The [owner administration plan](../plans/owner-administration-api.md) and [foundation design](https://github.com/JesusFilm/lantern/issues/252) cover the later operations.
+1. **Owner administration**: The [owner access contract](owner-people.md) covers approvals, career leads and account suspension. Ordinary enrollment stays with the career lead. The [foundation design](https://github.com/JesusFilm/lantern/issues/252) tracks remaining API-wide decisions.
 2. **Members' own work and team updates through MCP**: agent access first (AGT-1 to AGT-3), then FOC-1 to FOC-4, WK-1 to WK-4 and WK-6. Wanted by the owner; not yet planned.
 
 Other operations wait for a need. The owner sets this order; record changes here.
@@ -27,9 +27,10 @@ Other operations wait for a need. The owner sets this order; record changes here
 | ACC-4 | Change own display name | U | Signed-in person | UI | `PATCH /api/account` | — | — | |
 | ACC-5 | Read or save own GitHub username | R U | Member | UI | `GET` and `PATCH /api/integrations/github/profile` | — | — | |
 | ACC-6 | Link a JFP One identity to an existing account | U | Operator | CLI | `link-auth` | — | — | Identity repair; see [ADR 0019](../adrs/0019-sign-in-collision-recovery.md). |
-| ACC-7 | Plan and apply recovery of a duplicate sign-in | R U D | Operator | CLI | `plan-auth-recovery-by-email`, `plan-auth-recovery`, `apply-auth-recovery` | — | — | Removes only a verified empty duplicate. |
+| ACC-7 | Plan and apply recovery of a duplicate sign-in | R U D | Operator | CLI | `plan-auth-recovery-by-email`, `plan-auth-recovery`, `apply-auth-recovery` | — | — | Removes only a verified empty duplicate with no suspension or reinstatement history. |
 | ACC-8 | Plan and apply a session cutover | D | Operator | CLI | `plan-auth-session-cutover`, `apply-auth-session-cutover` | — | n/a | Ends existing sessions during an identity cutover. |
 | ACC-9 | Prepare the synthetic local account | C | Developer | CLI | `local-account` | — | n/a | Local loopback database only. |
+| ACC-10 | Suspend or reinstate a registered account | U | Linked owner | API and MCP | PUT, DELETE `/api/v1/accounts/{id}/suspension` | v1 | `accounts.suspend`, `accounts.reinstate` | Retains identity and department history. |
 
 ## Agent access
 
@@ -46,8 +47,8 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| APR-1 | List approved emails | R | Operator | CLI | `list-approved-emails` | planned | wanted | Owner administration. |
-| APR-2 | Approve an email for sign-in | C | Operator | CLI | `approve-email` | planned | wanted | Owner administration. Approval can precede the first sign-in. |
+| APR-1 | List or check approved emails | R | Linked owner, operator | API, MCP, CLI | GET `/api/v1/approved-emails`, `/check` | v1 | `approvals.list`, `approvals.check` | Exact-email check before registration. |
+| APR-2 | Approve an email for sign-in | C | Linked owner, operator | API, MCP, CLI | POST `/api/v1/approved-emails` | v1 | `approvals.add` | Approval can precede registration. |
 | APR-3 | Revoke an email approval | D | Operator | CLI | `remove-approved-email` | wanted | wanted | Owner administration outside the first increment. |
 
 ## Departments and membership
@@ -58,10 +59,10 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 | DEP-2 | List departments or get one by ID | R | Linked owner | API and MCP | `GET /api/v1/departments`, `GET /api/v1/departments/{id}` | v1 | `departments.list`, `departments.get` | List defaults to active. Get returns status and revision. |
 | DEP-3 | Rename, archive, restore or permanently delete a department | U D | Linked owner | API and MCP | `PATCH` or `DELETE /api/v1/departments/{id}` | v1 | `departments.rename`, `departments.archive`, `departments.restore`, `departments.delete` | Revision required. Archive before purge. [Contract](department-lifecycle.md) |
 | DEP-4 | List a department's members | R | Career lead, own department | UI | `GET /api/department` | planned | wanted | Planned for owners across departments; career leads keep the UI. |
-| DEP-5 | Find registered accounts and their membership status | R | Career lead | UI | `GET /api/department/registered-users` | planned | wanted | Planned for owners, searching by email; career leads keep the UI. |
+| DEP-5 | Find a registered account | R | Linked owner, career lead | API, MCP, UI | GET `/api/v1/accounts?email=…` | v1 | `accounts.find` | Owner lookup includes membership, approval and suspension state. Career leads use the existing browser directory. |
 | DEP-6 | Add a registered account as a member | C | Career lead, own department | UI | `POST /api/department/members` | planned | wanted | Planned for owners across departments; career leads keep the UI. |
-| DEP-7 | Assign or replace the career lead | C U | Operator | CLI at first setup, otherwise SQL | `setup` | planned | wanted | Only SQL can replace a lead today. The planned API replaces atomically and keeps the former lead as a member. |
-| DEP-8 | Demote the career lead to member | U | Operator | SQL | — | planned | wanted | |
+| DEP-7 | Read, assign or replace the career lead | R C U | Linked owner | API and MCP | GET, PUT `/api/v1/departments/{id}/career-lead`, POST to its `/replacement` | v1 | `careerLeads.get`, `careerLeads.assign`, `careerLeads.replace` | Revision and expected outgoing lead protect a handover. |
+| DEP-8 | Demote the career lead | U | Linked owner | API and MCP | DELETE `/api/v1/departments/{id}/career-lead` | v1 | `careerLeads.demote` | Retains ordinary membership. |
 | DEP-9 | End a membership | U | Operator | CLI | `remove-member USER_UUID` | wanted | wanted | Sets `deleted_at` and keeps history; refuses the career lead. Owner administration outside the first increment. |
 | DEP-10 | Read department direction: mission, artwork and initiatives | R | Member | UI | `GET /api/department/direction` | — | candidate | Context for members' agents giving guidance. |
 | DEP-11 | Change department direction | U | Career lead | UI | `PUT /api/department/direction` | — | — | |

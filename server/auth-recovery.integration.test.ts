@@ -75,7 +75,7 @@ test('planned administrative recovery preserves the original account and focus, 
 });
 
 test('recovery refuses stale, conflicting and populated plans without changing accounts or sessions', async t => {
-  for (const scenario of ['wrong-target', 'wrong-email', 'wrong-binding', 'third-account', 'duplicate-history', 'duplicate-subject-history', 'runtime-role', 'write-failure', 'unapproved']) {
+  for (const scenario of ['wrong-target', 'wrong-email', 'wrong-binding', 'third-account', 'suspended-duplicate', 'duplicate-history', 'duplicate-subject-history', 'runtime-role', 'write-failure', 'unapproved']) {
     await t.test(scenario, async () => {
       const f = await recoveryFixture();
       try {
@@ -88,6 +88,7 @@ test('recovery refuses stale, conflicting and populated plans without changing a
         if (scenario === 'wrong-binding') await f.admin.query("UPDATE users SET google_sub='jesusfilm:someone-else' WHERE id=$1", [f.ids.lead]);
         if (scenario === 'third-account') await f.admin.query("INSERT INTO users VALUES($1,'jesusfilm:third','lead@example.test','Third')", [randomUUID()]);
         if (scenario === 'unapproved') await f.admin.query("DELETE FROM approved_emails WHERE email='lead@example.test'");
+        if (scenario === 'suspended-duplicate') await f.migration.query('SELECT owner_set_suspension($1,true)', [f.duplicate]);
         if (scenario === 'duplicate-history') {
           // Future cascading references must also prevent a destructive repair.
           await f.migration.query(`CREATE TABLE additional_history(user_id uuid REFERENCES users(id) ON DELETE CASCADE);

@@ -31,6 +31,7 @@ export const people = {
   peer: { name: "Sam Patel", email: "sam.patel@example.test", department: "Engineering", role: "member" },
   lead: { name: "Morgan Lee", email: "morgan.lee@example.test", department: "Engineering", role: "career-lead" },
   outsider: { name: "Riley Chen", email: "riley.chen@example.test", department: "Design", role: "career-lead" },
+  suspended: { name: "Jamie Taylor", email: "jamie.taylor@example.test", department: undefined, role: undefined },
   newcomer: { name: "Casey Brown", email: "casey.brown@example.test", department: undefined, role: undefined },
 } as const;
 export type Persona = keyof typeof people;
@@ -146,6 +147,7 @@ export async function startWorld(clientDirectory: string, { objectiveIdeas = fal
       await fixture.admin.query("INSERT INTO sessions VALUES($1,$2,now()+interval '1 day')", [hash(key), ids[key]]);
     }
 
+    await fixture.migration.query('SELECT owner_set_suspension($1,true)',[ids.suspended]);
     let firstInitiative = "";
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
     const address = server.address();

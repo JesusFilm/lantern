@@ -16,7 +16,7 @@ export function slackBotSettingsStore(db:Pool,ownerEmail?:string) {
   const saved=await client.query<SlackBotSettings>(`SELECT mode,channel_id AS "channelId",engineer_id AS "engineerId"
    FROM slack_bot_settings WHERE department_id=$1`,[department]);
   const members=await client.query<{id:string;name:string}>(`SELECT u.id,u.name FROM users u JOIN memberships m ON m.user_id=u.id
-   JOIN approved_emails a ON a.email=lower(btrim(u.email)) WHERE m.department_id=$1 AND m.deleted_at IS NULL ORDER BY lower(u.name),u.id`,[department]);
+   JOIN approved_emails a ON u.suspended_at IS NULL AND a.email=lower(btrim(u.email)) WHERE m.department_id=$1 AND m.deleted_at IS NULL ORDER BY lower(u.name),u.id`,[department]);
   return {...(saved.rows[0]??{mode:'off' as const,channelId:'',engineerId:actorId}),members:members.rows};
  }
  return {

@@ -139,6 +139,10 @@ actions on the owner's behalf without an additional confirmation for each write.
   whitespace.
 - Owners can get, rename, archive, restore and permanently delete a department through REST or MCP. Archiving suspends departmental access and preserves its history. Permanent deletion requires the archived revision and preserves shared accounts. [Lifecycle contract](api/department-lifecycle.md). Removing individual members and revoking email approval remain later operations. Existing administration commands remain available.
 
+### Temporary account suspension
+
+An owner may suspend a registered account while retaining its exact-email approval, department enrollment, settings and work. The suspended person can authenticate to see the account notice. Existing browser, team credential, Slack and delegated owner paths enforce suspension. An owner must replace or demote a career lead first. Remove configured owner authority before suspending an environment owner. Reinstatement requires fresh sign-in and preserves ordinary membership or the prior unenrolled state. A new career-lead assignment requires an explicit owner action. See the [owner access contract and staging verification](api/owner-people.md).
+
 ### Operations and audit
 
 Record successful administrative reads and writes and denied attempts in PostgreSQL, including the

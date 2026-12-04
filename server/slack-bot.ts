@@ -218,7 +218,7 @@ export function createSlackBot(options:{onOperationError?:(operation:string)=>vo
    const coachingWork:Array<()=>Promise<void>>=[];
    for(const setting of settings.rows) {
     const people=await db.query<{id:string;email:string}>(`SELECT u.id,u.email FROM users u JOIN memberships m ON m.user_id=u.id
-     JOIN approved_emails a ON a.email=lower(btrim(u.email)) WHERE m.department_id=$1 AND m.deleted_at IS NULL
+     JOIN approved_emails a ON u.suspended_at IS NULL AND a.email=lower(btrim(u.email)) WHERE m.department_id=$1 AND m.deleted_at IS NULL
      AND ($2='team' OR u.id=$3) ORDER BY u.id`,[setting.departmentId,setting.mode,setting.engineerId]);
     for(const person of people.rows) {
      if(!featureEnabled(features,'slack-updates',person.email))continue;

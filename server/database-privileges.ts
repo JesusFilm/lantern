@@ -66,7 +66,7 @@ export async function grantApplicationPrivileges(db: Database, roles: DatabaseRo
   await db.query(`REVOKE ALL ON ALL FUNCTIONS IN SCHEMA ${schema} FROM PUBLIC, ${runtime}, ${admin}`);
   await db.query(`GRANT USAGE ON SCHEMA ${schema} TO ${runtime}, ${admin}`);
   await db.query(`GRANT SELECT ON schema_migrations, approved_emails, users, departments, memberships, position_focuses, sessions, login_attempts TO ${runtime}, ${admin}`);
-  await db.query(`GRANT EXECUTE ON FUNCTION create_owner_department(uuid,text),change_owner_department(uuid,integer,text,text) TO ${runtime}`);
+  await db.query(`GRANT EXECUTE ON FUNCTION owner_set_suspension(uuid,boolean),owner_set_lead(uuid,uuid,uuid),owner_approve_email(text),create_owner_department(uuid,text),change_owner_department(uuid,integer,text,text) TO ${runtime}`);
   await db.query(`GRANT INSERT ON owner_audit TO ${runtime}`);
   await db.query(`GRANT SELECT ON owner_audit TO ${admin}`);
   await db.query(`GRANT SELECT,INSERT,UPDATE ON owner_rate_limits TO ${runtime}`);

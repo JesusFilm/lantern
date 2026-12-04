@@ -194,7 +194,7 @@ test('MCP guides a signed-out client to JFP One and exposes the shared read to t
     result: { tools: { name: string; annotations: { readOnlyHint: boolean } }[] };
   };
   assert.equal(listing.id, 'catalogue');
-  assert.deepEqual(listing.result.tools.map(tool => tool.name), ['departments.list','departments.get','departments.create','departments.rename','departments.archive','departments.restore','departments.delete']);
+  assert.deepEqual(listing.result.tools.map(tool => tool.name), ['departments.list','departments.get','departments.create','departments.rename','departments.archive','departments.restore','departments.delete','accounts.suspend','accounts.reinstate','accounts.find','careerLeads.get','careerLeads.assign','careerLeads.replace','careerLeads.demote','approvals.list','approvals.check','approvals.add']);
   assert.equal(listing.result.tools[0]?.annotations.readOnlyHint, true);
 
   const result = await send(rpc('tools/call', { name: 'departments.list', arguments: {} }, 0));
@@ -246,7 +246,7 @@ test('production exposes the department tools to a linked owner with a productio
   const tools = await call('tools/list');
   assert.equal(tools.status, 200);
   const catalogue = await tools.json() as { result: { tools: { name: string }[] } };
-  assert.deepEqual(catalogue.result.tools.map(tool => tool.name), ['departments.list','departments.get','departments.create','departments.rename','departments.archive','departments.restore','departments.delete']);
+  assert.deepEqual(catalogue.result.tools.map(tool => tool.name), ['departments.list','departments.get','departments.create','departments.rename','departments.archive','departments.restore','departments.delete','accounts.suspend','accounts.reinstate','accounts.find','careerLeads.get','careerLeads.assign','careerLeads.replace','careerLeads.demote','approvals.list','approvals.check','approvals.add']);
   const read = await call('tools/call', { name: 'departments.list' });
   assert.equal(read.status, 200);
   const message = await read.json() as { result: { structuredContent: unknown } };
@@ -407,7 +407,7 @@ test('flag-off requests on the canonical host return 404 before JWKS, origin che
       check.after(f.close);
       const health = await f.request('/health');
       assert.equal(health.status, 200);
-      assert.equal(health.headers.get('x-lantern-schema'), '26');
+      assert.equal(health.headers.get('x-lantern-schema'), '27');
       const claim = environment === 'production' ? 'production' : 'staging';
       for (const headers of [{}, bearer(await f.sign({ 'https://jesusfilm.org/claims/environment': claim }))]) {
         const attempts = [
@@ -1130,4 +1130,363 @@ test('department lifecycle charges a rejected REST document before the next owne
   assert.equal((await write(JSON.stringify({name:'Uncreated',idempotencyKey:'limited'}))).status,429);
   const receipt=await f.db.admin.query('SELECT action,outcome FROM owner_audit WHERE request_ref=$1',[malformed.headers.get('X-Lantern-Request-Ref')]);
   assert.deepEqual(receipt.rows,[{action:'create',outcome:'invalid_input'}]);
+});
+
+interface PeopleView {
+  departmentId: string | null;
+  departmentArchived: boolean | null;
+  id: string;
+  code: string;
+  revision: number;
+  lead: { id: string };
+  suspended: boolean;
+}
+const readSession = (f: Awaited<ReturnType<typeof fixture>>, cookie: string) =>
+  f
+    .request('/api/session', { headers: { Cookie: cookie } })
+    .then(readJson<{ user: { id: string } | null; suspended?: boolean; department: { role: string } }>);
+
+function peopleCaller(f: Awaited<ReturnType<typeof fixture>>, headers: Record<string, string>) {
+  return async (name: string, args: Record<string, unknown>) => {
+    const request = mcpRequest(rpc('tools/call', { name, arguments: args }), headers);
+    return (await readJson<ToolResult<PeopleView>>(await f.request('/mcp', request))).result.structuredContent;
+  };
+}
+
+test('owner people access approves one exact address before registration across both adapters', async (t) => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const token = bearer(await f.sign());
+  const approve = () =>
+    f.request(
+      '/mcp',
+      mcpRequest(
+        rpc('tools/call', {
+          name: 'approvals.add',
+          arguments: { email: ' New@Example.test ' },
+        }),
+        token,
+      ),
+    );
+  for (let i = 0; i < 2; i++) {
+    const reply = await readJson<ToolResult<{ email: string }>>(await approve());
+    assert.equal(reply.result?.structuredContent.email, 'new@example.test');
+  }
+  const listed = await f.request('/api/v1/approved-emails', { headers: token });
+  assert.equal(listed.status, 200);
+  const check = await f.request('/api/v1/approved-emails/check?email=new%40example.test', { headers: token });
+  assert.equal(check.status, 200);
+  assert.equal((await readJson<{ approved: boolean }>(check)).approved, true);
+  assert.ok((await readJson<{ emails: string[] }>(listed)).emails.includes('new@example.test'));
+  assert.equal((await f.db.admin.query("SELECT id FROM users WHERE email='new@example.test'")).rowCount, 0);
+});
+
+test('owner people lookup and appointment refuse an email with a competing verified identity', async (t) => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  await f.signIn('member');
+  const call = peopleCaller(f, bearer(await f.sign()));
+  const email = 'member@example.test';
+  const member = await call('accounts.find', { email });
+  const vacancy = await call('careerLeads.get', { id: departmentId });
+  await f.db.admin.query(
+    'INSERT INTO auth_identity_candidates(subject,email,verified_at) VALUES($1,$2,now())',
+    ['jesusfilm:competing', email],
+  );
+  assert.equal((await call('accounts.find', { email })).code, 'account_ambiguous');
+  assert.equal((await call('careerLeads.assign', {
+    id: departmentId, accountId: member.id, revision: vacancy.revision,
+  })).code, 'account_ineligible');
+  assert.equal((await call('careerLeads.get', { id: departmentId })).lead, null);
+});
+
+test('owner people career lead handover preserves ordinary membership and rejects stale replacements', async (t) => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const memberCookie = await f.signIn('member');
+  const otherCookie = await f.signIn('other');
+  const token = bearer(await f.sign());
+  const call = peopleCaller(f, token);
+  const member = await call('accounts.find', { email: 'member@example.test' });
+  assert.ok(member?.id);
+  const other = await call('accounts.find', { email: 'other@example.test' });
+  const read = () => call('careerLeads.get', { id: departmentId });
+  const vacant = await read();
+  assert.equal(vacant.lead, null);
+  const assign = { id: departmentId, accountId: member.id, revision: vacant.revision };
+  assert.equal((await call('careerLeads.assign', assign)).lead.id, member.id);
+  const post = (path:string,cookie:string,body:object) => f.request(path,{
+    method:'POST',headers:{Cookie:cookie,Origin:f.appOrigin,'Content-Type':'application/json'},body:JSON.stringify(body),
+  });
+  assert.equal((await post('/api/department/members',memberCookie,{userId:other.id})).status,204);
+  const created=await post('/api/focuses',otherCookie,{title:'Handover history',start:'2026-01-01',end:'2029-12-31',
+    sections:[{kind:'normal',objective:'Improve QA',goals:['Publish the guide by June']}]});
+  assert.equal(created.status,201);
+  const focus=await readJson<{id:string;version:number}>(created);
+  const detail='/api/department/members/'+other.id+'/focuses/'+focus.id;
+  assert.equal((await post('/api/coach/focuses/'+focus.id+'/request',otherCookie,{version:focus.version})).status,200);
+  assert.equal((await post(detail+'/confirm',memberCookie,{version:focus.version})).status,200);
+  const current = await read();
+  assert.equal(
+    (await call('careerLeads.assign', { ...assign, accountId: other.id, revision: current.revision })).code,
+    'lead_occupied',
+  );
+  const replacement = {
+    id: departmentId,
+    expectedLeadId: member.id,
+    accountId: other.id,
+    revision: current.revision,
+  };
+  assert.equal((await call('careerLeads.replace', { ...replacement, accountId: member.id.toUpperCase() })).code, 'invalid_input');
+  assert.equal((await call('careerLeads.replace', { ...replacement, expectedLeadId: member.id.toUpperCase() })).lead.id, other.id);
+  assert.equal((await call('careerLeads.replace', replacement)).code, 'stale_revision');
+  assert.equal((await readSession(f, memberCookie)).department.role, 'member');
+  assert.equal((await f.request(detail,{headers:{Cookie:memberCookie}})).status,403);
+  const retained=await readJson<{focus:{confirmedBy:{id:string}}}>(await f.request(detail,{headers:{Cookie:otherCookie}}));
+  assert.equal(retained.focus.confirmedBy.id,member.id);
+  const revoke = await call('careerLeads.demote', {
+    id: departmentId,
+    expectedLeadId: other.id,
+    revision: (await read()).revision,
+  });
+  assert.equal(revoke.lead, null);
+});
+
+test('owner people suspension enforces the handover prerequisite and restores membership without restoring old credentials', async (t) => {
+  const f = await fixture('stage', { ...ownerSettings, LANTERN_FEATURES: 'owner-api=on,team-api=on' });
+  t.after(f.close);
+  await f.signIn('owner');
+  const session = await f.signIn('member');
+  const token = bearer(await f.sign());
+  const call = peopleCaller(f, token);
+  const { id, revision } = await call('accounts.find', { email: 'member@example.test' });
+  const team = await call('careerLeads.assign', { id: departmentId, revision: 1, accountId: id });
+  assert.equal((await call('accounts.suspend', { id, revision }))?.code, 'career_lead_required_handover');
+  await call('careerLeads.demote', { id: departmentId, revision: team.revision, expectedLeadId: id });
+  const issued = await f.request('/api/team-api-tokens', {
+    method: 'POST',
+    headers: { Cookie: session, Origin: f.appOrigin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Synthetic team feed' }),
+  });
+  assert.equal(issued.status, 201);
+  const teamHeaders = bearer((await readJson<{ token: string }>(issued)).token);
+  const readTeam = () => f.request('/api/v1/team-updates?date=2026-12-01', { headers: teamHeaders });
+  assert.equal((await readTeam()).status, 200);
+  assert.equal((await call('accounts.suspend', { id, revision })).suspended, true);
+  assert.equal((await readTeam()).status, 401);
+  assert.equal((await call('accounts.reinstate', { id, revision })).code, 'stale_revision');
+  const restricted = await readSession(f, session);
+  assert.equal(restricted.suspended, true);
+  assert.equal(restricted.user, null);
+  assert.equal((await f.request('/api/focuses', { headers: { Cookie: session } })).status, 403);
+  assert.equal((await call('accounts.find', { email: 'member@example.test' })).suspended, true);
+  assert.equal(
+    (
+      await call('careerLeads.assign', {
+        id: departmentId,
+        revision: (await call('careerLeads.get', { id: departmentId })).revision,
+        accountId: id,
+      })
+    ).code,
+    'account_ineligible',
+  );
+  const limited = await f.signIn('member');
+  assert.equal((await readSession(f, limited)).suspended, true);
+  assert.equal((await call('accounts.reinstate', { id, revision: revision + 1 })).suspended, false);
+  assert.equal((await readSession(f, limited)).user, null);
+  assert.equal((await readTeam()).status, 401);
+  const fresh = await f.signIn('member');
+  assert.equal((await readSession(f, fresh)).department.role, 'member');
+  const unenrolled = await f.db.admin.query(
+    "INSERT INTO users(id,google_sub,email,name) VALUES($1,'jesusfilm:new','new@example.test','New') RETURNING id",
+    [randomUUID()],
+  );
+  const newId = unenrolled.rows[0].id;
+  await approveEmail(f.db.admin, 'new@example.test');
+  await call('accounts.suspend', { id: newId, revision: 1 });
+  await call('careerLeads.assign', {
+    id: departmentId,
+    revision: (await call('careerLeads.get', { id: departmentId })).revision,
+    accountId: id,
+  });
+  const enrollment = await f.request('/api/department/members', {
+    method: 'POST',
+    headers: { Cookie: fresh, Origin: f.appOrigin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userId: newId }),
+  });
+  assert.equal(enrollment.status, 403);
+  assert.equal((await call('accounts.find', { email: 'new@example.test' })).departmentId, null);
+  const owner = await call('accounts.find', { email: 'owner@example.test' });
+  assert.equal(
+    (await call('accounts.suspend', { id: owner.id, revision: owner.revision })).code,
+    'configured_owner',
+  );
+});
+
+test('owner people REST rejects malformed input with an audited rate-limited attempt', async (t) => {
+  const f = await fixture('stage', { ...ownerSettings, LANTERN_OWNER_REQUESTS_PER_MINUTE: '1' });
+  t.after(f.close);
+  await f.signIn('owner');
+  const headers = { ...bearer(await f.sign()), 'Content-Type': 'application/json' };
+  const bad = await f.request('/api/v1/approved-emails', { method: 'POST', headers, body: '{' });
+  assert.equal(bad.status, 400);
+  assert.equal((await f.request('/api/v1/approved-emails', { headers })).status, 429);
+  const receipt = await f.db.admin.query('SELECT action,outcome FROM owner_audit WHERE request_ref=$1', [
+    bad.headers.get('X-Lantern-Request-Ref'),
+  ]);
+  assert.deepEqual(receipt.rows, [{ action: 'approvals.add', outcome: 'invalid_input' }]);
+});
+
+test('owner people audit verifier correlates each staging action and rejects substituted handover evidence', async (t) => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  const dir = await mkdtemp(join(tmpdir(), 'lantern-people-audit-'));
+  t.after(() => rm(dir, { force: true, recursive: true }));
+  for (const who of ['owner', 'member', 'other'] as const) await f.signIn(who);
+  const token = bearer(await f.sign());
+  const refs: string[] = [];
+  const time = async () => (await f.db.admin.query('SELECT clock_timestamp()::text AS utc')).rows[0].utc;
+  const startedAt = await time();
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const response = await f.request('/mcp', mcpRequest(rpc('tools/call', { name, arguments: args }), token));
+    refs.push(response.headers.get('X-Lantern-Request-Ref')!);
+    return (await readJson<ToolResult<PeopleView>>(response)).result.structuredContent;
+  };
+  const account = async (who: string) =>
+    (await f.db.admin.query('SELECT id FROM users WHERE email=$1', [who + '@example.test'])).rows[0]
+      .id as string;
+  const b = await account('other');
+  await call('approvals.list', {});
+  const { id: approval } = await call('approvals.add', { email: 'new@example.test' });
+  await call('approvals.check', { email: 'new@example.test' });
+  const { id: a, revision: ar } = await call('accounts.find', { email: 'member@example.test' });
+  const { revision: r } = await call('careerLeads.get', { id: departmentId });
+  await call('careerLeads.assign', { id: departmentId, revision: r, accountId: a });
+  await call('accounts.suspend', { id: a, revision: ar });
+  const replace = { id: departmentId, revision: r + 1, accountId: b, expectedLeadId: a };
+  await call('careerLeads.replace', replace);
+  await call('careerLeads.replace', replace);
+  await call('careerLeads.demote', { id: departmentId, revision: r + 2, expectedLeadId: b });
+  await call('accounts.suspend', { id: a, revision: ar });
+  await call('careerLeads.assign', { id: departmentId, revision: r + 3, accountId: a });
+  await call('accounts.reinstate', { id: a, revision: ar + 1 });
+  const denied = await f.request(
+    '/mcp',
+    mcpRequest(rpc('initialize', {}), bearer(await f.sign({ sub: 'member' }))),
+  );
+  assert.equal(denied.status, 403);
+  refs.push(denied.headers.get('X-Lantern-Request-Ref')!);
+  const manifest = {
+    owner: await account('owner'),
+    nonOwner: a,
+    department: departmentId,
+    approval,
+    a,
+    b,
+    startedAt,
+    finishedAt: await time(),
+    refs,
+  };
+  const verify = async () => {
+    const path = join(dir, 'manifest.json');
+    await writeFile(path, JSON.stringify(manifest));
+    return promisify(execFile)(process.execPath, ['tools/database/verify-people-audit.mjs', path], {
+      env: {
+        ...process.env,
+        OWNER_AUDIT_DATABASE_URL: f.db.admin.options.connectionString,
+      },
+    });
+  };
+  assert.match((await verify()).stdout, /PASS authenticate owner_required/);
+  manifest.refs = refs.map(ref => ref.toUpperCase());
+  manifest.owner = manifest.owner.toUpperCase();
+  assert.match((await verify()).stdout, /PASS authenticate owner_required/);
+  [manifest.a, manifest.b] = [manifest.b, manifest.a];
+  await assert.rejects(verify(), { code: 1 });
+});
+
+test('owner people conflicts serialize suspension against assignment and audit failure rolls back writes', async (t) => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  await f.signIn('member');
+  const headers = { ...bearer(await f.sign()), 'Content-Type': 'application/json' };
+  const { id, revision } = await readJson<PeopleView>(
+    await f.request('/api/v1/accounts?email=member%40example.test', { headers }),
+  );
+  const put = (path: string, body: object) =>
+    f.request(path, { method: 'PUT', headers, body: JSON.stringify(body) });
+  const [assigned, paused] = await Promise.all([
+    put('/api/v1/departments/' + departmentId + '/career-lead', { accountId: id, revision: 1 }),
+    put('/api/v1/accounts/' + id + '/suspension', { revision }),
+  ]);
+  assert.deepEqual([assigned.status, paused.status].sort(), [200, 409]);
+  const user = await readJson<PeopleView>(
+    await f.request('/api/v1/accounts?email=member%40example.test', { headers }),
+  );
+  assert.equal(user.suspended, paused.status === 200);
+  await f.db.migration.query("ALTER TABLE owner_audit ADD CHECK (outcome <> 'success') NOT VALID");
+  const approval = await f.request('/api/v1/approved-emails', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ email: 'rollback@example.test' }),
+  });
+  assert.equal(approval.status, 503);
+  assert.equal(
+    (await f.db.admin.query("SELECT FROM approved_emails WHERE email='rollback@example.test'")).rowCount,
+    0,
+  );
+});
+
+test('owner can demote the retained lead of an archived department before suspending them', async t => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  await f.signIn('member');
+  const call = peopleCaller(f, bearer(await f.sign()));
+  const account = await call('accounts.find', {email:'member@example.test'});
+  const dept = {id:departmentId};
+  const appointed = await call('careerLeads.assign', {...dept, revision:1, accountId:account.id});
+  const archived = await call('departments.archive', {...dept, revision:appointed.revision});
+  const pause = () => call('accounts.suspend', {id:account.id, revision:account.revision});
+  assert.equal((await pause()).code, 'career_lead_required_handover');
+  const lookup = () => call('accounts.find', {email:'member@example.test'});
+  assert.equal((await lookup()).departmentArchived, true);
+  const retained = await call('careerLeads.get', dept);
+  assert.equal(retained.lead?.id, account.id);
+  const vacancy = await call('careerLeads.demote', {...dept, revision:archived.revision, expectedLeadId:account.id});
+  assert.equal(vacancy.lead, null);
+  assert.equal((await pause()).suspended, true);
+  assert.equal((await call('careerLeads.assign', {...dept, revision:vacancy.revision, accountId:account.id})).code, 'department_unavailable');
+  await call('departments.restore', {...dept, revision:vacancy.revision});
+  const rest = await f.request('/api/v1/accounts?email=member%40example.test', {headers:bearer(await f.sign())});
+  assert.equal((await readJson<PeopleView>(rest)).departmentArchived, false);
+  assert.equal((await call('careerLeads.get', dept)).lead, null);
+});
+
+test('a linked suspended owner is denied with actor attribution in REST and MCP', async t => {
+  const f = await fixture('stage', ownerSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const {rows:[owner]} = await f.db.migration.query("SELECT id FROM users WHERE email='owner@example.test'");
+  // Represents an already suspended user subsequently added to the environment owner list.
+  await f.db.migration.query('SELECT owner_set_suspension($1,true)', [owner.id]);
+  const headers = bearer(await f.sign());
+  for (const response of [
+    await f.request('/api/v1/approved-emails', {headers}),
+    await f.request('/mcp', mcpRequest(rpc('initialize', {}), headers)),
+  ]) {
+    assert.equal(response.status, 403);
+    const {rows} = await f.db.admin.query('SELECT actor_id,outcome FROM owner_audit WHERE request_ref=$1',
+      [response.headers.get('X-Lantern-Request-Ref')]);
+    assert.deepEqual(rows, [{actor_id:owner.id, outcome:'owner_required'}]);
+  }
 });
