@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lowerCaseOrdinaryOpening } from "../shared/goal-wording.js";
-import { datedGoal } from "./coach-contract.js";
+import { datedGoal, validateSuggestion } from "./coach-contract.js";
 
 test("only an ordinary capitalised opening word is lower-cased after the date", () => {
   for (const [action, expected] of [
@@ -37,4 +37,10 @@ test("a goal gets the selected date while preserving casing after a model deadli
   assert.equal(datedGoal("Review logs", "2027-03-31"), "By 31 March 2027, review logs");
   assert.equal(datedGoal("QA the release", "2027-03-31"), "By 31 March 2027, QA the release");
   assert.equal(datedGoal("I will ship it", "2027-03-31"), "By 31 March 2027, I will ship it");
+});
+
+test("a refinement shows the member's chosen deadline once", () => {
+  const reply = validateSuggestion("goal", {goal:"Document the onboarding step by 24 May 2027 and record what helped."}, [], true,
+    {entry:"goal-refinement",date:"2027-05-24",end:"2027-05-24"});
+  assert.equal(reply.goal, "By 24 May 2027, document the onboarding step and record what helped.");
 });

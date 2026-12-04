@@ -6,7 +6,7 @@ export type ObjectiveCheck = { status: "met" | "needs_attention" | "uncertain"; 
 export type ObjectiveAssessment = { purpose: ObjectiveCheck; people: ObjectiveCheck; alignment: ObjectiveCheck };
 
 export interface CoachCheckpoint {
-  entry?: "work" | "objective" | "goal";
+  entry?: "work" | "objective" | "goal" | "goal-refinement";
   kind?: ObjectiveKind;
   recommendedKind?: ObjectiveKind;
   adding?: boolean;

@@ -128,7 +128,7 @@ test("the gate measures drops from the baseline as well as the absolute floor", 
   const threeFailures = sample(Object.fromEntries(benchmarkScenarios.slice(0, 3).map(s => [s.id, 2])));
   // Three scattered failures clear the floor and stay within the allowed drop.
   assert.deepEqual(failedGate(threeFailures, perfect), []);
-  const failuresToCrossFloor = Math.floor(benchmarkScenarios.length * 3 * (1 - gate.minRunPassRate)) + 1;
+  const failuresToCrossFloor = benchmarkScenarios.length * 3 - Math.ceil(benchmarkScenarios.length * 3 * gate.minRunPassRate) + 1;
   const lower = sample(Object.fromEntries(benchmarkScenarios.slice(0, failuresToCrossFloor).map(s => [s.id, 2])));
   // Scattered failures leave every scenario with a majority, but cross both thresholds.
   assert.deepEqual(failedGate(lower, perfect).sort(), ["drop from baseline", "overall runs"]);

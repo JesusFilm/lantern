@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { createServer } from "vite";
-import { coachingFixture, draft } from "./coach-test-support.js";
+import { checkpoint, coachingFixture, draft } from "./coach-test-support.js";
 import { resolveFeatureConfig } from "./features.js";
 
 test("one request uses current member evidence and excludes saved objectives", async () => {
@@ -46,11 +46,15 @@ test("new saved objectives invalidate in-flight ideas and the experiment is opt-
   const f = await coachingFixture({async suggest(_system, payload, validate) {
     signalStarted(); await resume;
     return validate({directions:[{wording:"Help engineers find failures",why:"You planned to investigate failures.",sources:[JSON.parse(payload).goals[0].id]}]});
-  }},resolveFeatureConfig({LANTERN_FEATURES:"coach=on,objective-ideas=preview",LANTERN_PREVIEW_EMAILS:"member@example.test"},"local"),
+  }},resolveFeatureConfig({LANTERN_FEATURES:"coach=on,coach-redesign=on,objective-ideas=preview",LANTERN_PREVIEW_EMAILS:"member@example.test"},"local"),
     {now:()=>new Date("2026-12-03T00:00:00Z")});
   try {
     const post = (role:string) => f.request(role,"/api/weekly-lookback/directions","POST",{});
     assert.equal((await post("peer")).status,404);
+    const peerRefinement = await f.request("peer", "/api/coach/suggest", "POST", {
+      stage:"goal",context:{...checkpoint, entry:"goal-refinement",date:draft.end}
+    });
+    assert.equal(peerRefinement.status,404);
     await f.request("member","/api/weeks/2026-11-23/plans","POST",{version:0,goals:[{text:"Investigate failures",links:[]}]});
     const result = post("member");
     await started;
@@ -113,6 +117,76 @@ test("guided author picks an objective in one click and saves only reviewed word
     assert.equal(leadRecord.focus.sections[0].objective,"Understand the approval delay");
     assert.doesNotMatch(JSON.stringify(leadRecord),/Private working note|Trace handoff delays|Map the approval step/);
   } finally { await browser.close(); await vite.close(); await f.close(); }
+});
+
+test("guided goals keep the original until the member chooses a proposed refinement", async () => {
+  const original = "Document one onboarding step";
+  const refined = "Document one onboarding step and record what the new starter found useful";
+  const feedback = "Ask the new starter what helped.";
+  let refinementRequests = 0;
+  const f = await coachingFixture({async suggest(_system, payload, validate) {
+    const input = JSON.parse(payload);
+    if (input.goals) return validate({directions:[{wording:"Help new starters navigate onboarding",why:"You planned an induction.",sources:[input.goals[0].id]}]});
+    if (input.stage === "actions") return validate({actions:[original,"Try the welcome checklist"],suggestedDate:draft.end});
+    if (input.context.entry === "goal-refinement") {
+      refinementRequests++;
+      assert.equal(input.context.concern, feedback);
+      if (refinementRequests === 1) throw Error("Unavailable");
+      if (refinementRequests === 2) return validate({question:"What feedback can you collect?"});
+      if (refinementRequests === 3) assert.equal(input.context.answer,"Their own words");
+      assert.ok(input.context.goal.includes(original.toLowerCase()));
+      return validate({goal:refined});
+    }
+    if (input.stage === "goal") return validate({goal:original,concern:feedback});
+    throw Error("Unexpected request");
+  }},resolveFeatureConfig({LANTERN_FEATURES:"coach=on,objective-ideas=on,coach-redesign=on"},"local"));
+  const vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:"spa"});
+  f.app.use(vite.middlewares);
+  const browser = await chromium.launch();
+  try {
+    const monday = new Date();
+    monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay()+6)%7);
+    await f.request("member","/api/weeks/"+monday.toISOString().slice(0,10)+"/plans","POST",{version:0,goals:[{text:"Review induction",links:[]}]});
+    const focus = await (await f.request("member","/api/focuses","POST",{...draft,sections:[]})).json();
+    const page = await browser.newPage();
+    page.setDefaultTimeout(5000);
+    await page.context().addCookies([{name:"lantern-session",value:"member",url:f.origin}]);
+    await page.goto(f.origin+"/?focus="+focus.id);
+    const button = (name:string) => page.getByRole("button",{name,exact:true});
+    await button("Add objective").click();
+    await button("Guide with AI").click();
+    await button("Suggest objectives").click();
+    await button("Help new starters navigate onboarding").click();
+    await page.getByLabel("Other — none of these apply",{exact:true}).check();
+    await button("Next").click();
+    await expect(page.getByRole("heading",{name:"Choose your first goal"})).toBeVisible();
+    await button(original).click();
+    await button("Draft goal").click();
+    const field = page.getByLabel("SMART goal 1",{exact:true});
+    await expect(field).toHaveValue(/document one onboarding step/i);
+    const initial = await field.inputValue();
+    await button("Refine this goal with AI").click();
+    await expect(button("Try again")).toBeVisible();
+    await expect(field).toHaveValue(initial);
+    await button("Try again").click();
+    await page.getByLabel("What feedback can you collect?",{exact:true}).fill("Their own words");
+    await button("Suggest wording").click();
+    await expect(button("Use this wording")).toBeVisible();
+    await expect(field).toHaveValue(initial);
+    await button("Keep original").click();
+    await button("Review objective").click();
+    await expect(page.getByText(initial,{exact:true})).toBeVisible();
+    await button("Back").click();
+    await button("Refine this goal with AI").click();
+    await button("Use this wording").click();
+    await expect(field).toHaveValue(/record what the new starter found useful/i);
+    await button("Review objective").click();
+    await button("Save objective").click();
+    await expect(button("Edit objective")).toBeVisible();
+    const saved = await (await f.request("member","/api/focuses/"+focus.id)).json();
+    assert.equal(saved.sections[0].goals.length,1);
+    assert.match(saved.sections[0].goals[0],/record what the new starter found useful/i);
+  } finally {await browser.close();await vite.close();await f.close();}
 });
 
 test("manual author can return to writing with an empty history", async () => {

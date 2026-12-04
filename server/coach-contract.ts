@@ -97,13 +97,14 @@ const modelDeadline = new RegExp(`^By (?:\\d{4}-\\d{2}-\\d{2}|${day} ${month} \\
  * Prefixes a goal with the member-selected date, replacing any deadline phrase the
  * model wrote. Returns undefined when the date is invalid or no wording remains.
  */
-export function datedGoal(text: string, selected: string): string | undefined {
+export function datedGoal(text: string, selected: string, refinement = false): string | undefined {
   if (!date(selected)) return undefined;
   const original = text.trim();
   const matchedDeadline = modelDeadline.test(original);
-  const action = original.replace(modelDeadline, "");
-  if (!action.trim()) return undefined;
   const label = new Date(selected + "T12:00:00Z").toLocaleDateString("en-NZ", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const body = original.replace(modelDeadline, "");
+  const action = refinement ? body.replace(new RegExp(`\\s+by (?:${label}|${selected})\\b`, "gi"), "") : body;
+  if (!action.trim()) return undefined;
   return 'By ' + label + ', ' + (matchedDeadline ? action : lowerCaseOrdinaryOpening(action));
 }
 export function validateCheckpoint(value: unknown, maxAnswers = 3, maxCharacters = 32000): CoachCheckpoint {
@@ -186,7 +187,7 @@ export function validateCheckpoint(value: unknown, maxAnswers = 3, maxCharacters
     return fail();
   if (
     (value.entry !== undefined &&
-      !["work", "objective", "goal"].includes(String(value.entry))) ||
+      !["work", "objective", "goal", "goal-refinement"].includes(String(value.entry))) ||
     (value.adding !== undefined && typeof value.adding !== "boolean") ||
     (value.siblings !== undefined &&
       (!Array.isArray(value.siblings) ||
@@ -220,7 +221,7 @@ export function validateSuggestion(
   value: unknown,
   initiativeIds: string[],
   redesigned = false,
-  context?: Pick<CoachCheckpoint, "date" | "end"> & Partial<Pick<CoachCheckpoint, "work" | "objective" | "action" | "goal" | "answer" | "title" | "answers" | "siblings">>,
+  context?: Pick<CoachCheckpoint, "date" | "end"> & Partial<Pick<CoachCheckpoint, "work" | "objective" | "action" | "goal" | "answer" | "title" | "answers" | "siblings" | "entry">>,
 ): ModelSuggestion {
   const fail = (): never => {
     throw new Error("Invalid coach response");
@@ -302,7 +303,7 @@ export function validateSuggestion(
   // A review assesses supplied wording; it never rewrites it.
   if (redesigned && stage === "review") delete result.objective;
   if (redesigned && context && result.goal && date(context.date)) {
-    const dated = datedGoal(result.goal, context.date);
+    const dated = datedGoal(result.goal, context.date, context.entry === "goal-refinement");
     if (!dated) return fail();
     result.goal = dated;
   }

@@ -19,6 +19,7 @@ export function coachRoutes(
   offered: (user: { email: string }) => boolean = () => true,
   redesigned: (user: { email: string }) => boolean = () => false,
   clock?: () => Date,
+  goalRefinement: (user: {email:string}) => boolean = () => false,
 ) {
   const router = Router(),
     store = coachStore(db);
@@ -199,6 +200,10 @@ export function coachRoutes(
       throw new AccessError(400, "Choose a valid coaching step.");
     const context = validateCheckpoint(body.context, enhanced ? coachContextLimits.answers : 3, enhanced ? coachContextLimits.characters : 32000),
       stage = body.stage as CoachStage;
+    if (context.entry === "goal-refinement") {
+      if (!enhanced || !goalRefinement(user)) throw new AccessError(404, "Not found.");
+      if (stage !== "goal" || !context.goal.trim()) throw new AccessError(400, "Choose a goal to refine.");
+    }
     if (enhanced && stage === "goal") {
       let today: string;
       try {

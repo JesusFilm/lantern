@@ -10,7 +10,7 @@ type Ask = (stage: CoachStage, context: CoachCheckpoint, signal?: AbortSignal) =
 export function providerAsk(provider: CoachProvider, direction: DepartmentDirection, enhanced: boolean): Ask {
   const ids = direction.initiatives.filter(i => !i.archived).map(i => i.id);
   return (stage, context, signal) => provider.suggest(
-    coachPrompt(direction, enhanced, stage),
+    coachPrompt(direction, enhanced, stage, context.entry),
     JSON.stringify({ stage, context }),
     value => validateSuggestion(stage, value, ids, enhanced, context),
     signal,
