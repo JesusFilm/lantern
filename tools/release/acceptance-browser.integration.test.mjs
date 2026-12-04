@@ -155,7 +155,7 @@ test('deployed acceptance waits for delayed initiative choices before editing an
   }, { directionDelay: 750, targetDates: true });
 });
 
-async function withProvider(work, { primaryFails = false, bothFail = false, budgetProbe = false, clarificationQuestions = 1, noIdeas = false, concernWithOutput = false } = {}) {
+async function withProvider(work, { primaryFails = false, bothFail = false, budgetProbe = false, clarificationQuestions = 1, noIdeas = false, concernWithOutput = false, duplicateActions = false } = {}) {
   const calls = [];
   const upstream = createServer(async (request, response) => {
     let raw = '';
@@ -175,7 +175,7 @@ async function withProvider(work, { primaryFails = false, bothFail = false, budg
       : stage === 'objective' || stage === 'clarify'
         ? { objective: 'Help engineers diagnose build failures', title: 'Synthetic diagnostics', initiativeIds: [] }
         : stage === 'actions'
-          ? { actions: ['Review three failed builds', 'Try clearer diagnostic messages'], suggestedDate: '2026-11-30' }
+          ? { actions: ['Review three failed builds', duplicateActions ? 'Review three failed builds' : 'Try clearer diagnostic messages'], suggestedDate: '2026-11-30' }
           : stage === 'review' ? { assessment: {
               purpose: { status: 'met', note: 'The contribution is clear.' },
               people: { status: 'met', note: 'Engineers benefit.' },
@@ -317,5 +317,5 @@ test('staging defaults submit a suggested action with the member-edited date thr
       assert.equal(goals[0].context.action, 'Review three failed builds');
       assert.ok(goals[0].context.date > goals[0].context.start && goals[0].context.date < goals[0].context.end);
     }, { coach, targetDates: true });
-  }, { concernWithOutput: true });
+  }, { concernWithOutput: true, duplicateActions: true });
 });

@@ -144,7 +144,10 @@ export async function runCoachingJourney({ context, origin, runId, enabled, rede
         goal = await writeGoalMyself("goal ideas", false);
       } else if (guidedIdeas) {
         await expect(page.getByRole("heading", { name: "Choose your first goal", exact: true })).toBeVisible();
-        await button(reply.actions[0]).click();
+        const firstAction = page.locator(".goal-options").getByRole("button").first();
+        await expect(firstAction).toHaveText(reply.actions[0]);
+        await firstAction.click();
+        await expect(page.getByRole("textbox", { name: "Action", exact: true })).toHaveValue(reply.actions[0]);
       }
     } else {
       await next.click();
