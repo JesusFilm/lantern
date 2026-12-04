@@ -44,3 +44,11 @@ test("a refinement shows the member's chosen deadline once", () => {
     {entry:"goal-refinement",date:"2027-05-24",end:"2027-05-24"});
   assert.equal(reply.goal, "By 24 May 2027, document the onboarding step and record what helped.");
 });
+
+test("a refinement uses only the selected deadline and retains dates that describe the work", () => {
+  for (const deadline of ["May 31, 2027", "31 May 2027", "2027-05-31", "the end of May 2027", "May 31", "31 May"]) {
+    const reply = validateSuggestion("goal", { goal: "Record feedback from the May 8 workshop by " + deadline + "." },
+      [], true, { entry: "goal-refinement", date: "2027-05-24", end: "2027-05-24" });
+    assert.equal(reply.goal, "By 24 May 2027, record feedback from the May 8 workshop.");
+  }
+});

@@ -92,7 +92,9 @@ const day = "\\d{1,2}(?:st|nd|rd|th)?";
 // exact dates, and month, quarter or year phrases such as "By the end of March 2027" or "By mid-2027".
 const part = "(?:(?:the )?(?:end|start|beginning|middle) of |mid-?|early |late )";
 const period = `(?:${part}?(?:${month}|Q[1-4]),? |${part})\\d{4}`;
-const modelDeadline = new RegExp(`^By (?:\\d{4}-\\d{2}-\\d{2}|${day} ${month} \\d{4}|${month} ${day},? \\d{4}|${period}),\\s*`, "i");
+const deadlineDate = `(?:\\d{4}-\\d{2}-\\d{2}|${day} ${month} \\d{4}|${month} ${day},? \\d{4}|${period})`;
+const modelDeadline = new RegExp(`^By ${deadlineDate},\\s*`, "i");
+const inlineDeadline = new RegExp(`\\s+by (?:${deadlineDate}|${day} ${month}|${month} ${day})\\b`, "gi");
 /**
  * Prefixes a goal with the member-selected date, replacing any deadline phrase the
  * model wrote. Returns undefined when the date is invalid or no wording remains.
@@ -103,7 +105,7 @@ export function datedGoal(text: string, selected: string, refinement = false): s
   const matchedDeadline = modelDeadline.test(original);
   const label = new Date(selected + "T12:00:00Z").toLocaleDateString("en-NZ", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const body = original.replace(modelDeadline, "");
-  const action = refinement ? body.replace(new RegExp(`\\s+by (?:${label}|${selected})\\b`, "gi"), "") : body;
+  const action = refinement ? body.replace(inlineDeadline, "") : body;
   if (!action.trim()) return undefined;
   return 'By ' + label + ', ' + (matchedDeadline ? action : lowerCaseOrdinaryOpening(action));
 }
