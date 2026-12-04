@@ -279,7 +279,12 @@ export async function runCurrentFlow(
     if (!written?.goal) return { turns, outcome: outcome(written ? "goal needs member context" : "coach unavailable") };
     record.goal = written.goal;
     if (written.concern) record.concerns.push(written.concern);
-    edit.goals.push(written.goal);
+    if (redesigned && choice.refinement) {
+      const preview = await ask("refine", "goal", {...context(), entry:"goal-refinement", action:written.goal, goal:written.goal,
+        date, question:"", answer:"", concern:written.concern ?? "", siblings:[...edit.goals]});
+      if (choice.refinement === "use" && preview?.goal) record.goal = preview.goal;
+    }
+    edit.goals.push(record.goal);
     plan = { actions: [], action: "", date: plan.date, text: "" };
   }
   return { turns, outcome: outcome() };

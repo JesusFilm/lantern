@@ -59,6 +59,18 @@ const planGoal = async (page: Page) => {
   await page.getByRole("radio", { name: "Publish runbooks for the three most common causes" }).check();
 };
 
+const recoveryIdea = "Help on-call engineers recover a release using the guide";
+const recoveryAction = "Test the recovery guide with two engineers";
+const ideasRollout = "**objective-ideas** is hidden in production until release.";
+const ideasShot = { persona: "member", path: draft, objectiveIdeas: true } as const;
+const openGoalIdeas = async (page: Page) => {
+  await click("+ Add objective", "Guide with AI", "Suggest objectives", recoveryIdea, "Next")(page);
+};
+const previewRefinement = async (page: Page) => {
+  await openGoalIdeas(page);
+  await click(recoveryAction, "Draft goal", "Refine this goal with AI")(page);
+};
+
 export const chapters: Chapter[] = [
   {
     title: "Before you start",
@@ -371,7 +383,7 @@ export const chapters: Chapter[] = [
         kind: "feature",
         title: "Add an objective",
         roles: ["Member"],
-        summary: "Each new objective starts with a choice: write it yourself, or let AI guide you through it. You can switch methods without losing text.",
+        summary: "Write an objective yourself or let AI guide you. With **objective-ideas** and **coach**, you can also start with a suggestion from your weekly goals.",
         tryIt: ["Open a draft and choose **+ Add objective**.", "Choose ① **Write myself** or ② **Guide with AI**."],
         check: [
           "Both methods edit the same objective; switching keeps your text.",
@@ -479,7 +491,7 @@ export const chapters: Chapter[] = [
         kind: "feature",
         title: "Guide with AI: goals and final check",
         roles: ["Member"],
-        summary: "**coach-redesign** suggests goal ideas immediately. Check the finished draft before saving. Hidden in production until released; requires **coach**.",
+        summary: "**coach-redesign** suggests goal ideas immediately. With **coach** available and **objective-ideas** off, the last step is **Check objective**.",
         tryIt: ["At SMART goals, select an idea or **Add SMART goal**.", "Pick or write an action and date, then **Next**.", "Edit the goal, **Add to objective**, then **Next** to the check."],
         check: [
           "Target dates must be today or later, within the focus period.",
@@ -498,6 +510,106 @@ export const chapters: Chapter[] = [
             caption: "Check objective",
           },
         ],
+      },
+      {
+        kind: "feature", title: "Find ideas in recent weekly goals", roles: ["Member"],
+        summary: `${ideasRollout} The **coach** compares this week’s goals and the prior three weeks’ goals, including Only me, with your existing objectives.`,
+        tryIt: [
+          "In **My week**, browse two weeks of goals. Name an objective you might pursue.",
+          "Open a draft → **+ Add objective** → **Suggest objectives**.",
+          "Expand **Why this idea?** and compare its dated sources with your plans.",
+        ],
+        check: [
+          "Each source belongs to you in your active department. A plan can still be unfinished.",
+          "Look for a useful new direction. Flag repeated objectives or claims the plans do not support.",
+          "With no history or no distinct ideas, close the picker and write. On failure, try again.",
+        ],
+        shots: [{ ...ideasShot, id: "objective-ideas-evidence",
+          act: async (page) => {
+            await click("+ Add objective", "Suggest objectives")(page);
+            await page.getByRole("article").filter({ has: button(page, recoveryIdea) }).getByText("Why this idea?", { exact: true }).click();
+          },
+          ready: heading("Weekly goals behind this idea", 3),
+          mode: { kind: "element", target: "role=dialog", padding: 4 }, caption: "Two weeks behind one suggestion",
+        }],
+      },
+      {
+        kind: "feature", title: "Choose and edit a suggested objective", roles: ["Member"],
+        summary: `${ideasRollout} Picking from **Add objective** opens the writing form. **Write myself** and **Guide with AI** also offer the picker.`,
+        tryIt: [
+          "In **Write myself**, enter a sentence. Choose **Suggest objectives** and pick an idea.",
+          "Try **Undo replacement**, then pick again. Use **Change idea** to reopen the picker.",
+          "Edit the wording and type. Check the initiative or choose **Other**, then **Save objective**.",
+        ],
+        check: [
+          "Undo restores your sentence. A missing alignment keeps Save unavailable.",
+          "Reload as the member. The lead sees the saved wording. The private weekly sources stay in the picker.",
+        ],
+        shots: [{ ...ideasShot, id: "objective-ideas-replacement",
+          act: async (page) => {
+            await click("+ Add objective", "Write myself")(page);
+            await page.getByLabel("Objective", { exact: true }).fill("Make recovery practice part of the on-call rotation.");
+            await click("Suggest objectives", recoveryIdea)(page);
+          },
+          ready: role("button", "Undo replacement"),
+          mode: { kind: "viewport", crop: ".objective-editor", cropPadding: 4 }, caption: "Editable wording after choosing an idea",
+        }],
+      },
+      {
+        kind: "feature", title: "Plan a goal from a weekly idea", roles: ["Member"],
+        summary: `${ideasRollout} With **coach** and **coach-redesign**, guided writing shows your current step out of four for the same objective.`,
+        tryIt: [
+          "Choose **Guide with AI**. On **Your work**, suggest objectives and pick one.",
+          "On **Objective**, check the wording, type and initiative. Choose **Next**.",
+          "On **SMART goals**, pick an action, check its date and choose **Draft goal**. Or **Write my own goal**.",
+        ],
+        check: [
+          "Picking an idea takes you straight to step 2 without typing a work description.",
+          "Planning a goal and answering a goal question both stay on step 3.",
+          "The chosen date is today or later and within the focus period.",
+        ],
+        shots: [{ ...ideasShot, id: "objective-ideas-goal-plan",
+          act: async (page) => { await openGoalIdeas(page); await click(recoveryAction)(page); },
+          ready: role("button", "Draft goal"), mode: { kind: "element", target: ".objective-editor", padding: 4 },
+          caption: "Selected action and target date on step 3",
+        }],
+      },
+      {
+        kind: "feature", title: "Compare two versions of a SMART goal", roles: ["Member"],
+        summary: `${ideasRollout} **Refine this goal with AI** shows proposed wording beside each editable goal in guided writing.`,
+        tryIt: [
+          "Draft a goal, read its feedback and choose **Refine this goal with AI**.",
+          "Supply a target date or answer a question if asked. Choose **Suggest wording**.",
+          "Compare both versions. Try **Keep original**, then refine again and choose **Use this wording**.",
+        ],
+        check: [
+          "The original stays editable while the suggestion is open. Retry keeps your text after an error.",
+          "Accepting changes only this goal. The chosen deadline appears once.",
+          "Going straight to **Review draft** leaves an unaccepted proposal out.",
+        ],
+        shots: [{ ...ideasShot, id: "objective-ideas-goal-refinement", act: previewRefinement,
+          ready: role("button", "Use this wording"), mode: { kind: "element", target: ".goal-editor-list", padding: 8 },
+          caption: "Original goal, feedback and proposed wording",
+        }],
+      },
+      {
+        kind: "feature", title: "Review the objective and its goals", roles: ["Member"],
+        summary: `${ideasRollout} Step 4, **Review & save**, shows the objective, type, initiative alignment and SMART goals before you save the draft.`,
+        tryIt: [
+          "After choosing the goal wording, select **Review draft**. With no goals, use **Review without goals**.",
+          "Compare the objective, initiative and each goal with what you chose. Use **Back** to edit.",
+          "Choose **Save draft**, then reopen the focus and compare it with your review.",
+        ],
+        check: [
+          "Step 4 reads **Review objective and goals**. It shows only the objective being edited.",
+          "Saved goals match the accepted or original wording. Other objectives keep their content.",
+          "Requesting your career lead’s review is a separate action under **Review & discussion**.",
+        ],
+        shots: [{ ...ideasShot, id: "objective-ideas-final-review",
+          act: async (page) => { await previewRefinement(page); await click("Use this wording", "Review draft")(page); },
+          ready: heading("Review objective and goals"), mode: { kind: "element", target: ".objective-editor", padding: 4 },
+          caption: "Step 4 with the accepted wording before Save draft",
+        }],
       },
     ],
   },

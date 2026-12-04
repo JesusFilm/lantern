@@ -154,6 +154,7 @@ export function FocusWorkspace({
         edit={edit}
         initialMethod={method}
         available={coachAvailable}
+        ideasAvailable={session.features.includes("objective-ideas") && coachAvailable}
         redesigned={session.features.includes("coach-redesign")}
         onChange={change}
         onDirtyChange={(dirty) => { objectiveChanged.current = dirty; }}

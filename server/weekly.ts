@@ -1,7 +1,8 @@
 import type {FeatureConfig} from './features.js';
 import { memberCalendarDay } from './slack-preferences.js';
 import {isDeepStrictEqual} from 'node:util';
-import { randomUUID } from 'node:crypto';
+import type { HistoryGoal, IdeaInitiative } from '../shared/weekly-lookback.js';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { DailyUpdate, SavedDailyUpdateDraft, DailyUpdateDraft, WeekRecord, WeeklyPlan, WeeklyPlanDraft, WeeklyGoal, WeeklyGoalDraft, WeeklyGoalLink, WeeklyGoalLinkDraft, WeeklyRange, FocusWeeklyWork } from '../shared/weekly.js';
 import { coachStore } from './coach-store.js';
@@ -58,6 +59,49 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transa
     }), ...(drafts.rows.length ? {drafts:drafts.rows} : {}) };
   }
   return {
+    recentHistory: (userId: string) => owned(userId, async (client, department) => {
+      const day = await memberCalendarDay(client, userId, now(), features);
+      const { rows: goals } = await client.query<HistoryGoal>(`
+        WITH plans AS (
+          SELECT DISTINCT ON (week_start) week_start, goals FROM weekly_plans
+          WHERE user_id=$1 AND department_id=$2 AND week_start BETWEEN
+            date_trunc('week',$3::date)::date-21 AND $3::date
+          ORDER BY week_start DESC, version DESC
+        ), updates AS (
+          SELECT DISTINCT ON (update_date) week_start,update_date,goal_statuses,plan_version FROM daily_updates
+          WHERE user_id=$1 AND department_id=$2 AND update_date BETWEEN
+            date_trunc('week',$3::date)::date-21 AND $3::date
+          ORDER BY update_date,created_at DESC,id DESC
+        )
+        SELECT to_char(p.week_start,'YYYY-MM-DD') AS week, g->>'id' AS id, g->>'text' AS title,
+          left(coalesce(g->>'description',''),600) AS detail, coalesce(g->>'visibility','team') AS visibility,
+          coalesce((g->>'completed')::boolean,false) AS completed, report.status, report.reported
+        FROM plans p CROSS JOIN LATERAL jsonb_array_elements(p.goals) WITH ORDINALITY entries(g,ord)
+        LEFT JOIN LATERAL (
+          SELECT s->>'status' AS status,to_char(update_date,'YYYY-MM-DD') AS reported
+          FROM updates u JOIN weekly_plans posted ON posted.user_id=$1 AND posted.department_id=$2
+            AND posted.week_start=u.week_start AND posted.version=u.plan_version
+          CROSS JOIN LATERAL jsonb_array_elements(u.goal_statuses) s
+          WHERE u.week_start=p.week_start AND s->>'goalId'=g->>'id'
+            AND EXISTS (SELECT 1 FROM jsonb_array_elements(posted.goals) snapshot
+              WHERE snapshot->>'id'=g->>'id' AND snapshot->>'text'=g->>'text'
+                AND coalesce(snapshot->>'description','')=coalesce(g->>'description',''))
+          ORDER BY update_date DESC LIMIT 1
+        ) report ON true
+        ORDER BY p.week_start DESC,ord LIMIT 40`, [userId,department,day]);
+      const { rows } = await client.query<{objective:string}>(`
+        SELECT DISTINCT section->>'objective' AS objective
+        FROM position_focuses f CROSS JOIN LATERAL jsonb_array_elements(f.sections) section
+        WHERE f.user_id=$1 AND f.department_id=$2 AND f.period_end >= $3::date
+          AND btrim(section->>'objective') <> ''
+        ORDER BY objective`, [userId,department,day]);
+      const existingObjectives = rows.map(row => row.objective);
+      const {rows: initiatives} = await client.query<IdeaInitiative>(`
+        SELECT i->>'id' AS id,i->>'name' AS name,coalesce(i->>'description','') AS description
+        FROM department_direction d CROSS JOIN LATERAL jsonb_array_elements(d.initiatives) i
+        WHERE department_id=$1 AND (i->>'archived')::boolean=false ORDER BY id`,[department]);
+      return {goals, existingObjectives, initiatives, revision: createHash('sha256').update(JSON.stringify([department, goals, existingObjectives, initiatives])).digest('hex')};
+    }),
     linkedWork: (userId:string,focusId:string):Promise<FocusWeeklyWork> => owned(userId,async(client,department)=>{
       const access=await coachStore(db).access(client,userId,focusId);
       const ownerId:string=access.owner;

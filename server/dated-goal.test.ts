@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lowerCaseOrdinaryOpening } from "../shared/goal-wording.js";
-import { datedGoal } from "./coach-contract.js";
+import { datedGoal, validateSuggestion } from "./coach-contract.js";
 
 test("only an ordinary capitalised opening word is lower-cased after the date", () => {
   for (const [action, expected] of [
@@ -37,4 +37,38 @@ test("a goal gets the selected date while preserving casing after a model deadli
   assert.equal(datedGoal("Review logs", "2027-03-31"), "By 31 March 2027, review logs");
   assert.equal(datedGoal("QA the release", "2027-03-31"), "By 31 March 2027, QA the release");
   assert.equal(datedGoal("I will ship it", "2027-03-31"), "By 31 March 2027, I will ship it");
+});
+
+test("a refinement with a leading date shows the member's chosen deadline once", () => {
+  const reply = validateSuggestion("goal", {goal:"By May 24, 2027, document the onboarding step and record what helped."}, [], true,
+    {entry:"goal-refinement",date:"2027-05-24",end:"2027-05-24"});
+  assert.equal(reply.goal, "By 24 May 2027, document the onboarding step and record what helped.");
+});
+
+test("a refinement that introduces another inline deadline is rejected before it can replace the draft", () => {
+  for (const deadline of ["May 31, 2027", "31 May 2027", "2027-05-31", "the end of May 2027", "May 31", "31 May"]) {
+    assert.throws(() => validateSuggestion("goal", { goal: "Record feedback from the May 8 workshop by " + deadline + "." },
+      [], true, { entry: "goal-refinement", date: "2027-05-24", end: "2027-05-24", goal: "Record feedback from the May 8 workshop." }));
+  }
+});
+
+test("refinement preserves the member's comparison cutoffs and strips a yearless leading deadline", () => {
+  const original = "Compare applications received by May 8 with applications received by May 15.";
+  const reply = validateSuggestion("goal", { goal: "By May 31, " + original + " Record the difference." }, [], true,
+    { entry: "goal-refinement", date: "2027-05-24", end: "2027-05-24", goal: original });
+  assert.equal(reply.goal, "By 24 May 2027, " + original + " Record the difference.");
+});
+
+test("a rewrite declines added or omitted cutoff dates even when they match the saved deadline", () => {
+  const source = "Count applications received by May 8 and compare with May 15.";
+  const ctx = { entry: "goal-refinement" as const, date: "2027-05-24", end: "2027-05-24", goal: source };
+  for (const goal of [
+    "Count applications received by May 8 and compare with all applications.",
+    source + " Count applications received by 24 May 2027 separately.",
+    source + " Record the results by 31/05/2027.",
+    source + " Circulate the results by next Friday.",
+    source + " Publish the totals by the end of the month.",
+  ]) {
+    assert.throws(() => validateSuggestion("goal", { goal }, [], true, ctx));
+  }
 });

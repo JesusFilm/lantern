@@ -1,3 +1,6 @@
+import type { CoachAdmission } from './coach-admission.js';
+import { CoachUnavailable, type CoachProvider } from './coach-provider.js';
+import { suggestDirections } from './weekly-history-synthesis.js';
 import {readGoalGuidance} from './slack-goal-coaching.js';
 import { memberCalendarDay } from './slack-preferences.js';
 import { Router, type Request } from 'express';
@@ -58,7 +61,7 @@ function goalDraft(value: unknown): WeeklyGoalDraft {
     ...(typeof value.description === 'string' ? { description: value.description } : {}),
     ...(typeof value.completed === 'boolean' ? { completed: value.completed } : {}), links: value.links.map(goalLink) };
 }
-export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promise<{ id: string; email: string }>, features: FeatureConfig, now: () => Date = () => new Date(), coachingMembers: () => ReadonlySet<string> | undefined = () => undefined) {
+export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promise<{ id: string; email: string }>, admission: CoachAdmission, features: FeatureConfig, now: () => Date = () => new Date(), coachingMembers: () => ReadonlySet<string> | undefined = () => undefined, coach?: CoachProvider) {
   const router = Router(), store = weeklyStore(db, now,undefined,features);
   async function owner(req: Request) {
     const user = await requireUser(req);
@@ -68,6 +71,36 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
   router.get('/api/focuses/:id/weekly-work',async(req,res)=>{
     const user=await requireUser(req);requireFeature(features,'weekly-focus-links',user.email);
     res.json(await store.linkedWork(user.id,String(req.params.id)));
+  });
+  router.post('/api/weekly-lookback/directions', async (req,res) => {
+    const { signal } = req;
+    const user = await requireUser(req);
+    requireFeature(features,'coach',user.email);
+    requireFeature(features,'objective-ideas',user.email);
+    if (!coach) throw new AccessError(503, new CoachUnavailable().message);
+    object(req.body,['kind']);
+    const kind = req.body.kind;
+    if (kind !== undefined && kind !== 'normal' && kind !== 'personal-development' && kind !== 'leadership')
+      throw new AccessError(400,'Choose a valid objective type.');
+    if (signal.aborted) return;
+    const history = await store.recentHistory(user.id);
+    if (signal.aborted) return;
+    res.set('Cache-Control','private, no-store');
+    if (!history.goals.length) return void res.json({hasHistory:false,directions:[]});
+    const release = admission.acquire(user.id);
+    try {
+      const directions = await suggestDirections(coach,history,signal,kind);
+      if (signal.aborted) return;
+      const currentUser = await requireUser(req);
+      if (currentUser.id !== user.id || (await store.recentHistory(user.id)).revision !== history.revision) throw new AccessError(409,'Your work changed while the ideas were being prepared. Try again.');
+      res.json({hasHistory:true,directions});
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error instanceof AccessError) throw error;
+      throw new AccessError(503,new CoachUnavailable().message);
+    } finally {
+      release();
+    }
   });
   router.get('/api/weeks', async (req, res) => {
     const user = await requireUser(req);

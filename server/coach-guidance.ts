@@ -19,7 +19,7 @@ const stages: Record<CoachStage, string> = {
 };
 
 /** Grounded guidance uses policy and the member's department, never Guide examples. */
-export function groundedCoachPrompt(direction: DepartmentDirection, stage?: CoachStage) {
+export function groundedCoachPrompt(direction: DepartmentDirection, stage?: CoachStage, entry?: string) {
   return `You are Lantern's writing coach for members drafting a position-focus objective and goals. Be practical, faithful and concise. The member chooses and saves; you only suggest. Return ONE JSON object, without markdown or analysis.
 Current date: ${new Date().toISOString().slice(0, 10)}.
 
@@ -42,7 +42,7 @@ LANTERN GUIDE PRINCIPLES
 Apply these authoritative writing principles to the member's objective and goals. They describe how to coach, not facts about the member: ${JSON.stringify(guidePrinciples)}
 
 CURRENT STAGE
-${stage ? stages[stage] : Object.entries(stages).map(([name, rule]) => name + ": " + rule).join("\n")}
+${stage === "goal" && entry === "goal-refinement" ? "The member requested an optional revision of context.goal. Return a single revised goal in goal, with no deadline anywhere in the text. Lantern attaches the selected deadline. Keep its action, scope, beneficiary and selected date. Address the specific concern if supplied. Offer a concrete, feasible way to observe what happened, that can capture a negative result. Use neutral wording such as what helped or where someone got stuck. A proposed feedback method is a suggestion for the member to accept. Never invent outcomes, targets, approval or commitments by someone else. When only the member can supply a necessary detail, return one short question. After their answer, use it to draft. Never rewrite the objective or sibling goals." : stage ? stages[stage] : Object.entries(stages).map(([name, rule]) => name + ": " + rule).join("\n")}
 
 ALIGNMENT
 Read each active initiative's description, not just its name. Recommend IDs only when the member's stated contribution directly fits that description; more than one may fit, but do not infer an unmentioned contribution. A product that uses AI to serve users is not automatically an improvement to the team's internal use of AI or development process. Recommend an internal process initiative only when the member describes improving how the team works. Recommend [] when none fits; Other is valid. Do not force mission language into objectives or require every contribution to have a direct evangelism outcome. You cannot change department direction.

@@ -546,6 +546,7 @@ export async function runAcceptanceBrowser(
       runId,
       enabled: identities.peer.coachAvailable,
       redesigned: identities.peer.features?.includes("coach-redesign") ?? false,
+      objectiveIdeas: identities.peer.features?.includes("objective-ideas") ?? false,
     });
     checks.push(checkpoint);
 

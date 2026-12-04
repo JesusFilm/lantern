@@ -8,6 +8,7 @@
     "server",
     "shared",
     "tools/ticket-board",
-    "tools/database"
+    "tools/database",
+    "tools/weekly-history-prototype"
   ]
 }

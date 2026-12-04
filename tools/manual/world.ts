@@ -41,11 +41,43 @@ export const mission =
 
 type Json = Record<string, any>;
 
-/** Every suggestion stage accepts this one validated response. */
+const recoveryObjective = "Help on-call engineers recover a release using the guide";
+const recoveryAction = "Test the recovery guide with two engineers";
+const privateRecoveryPlan = "Rehearse a rollback with the on-call engineer";
+
+/** Resolve the short references supplied by the real weekly lookback service. */
+function recoveryDirections(goals: { id: string; title: string }[], initiatives: { id: string; name: string }[]) {
+  const sources = goals.filter(goal => goal.title === privateRecoveryPlan || goal.title === "Publish the release recovery guide");
+  const search = goals.find(goal => goal.title === "Verify the offline search fix");
+  const initiativeId = initiatives.find(item => item.name === "Rethink How We Build")?.id;
+  return { directions: [
+    ...(sources.length ? [{
+      wording: recoveryObjective, kind: "normal", initiativeId,
+      why: "You planned a rollback rehearsal and a guide for the engineers on call.",
+      sources: sources.map(goal => goal.id),
+    }] : []),
+    ...(search ? [{
+      wording: "Keep search working when a connection drops", kind: "normal",
+      why: "You planned to verify the offline search fix.", sources: [search.id],
+    }] : []),
+  ] };
+}
+
 function fakeCoach(initiative: () => string): CoachProvider {
   return {
     async suggest(_system: string, _context: string, validate: (value: unknown) => any) {
-      const { stage, context } = JSON.parse(_context);
+      const payload = JSON.parse(_context);
+      if (Array.isArray(payload.goals)) return validate(recoveryDirections(payload.goals, payload.initiatives));
+      const { stage, context } = payload;
+      if (context.objective === recoveryObjective) {
+        if (stage === "actions") return validate({
+          actions: [recoveryAction, "Run a rollback rehearsal with the on-call engineer"], suggestedDate: "2027-04-30",
+        });
+        if (stage === "goal" && context.entry === "goal-refinement")
+          return validate({ goal: recoveryAction + " and record each step where they need help." });
+        if (stage === "goal")
+          return validate({ goal: recoveryAction + ".", concern: "How will you tell which steps need a clearer explanation?" });
+      }
       if (stage === "clarify" && context.work === "I want to improve my Playwright testing skills.")
         return validate({ question: "Kind is currently normal. I recommend personal-development. Which testing skills do you want to build?" });
       if (context.objective === "Help engineers ship safely by making deployment failures quick to understand and fix.") {
@@ -94,7 +126,7 @@ export interface ManualWorld {
 }
 
 /** Starts the synthetic world against a disposable local database and serves the given built client. */
-export async function startWorld(clientDirectory: string): Promise<ManualWorld> {
+export async function startWorld(clientDirectory: string, { objectiveIdeas = false } = {}): Promise<ManualWorld> {
   const fixture = await privilegeFixture();
   const server: Server = createServer();
   try {
@@ -123,6 +155,7 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
     const origin = `http://127.0.0.1:${address.port}`;
     const features = resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on,smart-goal-target-date=on,sidebar-collapse=on,focus-progress=on,weekly-goal-privacy=on,weekly-focus-links=on,review-activity=on,team-api=on,changelog=on,slack-updates=on" }, "production");
     const publishingStates = new Map(features.states);
+    publishingStates.set("objective-ideas", objectiveIdeas ? "on" : "off");
     let publishingNow = manualNow;
     const config:AccessConfig = { origin, now: () => new Date(publishingNow),
       pullContext: async () => ({body:"Increase contrast",project:"Film library",issues:[],partial:false}),
@@ -145,6 +178,11 @@ export async function startWorld(clientDirectory: string): Promise<ManualWorld> 
       return text ? JSON.parse(text) : {};
     };
 
+    if (objectiveIdeas) {
+      await call("member", "/api/weeks/2026-10-26/plans", "POST", { version: 0, goals: [
+        { text: privateRecoveryPlan, visibility: "private", links: [] },
+      ] });
+    }
     const weekly = await call("member", "/api/weeks/2026-11-02/plans", "POST", { version: 0, goals: [
       { text: "Publish the release recovery guide", description: "Review the **recovery steps** with the team.", links: [] },
       { text: "Verify the offline search fix", links: [] },
