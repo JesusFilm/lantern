@@ -1,3 +1,5 @@
+import { coachContextLimits } from "../shared/coach.js";
+import { AccessError } from "./membership.js";
 import type { HistoryDirection, HistoryGoal, IdeaInitiative } from "../shared/weekly-lookback.js";
 import type { ObjectiveKind } from "../shared/focus.js";
 import type { CoachProvider } from "./coach-provider.js";
@@ -27,7 +29,11 @@ export function suggestDirections(provider: CoachProvider, history: {goals: Hist
   const initiatives = new Map(history.initiatives.map((initiative,index) => ["I"+(index+1),initiative]));
   const payload = {kind, goals, existingObjectives:history.existingObjectives,
     initiatives:[...initiatives].map(([id,i]) => ({id,name:i.name,description:i.description}))};
-  return provider.suggest(prompt, JSON.stringify(payload), value => {
+  const context = JSON.stringify(payload);
+  if (prompt.length + context.length > coachContextLimits.characters) {
+    throw new AccessError(400, "Your recent work is too long to compare in one request. Close suggestions and write your objective manually.");
+  }
+  return provider.suggest(prompt, context, value => {
     const directions = (value as {directions?: unknown} | null)?.directions;
     if (!Array.isArray(directions) || directions.length > 3) throw Error("Invalid directions");
     const accepted: HistoryDirection[] = [];

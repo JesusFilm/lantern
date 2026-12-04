@@ -183,6 +183,7 @@ export function coachRoutes(
     res.json(await store.record(actor, id));
   });
   router.post("/api/coach/suggest", async (req, res) => {
+    const { signal } = req;
     const user = await requireUser(req),
       actor = user.id,
       department = await membership(db, actor);
@@ -243,15 +244,13 @@ export function coachRoutes(
           "This focus changed. Reopen your saved draft before coaching.",
         );
     }
+    if (signal.aborted) return;
     const release = admission.acquire(actor);
-    const abort = new AbortController(),
-      closed = () => {
-        if (!res.writableEnded) abort.abort();
-      };
-    res.on("close", closed);
     try {
       const direction = await readDirection(db, actor);
-      const suggestion = await coachTurn({ ask: providerAsk(provider, direction, enhanced), direction, stage, context, enhanced, signal: abort.signal });
+      if (signal.aborted) return;
+      const suggestion = await coachTurn({ ask: providerAsk(provider, direction, enhanced), direction, stage, context, enhanced, signal });
+      if (signal.aborted) return;
       // Revoked sessions, membership removal and concurrent edits invalidate results.
       await requireUser(req);
       if ((await membership(db, actor))?.id !== department.id)
@@ -270,12 +269,11 @@ export function coachRoutes(
       }
       res.json(suggestion);
     } catch (error) {
-      if (abort.signal.aborted) return;
+      if (signal.aborted) return;
       if (error instanceof AccessError) throw error;
       throw new AccessError(503, new CoachUnavailable().message);
     } finally {
       release();
-      res.off("close", closed);
     }
   });
   return router;
