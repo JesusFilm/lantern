@@ -68,7 +68,7 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transa
             date_trunc('week',$3::date)::date-21 AND $3::date
           ORDER BY week_start DESC, version DESC
         ), updates AS (
-          SELECT DISTINCT ON (update_date) week_start,update_date,goal_statuses FROM daily_updates
+          SELECT DISTINCT ON (update_date) week_start,update_date,goal_statuses,plan_version FROM daily_updates
           WHERE user_id=$1 AND department_id=$2 AND update_date BETWEEN
             date_trunc('week',$3::date)::date-21 AND $3::date
           ORDER BY update_date,created_at DESC,id DESC
@@ -79,8 +79,13 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transa
         FROM plans p CROSS JOIN LATERAL jsonb_array_elements(p.goals) WITH ORDINALITY entries(g,ord)
         LEFT JOIN LATERAL (
           SELECT s->>'status' AS status,to_char(update_date,'YYYY-MM-DD') AS reported
-          FROM updates u CROSS JOIN LATERAL jsonb_array_elements(u.goal_statuses) s
+          FROM updates u JOIN weekly_plans posted ON posted.user_id=$1 AND posted.department_id=$2
+            AND posted.week_start=u.week_start AND posted.version=u.plan_version
+          CROSS JOIN LATERAL jsonb_array_elements(u.goal_statuses) s
           WHERE u.week_start=p.week_start AND s->>'goalId'=g->>'id'
+            AND EXISTS (SELECT 1 FROM jsonb_array_elements(posted.goals) snapshot
+              WHERE snapshot->>'id'=g->>'id' AND snapshot->>'text'=g->>'text'
+                AND coalesce(snapshot->>'description','')=coalesce(g->>'description',''))
           ORDER BY update_date DESC LIMIT 1
         ) report ON true
         ORDER BY p.week_start DESC,ord LIMIT 40`, [userId,department,day]);

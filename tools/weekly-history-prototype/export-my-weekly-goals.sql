@@ -12,7 +12,7 @@ WITH member AS (
   WHERE (SELECT count(*) FROM member) = 1
   ORDER BY p.week_start, p.version DESC
 ), updates AS (
-  SELECT DISTINCT ON (u.update_date) u.week_start, u.update_date, u.goal_statuses
+  SELECT DISTINCT ON (u.update_date) u.user_id, u.department_id, u.week_start, u.update_date, u.goal_statuses, u.plan_version
   FROM lantern.daily_updates u
   JOIN member m ON (u.user_id, u.department_id) = (m.id, m.department_id)
   ORDER BY u.update_date, u.created_at DESC, u.id DESC
@@ -26,8 +26,14 @@ SELECT coalesce(jsonb_agg(jsonb_build_object(
   'reports', coalesce((
     SELECT jsonb_agg(jsonb_build_object('date', u.update_date, 'status', s->>'status')
                      ORDER BY u.update_date)
-    FROM updates u CROSS JOIN LATERAL jsonb_array_elements(u.goal_statuses) s
+    FROM updates u JOIN lantern.weekly_plans posted
+      ON (posted.user_id, posted.department_id, posted.week_start, posted.version) =
+         (u.user_id, u.department_id, u.week_start, u.plan_version)
+    CROSS JOIN LATERAL jsonb_array_elements(u.goal_statuses) s
     WHERE u.week_start = p.week_start AND s->>'goalId' = goal->>'id'
+      AND EXISTS (SELECT 1 FROM jsonb_array_elements(posted.goals) snapshot
+        WHERE snapshot->>'id' = goal->>'id' AND snapshot->>'text' = goal->>'text'
+          AND coalesce(snapshot->>'description', '') = coalesce(goal->>'description', ''))
   ), '[]'::jsonb)
 ) ORDER BY p.week_start, position), '[]'::jsonb) AS weekly_goals
 FROM plans p
