@@ -776,7 +776,9 @@ export function ObjectiveEditor({
       {!goalSelection && !edit.goals.length && <p className="muted">No goals yet.</p>}
       <div className="goal-editor-list">
         {edit.goals.map((goal, i) => (
-          <div className="field" key={i}>
+          <div className="field" key={i}
+            role={datedGoals ? "group" : undefined}
+            aria-label={datedGoals ? "Goal " + (i + 1) : undefined}>
             <label htmlFor={"objective-goal-" + i}>SMART goal {i + 1}</label>
             <textarea
               id={"objective-goal-" + i}

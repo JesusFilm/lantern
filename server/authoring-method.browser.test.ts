@@ -956,7 +956,8 @@ test("phone authoring distinguishes a blank date and an explicit opt-out", async
     await page.getByRole("button",{name:"Add SMART goal",exact:true}).click();
     await page.getByLabel("SMART goal 1",{exact:true}).fill("Publish the checklist");
     await page.getByRole("button",{name:"Add SMART goal",exact:true}).click();
-    const second = page.getByLabel("SMART goal 2",{exact:true});
+    const secondGoal = page.getByRole("group", { name: "Goal 2", exact: true });
+    const second = secondGoal.getByLabel("SMART goal 2", { exact: true });
     await second.fill("Review feedback");
     await page.getByRole("button",{name:"Save objective"}).click();
     await expect(page.getByRole("alert")).toHaveCount(1);
@@ -965,7 +966,7 @@ test("phone authoring distinguishes a blank date and an explicit opt-out", async
     await expect(page.getByRole("alert")).toContainText("No target date");
     await page.getByLabel("No target date",{exact:true}).first().check();
     await second.fill("");
-    const placeholder = page.getByLabel("Target date",{exact:true}).last();
+    const placeholder = secondGoal.getByLabel("Target date", { exact: true });
     await placeholder.fill(draft.end);
     await placeholder.fill("");
     await page.getByRole("button",{name:"Save objective"}).click();

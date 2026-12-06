@@ -3,7 +3,7 @@
   "editionDate": "2026-12-07",
   "deck": "11d6356ec8e200c91ac4b0a7b2df1028a3082912d42ba24a687ecdf6f66f272e",
   "sources": {
-    "fingerprint": "927380eb0193bcad778a61c9191bc0d395a7ecb60d6730a74df7154aa8153115",
+    "fingerprint": "b6299ac8eb3766879aa3118e963d5b4f2ef577eda4b4f4982c67cb81c07324ea",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -55,7 +55,7 @@
       "client/workspace/MissionImageDialog.tsx": "4234e226d7cfe3ca4cefa7b8044fef82e2827e5f9b1c02bce1558fff0e94e72d",
       "client/workspace/MyTeam.tsx": "cda97d4b41197c81998a40ac9a892a66f8aee19bcfcd321f4b2010083a35f017",
       "client/workspace/MyWeek.tsx": "688abc90b089a0808e383635c11c33d60d5a0245aa99654ed2544979d4e464f5",
-      "client/workspace/ObjectiveEditor.tsx": "f3403e4391c8610dd77fe59379d3b7b48a36ddddafc35cd985f2c58b3606964c",
+      "client/workspace/ObjectiveEditor.tsx": "4235dd95d8037a3b70c1843cf4f2c07ef746a1bdf594f1d7f1cd94ef385ed1ca",
       "client/workspace/ObjectiveType.tsx": "36f34ffa6b8b1b44e30633287b75a612425ea96ec3b669e5424dd13c45885254",
       "client/workspace/PostingPlace.tsx": "2bcb3cd0a077bef0a5cdf444b8f0495408d0acff11b030a94fbbdaa851688002",
       "client/workspace/ProceduresGuide.tsx": "a0bde6ee5b83106f3f4bd6e0da6863b5e41a1036bccef94a8253bcc83d6892f8",
@@ -386,7 +386,7 @@
   },
   "pdf": "ceabe689e5e305774629a2eed8edccd7402ae8e3eb2a9f0d0a66a8e293a647bb",
   "verification": {
-    "generatedAt": "2026-12-06T21:08:42.851Z",
+    "generatedAt": "2026-12-06T21:14:30.123Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -439,7 +439,7 @@
       "client/workspace/MissionImageDialog.tsx": "4234e226d7cfe3ca4cefa7b8044fef82e2827e5f9b1c02bce1558fff0e94e72d",
       "client/workspace/MyTeam.tsx": "cda97d4b41197c81998a40ac9a892a66f8aee19bcfcd321f4b2010083a35f017",
       "client/workspace/MyWeek.tsx": "688abc90b089a0808e383635c11c33d60d5a0245aa99654ed2544979d4e464f5",
-      "client/workspace/ObjectiveEditor.tsx": "f3403e4391c8610dd77fe59379d3b7b48a36ddddafc35cd985f2c58b3606964c",
+      "client/workspace/ObjectiveEditor.tsx": "4235dd95d8037a3b70c1843cf4f2c07ef746a1bdf594f1d7f1cd94ef385ed1ca",
       "client/workspace/ObjectiveType.tsx": "36f34ffa6b8b1b44e30633287b75a612425ea96ec3b669e5424dd13c45885254",
       "client/workspace/PostingPlace.tsx": "2bcb3cd0a077bef0a5cdf444b8f0495408d0acff11b030a94fbbdaa851688002",
       "client/workspace/ProceduresGuide.tsx": "a0bde6ee5b83106f3f4bd6e0da6863b5e41a1036bccef94a8253bcc83d6892f8",
