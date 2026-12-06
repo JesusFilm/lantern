@@ -335,7 +335,7 @@ export function ObjectiveEditor({
       : "";
   }
   function finishManualGoal(text: string) {
-    if (text) setGoals([...edit.goals, { text, ...(datedGoals && { targetDate: plan.noTarget ? null : plan.date }) }]);
+    if (text || datedGoals && (plan.date || plan.noTarget)) setGoals([...edit.goals, { text, ...(datedGoals && { targetDate: plan.noTarget ? null : plan.date }) }]);
     setPlan({ actions: [], action: "", date: datedGoals ? "" : plan.date, text: "" });
     setStage("goals");
     setMethod("manual");

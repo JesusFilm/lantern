@@ -78,3 +78,10 @@ test("an explicit opt-out removes a generated weekday deadline", () => {
     { entry: "goal", targetDate: null, date: "", end: "2027-05-24" });
   assert.equal(reply.goal, "publish the checklist.");
 });
+
+test("opted-out coaching preserves member cutoffs and rejects invented deadlines inside the action", () => {
+  const context = { entry:"goal" as const, targetDate:null, date:"", end:"2027-05-24", action:"Compare requests received by May 8." };
+  const rewrite = (goal: string) => validateSuggestion("goal", {goal}, [], true, context);
+  assert.throws(() => rewrite("Compare requests received by May 8 and publish the results by Friday."));
+  assert.equal(rewrite("Compare requests received by May 8 and share the findings.").goal, "Compare requests received by May 8 and share the findings.");
+});

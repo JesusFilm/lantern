@@ -260,7 +260,7 @@ export async function runCurrentFlow(
         : choice.action;
     // The browser clears stale date validation feedback when the member changes this value.
     // This replay supplies the corrected choice directly; no extra model turn is introduced.
-    const targetDate = choice.date === null ? null : choice.date ?? focus.end;
+    const targetDate = choice.date;
     const date = options.structuredDates ? targetDate ?? "" : choice.date ?? plan.date;
     const record: GoalPlan = {
       actions: plan.actions,
@@ -272,6 +272,10 @@ export async function runCurrentFlow(
     plans.push(record);
     plan = { ...plan, action, date };
     turns.push({ type: "member", step: "plan", text: JSON.stringify({ action, date }) });
+    if (options.structuredDates && targetDate === undefined) {
+      record.concerns.push("Choose a target date or select No target date.");
+      return { turns, outcome: outcome("target date choice needed") };
+    }
     if (redesigned && !(options.structuredDates && targetDate === null) && (date < earliest || date > focus.end)) {
       record.concerns.push("Choose a target date today or later, within this position focus period.");
       return { turns, outcome: outcome("target date outside focus period; member correction needed") };

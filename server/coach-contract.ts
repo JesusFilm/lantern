@@ -328,7 +328,7 @@ export function validateSuggestion(
   // A review assesses supplied wording; it never rewrites it.
   if (redesigned && stage === "review") delete result.objective;
   if (context?.targetDate !== undefined && result.goal) {
-    const action = goalAction(result.goal, context.entry === "goal-refinement" ? context.goal : undefined, true);
+    const action = goalAction(result.goal, context.entry === "goal-refinement" ? context.goal : context.action ?? "", true);
     if (!action) return fail();
     result.goal = action;
   } else if (redesigned && context && result.goal && date(context.date)) {

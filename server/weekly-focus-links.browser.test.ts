@@ -48,7 +48,7 @@ test('member links a weekly goal to a confirmed SMART goal and reviews a suggest
 test('lead sees whole-focus draft backlinks in department and review views only while weekly focus links are enabled',async t=>{
  const {resolveFeatureConfig}=await import('./features.js');const config=resolveFeatureConfig({},'local'),states=new Map(config.states);
  const f=await coachingFixture(undefined,{...config,states});t.after(()=>f.close());
- const focus=await(await f.request('member','/api/focuses','POST',draft)).json();
+ const focus=await(await f.request('member','/api/focuses','POST',{...draft,goalDateChanges:[{section:0,goal:0,targetDate:null}]})).json();
  await f.request('member','/api/coach/focuses/'+focus.id+'/request','POST',{version:focus.version});
  await f.request('member','/api/weeks/2026-11-23/plans','POST',{version:0,goals:[{text:'Draft weekly support',links:[{kind:'focus',focusId:focus.id}]}]});
  const vite=await createServer({server:{middlewareMode:true,hmr:false},appType:'spa'});t.after(()=>vite.close());f.app.use(vite.middlewares);

@@ -357,8 +357,8 @@ export function CoachWorkspace({
                         <h3>Goal {j + 1}</h3>
                         {wordingChanged && <Diff before={a?.goals[j] || ""} after={b?.goals[j] || ""} />}
                         {previousDate !== nextDate && <p>Target date ·{" "}
-                          <del>{previousDate ? formatFocusDate(previousDate, "long") : previousDate === null ? "No target date" : "Target date not chosen"}</del>{" "}
-                          <ins>{nextDate ? formatFocusDate(nextDate, "long") : nextDate === null ? "No target date" : "Target date not chosen"}</ins>
+                          {a?.goals[j] !== undefined && (previousDate !== undefined || session.features.includes("smart-goal-target-date")) && <del>{previousDate ? formatFocusDate(previousDate, "long") : previousDate === null ? "No target date" : "Target date not chosen"}</del>}{" "}
+                          {b?.goals[j] !== undefined && (nextDate !== undefined || session.features.includes("smart-goal-target-date")) && <ins>{nextDate ? formatFocusDate(nextDate, "long") : nextDate === null ? "No target date" : "Target date not chosen"}</ins>}
                         </p>}
                       </div>
                     );

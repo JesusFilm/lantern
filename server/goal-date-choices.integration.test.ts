@@ -70,3 +70,29 @@ test("removing a dated twin objective retains its untouched undecided sibling", 
     assert.equal((await unchanged.json()).sections[0].goalTargetDates, undefined);
   } finally { await f.close(); }
 });
+
+test("hiding goal-date editing retains the saved opt-out through a whole-focus edit", async () => {
+  const config = resolveFeatureConfig({}, "local");
+  const states = new Map(config.states);
+  const f = await coachingFixture(undefined, { ...config, states });
+  try {
+    const created = await f.request("member", "/api/focuses", "POST", {
+      ...draft, sections:[],
+    });
+    assert.equal(created.status, 201);
+    const focus = await created.json();
+    const section = { ...draft.sections[0], goals:["An older choice","A dated goal","An undecided goal"],
+      goalTargetDates:[{goal:0,targetDate:null},{goal:1,targetDate:draft.start}] };
+    await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [focus.id,JSON.stringify([section])]);
+    const path = "/api/focuses/" + focus.id;
+    states.set("smart-goal-target-date", "off");
+    const current = { ...draft, version:1, title:"Updated title", sections:[section] };
+    assert.equal((await f.request("member", path, "PUT", { ...current,
+      goalDateChanges: [{section:0, goal:0, targetDate:draft.end}],
+    })).status, 400);
+    const response = await f.request("member", path, "PUT", current);
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).sections, [section]);
+    assert.equal((await f.request("member", path + "/sections/0/goals/0", "PATCH", {version:2, targetDate:draft.end})).status, 404);
+  } finally { await f.close(); }
+});

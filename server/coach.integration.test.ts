@@ -755,7 +755,7 @@ test("dated commands enforce ownership, version, period and confirmed status", a
     const focus = await create();
     const path = "/api/focuses/" + focus.id;
     const goals = path + "/sections/0/goals";
-    const input = { version: 1, text: "Same wording", targetDate: draft.start };
+    const input = { version: 1, text: "Same wording", targetDate: draft.start, timeZone:"UTC" };
     const write = (body: unknown, actor = "member", url = goals, method = "POST") => f.request(actor, url, method, body);
     for (const [role, status] of [["signed-out", 401], ["peer", 404], ["lead", 404], ["outsider", 404]] as const)
       assert.equal((await write(input, role)).status, status);
@@ -790,7 +790,7 @@ test("dated commands enforce ownership, version, period and confirmed status", a
     assert.deepEqual(record.focus.sections[0].goals, [checkpoint.goal, "By another day"]);
     assert.equal((await confirm(4)).status, 409);
     assert.equal((await review(4)).status, 200);
-    const race = await Promise.all([confirm(4), patch({ version: 4, targetDate: draft.start })]);
+    const race = await Promise.all([confirm(4), patch({ version: 4, targetDate: draft.start, timeZone:"UTC" })]);
     assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
     if (race[1].status === 200) {
       assert.equal((await review(5)).status, 200);

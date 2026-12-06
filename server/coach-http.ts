@@ -239,7 +239,8 @@ export function coachRoutes(
           entry.goal === context.goalIndex && entry.targetDate === context.date) ?? false;
     }
     if ((enhanced || context.targetDate !== undefined) && stage === "goal" && context.targetDate !== null) {
-      const today = currentGoalDay(clock?.() ?? new Date(), body.timeZone);
+      const zone = body.timeZone === undefined && context.targetDate === undefined ? "UTC" : body.timeZone;
+      const today = currentGoalDay(clock?.() ?? new Date(), zone);
       const refining = context.entry === "goal-refinement";
       const historical = refining && (context.targetDate === undefined || retainedDeadline);
       const earliest = historical || context.start > today ? context.start : today;
