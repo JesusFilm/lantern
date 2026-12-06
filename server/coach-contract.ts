@@ -102,17 +102,16 @@ const refinementDate = `(?:${deadlineDate}|${day} ${month}|${month} ${day}|${num
 const refinementPrefix = new RegExp(`^By ${refinementDate},\\s*`, "i");
 const calendarReference = new RegExp(`\\b${refinementDate}\\b`, "gi");
 
-// Compare deadline clauses with the member's own action. This also covers named
-// events ("before the launch") for which there is no calendar date to parse.
-// "By recording feedback" describes how the action is done.
-const deadlineClause = /\b(?:by(?!\s+[a-z]+ing\b)|before|prior to|ahead of|until|in time for|no later than)\s+[^,;.!?]+?(?=\s+(?:and|then|but)\b|[,;.!?]|$)/gi;
+// "By" alone also describes grouping and method. Only compare expressions
+// that indicate timing, independently of the wording surrounding a cutoff.
+const eventCutoff = /\b(?:by (?:close of (?:business|play)|(?:the )?(?:end|start|close|beginning) of)|(?:before|prior to|ahead of|in time for|by the time|when|once|until) (?:the |our |this |next )?[a-z-]+)\b/gi;
 const timeAnchor = new RegExp(`\\b(?:${month}|${weekday}|minutes?|hours?|days?|weeks?|fortnights?|months?|quarters?|years?|sprints?|weekends?|midnight|noon|EOD|EOB|COB|ASAP|deadline|spring|summer|autumn|winter|Q[1-4])\\b`, "gi");
 const timeWindow = /\b(?:within|in|over|before|after|by|during|for) (?:[a-z\d-]+ ){0,5}(?:minutes?|hours?|days?|weeks?|fortnights?|months?|quarters?|years?|sprints?)\b/gi;
 function calendarReferences(wording: string, structured: boolean): string[] {
   const text = wording.toLowerCase();
   const dates = [...text.matchAll(calendarReference)].map(match => match[0]);
   if (!structured) return dates;
-  return [...dates, ...(text.match(timeWindow) ?? []), ...(text.match(timeAnchor) ?? [])];
+  return [...dates, ...(text.match(timeWindow) ?? []), ...(text.match(timeAnchor) ?? []), ...(text.match(eventCutoff) ?? [])];
 }
 
 /**
@@ -134,7 +133,6 @@ function goalAction(text: string, refiningFrom?: string, structured = false) {
   if (refiningFrom !== undefined) {
     // Dates within the action can define its scope. Decline a changed date rather than editing the member's meaning.
     const source = refiningFrom.trim().replace(prefix, "").toLowerCase();
-    if (structured && (action.toLowerCase().match(deadlineClause) ?? []).some(clause => !source.includes(clause))) return undefined;
     const before = calendarReferences(source, structured);
     const after = calendarReferences(action, structured);
     if (before.length !== after.length || before.some((value, index) => value !== after[index])) return undefined;

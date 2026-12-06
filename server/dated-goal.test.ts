@@ -88,3 +88,14 @@ test("opted-out coaching preserves member cutoffs and rejects invented deadlines
   }
   assert.equal(rewrite("Compare requests received by May 8 and share the findings.").goal, "Compare requests received by May 8 and share the findings.");
 });
+
+test("grouping by an attribute and rephrasing after a cutoff preserve the member's timing", () => {
+  for (const [action, goal] of [
+    ["Group requests for each team.", "Group requests by team."],
+    ["Sort issues according to priority.", "Sort issues by priority."],
+    ["Use the approved list to compare requests received by May 8.", "Compare requests received by May 8 with the approved list."],
+  ] as const) {
+    const result = validateSuggestion("goal", {goal}, [], true, {entry:"goal",targetDate:null,date:"",end:"2027-05-24",action});
+    assert.equal(result.goal, goal);
+  }
+});
