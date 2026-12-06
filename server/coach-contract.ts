@@ -118,9 +118,9 @@ export function datedGoal(text: string, selected: string, refiningFrom?: string)
   return 'By ' + label + ', ' + (modelDeadline.test(text.trim()) || refiningFrom !== undefined && refinementPrefix.test(text.trim()) ? action : lowerCaseOrdinaryOpening(action));
 }
 
-function goalAction(text: string, refiningFrom?: string) {
+function goalAction(text: string, refiningFrom?: string, structured = false) {
   const original = text.trim();
-  const prefix = refiningFrom === undefined ? modelDeadline : refinementPrefix;
+  const prefix = structured || refiningFrom !== undefined ? refinementPrefix : modelDeadline;
   const action = original.replace(prefix, "");
   if (refiningFrom !== undefined) {
     // Dates within the action can define its scope. Decline a changed date rather than editing the member's meaning.
@@ -328,7 +328,7 @@ export function validateSuggestion(
   // A review assesses supplied wording; it never rewrites it.
   if (redesigned && stage === "review") delete result.objective;
   if (context?.targetDate !== undefined && result.goal) {
-    const action = goalAction(result.goal, context.entry === "goal-refinement" ? context.goal : undefined);
+    const action = goalAction(result.goal, context.entry === "goal-refinement" ? context.goal : undefined, true);
     if (!action) return fail();
     result.goal = action;
   } else if (redesigned && context && result.goal && date(context.date)) {

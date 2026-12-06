@@ -325,6 +325,7 @@ export function FocusWorkspace({
               </div>
               {edit.targetDate !== undefined && (
                 <GoalTargetDate id="goal-target-date" value={edit.targetDate} start={edit.source.start} end={edit.source.end}
+                  required={!!edit.adding || edit.text.trim() !== edit.source.sections[edit.section]?.goals[edit.goal!] || goalTargetDate(edit.source.sections[edit.section], edit.goal) !== undefined}
                   saved={goalTargetDate(edit.source.sections[edit.section], edit.goal)}
                   onChange={value => change({ type: "target-date", value })} />
               )}

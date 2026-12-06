@@ -972,3 +972,30 @@ test("phone authoring distinguishes a blank date and an explicit opt-out", async
     assert.ok(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"));
   } finally { await f.close(); }
 });
+
+test("changing only a guided date preserves the proposed wording when switching to manual", async () => {
+  const f = await browserFixture({ async suggest(_system, input, validate) {
+    const { stage } = JSON.parse(input);
+    return validate(stage === "actions" ? { actions: ["Publish the checklist", "Review workshop notes"], suggestedDate:draft.end } :
+      { goal: "Publish the checklist and record feedback from the workshop." });
+  } }, resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=off,smart-goal-target-date=on" }, "local"));
+  try {
+    const saved = await historicalFocus(f);
+    const { page } = f;
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await page.goto(f.origin + "/?focus=" + saved.id);
+    await button("Guide with AI").click();
+    await button("Next").click();
+    await button("Add SMART goal").click();
+    await page.getByRole("radio", {name:"Publish the checklist"}).check();
+    await page.getByLabel("No target date", { exact:true }).check();
+    await button("Next").click();
+    const proposed = "Publish the checklist and record feedback from the workshop.";
+    await expect(page.getByLabel("SMART goal", { exact:true })).toHaveValue(proposed);
+    await page.getByLabel("No target date", { exact:true }).uncheck();
+    await page.getByLabel("Target date", { exact:true }).fill(draft.end);
+    await button("Write myself").click();
+    await expect(page.getByLabel("SMART goal 2", {exact:true})).toHaveValue(proposed);
+    await expect(page.getByLabel("Target date", { exact:true }).last()).toHaveValue(draft.end);
+  } finally { await f.close(); }
+});

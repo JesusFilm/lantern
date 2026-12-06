@@ -89,7 +89,7 @@ test("dated edits compare with siblings, preserve original wording, and retain h
     const saved = await historicalFocus(f);
     const goals = "/api/focuses/" + saved.id + "/sections/0/goals";
     const text = "  Publish    Fridays! ";
-    const added = await f.request("member", goals, "POST", { version: 1, text, targetDate: draft.start });
+    const added = await f.request("member", goals, "POST", { version: 1, text, targetDate: draft.start, timeZone: "UTC" });
     assert.equal(added.status, 201);
     const dated = await added.json();
     assert.equal(dated.sections[0].goals[1], text.trim());

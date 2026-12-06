@@ -17,6 +17,7 @@ test("an explicit opt-out can be added, dated, and frozen in the reviewed versio
     const request = "/api/coach/focuses/" + saved.id + "/request";
     assert.equal((await f.request("member", request, "POST", { version: 2 })).status, 200);
     const change = (date: string) => f.request("member", goal, "PATCH", { version: 2, targetDate: date, timeZone: "Pacific/Auckland" });
+    assert.equal((await f.request("member", goal, "PATCH", {version: 2, targetDate: "2026-12-07"})).status, 400);
     assert.equal((await change("2026-12-07")).status, 400);
     assert.equal((await change("2026-12-08")).status, 200);
     const confirm = "/api/department/members/" + f.ids.member + "/focuses/" + saved.id + "/confirm";
@@ -47,5 +48,25 @@ test("an objective edit saves choices with wording and preserves untouched legac
       targetMoves: [{ from:[0,1], to:[0,1] }] };
     assert.equal((await f.request("member", path, "PUT", legacyEdit)).status, 400);
     assert.equal((await f.request("member", path, "PUT", { ...legacyEdit, goalDateChanges: [{section:0,goal:0,targetDate:draft.end}] })).status, 200);
+  } finally { await f.close(); }
+});
+
+test("removing a dated twin objective retains its untouched undecided sibling", async () => {
+  const f = await coachingFixture(undefined, resolveFeatureConfig({ LANTERN_FEATURES: "smart-goal-target-date=on" }, "local"));
+  try {
+    const saved = await (await f.request("member", "/api/focuses", "POST", { ...draft, sections: [] })).json();
+    const section = draft.sections[0]!;
+    const dated = { ...section, goalTargetDates: [{ goal: 0, targetDate: draft.end }] };
+    await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [saved.id, JSON.stringify([dated, section])]);
+    const response = await f.request("member", "/api/focuses/" + saved.id, "PUT", {
+      ...draft, version: 1, sections: [section], targetMoves: [{ from: [0, 0], to: null }],
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).sections[0].goalTargetDates, undefined);
+    const unchanged = await f.request("member", "/api/focuses/" + saved.id + "/sections/0/goals/0", "PATCH", {
+      version: 2, text: section.goals[0],
+    });
+    assert.equal(unchanged.status, 200);
+    assert.equal((await unchanged.json()).sections[0].goalTargetDates, undefined);
   } finally { await f.close(); }
 });

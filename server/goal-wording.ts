@@ -1,4 +1,5 @@
 import type { FocusDraftSection } from "../shared/focus.js";
+import { isDeepStrictEqual } from "node:util";
 import { sameAuthoredSection } from "./goal-targets.js";
 import { AccessError } from "./membership.js";
 
@@ -22,7 +23,8 @@ export function sourceObjectives(saved: FocusDraftSection[], next: FocusDraftSec
   // including sections shifted by removal or reordering. Consume each only once.
   const unused = new Set(saved);
   const exact = next.map(section => {
-    const original = [...unused].find(candidate => sameAuthoredSection(candidate, section));
+    const candidates = [...unused].filter(candidate => sameAuthoredSection(candidate, section));
+    const original = candidates.find(candidate => isDeepStrictEqual(candidate.goalTargetDates, section.goalTargetDates)) ?? candidates[0];
     if (original) unused.delete(original);
     return original;
   });

@@ -510,10 +510,7 @@ export function CoachWorkspace({
               {!locked && (
                 <>
                 {record.focus.version !== request.document.version && <p className="cp-muted">This focus has changed since review was requested. Request review of the latest saved version before confirming.</p>}
-                {session.features.includes("smart-goal-target-date") && record.focus.sections.some(section =>
-            section.goals.some((_, index) => goalTargetDate(section, index) === undefined)) &&
-            <p>Some goals have no target date chosen. You can still request review.</p>}
-          {ownReview && <p className="cp-muted">Use this opportunity to review your focus again or discuss it with your senior or manager. You can confirm it yourself.</p>}
+                {ownReview && <p className="cp-muted">Use this opportunity to review your focus again or discuss it with your senior or manager. You can confirm it yourself.</p>}
                 <div className="cp-confirm">
                   <label>
                     <input

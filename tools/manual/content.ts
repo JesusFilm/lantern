@@ -494,12 +494,12 @@ export const chapters: Chapter[] = [
         kind: "feature",
         title: "Guide with AI: goals and final check",
         roles: ["Member"],
-        summary: "**coach-redesign** suggests goal ideas immediately. With **coach** available and **objective-ideas** off, the last step is **Check objective**.",
-        tryIt: ["At SMART goals, select an idea or **Add SMART goal**.", "Choose an action and date, or **No target date**, then **Next**.", "Edit the goal, **Add to objective**, then **Next** to the check."],
+        summary: "With **coach-redesign** on and **objective-ideas** off, review your goals in **Check objective**.",
+        tryIt: ["Pick an action. Choose a date or **No target date**.", "Choose **Next**, edit the wording, then **Add to objective**.", "Choose **Next** to review."],
         check: [
-          "Target dates must be today or later, within the focus period.",
+          "New dates fit the focus period and start today or later.",
           "Answer \"not sure\" about evidence: you still get an editable goal.",
-          "Check shows your objective and goals without changing wording.",
+          "Check shows the action and date choice together.",
           "No goals warns but permits saving; failure keeps your writing.",
         ],
         shots: [

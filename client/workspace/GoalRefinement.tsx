@@ -37,7 +37,10 @@ export function GoalRefinement({context, focusId, version, earliest, structured,
   async function refine() {
     setOpen(true);
     if (structured && context.targetDate === undefined) {setNotice("Choose a target date or select No target date before refining."); return;}
-    if (context.targetDate !== null && (!date || date < earliest || date > context.end)) return;
+    if (context.targetDate !== null && (!date || date < earliest || date > context.end)) {
+      if (structured) setNotice("Choose a target date today or later, within this position focus period.");
+      return;
+    }
     const controller = new AbortController();
     request.current?.abort();
     request.current = controller;

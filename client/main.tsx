@@ -5,6 +5,7 @@ import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { SessionView } from "../shared/access.js";
 import { api } from "./workspace/api.js";
+import { GoalDateVisibility } from "./workspace/FocusDocument.js";
 import { ProgressPendingProvider } from "./workspace/ProgressPending.js";
 import { FocusWorkspace } from "./workspace/FocusWorkspace.js";
 import { LearningGuide } from "./workspace/LearningGuide.js";
@@ -137,6 +138,7 @@ function App() {
       {!session?.suspended && <Sidebar session={session} activePage={activePage} onNavigate={navigatePage} hrefForPage={pageHref} />}
       <main className="main">
         <div className="workspace">
+          <GoalDateVisibility.Provider value={session?.features?.includes("smart-goal-target-date") ?? false}>
           <ProgressPendingProvider key={sessionScope}>
           {error && (
             <p role="alert">
@@ -232,6 +234,7 @@ function App() {
             </>
           )}
           </ProgressPendingProvider>
+          </GoalDateVisibility.Provider>
         </div>
       </main>
     </>

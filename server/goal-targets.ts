@@ -17,7 +17,8 @@ export function calendarDate(value: unknown): value is string {
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
 
-export function currentGoalDay(now: Date, zone: unknown = "UTC"): string {
+// Clients predating time zone support can safely choose a date that is current anywhere.
+export function currentGoalDay(now: Date, zone: unknown = "Pacific/Kiritimati"): string {
   if (typeof zone !== "string" || zone.length > 100) throw new AccessError(400, "Choose a valid time zone.");
   try {
     return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -71,6 +72,8 @@ export function applyGoalCommand(current: PositionFocus, command: GoalCommand, n
   if (command.goal === undefined && goal >= 100)
     throw new AccessError(400, "An objective can have at most 100 goals.");
   const targetDate = command.targetDate === undefined ? existing?.targetDate : command.targetDate;
+  if (targetDate === undefined && command.goal !== undefined && command.text === section.goals[goal])
+    return current;
   requireGoalDate(targetDate, existing?.targetDate, current.start, current.end, currentGoalDay(now, command.timeZone));
   const goals = [...section.goals];
   if (command.text !== undefined) goals[goal] = command.text;

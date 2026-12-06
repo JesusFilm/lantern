@@ -470,7 +470,7 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
       return api<PositionFocus>(
         pending.adding ? path : path + "/" + pending.goal,
         pending.adding ? "POST" : "PATCH",
-        { version: pending.source.version, text, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, targetDate: pending.targetDate },
+        { version: pending.source.version, text, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, targetDate: pending.targetDate === "" ? undefined : pending.targetDate },
       );
     }
     const draft = pending.source

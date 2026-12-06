@@ -14,8 +14,9 @@ import { readDirection } from "./direction.js";
 import { CoachUnavailable, type CoachProvider } from "./coach-provider.js";
 import { date, type CoachStage, validateCheckpoint } from "./coach-contract.js";
 
-function savedCheckpoint(value: unknown) {
+function savedCheckpoint(value: unknown, datesEnabled: boolean) {
   const checkpoint = validateCheckpoint(value);
+  if (checkpoint.targetDate !== undefined && !datesEnabled) throw new AccessError(400, "Target date editing is unavailable.");
   if (checkpoint.entry === "goal-refinement") throw new AccessError(400, "A wording proposal cannot be saved as coaching progress.");
   return checkpoint;
 }
@@ -63,7 +64,7 @@ export function coachRoutes(
     )
       throw new AccessError(400, "Supply the saved draft version.");
     const draft = validateFocus(body.draft, body.id ? "coach-update" : "create"),
-      checkpoint = savedCheckpoint(body.checkpoint);
+      checkpoint = savedCheckpoint(body.checkpoint, goalDates(user));
     const sectionIndex = checkpoint.sectionIndex ?? 0,
       goalIndex = checkpoint.goalIndex ?? 0;
     if (
@@ -101,7 +102,8 @@ export function coachRoutes(
   };
   for (const method of ["put", "delete"] as const)
     router[method]("/api/coach/focuses/:id/progress", async (req, res) => {
-      const actor = (await requireUser(req)).id;
+      const user = await requireUser(req);
+      const actor = user.id;
       versionBody(
         req.body,
         method === "put"
@@ -119,7 +121,7 @@ export function coachRoutes(
           req.body.version,
           req.body.checkpointRevision,
           method === "put"
-            ? savedCheckpoint(req.body.checkpoint)
+            ? savedCheckpoint(req.body.checkpoint, goalDates(user))
             : undefined,
         ),
       );
@@ -215,14 +217,7 @@ export function coachRoutes(
       if (stage !== "goal" || !context.goal.trim()) throw new AccessError(400, "Choose a goal to refine.");
     }
     if (context.targetDate !== undefined && !goalDates(user)) throw new AccessError(400, "Target date editing is unavailable.");
-    if ((enhanced || context.targetDate !== undefined) && stage === "goal" && context.targetDate !== null) {
-      const today = currentGoalDay(clock?.() ?? new Date(), body.timeZone);
-      const refining = context.entry === "goal-refinement";
-      const earliest = refining || context.start > today ? context.start : today;
-      if (!date(context.date) || context.date < earliest || context.date > context.end)
-        throw new AccessError(400, refining ? "Choose a target date within this position focus period." :
-          "Choose a target date today or later, within this position focus period.");
-    }
+    let retainedDeadline = false;
     if (body.focusId !== undefined) {
       if (
         typeof body.focusId !== "string" ||
@@ -239,6 +234,18 @@ export function coachRoutes(
           409,
           "This focus changed. Reopen your saved draft before coaching.",
         );
+      if (context.entry === "goal-refinement" && context.sectionIndex !== undefined && context.goalIndex !== undefined)
+        retainedDeadline = current.sections[context.sectionIndex]?.goalTargetDates?.some(entry =>
+          entry.goal === context.goalIndex && entry.targetDate === context.date) ?? false;
+    }
+    if ((enhanced || context.targetDate !== undefined) && stage === "goal" && context.targetDate !== null) {
+      const today = currentGoalDay(clock?.() ?? new Date(), body.timeZone);
+      const refining = context.entry === "goal-refinement";
+      const historical = refining && (context.targetDate === undefined || retainedDeadline);
+      const earliest = historical || context.start > today ? context.start : today;
+      if (!date(context.date) || context.date < earliest || context.date > context.end)
+        throw new AccessError(400, refining ? "Choose a target date within this position focus period." :
+          "Choose a target date today or later, within this position focus period.");
     }
     if (signal.aborted) return;
     const release = admission.acquire(actor);

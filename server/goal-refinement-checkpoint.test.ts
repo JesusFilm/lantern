@@ -19,6 +19,10 @@ test("a temporary goal refinement cannot become a saved coaching checkpoint", as
       assert.equal(progress.status, 400);
       assert.equal((await f.request("member", "/api/coach/save", "POST", { draft, checkpoint: invalid })).status, 400);
     }
+    const hiddenChoice = { ...checkpoint, date:"", targetDate:null };
+    assert.equal((await f.request("member", path + "/progress", "PUT", {
+      version:saved.focus.version, checkpointRevision:saved.checkpoint.revision, checkpoint:hiddenChoice,
+    })).status, 400);
     const after = await (await f.request("member", path)).json();
     assert.equal(after.checkpoint.revision, saved.checkpoint.revision);
   } finally {

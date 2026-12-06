@@ -51,6 +51,7 @@ function resolveGoalChoices(draft: FocusDraft, source: FocusSection[], enabled: 
     return sections;
   }
   const today = currentGoalDay(now, draft.timeZone);
+  const originals = sourceObjectives(source, sections);
   const seen = new Set<string>();
   for (const change of draft.goalDateChanges ?? []) {
     const section = sections[change.section];
@@ -64,7 +65,6 @@ function resolveGoalChoices(draft: FocusDraft, source: FocusSection[], enabled: 
     section.goalTargetDates = [...dates.filter(entry => entry.goal !== change.goal),
       { goal: change.goal, targetDate: change.targetDate }].sort((a,b) => a.goal - b.goal);
   }
-  const originals = sourceObjectives(source, sections);
   for (const [index, section] of sections.entries()) {
     const previous = originals[index];
     const unchosen = new Map<string, number>();

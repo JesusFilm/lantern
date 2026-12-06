@@ -72,3 +72,9 @@ test("a rewrite declines added or omitted cutoff dates even when they match the 
     assert.throws(() => validateSuggestion("goal", { goal }, [], true, ctx));
   }
 });
+
+test("an explicit opt-out removes a generated weekday deadline", () => {
+  const reply = validateSuggestion("goal", { goal: "By Friday, publish the checklist." }, [], true,
+    { entry: "goal", targetDate: null, date: "", end: "2027-05-24" });
+  assert.equal(reply.goal, "publish the checklist.");
+});
