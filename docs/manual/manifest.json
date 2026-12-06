@@ -3,7 +3,7 @@
   "editionDate": "2026-12-07",
   "deck": "bfca7abf3d1881eb4f94aa282c405ac511ff45ecc46c6cfef979c6ab2f2ab364",
   "sources": {
-    "fingerprint": "f4c3f9fbe1a2f6c3559476100936f533213682a10c8d2684666e9be76232bc08",
+    "fingerprint": "ae40b98822ff3c35d3b796b6a789d1d631a96bb08e8452577c625b7e2f5422e1",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -120,7 +120,7 @@
       "server/changelog-pr.ts": "ed243f5e2d5212543d2ecc5a4bc84cf7193b44e349c25527b9a7ce8f8378cae0",
       "server/changelog.ts": "a07ffa3f67930f6b462ed8f73a769da350f4d1a1c1aa9cc2996853160e4e29d6",
       "server/coach-admission.ts": "f880f250e084e171be6ef0fc630e8badd730120ef984627aefa694b08464af55",
-      "server/coach-contract.ts": "41a9c4e485bccfc460b0354188e552f6e44e218a2e9b66a429d38dbbe9f051af",
+      "server/coach-contract.ts": "74e92211094a1c4bf1f68e83478b302538d7d7c36a9e4bb13aa3bb24cdcecf04",
       "server/coach-guidance.ts": "139d873526e15b335c97c43001bd7aac241ac57bd2eca2594b6856db9dfffb2f",
       "server/coach-http.ts": "7e3a56fef71bdf83c98cac702dc7ad3afeb647acaa071d371ee0d9c60861f8d0",
       "server/coach-prompt.ts": "64225dd43ee2152825d847fd551e2faeffe62efea5700c4cd2482e8769afad42",
@@ -386,7 +386,7 @@
   },
   "pdf": "1beb21843a088e0ebc7b3903e12bc45fe9ed3e2431404a46fd4b30066ab2edd1",
   "verification": {
-    "generatedAt": "2026-12-06T19:39:59.645Z",
+    "generatedAt": "2026-12-06T19:59:57.843Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -504,7 +504,7 @@
       "server/changelog-pr.ts": "ed243f5e2d5212543d2ecc5a4bc84cf7193b44e349c25527b9a7ce8f8378cae0",
       "server/changelog.ts": "a07ffa3f67930f6b462ed8f73a769da350f4d1a1c1aa9cc2996853160e4e29d6",
       "server/coach-admission.ts": "f880f250e084e171be6ef0fc630e8badd730120ef984627aefa694b08464af55",
-      "server/coach-contract.ts": "41a9c4e485bccfc460b0354188e552f6e44e218a2e9b66a429d38dbbe9f051af",
+      "server/coach-contract.ts": "74e92211094a1c4bf1f68e83478b302538d7d7c36a9e4bb13aa3bb24cdcecf04",
       "server/coach-guidance.ts": "139d873526e15b335c97c43001bd7aac241ac57bd2eca2594b6856db9dfffb2f",
       "server/coach-http.ts": "7e3a56fef71bdf83c98cac702dc7ad3afeb647acaa071d371ee0d9c60861f8d0",
       "server/coach-prompt.ts": "64225dd43ee2152825d847fd551e2faeffe62efea5700c4cd2482e8769afad42",
