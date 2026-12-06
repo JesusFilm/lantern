@@ -83,5 +83,8 @@ test("opted-out coaching preserves member cutoffs and rejects invented deadlines
   const context = { entry:"goal" as const, targetDate:null, date:"", end:"2027-05-24", action:"Compare requests received by May 8." };
   const rewrite = (goal: string) => validateSuggestion("goal", {goal}, [], true, context);
   assert.throws(() => rewrite("Compare requests received by May 8 and publish the results by Friday."));
+  for (const deadline of ["within two weeks", "in 14 business days", "within the next month"]) {
+    assert.throws(() => rewrite("Compare requests received by May 8 and share the findings " + deadline + "."));
+  }
   assert.equal(rewrite("Compare requests received by May 8 and share the findings.").goal, "Compare requests received by May 8 and share the findings.");
 });

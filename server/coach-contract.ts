@@ -102,8 +102,11 @@ const refinementDate = `(?:${deadlineDate}|${day} ${month}|${month} ${day}|${num
 const refinementPrefix = new RegExp(`^By ${refinementDate},\\s*`, "i");
 const calendarReference = new RegExp(`\\b${refinementDate}\\b`, "gi");
 
-function calendarReferences(wording: string): string[] {
-  return wording.toLowerCase().match(calendarReference) ?? [];
+// Relative windows in generated wording can impose a deadline even without a calendar date.
+const timeWindow = /\b(?:within|in|over|before|after|by|during|for) (?:[a-z\d-]+ ){0,5}(?:minutes?|hours?|days?|weeks?|fortnights?|months?|quarters?|years?|sprints?)\b/gi;
+function calendarReferences(wording: string, structured: boolean): string[] {
+  const text = wording.toLowerCase();
+  return [...text.matchAll(calendarReference), ...(structured ? text.matchAll(timeWindow) : [])].map(match => match[0]);
 }
 
 /**
@@ -124,8 +127,8 @@ function goalAction(text: string, refiningFrom?: string, structured = false) {
   const action = original.replace(prefix, "");
   if (refiningFrom !== undefined) {
     // Dates within the action can define its scope. Decline a changed date rather than editing the member's meaning.
-    const before = calendarReferences(refiningFrom.trim().replace(prefix, ""));
-    const after = calendarReferences(action);
+    const before = calendarReferences(refiningFrom.trim().replace(prefix, ""), structured);
+    const after = calendarReferences(action, structured);
     if (before.length !== after.length || before.some((value, index) => value !== after[index])) return undefined;
   }
   return action.trim() || undefined;
