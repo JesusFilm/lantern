@@ -30,6 +30,21 @@ async function world(reply: (stage: string, context: CoachCheckpoint) => CoachSu
   return { ...f, calls, page, focus, async close() { await browser.close(); await vite.close(); await f.close(); } };
 }
 
+test("members can read what each objective type means before choosing one in the coach", async () => {
+  const f = await world(() => ({}));
+  try {
+    const choices = f.page.getByRole("group", { name: "What type of objective are you drafting?" });
+    for (const [name, description] of [
+      ["Contribution", /improving a product, service or team capability/],
+      ["Personal development", /learning, practice and feedback/],
+      ["Leadership", /facilitating or mentoring/],
+    ] as const) {
+      await expect(choices.getByText(description)).toBeVisible();
+      await expect(choices.getByRole("radio", { name, exact: true })).toHaveAccessibleDescription(description);
+    }
+  } finally { await f.close(); }
+});
+
 test("member can continue editing their own wording when the coach keeps asking questions", async () => {
   const f = await world((_stage, context) => context.answers.length < 2
     ? { question: `What would help your training work? ${context.answers.length + 1}`, concern: "Connect this learning to your work.", ready: false, ...(context.answers.length ? { objective: "A draft that is not ready" } : {}) }

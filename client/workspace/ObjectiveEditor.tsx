@@ -905,10 +905,28 @@ export function ObjectiveEditor({
                     {ideasPicker}
                     {redesigned && <fieldset className="objective-types">
                       <legend>What type of objective are you drafting?</legend>
-                      {([...Object.keys(objectiveTypes), "unsure"] as Array<keyof typeof objectiveTypes | "unsure">).map(kind => <label className="type-choice" key={kind}>
-                        <input type="radio" name="starting-kind" checked={chosenKind === kind} onChange={() => { setChosenKind(kind); if (kind !== "unsure") onChange({ type: "kind", kind }); }} />
-                        <span>{kind === "unsure" ? "Not sure" : objectiveTypes[kind].label}</span>
-                      </label>)}
+                      {([...Object.keys(objectiveTypes), "unsure"] as Array<keyof typeof objectiveTypes | "unsure">).map(kind => (
+                        <div key={kind}>
+                          <label className="type-choice">
+                            <input
+                              type="radio"
+                              name="starting-kind"
+                              checked={chosenKind === kind}
+                              aria-describedby={kind === "unsure" ? undefined : `starting-kind-${kind}-help`}
+                              onChange={() => {
+                                setChosenKind(kind);
+                                if (kind !== "unsure") onChange({ type: "kind", kind });
+                              }}
+                            />
+                            <span>{kind === "unsure" ? "Not sure" : objectiveTypes[kind].label}</span>
+                          </label>
+                          {kind !== "unsure" && (
+                            <p id={`starting-kind-${kind}-help`} className="type-choice-help">
+                              {objectiveTypes[kind].description}
+                            </p>
+                          )}
+                        </div>
+                      ))}
                     </fieldset>}
                     <div className="field"><label htmlFor="project-work">Your work</label>
                     <textarea

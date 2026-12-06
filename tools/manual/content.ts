@@ -463,7 +463,7 @@ export const chapters: Chapter[] = [
         title: "Guide with AI: objective type wording",
         roles: ["Member"],
         summary: "The coach uses the same objective type names as the editor. This path requires **coach** and **coach-redesign**.",
-        tryIt: ["Choose **Guide with AI** and select Contribution.", "Describe work that develops a skill, then choose **Next**.", "Read the coach's question and feedback."],
+        tryIt: ["Read the three type descriptions in **Guide with AI** and select Contribution.", "Describe work that develops a skill, then choose **Next**.", "Read the coach's question and feedback."],
         check: [
           "The coach says Contribution, Personal development or Leadership.",
           "It says Objective type when referring to the selected type.",
