@@ -30,7 +30,7 @@ export function GoalTargetDate({ value, saved, start, end, required = true, atte
         aria-invalid={showError} aria-describedby={showError ? errorId : undefined} value={value ?? ""}
         onInvalid={event => {event.preventDefault(); setInvalid(true); event.currentTarget.focus();}}
         onChange={event => onChange(event.target.value)} />
-      <label><input type="checkbox" checked={value === null}
+      <label className="goal-date-opt-out"><input type="checkbox" checked={value === null}
         onChange={event => onChange(event.target.checked ? null : "")} />No target date</label>
     </div>
     {showError && <p id={errorId} role="alert">{error}</p>}

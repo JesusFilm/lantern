@@ -646,6 +646,7 @@ dialog [role="alert"] {
   margin: var(--space-2) 0 0;
 }
 .initiative-option,
+.goal-date-opt-out,
 .type-choice {
   display: flex;
   align-items: center;
@@ -661,6 +662,7 @@ dialog [role="alert"] {
   cursor: pointer;
 }
 .initiative-option input,
+.goal-date-opt-out input,
 .type-choice input {
   flex: 0 0 18px;
   width: 18px;

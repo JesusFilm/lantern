@@ -1069,7 +1069,6 @@ export function ObjectiveEditor({
                       <p>{edit.text}</p>
                     </div>
                     <h2>Check this goal</h2>
-                    {datedGoals && planDateField}
                     <div className="field">
                       <label htmlFor="goal-text">SMART goal</label>
                       <textarea
@@ -1085,6 +1084,7 @@ export function ObjectiveEditor({
                         }
                       />
                     </div>
+                    {datedGoals && planDateField}
                   </section>
                 )}
                 {stage === "check" && (

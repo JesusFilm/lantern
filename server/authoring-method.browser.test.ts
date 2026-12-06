@@ -1000,11 +1000,52 @@ test("changing only a guided date preserves the proposed wording when switching 
     await page.getByLabel("No target date", { exact:true }).check();
     await button("Next").click();
     const proposed = "Publish the checklist and record feedback from the workshop.";
-    await expect(page.getByLabel("SMART goal", { exact:true })).toHaveValue(proposed);
+    const wording = page.getByLabel("SMART goal", { exact: true });
+    await expect(wording).toHaveValue(proposed);
+    const wordingBox = (await wording.boundingBox())!;
+    const dateBox = (await page.getByLabel("Target date", { exact: true }).boundingBox())!;
+    assert.ok(wordingBox.y + wordingBox.height < dateBox.y, "Show the wording first on guided review");
     await page.getByLabel("No target date", { exact:true }).uncheck();
     await page.getByLabel("Target date", { exact:true }).fill(draft.end);
     await button("Write myself").click();
     await expect(page.getByLabel("SMART goal 2", {exact:true})).toHaveValue(proposed);
     await expect(page.getByLabel("Target date", { exact:true }).last()).toHaveValue(draft.end);
+  } finally { await f.close(); }
+});
+
+test("the goal date reads as a separate field with a closely paired opt-out", async () => {
+  const features = resolveFeatureConfig({ LANTERN_FEATURES: "smart-goal-target-date=on" }, "local");
+  const f = await browserFixture(undefined, features);
+  try {
+    const saved = await historicalFocus(f);
+    const { page } = f;
+    for (const width of [320, 390, 1050]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const editingObjective of [false, true]) {
+        await page.goto(f.origin + "/?focus=" + saved.id);
+        const edit = editingObjective
+          ? page.getByRole("button", { name: "Edit objective", exact: true })
+          : page.locator(".read-goal").first().getByRole("button", { name: "Edit", exact: true });
+        await edit.click();
+        const wording = page.getByLabel(editingObjective ? "SMART goal 1" : "SMART goal", { exact: true });
+        const date = page.getByLabel("Target date", { exact: true }).first();
+        await date.waitFor();
+        const textBox = (await wording.boundingBox())!;
+        const dateBox = (await date.boundingBox())!;
+        const heading = (await page.getByText("Target date", { exact: true }).first().boundingBox())!;
+        const choice = (await page.getByText("No target date", { exact: true }).first().boundingBox())!;
+        assert.ok(heading.y - (textBox.y + textBox.height) >= 12, "Separate the goal wording and date field");
+        assert.ok(choice.height >= 44, "Keep the whole checkbox label tappable");
+        if (width === 1050) {
+          assert.ok(choice.x >= dateBox.x + dateBox.width);
+          assert.ok(Math.abs(choice.y + choice.height / 2 - dateBox.y - dateBox.height / 2) <= 1,
+            "Center the checkbox label alongside the date picker");
+        } else {
+          const gap = choice.y - (dateBox.y + dateBox.height);
+          assert.ok(gap >= 0 && gap <= 8, "Keep the stacked opt-out close to its date picker");
+          assert.equal(choice.x, dateBox.x);
+        }
+      }
+    }
   } finally { await f.close(); }
 });
