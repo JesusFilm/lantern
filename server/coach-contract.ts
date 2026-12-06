@@ -102,11 +102,17 @@ const refinementDate = `(?:${deadlineDate}|${day} ${month}|${month} ${day}|${num
 const refinementPrefix = new RegExp(`^By ${refinementDate},\\s*`, "i");
 const calendarReference = new RegExp(`\\b${refinementDate}\\b`, "gi");
 
-// Relative windows in generated wording can impose a deadline even without a calendar date.
+// Compare deadline clauses with the member's own action. This also covers named
+// events ("before the launch") for which there is no calendar date to parse.
+// "By recording feedback" describes how the action is done.
+const deadlineClause = /\b(?:by(?!\s+[a-z]+ing\b)|before|prior to|ahead of|until|in time for|no later than)\s+[^,;.!?]+?(?=\s+(?:and|then|but)\b|[,;.!?]|$)/gi;
+const timeAnchor = new RegExp(`\\b(?:${month}|${weekday}|minutes?|hours?|days?|weeks?|fortnights?|months?|quarters?|years?|sprints?|weekends?|midnight|noon|EOD|EOB|COB|ASAP|deadline|spring|summer|autumn|winter|Q[1-4])\\b`, "gi");
 const timeWindow = /\b(?:within|in|over|before|after|by|during|for) (?:[a-z\d-]+ ){0,5}(?:minutes?|hours?|days?|weeks?|fortnights?|months?|quarters?|years?|sprints?)\b/gi;
 function calendarReferences(wording: string, structured: boolean): string[] {
   const text = wording.toLowerCase();
-  return [...text.matchAll(calendarReference), ...(structured ? text.matchAll(timeWindow) : [])].map(match => match[0]);
+  const dates = [...text.matchAll(calendarReference)].map(match => match[0]);
+  if (!structured) return dates;
+  return [...dates, ...(text.match(timeWindow) ?? []), ...(text.match(timeAnchor) ?? [])];
 }
 
 /**
@@ -127,7 +133,9 @@ function goalAction(text: string, refiningFrom?: string, structured = false) {
   const action = original.replace(prefix, "");
   if (refiningFrom !== undefined) {
     // Dates within the action can define its scope. Decline a changed date rather than editing the member's meaning.
-    const before = calendarReferences(refiningFrom.trim().replace(prefix, ""), structured);
+    const source = refiningFrom.trim().replace(prefix, "").toLowerCase();
+    if (structured && (action.toLowerCase().match(deadlineClause) ?? []).some(clause => !source.includes(clause))) return undefined;
+    const before = calendarReferences(source, structured);
     const after = calendarReferences(action, structured);
     if (before.length !== after.length || before.some((value, index) => value !== after[index])) return undefined;
   }
