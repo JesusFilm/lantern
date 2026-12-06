@@ -10,7 +10,7 @@ type Ask = (stage: CoachStage, context: CoachCheckpoint, signal?: AbortSignal) =
 export function providerAsk(provider: CoachProvider, direction: DepartmentDirection, enhanced: boolean): Ask {
   const ids = direction.initiatives.filter(i => !i.archived).map(i => i.id);
   return (stage, context, signal) => provider.suggest(
-    coachPrompt(direction, enhanced, stage, context.entry),
+    coachPrompt(direction, enhanced, stage, context.entry, context.targetDate !== undefined),
     JSON.stringify({ stage, context }),
     value => validateSuggestion(stage, value, ids, enhanced, context),
     signal,
@@ -81,7 +81,7 @@ async function turn(input: {
     if (stage === "goal" && context.entry !== "goal-refinement" && !suggestion.question && !suggestion.goal?.trim()) {
       // The member may not know how success will be shown. They still get an editable goal of
       // their own action and selected date, with the coach's feedback beside it.
-      const goal = context.action?.trim() ? datedGoal(context.action, context.date ?? "") : undefined;
+      const goal = context.targetDate !== undefined ? context.action?.trim() : context.action?.trim() ? datedGoal(context.action, context.date ?? "") : undefined;
       if (goal) suggestion = { ...suggestion, goal, ready: undefined };
     }
     return suggestion;

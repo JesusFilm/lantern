@@ -1,3 +1,5 @@
+import { historicalFocus } from "./coach-test-support.js";
+import { resolveFeatureConfig } from "./features.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkpoint, coachingFixture, draft } from "./coach-test-support.js";
@@ -82,9 +84,9 @@ test("changing the order of like-titled objectives cannot transfer an old pair t
 });
 
 test("dated edits compare with siblings, preserve original wording, and retain historical pairs on date-only saves", async () => {
-  const f = await coachingFixture();
+  const f = await coachingFixture(undefined, resolveFeatureConfig({LANTERN_FEATURES:"smart-goal-target-date=on,coach-redesign=off"}, "local"), { now: () => new Date("2026-10-01T12:00:00Z") });
   try {
-    const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const saved = await historicalFocus(f);
     const goals = "/api/focuses/" + saved.id + "/sections/0/goals";
     const text = "  Publish    Fridays! ";
     const added = await f.request("member", goals, "POST", { version: 1, text, targetDate: draft.start });

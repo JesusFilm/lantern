@@ -1,6 +1,6 @@
 import { blankTitleMessage, maxGoalWordingLength, pastEndDateMessage, validFocusVersion } from "../shared/focus.js";
-import { validateGoalWording } from "./goal-wording.js";
-import { applyGoalCommand, calendarDate, retainTargetDates, validTargetDates, validTargetMoves, type GoalCommand } from "./goal-targets.js";
+import { sourceObjectives, validateGoalWording } from "./goal-wording.js";
+import { applyGoalCommand, calendarDate, currentGoalDay, requireGoalDate, validGoalDateChanges, retainTargetDates, validTargetDates, validTargetMoves, type GoalCommand } from "./goal-targets.js";
 import type { CoachCheckpoint } from "../shared/coach.js";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -41,6 +41,49 @@ export function earliestCurrentDate(now: Date): string {
 // have ended stay editable, and stored records are never re-checked against today.
 function requireCurrentEndDate(end: string, now: Date) {
   if (end < earliestCurrentDate(now)) throw new AccessError(400, pastEndDateMessage);
+}
+
+function resolveGoalChoices(draft: FocusDraft, source: FocusSection[], enabled: boolean, now: Date) {
+  const sections = retainTargetDates({ sections: source }, draft);
+  if (!enabled) {
+    if (draft.goalDateChanges !== undefined || draft.timeZone !== undefined)
+      throw new AccessError(400, "Target date editing is unavailable.");
+    return sections;
+  }
+  const today = currentGoalDay(now, draft.timeZone);
+  const seen = new Set<string>();
+  for (const change of draft.goalDateChanges ?? []) {
+    const section = sections[change.section];
+    const key = change.section + "," + change.goal;
+    if (section?.goals[change.goal] === undefined || seen.has(key))
+      throw new AccessError(400, "Choose a distinct existing goal for each target date.");
+    seen.add(key);
+    const dates = section.goalTargetDates ?? [];
+    const previous = dates.find(entry => entry.goal === change.goal);
+    requireGoalDate(change.targetDate, previous?.targetDate, draft.start, draft.end, today);
+    section.goalTargetDates = [...dates.filter(entry => entry.goal !== change.goal),
+      { goal: change.goal, targetDate: change.targetDate }].sort((a,b) => a.goal - b.goal);
+  }
+  const originals = sourceObjectives(source, sections);
+  for (const [index, section] of sections.entries()) {
+    const previous = originals[index];
+    const unchosen = new Map<string, number>();
+    previous?.goals.forEach((text, goal) => {
+      if (!previous.goalTargetDates?.some(entry => entry.goal === goal))
+        unchosen.set(text, (unchosen.get(text) ?? 0) + 1);
+    });
+    section.goals.forEach((text, goal) => {
+      const saved = section.goalTargetDates?.find(entry => entry.goal === goal);
+      if (saved) {
+        requireGoalDate(saved.targetDate, saved.targetDate, draft.start, draft.end, today);
+      } else {
+        const remaining = unchosen.get(text) ?? 0;
+        if (!remaining) throw new AccessError(400, "Choose a target date or select No target date for goal " + (goal + 1) + ".");
+        unchosen.set(text, remaining - 1);
+      }
+    });
+  }
+  return sections;
 }
 
 // A focus is saved atomically as one versioned document. Ownership never comes from its payload.
@@ -115,6 +158,7 @@ export function focusStore(db: Pool, now: () => Date = () => new Date()) {
       departmentId: string,
       draft: FocusDraft,
       checkpoint?: CoachCheckpoint,
+      datesEnabled = false,
     ): Promise<PositionFocus> {
       return membershipWrite(db, async (client) => {
         if ((await membership(client, userId))?.id !== departmentId)
@@ -124,7 +168,7 @@ export function focusStore(db: Pool, now: () => Date = () => new Date()) {
           );
         requireCurrentEndDate(draft.end, now());
         validateGoalWording(draft.sections);
-        const sections = await resolveAlignment(client, userId, draft.sections);
+        const sections = await resolveAlignment(client, userId, resolveGoalChoices(draft, [], datesEnabled, now()));
         const saved = (
           await client.query(
             `INSERT INTO position_focuses(id,user_id,department_id,title,period_start,period_end,sections) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${columns}`,
@@ -214,14 +258,14 @@ export function focusStore(db: Pool, now: () => Date = () => new Date()) {
       if (saved.version !== version) onConfirmed?.();
       return saved;
     },
-    update(userId: string, departmentId: string, id: string, draft: FocusDraft, version: number, checkpoint?: CoachCheckpoint) {
+    update(userId: string, departmentId: string, id: string, draft: FocusDraft, version: number, checkpoint?: CoachCheckpoint, datesEnabled = false) {
       return revise(userId, departmentId, id, version, current => ({
         ...draft,
-        sections: retainTargetDates(current, draft),
+        sections: resolveGoalChoices(draft, current.sections, datesEnabled, now()),
       }), checkpoint);
     },
     writeGoal(userId: string, departmentId: string, id: string, version: number, command: GoalCommand) {
-      return revise(userId, departmentId, id, version, current => applyGoalCommand(current, command));
+      return revise(userId, departmentId, id, version, current => applyGoalCommand(current, command, now()));
     },
   };
 }
@@ -248,6 +292,7 @@ export function validateFocus(
           "end",
           "sections",
           ...(mode === "update" ? ["version"] : []),
+          ...(mode !== "stored" ? ["goalDateChanges", "timeZone"] : []),
           ...(mode === "update" || mode === "coach-update" ? ["targetMoves"] : []),
         ].includes(k),
     )
@@ -265,6 +310,8 @@ export function validateFocus(
     data.start > data.end ||
     !Array.isArray(data.sections) ||
     data.sections.length > 100 ||
+    (data.goalDateChanges !== undefined && !validGoalDateChanges(data.goalDateChanges)) ||
+    (data.timeZone !== undefined && typeof data.timeZone !== "string") ||
     (data.targetMoves !== undefined && !validTargetMoves(data.targetMoves))
   )
     return fail();

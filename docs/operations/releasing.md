@@ -25,6 +25,8 @@ New behavior can reach production hidden behind a feature flag. Making it visibl
 
 The `smart-goal-target-date` flag enables dated goal writes. Dates live in the existing focus section JSONB. No schema migration or backfill is required. In environments where old and new instances may serve traffic together, keep the flag explicitly `off` until every instance can read and preserve dates on whole-document saves. Staging and local environments otherwise enable registered flags by default.
 
+Before enabling explicit null choices, the owner verifies the effective production flag setting, including preview accounts. If structured dates are already live, stage a reader/preserver-compatible revision before enabling the new writers, or disable the flag through the deployment. Every serving instance must preserve null choices as well as real dates. Once a null choice exists, the rollback floor is a null-compatible revision.
+
 Once a date has been saved, roll back only to a revision that preserves `goalTargetDates` during editing, review and confirmation. An older writer can erase dates or reject a dated document. To suspend new dated writes, turn the flag off on the compatible revision. Existing dates remain readable.
 
 ## Owner access administration (schema 27)

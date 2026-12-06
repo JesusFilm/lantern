@@ -38,9 +38,11 @@ test("local account and persisted position focuses", async (t) => {
     const address = server.address();
     assert.ok(address && typeof address !== "string");
     const origin = `http://127.0.0.1:${address.port}`;
+    const features = resolveFeatureConfig({LANTERN_FEATURES:"smart-goal-target-date=off"}, "production");
+    const states = new Map(features.states);
     server.on(
       "request",
-      createApp(db, { origin, localUserId: user, features: resolveFeatureConfig({ LANTERN_FEATURES: "smart-goal-target-date=on" }, "production") }),
+      createApp(db, { origin, localUserId: user, features: {...features, states} }),
     );
     const request = (path: string, method = "GET", body?: unknown) =>
       fetch(origin + path, {
@@ -187,10 +189,12 @@ test("local account and persisted position focuses", async (t) => {
         assert.equal(((await (await request(path)).json()) as PositionFocus).end, day(0));
 
         const dated = await ended("Ended focus with dated goals");
+        states.set("smart-goal-target-date","on");
         const goal = await request("/api/focuses/" + dated.id + "/sections/0/goals", "POST", {
           version: dated.version, text: "Log every deploy", targetDate: "2000-03-01",
         });
-        assert.equal(goal.status, 201);
+        assert.equal(goal.status, 400);
+        states.set("smart-goal-target-date","off");
 
         // Stored-record validation has no date rule, so an ended focus can still be confirmed.
         assert.doesNotThrow(() => validateFocus({ title: "Old", start: "2000-01-01", end: "2000-06-30", sections: [] }, "stored"));
@@ -313,6 +317,7 @@ test("local account and persisted position focuses", async (t) => {
     };
     await t.test("append a dated goal at the period boundary and reopen the saved version", async () => {
       const created = await (await request("/api/focuses", "POST", targetDraft)).json() as PositionFocus;
+      states.set("smart-goal-target-date","on");
       const path = "/api/focuses/" + created.id;
       const response = await request(path + "/sections/0/goals", "POST", {
         version: 1, text: "Log deploy failures", targetDate: `${fixtureYear}-12-06`,

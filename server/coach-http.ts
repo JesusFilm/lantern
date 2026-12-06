@@ -1,3 +1,4 @@
+import { currentGoalDay } from "./goal-targets.js";
 import { validFocusVersion } from "../shared/focus.js";
 import { logRequest, logFocusConfirmation } from './request-logging.js';
 import type { CoachAdmission } from "./coach-admission.js";
@@ -28,6 +29,7 @@ export function coachRoutes(
   redesigned: (user: { email: string }) => boolean = () => false,
   clock?: () => Date,
   goalRefinement: (user: {email:string}) => boolean = () => false,
+  goalDates: (user: {email:string}) => boolean = () => false,
 ) {
   const router = Router(),
     store = coachStore(db);
@@ -42,7 +44,8 @@ export function coachRoutes(
     ),
   );
   router.post("/api/coach/save", async (req, res) => {
-    const actor = (await requireUser(req)).id,
+    const user = await requireUser(req);
+    const actor = user.id,
       dept = await membership(db, actor);
     if (!dept)
       throw new AccessError(403, "Active department membership is required.");
@@ -75,9 +78,9 @@ export function coachRoutes(
           body.id,
           draft,
           body.version,
-          checkpoint,
+          checkpoint, goalDates(user),
         )
-      : await focusStore(db, clock).create(actor, dept.id, draft, checkpoint);
+      : await focusStore(db, clock).create(actor, dept.id, draft, checkpoint, goalDates(user));
     const saved = await store.record(actor, focus.id);
     if (saved.focus.version !== focus.version)
       throw new AccessError(
@@ -211,16 +214,9 @@ export function coachRoutes(
       if (!enhanced || !goalRefinement(user)) throw new AccessError(404, "Not found.");
       if (stage !== "goal" || !context.goal.trim()) throw new AccessError(400, "Choose a goal to refine.");
     }
-    if (enhanced && stage === "goal") {
-      let today: string;
-      try {
-        if (body.timeZone !== undefined && (typeof body.timeZone !== "string" || body.timeZone.length > 100)) throw new Error();
-        const parts = new Intl.DateTimeFormat("en-CA", { timeZone: body.timeZone ?? "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-        const part = (type: string) => parts.find(item => item.type === type)?.value;
-        today = `${part("year")}-${part("month")}-${part("day")}`;
-      } catch {
-        throw new AccessError(400, "Choose a valid time zone.");
-      }
+    if (context.targetDate !== undefined && !goalDates(user)) throw new AccessError(400, "Target date editing is unavailable.");
+    if ((enhanced || context.targetDate !== undefined) && stage === "goal" && context.targetDate !== null) {
+      const today = currentGoalDay(clock?.() ?? new Date(), body.timeZone);
       const refining = context.entry === "goal-refinement";
       const earliest = refining || context.start > today ? context.start : today;
       if (!date(context.date) || context.date < earliest || context.date > context.end)

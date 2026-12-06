@@ -27,6 +27,7 @@ export interface CoachCheckpoint {
   actions: string[];
   action: string;
   date: string;
+  targetDate?: string | null;
   goal: string;
   title: string;
   start: string;

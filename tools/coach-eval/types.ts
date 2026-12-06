@@ -53,6 +53,7 @@ export interface GoalPlan {
   suggestedDate?: string;
   action: string;
   date: string;
+  targetDate?: string | null;
   goal?: string;
   concerns: string[];
 }

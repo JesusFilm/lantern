@@ -1,3 +1,4 @@
+import { historicalFocus } from "./coach-test-support.js";
 import { fixtureEnd, fixtureYear } from "./fixture-dates.js";
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -218,7 +219,7 @@ test('weekly work targets a saved objective or SMART goal with trusted labels an
 test('hidden focus targets reject new targeting but keep existing targeted links editable',async t=>{
  const config=resolveFeatureConfig({},'local'),states=new Map(config.states);
  const f=await coachingFixture(undefined,{...config,states});t.after(()=>f.close());
- const draft={title:'Locked targets',start:'2026-01-01',end:fixtureEnd,sections:[{kind:'normal',objective:'Test releases',goals:['Smoke apps']}]};
+ const draft={goalDateChanges:[{section:0,goal:0,targetDate:null}],title:'Locked targets',start:'2026-01-01',end:fixtureEnd,sections:[{kind:'normal',objective:'Test releases',goals:['Smoke apps']}]};
  const focus=await(await f.request('member','/api/focuses','POST',draft)).json();
  await f.request('member','/api/coach/focuses/'+focus.id+'/request','POST',{version:focus.version});const confirmed=await(await f.request('lead','/api/coach/focuses/'+focus.id+'/confirm','POST',{version:focus.version})).json();
  const link={kind:'focus',focusId:focus.id,target:{version:confirmed.focus.version,section:0,goal:0}},path='/api/weeks/2026-11-23';
@@ -230,14 +231,14 @@ test('hidden focus targets reject new targeting but keep existing targeted links
 });
 
 test('date-only revisions freeze distinct review snapshots and keep progress and weekly links at the confirmed goal', async t => {
-  const f = await coachingFixture();
+  const f = await coachingFixture(undefined, resolveFeatureConfig({LANTERN_FEATURES:"smart-goal-target-date=on,coach-redesign=off"}, "local"), { now: () => new Date("2026-10-01T12:00:00Z") });
   t.after(() => f.close());
-  const draft = await f.request('member', '/api/focuses', 'POST', {
+  const draft = await historicalFocus(f, {
     title: 'December releases', start: `${fixtureYear}-12-01`, end: `${fixtureYear}-12-06`,
     sections: [{ kind: 'normal', objective: 'Improve releases', goals: ['Review the checklist'] }],
   });
-  assert.equal(draft.status, 201);
-  const { id, version } = await draft.json();
+
+  const { id, version } = draft;
   const path = '/api/focuses/' + id;
   const review = '/api/coach/focuses/' + id;
   const goals = path + '/sections/0/goals';

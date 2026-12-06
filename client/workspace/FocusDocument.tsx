@@ -89,7 +89,7 @@ export function FocusObjective({
                   </span>
                   <div>
                     <p className="read-text">{goal} {showProgress && <FocusStatus section={index} goal={goalIndex} />}</p>
-                    {targetDate && <p className="muted">Target date · <time dateTime={targetDate}>{formatFocusDate(targetDate, "long")}</time></p>}
+                    {targetDate ? <p className="muted">Target date · <time dateTime={targetDate}>{formatFocusDate(targetDate, "long")}</time></p> : <p className="muted">{targetDate === null ? "No target date" : "Target date not chosen"}</p>}
                   </div>
                   {editable && (
                     <div className="goal-tools">

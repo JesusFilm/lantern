@@ -76,14 +76,15 @@ test(
       const address = server.address();
       assert.ok(address && typeof address !== "string");
       const origin = `http://127.0.0.1:${address.port}`;
-      const app = createApp(fixture.runtime, { origin, localUserId: user, features: resolveFeatureConfig({ LANTERN_FEATURES: "smart-goal-target-date=on" }, "production") });
+      const app = createApp(fixture.runtime, { origin, localUserId: user, now: () => new Date("2026-01-01T00:00:00Z"), features: resolveFeatureConfig({ LANTERN_FEATURES: "smart-goal-target-date=on" }, "production") });
       vite = await createViteServer({
         server: { middlewareMode: { server }, hmr: { server } },
         appType: "spa",
       });
       app.use(vite.middlewares);
       server.on("request", app);
-      const context = await browser.newContext();
+      const context = await browser.newContext({timezoneId:"UTC"});
+      await context.clock.setFixedTime(new Date("2026-01-01T00:00:00Z"));
       async function createFocus(title: string) {
         const response = await context.request.post(origin + "/api/focuses", {
           headers: { Origin: origin },
@@ -91,6 +92,7 @@ test(
             title,
             start: "2026-01-01",
             end: fixtureEnd,
+            goalDateChanges: [{ section:0, goal:0, targetDate:null }],
             sections: [
               {
                 kind: "normal",
@@ -119,7 +121,7 @@ test(
           await save.click();
           await expect(text).toHaveValue(wording);
           await expect(date).toHaveValue("");
-          await expect(page.getByRole("alert")).toHaveText("Choose a target date.");
+          await expect(page.getByRole("alert")).toHaveText("Choose a target date or select No target date.");
           for (const invalid of ["2025-12-31", `${fixtureYear + 1}-01-01`]) {
             await date.fill(invalid);
             await save.click();
@@ -150,7 +152,7 @@ test(
           await expect(row).toContainText(`Target date · 31 December ${fixtureYear}`);
           const stored = await (await context.request.get(path)).json();
           assert.equal(stored.version, source.version + 2);
-          assert.deepEqual(stored.sections[0].goalTargetDates, [{ goal: 1, targetDate: source.end }]);
+          assert.deepEqual(stored.sections[0].goalTargetDates, [{goal:0,targetDate:null}, { goal: 1, targetDate: source.end }]);
 
           await row.getByRole("button", { name: "Edit" }).click();
           await text.fill("Pending wording after a concurrent change");
@@ -690,8 +692,8 @@ test(
               .fill("Saved while navigating");
             const pending = await holdResponse(
               page,
-              origin + "/api/focuses/" + source.id,
-              "PUT",
+              origin + "/api/focuses/" + source.id + "/sections/0/goals/0",
+              "PATCH",
             );
             await page
               .getByRole("button", { name: "Save changes", exact: true })

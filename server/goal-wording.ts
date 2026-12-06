@@ -17,7 +17,7 @@ function wording(goal: string) {
   return normalized.slice(prefix[0].length);
 }
 
-function sourceObjectives(saved: FocusDraftSection[], next: FocusDraftSection[]) {
+export function sourceObjectives(saved: FocusDraftSection[], next: FocusDraftSection[]) {
   // Drafts have no persistent objective IDs. Reserve unchanged sections first,
   // including sections shifted by removal or reordering. Consume each only once.
   const unused = new Set(saved);

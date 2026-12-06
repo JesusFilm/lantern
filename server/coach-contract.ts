@@ -112,10 +112,15 @@ function calendarReferences(wording: string): string[] {
  */
 export function datedGoal(text: string, selected: string, refiningFrom?: string): string | undefined {
   if (!date(selected)) return undefined;
+  const action = goalAction(text, refiningFrom);
+  if (!action) return undefined;
+  const label = new Date(selected + "T12:00:00Z").toLocaleDateString("en-NZ", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return 'By ' + label + ', ' + (modelDeadline.test(text.trim()) || refiningFrom !== undefined && refinementPrefix.test(text.trim()) ? action : lowerCaseOrdinaryOpening(action));
+}
+
+function goalAction(text: string, refiningFrom?: string) {
   const original = text.trim();
   const prefix = refiningFrom === undefined ? modelDeadline : refinementPrefix;
-  const matchedDeadline = prefix.test(original);
-  const label = new Date(selected + "T12:00:00Z").toLocaleDateString("en-NZ", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const action = original.replace(prefix, "");
   if (refiningFrom !== undefined) {
     // Dates within the action can define its scope. Decline a changed date rather than editing the member's meaning.
@@ -123,8 +128,7 @@ export function datedGoal(text: string, selected: string, refiningFrom?: string)
     const after = calendarReferences(action);
     if (before.length !== after.length || before.some((value, index) => value !== after[index])) return undefined;
   }
-  if (!action.trim()) return undefined;
-  return 'By ' + label + ', ' + (matchedDeadline ? action : lowerCaseOrdinaryOpening(action));
+  return action.trim() || undefined;
 }
 export function validateCheckpoint(value: unknown, maxAnswers = 3, maxCharacters = 32000): CoachCheckpoint {
   const fail = (): never => {
@@ -155,6 +159,7 @@ export function validateCheckpoint(value: unknown, maxAnswers = 3, maxCharacters
     "initiatives",
     "actions",
     "date",
+    "targetDate",
     "start",
     "end",
     "answer",
@@ -196,7 +201,8 @@ export function validateCheckpoint(value: unknown, maxAnswers = 3, maxCharacters
     !date(value.start) ||
     !date(value.end) ||
     value.start > value.end ||
-    (value.date !== "" && !date(value.date))
+    (value.date !== "" && !date(value.date)) ||
+    (value.targetDate !== undefined && (value.targetDate !== null && !date(value.targetDate) || (value.targetDate ?? "") !== value.date))
   )
     return fail();
   if (
@@ -240,7 +246,7 @@ export function validateSuggestion(
   value: unknown,
   initiativeIds: string[],
   redesigned = false,
-  context?: Pick<CoachCheckpoint, "date" | "end"> & Partial<Pick<CoachCheckpoint, "work" | "objective" | "action" | "goal" | "answer" | "title" | "answers" | "siblings" | "entry">>,
+  context?: Pick<CoachCheckpoint, "date" | "end"> & Partial<Pick<CoachCheckpoint, "work" | "objective" | "action" | "goal" | "answer" | "title" | "answers" | "siblings" | "entry" | "targetDate">>,
 ): ModelSuggestion {
   const fail = (): never => {
     throw new Error("Invalid coach response");
@@ -321,7 +327,11 @@ export function validateSuggestion(
   const result = redesigned ? memberFacingCoachText(value as ModelSuggestion, context) : value as ModelSuggestion;
   // A review assesses supplied wording; it never rewrites it.
   if (redesigned && stage === "review") delete result.objective;
-  if (redesigned && context && result.goal && date(context.date)) {
+  if (context?.targetDate !== undefined && result.goal) {
+    const action = goalAction(result.goal, context.entry === "goal-refinement" ? context.goal : undefined);
+    if (!action) return fail();
+    result.goal = action;
+  } else if (redesigned && context && result.goal && date(context.date)) {
     const dated = datedGoal(result.goal, context.date, context.entry === "goal-refinement" ? context.goal ?? "" : undefined);
     if (!dated) return fail();
     result.goal = dated;

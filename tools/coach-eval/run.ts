@@ -140,7 +140,7 @@ async function transcripts(suite: Scenario[] = scenarios) {
     const started = Date.now();
     try {
       const today = scenario.focus.start;
-      const result = await runCurrentFlow(scenario, coachCaller(targets[target]!, env, true, direction, today), memberFor(scenario, env), { redesigned: true, today });
+      const result = await runCurrentFlow(scenario, coachCaller(targets[target]!, env, true, direction, today), memberFor(scenario, env), { redesigned: true, structuredDates:true, today });
       const transcript: Transcript = {
         flow: "redesigned",
         scenario: scenario.id,

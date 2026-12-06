@@ -114,7 +114,10 @@ export function checkTranscript(transcript: Transcript, scenario: Scenario, rede
     if (plan.suggestedDate && (plan.suggestedDate < earliest || plan.suggestedDate > end))
       dateIssues.push(`suggested ${plan.suggestedDate} outside ${earliest}..${end}`);
     const written = plan.goal ? goalDate(plan.goal) : undefined;
-    if (plan.goal && written !== plan.date)
+    if (plan.targetDate !== undefined) {
+      if (written || (plan.targetDate ?? "") !== plan.date || plan.targetDate !== null && (plan.targetDate < earliest || plan.targetDate > end))
+        dateIssues.push("Goal must keep the selected date separately from the wording.");
+    } else if (plan.goal && written !== plan.date)
       dateIssues.push(`goal dated ${written ?? "(none)"} instead of ${plan.date}`);
   }
   const expected = scenario.expect.initiatives;

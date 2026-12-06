@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { coachingFixture, draft } from "./coach-test-support.js";
+import { resolveFeatureConfig } from "./features.js";
+
+test("an explicit opt-out can be added, dated, and frozen in the reviewed version", async () => {
+  const f = await coachingFixture(undefined, resolveFeatureConfig({ LANTERN_FEATURES: "smart-goal-target-date=on" }, "local"),
+    { now: () => new Date("2026-12-07T12:00:00Z") });
+  try {
+    const saved = await (await f.request("member", "/api/focuses", "POST", { ...draft, sections: [] })).json();
+    await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [saved.id, JSON.stringify(draft.sections)]);
+    const path = "/api/focuses/" + saved.id;
+    const goal = path + "/sections/0/goals/0";
+    const optOut = await f.request("member", goal, "PATCH", { version: 1, targetDate: null });
+    assert.equal(optOut.status, 200);
+    assert.deepEqual((await optOut.json()).sections[0].goalTargetDates, [{ goal: 0, targetDate: null }]);
+    const request = "/api/coach/focuses/" + saved.id + "/request";
+    assert.equal((await f.request("member", request, "POST", { version: 2 })).status, 200);
+    const change = (date: string) => f.request("member", goal, "PATCH", { version: 2, targetDate: date, timeZone: "Pacific/Auckland" });
+    assert.equal((await change("2026-12-07")).status, 400);
+    assert.equal((await change("2026-12-08")).status, 200);
+    const confirm = "/api/department/members/" + f.ids.member + "/focuses/" + saved.id + "/confirm";
+    assert.equal((await f.request("lead", confirm, "POST", { version: 3 })).status, 409);
+    assert.equal((await f.request("member", request, "POST", { version: 3 })).status, 200);
+    assert.equal((await f.request("lead", confirm, "POST", { version: 3 })).status, 200);
+    const record = await (await f.request("lead", "/api/coach/focuses/" + saved.id)).json();
+    assert.equal(record.requests.find((r: any) => r.document.version === 2).document.sections[0].goalTargetDates[0].targetDate, null);
+    assert.equal((await f.request("member", goal, "PATCH", { version: 4, targetDate: null })).status, 409);
+  } finally { await f.close(); }
+});
+
+test("an objective edit saves choices with wording and preserves untouched legacy rows", async () => {
+  const f = await coachingFixture(undefined, resolveFeatureConfig({ LANTERN_FEATURES: "smart-goal-target-date=on" }, "local"));
+  try {
+    const section = draft.sections[0]!;
+    const saved = await (await f.request("member", "/api/focuses", "POST", { ...draft, sections: [] })).json();
+    await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [saved.id, JSON.stringify([section])]);
+    const path = "/api/focuses/" + saved.id;
+    const next = { ...draft, version: 1, sections: [{ ...section, goals: [...section.goals, "Review the checklist"] }] };
+    assert.equal((await f.request("member", path, "PUT", next)).status, 400);
+    const response = await f.request("member", path, "PUT", { ...next, goalDateChanges: [{section:0, goal:1, targetDate:null}] });
+    assert.equal(response.status, 200);
+    const stored = await response.json();
+    assert.deepEqual(stored.sections[0].goalTargetDates, [{ goal: 1, targetDate: null }]);
+    assert.equal(stored.version, 2);
+    const legacyEdit = { ...next, version: 2, sections: [{ ...section, goals: ["Changed older wording", "Review the checklist"] }],
+      targetMoves: [{ from:[0,1], to:[0,1] }] };
+    assert.equal((await f.request("member", path, "PUT", legacyEdit)).status, 400);
+    assert.equal((await f.request("member", path, "PUT", { ...legacyEdit, goalDateChanges: [{section:0,goal:0,targetDate:draft.end}] })).status, 200);
+  } finally { await f.close(); }
+});

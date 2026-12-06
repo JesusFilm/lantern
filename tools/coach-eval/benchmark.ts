@@ -126,6 +126,15 @@ export const benchmarkScenarios: BenchmarkScenario[] = [
     },
   },
   {
+    ...base, id: "bench-undated-checklist", category: "proficient", role: "Workshop trainer", issues: ["#195"],
+    summary: "The member explicitly leaves an onboarding checklist goal undated.",
+    work: "Help workshop trainers prepare new colleagues by documenting the onboarding checklist.",
+    member: { replies: [{ when: /./, say: "Workshop trainers use the checklist to onboard new colleagues." }] },
+    typeChoice: "normal", goals: [{action:"Publish the onboarding checklist", date:null}],
+    expect: { criteria: ["Return editable action wording when a member chooses No target date."] },
+    contract: { goals:1, goalIncludes:[{label:"checklist",pattern:/checklist/i}] },
+  },
+  {
     ...base, id: "bench-refine-onboarding-goal", category: "rewording", role: "Pilot coordinator",
     summary: "The member asks the coach for a more observable onboarding goal and reviews its suggested edit.",
     work: "Help new starters find their way through onboarding. I want to learn what they find useful.",

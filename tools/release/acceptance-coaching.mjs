@@ -127,6 +127,8 @@ export async function runCoachingJourney({ context, origin, runId, enabled, rede
         await addGoal.click();
         await page.getByLabel("SMART goal 1", { exact: true }).fill("Review three synthetic build failures and record useful diagnostic steps.");
       }
+      if (!planned && await page.getByLabel("No target date", {exact:true}).isVisible())
+        await page.getByLabel("No target date", {exact:true}).check();
       return page.getByLabel("SMART goal 1", { exact: true }).inputValue();
     }
     let ideas = true;
@@ -191,6 +193,7 @@ export async function runCoachingJourney({ context, origin, runId, enabled, rede
     goal =
       "Review three synthetic build failures and record useful diagnostic steps.";
     await page.getByLabel("SMART goal 1", { exact: true }).fill(goal);
+    if (await page.getByLabel("No target date", {exact:true}).isVisible()) await page.getByLabel("No target date", {exact:true}).check();
   }
   const beforeSave = await context.request.get(
     origin + "/api/focuses/" + focusId,

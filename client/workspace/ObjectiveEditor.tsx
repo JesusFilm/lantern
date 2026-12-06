@@ -1,5 +1,6 @@
 import { GoalRefinement } from "./GoalRefinement.js";
 import { ObjectiveIdeasPicker } from "./WeeklyLookback.js";
+import { GoalTargetDate, goalDateError } from "./GoalTargetDate.js";
 import { goalTargetDate } from "../../shared/focus.js";
 import { lowerCaseOrdinaryOpening } from "../../shared/goal-wording.js";
 import { useEffect, useRef, useState } from "react";
@@ -33,6 +34,7 @@ type GoalPlan = {
   actions: string[];
   action: string;
   date: string;
+  noTarget?: boolean;
   text: string;
   generatedFor?: string;
   edited?: boolean;
@@ -50,6 +52,7 @@ const dateLabel = (date: string) =>
 export function ObjectiveEditor({
   edit,
   initialMethod,
+  datedGoals = false,
   ideasAvailable = false,
   available,
   redesigned = false,
@@ -61,6 +64,7 @@ export function ObjectiveEditor({
 }: {
   edit: ObjectiveEdit;
   initialMethod: AuthoringMethod;
+  datedGoals?: boolean;
   ideasAvailable?: boolean;
   available: boolean;
   redesigned?: boolean;
@@ -108,7 +112,7 @@ export function ObjectiveEditor({
   const [plan, setPlan] = useState<GoalPlan>({
     actions: [],
     action: "",
-    date: edit.source.end,
+    date: datedGoals ? "" : edit.source.end,
     text: "",
   });
   const [error, setError] = useState(""),
@@ -225,10 +229,10 @@ export function ObjectiveEditor({
         "POST",
         {
           stage: requestStage,
-          context: input,
+          context: requestStage === "goal" && datedGoals ? {...input, targetDate:plan.noTarget ? null : input.date} : input,
           focusId: edit.source.id,
           version: edit.source.version,
-          ...(redesigned && requestStage === "goal" ? { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } : {}),
+          ...((redesigned || datedGoals) && requestStage === "goal" ? { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } : {}),
         },
         controller.current.signal,
       );
@@ -258,6 +262,24 @@ export function ObjectiveEditor({
     setError(alignmentError);
     setAlignmentAttempt((attempt) => attempt + 1);
   }
+  const [dateAttempt, setDateAttempt] = useState(false);
+  function rowChoice(row: ObjectiveEdit["goals"][number]) {
+    return row.targetDate !== undefined ? row.targetDate : goalTargetDate(source, row.sourceGoal);
+  }
+  function rowRequiresChoice(row: ObjectiveEdit["goals"][number]) {
+    return row.targetDate !== undefined || (row.sourceGoal === undefined ? !!row.text.trim() :
+      row.text.trim() !== source?.goals[row.sourceGoal]);
+  }
+  function checkGoalDates() {
+    if (!datedGoals) return true;
+    const index = edit.goals.findIndex(row => goalDateError(rowChoice(row), goalTargetDate(source,row.sourceGoal),
+      edit.source.start, edit.source.end, rowRequiresChoice(row)));
+    if (index < 0) return true;
+    setDateAttempt(true);
+    if (method === "guided") setStage("goals");
+    requestAnimationFrame(() => document.getElementById("goal-target-" + index)?.focus());
+    return false;
+  }
   async function save() {
     setError("");
     if (missingType) { setError(typeError); if (method === "guided") setStage("objective"); return; }
@@ -266,6 +288,7 @@ export function ObjectiveEditor({
       if (method === "guided") setStage("objective");
       return;
     }
+    if (!checkGoalDates()) return;
     setSaving(true);
     try {
       await onSave();
@@ -302,6 +325,7 @@ export function ObjectiveEditor({
     setError("");
   }
   function plannedGoal() {
+    if (datedGoals) return plan.action.trim();
     return plan.action.trim()
       ? plan.date
         ? "By " + dateLabel(plan.date) + ", " + lowerCaseOrdinaryOpening(plan.action.trim())
@@ -309,7 +333,7 @@ export function ObjectiveEditor({
       : "";
   }
   function finishManualGoal(text: string) {
-    if (text) setGoals([...edit.goals, { text }]);
+    if (text) setGoals([...edit.goals, { text, ...(datedGoals && { targetDate: plan.noTarget ? null : plan.date }) }]);
     setPlan({ actions: [], action: "", date: plan.date, text: "" });
     setStage("goals");
     setMethod("manual");
@@ -340,7 +364,7 @@ export function ObjectiveEditor({
     setStage("goals");
     if (!redesigned || edit.goals.length) return;
     await guidedRequest("actions", { ...context(), entry: "goal", action: "", goal: "", actions: [], question: "", answer: "" }, reply => {
-      if (reply.actions?.length) setPlan({ actions: reply.actions, action: "", date: boundedDate(reply.suggestedDate), text: "" });
+      if (reply.actions?.length) setPlan({ actions: reply.actions, action: "", date: datedGoals ? "" : boundedDate(reply.suggestedDate), text: "" });
     }, "goals");
   }
   function selectRecommendation(kind: CoachSuggestion["recommendedKind"], basisAnswers = answers) {
@@ -498,14 +522,18 @@ export function ObjectiveEditor({
       }
       await openGoals();
     } else if (stage === "goals") {
-      if (goalTexts.some((g) => !g.trim())) {
+      if (!checkGoalDates()) return;
+      if (!datedGoals && goalTexts.some((g) => !g.trim())) {
         setError("Write or remove the empty SMART goal before continuing.");
         return;
       }
       if (redesigned) setConcern("");
       setStage("check");
     } else if (stage === "action") {
-      if (redesigned && (!plan.date || plan.date < localToday() || plan.date < edit.source.start || plan.date > edit.source.end)) {
+      if (datedGoals && !plan.noTarget && goalDateError(plan.date, undefined, edit.source.start, edit.source.end, true)) {
+        setDateAttempt(true); document.getElementById("goal-date")?.focus(); return;
+      }
+      if (!datedGoals && redesigned && (!plan.date || plan.date < localToday() || plan.date < edit.source.start || plan.date > edit.source.end)) {
         setError("Choose a target date today or later, within this position focus period."); return;
       }
       const signature = plan.action + "\n" + plan.date;
@@ -518,7 +546,7 @@ export function ObjectiveEditor({
         await guidedRequest("goal", { ...context(), entry: "goal", question: "", answer: "" }, reply => {
           if (!reply.goal) return;
           if (trial) {
-            const row = { text: reply.goal, coaching: { date: plan.date, feedback: reply.concern } };
+            const row = { text: reply.goal, ...(datedGoals && {targetDate:plan.noTarget ? null : plan.date}), coaching: { date: plan.date, feedback: reply.concern } };
             setGoals([...edit.goals,row]);
             setPlan({actions:[], action:"", text:"", date:plan.date});
             setConcern("");
@@ -561,7 +589,7 @@ export function ObjectiveEditor({
       setPlan({ actions: [], action: "", date: edit.source.end, text: "" });
       await guidedRequest("actions", clean, reply => {
         if (!reply.actions?.length) return;
-        setPlan({ actions: reply.actions, action: "", date: boundedDate(reply.suggestedDate), text: "" });
+        setPlan({ actions: reply.actions, action: "", date: datedGoals ? "" : boundedDate(reply.suggestedDate), text: "" });
         setStage(trial ? "goals" : "action");
       });
       return;
@@ -571,7 +599,7 @@ export function ObjectiveEditor({
       setPlan({
         actions: result.actions ?? [],
         action: "",
-        date: result.suggestedDate ?? edit.source.end,
+        date: datedGoals ? "" : result.suggestedDate ?? edit.source.end,
         text: "",
       });
       setStage("action");
@@ -723,19 +751,22 @@ export function ObjectiveEditor({
     const note = row.coaching;
     const deadline = /^By (\d{1,2} [A-Za-z]+ \d{4}),/i.exec(row.text)?.[1];
     const parsed = deadline ? Date.parse(deadline + " 12:00 UTC") : NaN;
-    const date = goalTargetDate(source, row.sourceGoal)
+    const date = datedGoals ? rowChoice(row) ?? "" : goalTargetDate(source, row.sourceGoal)
       ?? (Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : note?.date ?? "");
     // Rephrasing keeps an existing in-period deadline, even after that day has passed.
     const earliest = date >= edit.source.start && date <= edit.source.end ? edit.source.start : earliestDate();
     return <GoalRefinement key={JSON.stringify([index,row.text,date,note?.feedback])}
-      focusId={edit.source.id} version={edit.source.version} earliest={earliest} feedback={note?.feedback}
-      context={{...context(),entry:"goal-refinement",action:row.text,goal:row.text,date,concern:note?.feedback ?? "",
+      focusId={edit.source.id} version={edit.source.version} earliest={earliest} structured={datedGoals} feedback={note?.feedback}
+      context={{...context(),entry:"goal-refinement",action:row.text,goal:row.text,date,...(datedGoals && {targetDate:rowChoice(row)}),concern:note?.feedback ?? "",
         actions:[], options:[], question:"", answer:"", siblings:goalTexts.filter((_,i) => i !== index)}}
       onUse={text => {
         setGoals(edit.goals.map((g,i) => i === index ? {...g,text} : g));
         document.getElementById("objective-goal-" + index)?.focus();
       }} />;
   }
+  const planDateField = <GoalTargetDate id="goal-date" value={plan.noTarget ? null : plan.date}
+    start={edit.source.start} end={edit.source.end} attempted={dateAttempt}
+    onChange={value => { setPlan({...plan, date:value ?? "", noTarget:value === null}); setError(""); }} />;
   const goals = (
     <section className="authoring-section">
       {!goalSelection && <h2>SMART goals</h2>}
@@ -754,6 +785,9 @@ export function ObjectiveEditor({
                 )
               }
             />
+            {datedGoals && <GoalTargetDate id={"goal-target-" + i} value={rowChoice(goal)} saved={goalTargetDate(source,goal.sourceGoal)}
+              start={edit.source.start} end={edit.source.end} required={rowRequiresChoice(goal)} attempted={dateAttempt}
+              onChange={targetDate => setGoals(edit.goals.map((row,j) => j === i ? {...row,targetDate} : row))} />}
             {goalSelection && refineGoalRow(goal,i)}
             <button
               type="button"
@@ -1009,7 +1043,7 @@ export function ObjectiveEditor({
                         }
                       />
                     </div>
-                    <div className="field">
+                    {datedGoals ? planDateField : <div className="field">
                       <label htmlFor="goal-date">Target date</label>
                       <input
                         id="goal-date"
@@ -1022,7 +1056,7 @@ export function ObjectiveEditor({
                           setError("");
                         }}
                       />
-                    </div>
+                    </div>}
                   </section>
                 )}
                 {stage === "goal" && (
@@ -1032,6 +1066,7 @@ export function ObjectiveEditor({
                       <p>{edit.text}</p>
                     </div>
                     <h2>Check this goal</h2>
+                    {datedGoals && planDateField}
                     <div className="field">
                       <label htmlFor="goal-text">SMART goal</label>
                       <textarea
@@ -1061,8 +1096,8 @@ export function ObjectiveEditor({
                           objective: edit.text,
                           goals: goalTexts,
                           goalTargetDates: edit.goals.flatMap((row, goal) => {
-                            const targetDate = goalTargetDate(source, row.sourceGoal);
-                            return targetDate ? [{ goal, targetDate }] : [];
+                            const targetDate = rowChoice(row);
+                            return targetDate !== undefined && targetDate !== "" ? [{ goal, targetDate }] : [];
                           }),
                           alignment: pendingAlignment,
                         })
@@ -1134,7 +1169,7 @@ export function ObjectiveEditor({
                 className="primary"
                 disabled={busy || !plan.text.trim()}
                 onClick={() => {
-                  setGoals([...edit.goals, { text: plan.text }]);
+                  setGoals([...edit.goals, { text: plan.text, ...(datedGoals && {targetDate:plan.noTarget ? null : plan.date}) }]);
                   setPlan({
                     actions: [],
                     action: "",
@@ -1163,7 +1198,7 @@ export function ObjectiveEditor({
                   (stage === "work" && !workReady) ||
                   (stage === "question" && !answer.trim()) ||
                   (stage === "objective" && !edit.text.trim()) ||
-                  (stage === "action" && (!plan.action.trim() || !plan.date))
+                  (stage === "action" && (!plan.action.trim() || !datedGoals && !plan.date))
                 }
                 onClick={() => void next()}
               >

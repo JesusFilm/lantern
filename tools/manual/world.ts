@@ -202,6 +202,9 @@ export async function startWorld(clientDirectory: string, { objectiveIdeas = fal
     };
     firstInitiative = initiative("Rethink How We Build").id;
 
+    // These documents predate structured goal choices. Exercise the original
+    // write path, then enable the feature for all photographed interactions.
+    publishingStates.set("smart-goal-target-date", "off");
     const confirmedDraft: FocusDraft = {
       title: "Second half 2026",
       start: "2026-07-01",
@@ -322,6 +325,8 @@ export async function startWorld(clientDirectory: string, { objectiveIdeas = fal
     const staleReview = (await call("peer", "/api/focuses", "POST", staleDraft)) as PositionFocus;
     await call("peer", `/api/coach/focuses/${staleReview.id}/request`, "POST", { version: staleReview.version });
     await call("peer", `/api/focuses/${staleReview.id}`, "PUT", { ...staleDraft, version: staleReview.version, sections: [{ ...staleDraft.sections[0], goals: ["By 30 April 2027, trial an onboarding checklist with two new starters."] }] });
+
+    publishingStates.set("smart-goal-target-date", "on");
 
     // Reproduce a legacy cutover collision that new sign-ins can no longer create.
     for (const subject of ['manual:legacy-alex', 'jesusfilm:manual-alex']) {

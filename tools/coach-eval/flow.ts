@@ -22,7 +22,7 @@ export async function runCurrentFlow(
   scenario: Scenario,
   coach: CoachCall,
   member: Member,
-  options: { retries?: number; redesigned?: boolean; today?: string } = {},
+  options: { retries?: number; redesigned?: boolean; structuredDates?: boolean; today?: string } = {},
 ): Promise<{ turns: Turn[]; outcome: Outcome }> {
   const retries = options.retries ?? 1;
   const redesigned = options.redesigned ?? false;
@@ -260,7 +260,8 @@ export async function runCurrentFlow(
         : choice.action;
     // The browser clears stale date validation feedback when the member changes this value.
     // This replay supplies the corrected choice directly; no extra model turn is introduced.
-    const date = choice.date ?? plan.date;
+    const targetDate = choice.date === null ? null : choice.date ?? focus.end;
+    const date = options.structuredDates ? targetDate ?? "" : choice.date ?? plan.date;
     const record: GoalPlan = {
       actions: plan.actions,
       ...(suggested.suggestedDate ? { suggestedDate: suggested.suggestedDate } : {}),
@@ -271,17 +272,19 @@ export async function runCurrentFlow(
     plans.push(record);
     plan = { ...plan, action, date };
     turns.push({ type: "member", step: "plan", text: JSON.stringify({ action, date }) });
-    if (redesigned && (date < earliest || date > focus.end)) {
+    if (redesigned && !(options.structuredDates && targetDate === null) && (date < earliest || date > focus.end)) {
       record.concerns.push("Choose a target date today or later, within this position focus period.");
       return { turns, outcome: outcome("target date outside focus period; member correction needed") };
     }
-    const written = await ask("goal", "goal", { ...context(), entry: "goal", question: "", answer: "" });
+    const chosen = options.structuredDates ? {targetDate} : {};
+    const written = await ask("goal", "goal", { ...context(), ...chosen, entry: "goal", question: "", answer: "" });
     if (!written?.goal) return { turns, outcome: outcome(written ? "goal needs member context" : "coach unavailable") };
     record.goal = written.goal;
+    if (options.structuredDates) record.targetDate = targetDate;
     if (written.concern) record.concerns.push(written.concern);
     if (redesigned && choice.refinement) {
       const preview = await ask("refine", "goal", {...context(), entry:"goal-refinement", action:written.goal, goal:written.goal,
-        date, question:"", answer:"", concern:written.concern ?? "", siblings:[...edit.goals]});
+        date, ...chosen, question:"", answer:"", concern:written.concern ?? "", siblings:[...edit.goals]});
       if (choice.refinement === "use" && preview?.goal) record.goal = preview.goal;
     }
     edit.goals.push(record.goal);

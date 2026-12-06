@@ -49,7 +49,7 @@ export interface Scenario {
   /** Type chosen on the Objective step; "keep" leaves the editor default. */
   typeChoice: "keep" | "recommended" | ObjectiveKind;
   /** Goals planned with Add SMART goal: a suggested action index or the member's own action. */
-  goals: Array<{ action: number | string; date?: string; refinement?: "use" | "keep" }>;
+  goals: Array<{ action: number | string; date?: string | null; refinement?: "use" | "keep" }>;
   expect: {
     kind?: ObjectiveKind;
     /** Plausible initiative names. An empty list means none should be recommended. */
