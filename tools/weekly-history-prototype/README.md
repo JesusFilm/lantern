@@ -25,6 +25,16 @@ Setup creates the dedicated local database `lantern_weekly_history_320`, scoped 
 
 To restart an installed preview service, use `systemctl --user restart lantern-weekly-history-320.service`. To reseed, run `npm run history:seed` from its checkout. The normal start and restart commands retain Rowan’s work.
 
+## Replay the accessibility report
+
+With local PostgreSQL and the coach evaluation gateway configured, run the trial from the repository root.
+
+```sh
+node --env-file=.env.example --import tsx tools/weekly-history-prototype/trial-objective-ideas.ts 5
+```
+
+Each repetition makes four live primary-model calls through the local suggestions endpoint. The mixed case checks for an accessibility objective supported by dated goals from both November weeks, with and without Contribution selected. Two controls check for an empty list when an existing objective covers the work or the only goal is a finished one-off. The trial uses disposable PostgreSQL databases and synthetic member data.
+
 ## Team planning pilot
 
 Ellis Lane's trial has eight weekly goals for 23 November 2026 and four for 30 November, with daily reports about assistant tools, a planning kickoff, maintenance and feedback. These fictional records live in a separate local database. Use **Add objective → Write myself** or **Guide with AI**, then **Suggest objectives** to try either flow.
