@@ -249,6 +249,9 @@ export async function runAcceptanceBrowser(
     await memberPage
       .getByRole("button", { name: "New position focus", exact: true })
       .click();
+    if (identities.member.features?.includes("focus-draft-defaults")) {
+      await memberPage.getByRole("button", { name: "Edit title & dates", exact: true }).click();
+    }
     await memberPage.getByLabel("Document title").fill(initialTitle);
     await memberPage.getByLabel("Period starts").fill("2026-01-01");
     await memberPage.getByLabel("Period ends").fill(periodEnd);
@@ -547,6 +550,7 @@ export async function runAcceptanceBrowser(
       runId,
       enabled: identities.peer.coachAvailable,
       structuredDates: identities.peer.features?.includes("smart-goal-target-date") ?? false,
+      focusDefaults: identities.peer.features?.includes("focus-draft-defaults"),
       redesigned: identities.peer.features?.includes("coach-redesign") ?? false,
       objectiveIdeas: identities.peer.features?.includes("objective-ideas") ?? false,
     });

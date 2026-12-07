@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect, type Page } from "@playwright/test";
 import { createServer } from "vite";
+import { resolveFeatureConfig } from "./features.js";
 import { coachingFixture, draft } from "./coach-test-support.js";
 
-async function browserFixture(coach?: Parameters<typeof coachingFixture>[0]) {
-  const f = await coachingFixture(coach),
+async function browserFixture(coach?: Parameters<typeof coachingFixture>[0], features?: Parameters<typeof coachingFixture>[1]) {
+  const f = await coachingFixture(coach, features),
     vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "spa" });
   f.app.use(vite.middlewares);
   const browser = await chromium.launch(),
@@ -267,7 +268,7 @@ test("editing an existing objective warns on leaving only after a change", async
 
 
 test("Back from a new focus preserves the title on Cancel and returns to the Guide on OK", async () => {
-  const f = await browserFixture();
+  const f = await browserFixture(undefined, resolveFeatureConfig({ LANTERN_FEATURES: "focus-draft-defaults=off" }, "local"));
   try {
     const { page } = f;
     const { seen, state } = watchDialogs(page);
@@ -331,7 +332,7 @@ test("Back keeps an objective open inside Position focuses and warns before leav
 });
 
 test("Back to Department keeps a member's editor and guards a career lead's editor", async () => {
-  const f = await browserFixture();
+  const f = await browserFixture(undefined, resolveFeatureConfig({ LANTERN_FEATURES: "focus-draft-defaults=off" }, "local"));
   try {
     const { page } = f;
     const departmentUrl = f.origin + "/?page=department";

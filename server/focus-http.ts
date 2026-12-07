@@ -1,3 +1,4 @@
+import { validateTimeZone } from "./week-date.js";
 import { validFocusVersion } from "../shared/focus.js";
 import { logFocusConfirmation } from './request-logging.js';
 import { parseGoalCommand } from "./goal-targets.js";
@@ -42,6 +43,16 @@ export function focusRoutes(
       .json(
         await focuses.create(user.id, department.id, validateFocus(req.body), undefined, featureEnabled(features, "smart-goal-target-date", user.email)),
       );
+  });
+  router.post("/api/focuses/start", async (req, res) => {
+    const { user, department } = await focusOwner(req);
+    requireFeature(features, "focus-draft-defaults", user.email);
+    const { requestId, timeZone } = req.body ?? {};
+    if (typeof requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId) ||
+        Object.keys(req.body).some(key => key !== "requestId" && key !== "timeZone"))
+      throw new AccessError(400, "Supply a draft request ID and time zone.");
+    validateTimeZone(timeZone);
+    res.json(await focuses.create(user.id, department.id, { requestId, timeZone }));
   });
   async function writeGoal(req: Request, res: Response) {
     const { user, department } = await focusOwner(req);

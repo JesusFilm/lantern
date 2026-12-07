@@ -130,6 +130,13 @@ Why: personal development means the member's own growth. It may extend beyond im
 
 Exceptions: this concerns saved focus content, not the private coaching checkpoints described in RC-10. Department membership and role boundaries still apply (RC-05).
 
+### RC-17 Members start their own drafts with editable defaults
+Interim owner decision, 7 Dec 2026 · [#328](https://github.com/JesusFilm/lantern/issues/328)
+
+Choosing **New position focus** or **Start my draft** creates and opens one saved draft. Its title uses the member’s current display name and the next focus number in their active department, for example **Morgan Lee · Focus 3**. Count each saved draft or confirmed focus once, across all its revisions and title changes.
+
+The suggested period spans 1 January–30 June or 1 July–31 December according to the local date when the member starts the draft. The member can change the title and either date through **Edit title & dates** while drafting. This lets members start writing objectives immediately and choose a different period when planning ahead.
+
 ## Open and deferred decisions
 
 ### RC-D1 Changing a confirmed focus mid-cycle
@@ -145,12 +152,17 @@ Question: how should accidental confirmation be recovered, and should that diffe
 ### RC-Q1 Calendar months for the cycle
 Open · [#169](https://github.com/JesusFilm/lantern/issues/169)
 
-Question: are January and July fixed cycle boundaries, or illustrative guidance? The owner decision establishes two cycles per year; the Guide depicts six-month cycles. The decision does not specify exact duration or calendar boundaries.
+Question: are January and July fixed cycle boundaries, or illustrative guidance? The owner decision establishes two cycles per year; the Guide depicts six-month cycles. RC-17 uses the Guide’s halves as editable draft defaults. The official boundaries for team cycles remain open.
 
 ### RC-Q2 Disagreement and escalation guidance
 Open · owner decision status not established
 
 The [current Guide text](../../server/guide-content.ts) describes a human escalation when a member and career lead cannot agree. Its status as an owner-approved business rule has not been established. Lantern's current confirmation checks do not independently verify agreement or provide a separate escalation or override workflow. Do not infer from this open question that the Guide text is approved, or that its absence from this catalogue means no guidance exists.
+
+### RC-Q3 Who starts a team cycle and sets its dates?
+Open · [#328](https://github.com/JesusFilm/lantern/issues/328)
+
+A career lead opening a cycle and creating drafts for all members is a proposal. Whether future cycles should restrict members from changing the preset title or dates is also undecided. RC-17 governs the interim member workflow.
 
 ## Retired IDs
 

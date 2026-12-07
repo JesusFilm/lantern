@@ -30,6 +30,34 @@ async function world(reply: (stage: string, context: CoachCheckpoint) => CoachSu
   return { ...f, calls, page, focus, async close() { await browser.close(); await vite.close(); await f.close(); } };
 }
 
+test("members can expand and collapse each type description without changing their objective type in the coach", async () => {
+  const f = await world(() => ({}));
+  try {
+    const choices = f.page.getByRole("group", { name: "What type of objective are you drafting?" });
+    const unsure = choices.getByRole("radio", { name: "Not sure" });
+    await unsure.check();
+    for (const [name, description] of [
+      ["Contribution", /improving a product, service or team capability/],
+      ["Personal development", /learning, practice and feedback/],
+      ["Leadership", /facilitating or mentoring/],
+    ] as const) {
+      const info = choices.getByRole("button", { name: "About " + name, exact: true });
+      const help = choices.getByText(description);
+      await expect(info).toHaveAttribute("aria-expanded", "false");
+      await expect(help).toBeHidden();
+      await info.click();
+      await expect(info).toHaveAttribute("aria-expanded", "true");
+      await expect(choices.getByRole("button", { expanded: true })).toHaveCount(1);
+      await expect(help).toBeVisible();
+      await expect(unsure).toBeChecked();
+      await info.press("Enter");
+      await expect(info).toHaveAttribute("aria-expanded", "false");
+      await expect(help).toBeHidden();
+      await expect(unsure).toBeChecked();
+    }
+  } finally { await f.close(); }
+});
+
 test("member can continue editing their own wording when the coach keeps asking questions", async () => {
   const f = await world((_stage, context) => context.answers.length < 2
     ? { question: `What would help your training work? ${context.answers.length + 1}`, concern: "Connect this learning to your work.", ready: false, ...(context.answers.length ? { objective: "A draft that is not ready" } : {}) }

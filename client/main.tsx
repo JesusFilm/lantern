@@ -124,7 +124,10 @@ function App() {
         cancelable: true,
         detail: { browser: event.isTrusted, keepsFocusWorkspace: showsFocusWorkspace(nextPage, session) },
       });
-      if (window.dispatchEvent(traversal)) setPage(nextPage);
+      if (window.dispatchEvent(traversal)) {
+        setStartDraft(false);
+        setPage(nextPage);
+      }
     };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);

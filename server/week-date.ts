@@ -13,3 +13,9 @@ export function weekOf(value: unknown) {
     throw new AccessError(400, 'Choose a week starting on Monday.');
   return value;
 }
+
+export function validateTimeZone(zone: unknown): asserts zone is string {
+  if (typeof zone !== 'string') throw new AccessError(400, 'Choose a valid time zone.');
+  try { new Intl.DateTimeFormat('en', { timeZone: zone }); }
+  catch { throw new AccessError(400, 'Choose a valid time zone.'); }
+}
