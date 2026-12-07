@@ -463,8 +463,9 @@ export const chapters: Chapter[] = [
         title: "Guide with AI: objective type wording",
         roles: ["Member"],
         summary: "The coach uses the same objective type names as the editor. This path requires **coach** and **coach-redesign**.",
-        tryIt: ["In **Guide with AI**, click ⓘ to show or hide a type description. Select Contribution.", "Describe work that develops a skill, then choose **Next**.", "Read the coach's question and feedback."],
+        tryIt: ["In **Guide with AI**, select Contribution. Open and close Leadership’s ⓘ.", "Describe work that develops a skill, then choose **Next**.", "Read the coach's question and feedback."],
         check: [
+          "Contribution stays selected when you toggle Leadership help.",
           "The coach says Contribution, Personal development or Leadership.",
           "It says Objective type when referring to the selected type.",
           "You can still choose a different type on the Objective step.",

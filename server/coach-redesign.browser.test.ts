@@ -47,6 +47,7 @@ test("members can expand and collapse each type description without changing the
       await expect(help).toBeHidden();
       await info.click();
       await expect(info).toHaveAttribute("aria-expanded", "true");
+      await expect(choices.getByRole("button", { expanded: true })).toHaveCount(1);
       await expect(help).toBeVisible();
       await expect(unsure).toBeChecked();
       await info.press("Enter");

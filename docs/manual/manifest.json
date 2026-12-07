@@ -1,9 +1,9 @@
 {
-  "edition": 115,
+  "edition": 116,
   "editionDate": "2026-12-07",
-  "deck": "bb37e5ce5f1cd510cfd4f9173731eb26bbe08c721299fe4dd7add4f50d45742a",
+  "deck": "92fc155054f27c9b97211100d00bc31ecd4ef18080e824e1245a7edc353e3bd9",
   "sources": {
-    "fingerprint": "ad8911896796d88796c31b03b5251eb434caf3e18587c90302fff36f3badc1a2",
+    "fingerprint": "0321b66fef889e0ce0a55932271aa8db5d15ced9cf1071309c8ced19a20a3680",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -226,7 +226,7 @@
       "shared/weekly.ts": "417308598cda8f0d72927da199e13a3c91573969c807f7f6b0bb68bcd3dfbf98",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "90b15143122986f594f38c360a5aa4b1abc13fe4d7590f12afba43263970f140",
+      "tools/manual/content.ts": "bd2371086143526dca4db1dbf0d48f17e02660035bbe92868aca1915b9d387ad",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "184b895fe8498f934e3350d69749c67375182f3ea5f4ab9c102432a83e864b70",
@@ -380,9 +380,9 @@
       }
     }
   },
-  "pdf": "e3d577d98a9e018d53446f22101d72043d76456d31c108216d50704b16c1efe9",
+  "pdf": "1ceee55b450fb0df3d34210b41f9ed921f8a7d1b960dde84720714fbd0421f1c",
   "verification": {
-    "generatedAt": "2026-12-07T00:06:46.594Z",
+    "generatedAt": "2026-12-07T00:18:17.988Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -606,7 +606,7 @@
       "shared/weekly.ts": "417308598cda8f0d72927da199e13a3c91573969c807f7f6b0bb68bcd3dfbf98",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "90b15143122986f594f38c360a5aa4b1abc13fe4d7590f12afba43263970f140",
+      "tools/manual/content.ts": "bd2371086143526dca4db1dbf0d48f17e02660035bbe92868aca1915b9d387ad",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "184b895fe8498f934e3350d69749c67375182f3ea5f4ab9c102432a83e864b70",
