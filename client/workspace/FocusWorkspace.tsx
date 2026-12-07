@@ -13,6 +13,7 @@ import { ObjectiveEditor, type AuthoringMethod } from "./ObjectiveEditor.js";
 import { ObjectiveType } from "./ObjectiveType.js";
 import { FocusWeeklyWork } from "./FocusWeeklyWork.js";
 import { FocusProgress } from "./FocusProgress.js";
+import { useFocusCreationMotion } from "./useFocusCreationMotion.js";
 import { FocusHeading } from "./FocusHeading.js";
 import { FocusObjectives } from "./FocusObjectives.js";
 import { Dialog } from "./Dialog.js";
@@ -91,9 +92,14 @@ export function FocusWorkspace({
     retryInitiatives,
     acceptConfirmed,
     startDraft: createDraft,
+    inserting,
+    justCreated,
+    openCreated,
     starting,
     startError,
   } = useDraftFocusWorkflow(session.features.includes("smart-goal-target-date"));
+  const { rowRef, headingRef } = useFocusCreationMotion(inserting, focus?.id, openCreated);
+  const listItems = inserting ? [inserting, ...items.filter(item => item.id !== inserting.id)] : items;
   const {
     record,
     error: recordError,
@@ -188,6 +194,8 @@ export function FocusWorkspace({
           <FocusHeading
             key={"heading-" + focus.id}
             focus={record ? { ...focus, latestRequestedVersion: record.requests.at(-1)?.document.version ?? null } : focus}
+            headingRef={headingRef}
+            justCreated={justCreated}
             member={member}
             onBack={() => { if (leaveReview()) select(); }}
             onMetadata={reviewing ? undefined : () => begin({ type: "metadata" })}
@@ -267,8 +275,9 @@ export function FocusWorkspace({
                 </tr>
               </thead>
               <tbody>
-                {items.map((x) => (
-                  <tr key={x.id}>
+                {listItems.map((x) => (
+                  <tr key={x.id} ref={x === inserting ? rowRef : undefined}
+                    className={x === inserting ? "focus-list-created" : undefined}>
                     <td>
                       <button className="link" onClick={() => select(x.id)}>
                         {x.title}

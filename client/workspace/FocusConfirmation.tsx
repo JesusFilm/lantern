@@ -18,11 +18,13 @@ export function FocusConfirmation({
   focus,
   member,
   viewerId,
+  justCreated,
   onConfirmed,
 }: {
   focus: PositionFocus;
   member: { id: string; name: string };
   viewerId: string;
+  justCreated?: boolean;
   onConfirmed?: (focus: PositionFocus) => void;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -45,7 +47,7 @@ export function FocusConfirmation({
     <>
       {onConfirmed && reviewExplanation && <p id={explanationId} className="muted">{reviewExplanation}</p>}
       <div className="focus-confirmation-row">
-      <span className="focus-draft">Draft</span>
+      <span className="focus-draft">{justCreated ? "Draft created" : "Draft"}</span>
       {onConfirmed && (
         <button className="primary button-with-icon" disabled={!!reviewExplanation} aria-describedby={reviewExplanation ? explanationId : undefined} onClick={() => setConfirming(true)}>
           <LockIcon />Confirm and lock

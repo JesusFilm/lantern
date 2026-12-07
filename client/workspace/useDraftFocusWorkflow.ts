@@ -102,9 +102,15 @@ export type EditChange =
 interface Reading {
   items: PositionFocus[];
   focus?: PositionFocus;
+  justCreated?: boolean;
   direction?: DepartmentDirection;
   loading: boolean;
   error: string;
+}
+
+function withSavedFocus(items: PositionFocus[], saved: PositionFocus) {
+  return [saved, ...items.filter(item => item.id !== saved.id)]
+    .sort((a, b) => b.start.localeCompare(a.start));
 }
 
 function selectedId() {
@@ -179,6 +185,7 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
     error: "",
   });
   const [edit, setEdit] = useState<PendingEdit>();
+  const [inserting, setInserting] = useState<PositionFocus>();
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState("");
   const startRequest = useRef<{ id: string; busy: boolean } | undefined>(undefined);
@@ -253,6 +260,7 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
         setEdit(undefined);
       }
       startRequest.current = undefined;
+      setInserting(undefined);
       setStarting(false);
       setStartError("");
       historyIndex.current = destination;
@@ -270,6 +278,7 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
 
   async function select(id?: string) {
     startRequest.current = undefined;
+    setInserting(undefined);
     setStarting(false);
     setStartError("");
     historyIndex.current = navigate(id);
@@ -277,6 +286,7 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
     setReading((old) => ({
       ...old,
       focus: undefined,
+      justCreated: false,
       loading: !!id,
       error: "",
     }));
@@ -297,17 +307,15 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
     }
   }
 
-  function acceptSaved(result: PositionFocus) {
+  function acceptSaved(result: PositionFocus, justCreated = false) {
     ++readRevision.current;
     setReading((old) => ({
       ...old,
       focus: result,
       loading: false,
       error: "",
-      items: [
-        result,
-        ...old.items.filter((item) => item.id !== result.id),
-      ].sort((a, b) => b.start.localeCompare(a.start)),
+      justCreated,
+      items: withSavedFocus(old.items, result),
     }));
     historyIndex.current = navigate(result.id);
   }
@@ -324,16 +332,23 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
       if (startRequest.current !== request) return;
-      startRequest.current = undefined;
-      acceptSaved(focus);
+      setReading(old => ({ ...old, items: withSavedFocus(old.items, focus) }));
+      setInserting(focus);
     } catch (error) {
       if (startRequest.current === request) {
+        request.busy = false;
+        setStarting(false);
         setStartError((error as Error).message + " Try starting your draft again.");
       }
-    } finally {
-      request.busy = false;
-      if (!startRequest.current || startRequest.current === request) setStarting(false);
     }
+  }
+
+  function openCreated(focus: PositionFocus) {
+    if (!startRequest.current?.busy || focus !== inserting) return;
+    startRequest.current = undefined;
+    setInserting(undefined);
+    setStarting(false);
+    acceptSaved(focus, true);
   }
 
   function acceptConfirmed(result: PositionFocus) {
@@ -572,6 +587,8 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
 
   return {
     ...reading,
+    inserting,
+    openCreated,
     startDraft,
     starting,
     startError,

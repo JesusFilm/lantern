@@ -38,13 +38,36 @@ test("a member starts a saved focus in one click and can edit its title and peri
     });
     await button("New position focus").click();
     await expect(page.getByRole("alert")).toBeVisible();
+    await expect(button("member · Focus 2")).toHaveCount(0);
     await page.unroute(path);
     await button("New position focus").click();
-    await expect(heading("member · Focus 2")).toBeVisible();
+    const rows = page.locator("tbody tr");
+    await expect(rows.first()).toContainText("member · Focus 2");
+    await expect(rows.nth(1)).toContainText("Team onboarding");
+    assert.equal(new URL(page.url()).searchParams.get("focus"), null);
+    await expect(heading("member · Focus 2")).toBeFocused();
 
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(f.origin + "/?page=guide");
-    await button("Start my draft").click();
-    await expect(heading("member · Focus 3")).toBeVisible();
+    await expect(button("Start my draft")).toBeVisible();
+    await page.clock.install({ time: new Date("2027-03-08T12:00:00Z") });
+    await page.clock.pauseAt(new Date("2027-03-08T12:01:00Z"));
+    await button("Start my draft").dispatchEvent("click");
+    // The saved draft must open even while the presentation timer cannot advance.
+    await expect(heading("member · Focus 3")).toBeFocused();
+    await expect(button("Draft created · details")).toBeVisible();
+    await page.clock.resume();
+    await button("← Position focuses").click();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await button("New position focus").click();
+    await expect(rows.first()).toContainText("member · Focus 4");
+    await button("Team onboarding").dispatchEvent("click");
+    await expect(heading("Team onboarding")).toBeVisible();
+    await page.clock.runFor(1000);
+    await expect(heading("Team onboarding")).toBeVisible();
+    await expect(button("Draft · details")).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 720 });
     // Leave the Guide handoff before the focus list has loaded. Returning later
     // must not carry a stale Start my draft intent into a fresh list visit.
     await page.goto(f.origin + "/?page=guide");
@@ -64,7 +87,7 @@ test("a member starts a saved focus in one click and can edit its title and peri
     await expect(button("Team onboarding")).toBeVisible();
     await page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
     assert.equal(starts, 0);
-    assert.equal((await (await f.request("member", "/api/focuses")).json()).length, 3);
+    assert.equal((await (await f.request("member", "/api/focuses")).json()).length, 4);
   } finally {
     await browser.close();
     await vite.close();
