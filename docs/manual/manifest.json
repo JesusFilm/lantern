@@ -3,7 +3,7 @@
   "editionDate": "2026-12-07",
   "deck": "d0bac84d0342efe021225fe1cad64c60796214d3fe86cbd36315d580a3189050",
   "sources": {
-    "fingerprint": "a08db4ee177987c16f7622fd00da2901d7f62937a08dbc4346030d562547e769",
+    "fingerprint": "c253bbe0d6010bdb5d5bb89b84a2a35a01066b764955036f189663bf6c7e7db9",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -96,7 +96,7 @@
       "client/workspace/weekly-lookback.css": "0ec7f298a3648f4dfd076477cc2848c5d77247df3f503074f2fa56ee7452b943",
       "client/workspace/weekly.css": "aa56b607aa6563fa0191b7f96e2745a436ef6dc72b732423830d06e47f9de35e",
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
-      "docs/PRD.md": "80fb92fa31f7e2485137d83d802ae80136817c5da8f9c7a9e9f7f4f486c7a6cd",
+      "docs/PRD.md": "0d05c1dd6877d8f4740138236a781732e228a17a0d54de88e1739ac19062f690",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "d72ef06932d37e0aeafb97d9d59e767987b92ca793eb72d95183d478852fb12e",
       "package.json": "5d97734c3040786e037e0ad1a2c4c46bfc5ddb4c0a3dd945b52ecf8a017ce3f5",
@@ -200,7 +200,7 @@
       "server/transition-database.ts": "b8e8eb9b982853b0225f71253841ba562a73049c737ad511e0836cd00a6bfff8",
       "server/verify-database.ts": "76a01de33a8d998c2a8c7cd6ac8d08679206f26c811fbdedce0b0159152df195",
       "server/week-date.ts": "38ea1f8623c74f38176b9157e6e13e161fc595166a4da177eb25aeb072bdfd6d",
-      "server/weekly-history-synthesis.ts": "612f103f08f60912e50a14311ecb27e3cfce88fd780c919d325c140038992196",
+      "server/weekly-history-synthesis.ts": "e7d9cbc956c845cb660a39cd094a1e4ff4b03411737158d7a1ee56a629f777a1",
       "server/weekly-http.ts": "5ac7fd0879878e3638d7ca8e0e4b907a16a5dfaab95c500716c8fe2e2de8dc8e",
       "server/weekly.ts": "9c5366a4e00d8fa0caba91fb843525f1d72500d67696654be6b8e42547d3258f",
       "shared/access.ts": "e8d466f1dd23a984beb40452747c4cf5959a3458c878c595b40ea12b7b93256a",
@@ -382,7 +382,7 @@
   },
   "pdf": "f153a97d9d91d4046ad5953de8244853aad6371770f00ab5e2953228b6787e01",
   "verification": {
-    "generatedAt": "2026-12-07T00:07:53.947Z",
+    "generatedAt": "2026-12-07T00:34:24.583Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -476,7 +476,7 @@
       "client/workspace/weekly-lookback.css": "0ec7f298a3648f4dfd076477cc2848c5d77247df3f503074f2fa56ee7452b943",
       "client/workspace/weekly.css": "aa56b607aa6563fa0191b7f96e2745a436ef6dc72b732423830d06e47f9de35e",
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
-      "docs/PRD.md": "80fb92fa31f7e2485137d83d802ae80136817c5da8f9c7a9e9f7f4f486c7a6cd",
+      "docs/PRD.md": "0d05c1dd6877d8f4740138236a781732e228a17a0d54de88e1739ac19062f690",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "70a53649b32fbe257c275c1501a867c847253d15a211e2419b06a78aae4d199b",
       "package.json": "a015ad5729eb2fe20bd8ba532cda126383982e28b7eb3e23acb198a2348768d3",
@@ -580,7 +580,7 @@
       "server/transition-database.ts": "b8e8eb9b982853b0225f71253841ba562a73049c737ad511e0836cd00a6bfff8",
       "server/verify-database.ts": "76a01de33a8d998c2a8c7cd6ac8d08679206f26c811fbdedce0b0159152df195",
       "server/week-date.ts": "38ea1f8623c74f38176b9157e6e13e161fc595166a4da177eb25aeb072bdfd6d",
-      "server/weekly-history-synthesis.ts": "612f103f08f60912e50a14311ecb27e3cfce88fd780c919d325c140038992196",
+      "server/weekly-history-synthesis.ts": "e7d9cbc956c845cb660a39cd094a1e4ff4b03411737158d7a1ee56a629f777a1",
       "server/weekly-http.ts": "5ac7fd0879878e3638d7ca8e0e4b907a16a5dfaab95c500716c8fe2e2de8dc8e",
       "server/weekly.ts": "9c5366a4e00d8fa0caba91fb843525f1d72500d67696654be6b8e42547d3258f",
       "shared/access.ts": "e8d466f1dd23a984beb40452747c4cf5959a3458c878c595b40ea12b7b93256a",
