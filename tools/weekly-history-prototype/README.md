@@ -27,13 +27,13 @@ To restart an installed preview service, use `systemctl --user restart lantern-w
 
 ## Replay the accessibility report
 
-With local PostgreSQL and the coach evaluation gateway configured, run the trial from the repository root.
+With local PostgreSQL running and the coach evaluation key configured, run the same gate as CI.
 
 ```sh
-node --env-file=.env.example --import tsx tools/weekly-history-prototype/trial-objective-ideas.ts 5
+node --env-file=.env.example --import tsx tools/weekly-history-prototype/trial-objective-ideas.ts
 ```
 
-Each repetition makes four live primary-model calls through the local suggestions endpoint. The mixed case checks for an accessibility objective supported by dated goals from both November weeks, with and without Contribution selected. Two controls check for an empty list when an existing objective covers the work or the only goal is a finished one-off. The trial uses disposable PostgreSQL databases and synthetic member data.
+Each of five cases needs at least three passes in five live requests. The two mixed cases check accessibility evidence across weeks and plan-only rationale with and without Contribution selected. The controls cover an existing objective, a finished one-off and a recurring thread that has ended. The [coach benchmark guide](../../docs/development/coach-benchmark.md#weekly-history-objective-ideas) describes the contracts, setup and PR evidence.
 
 ## Team planning pilot
 

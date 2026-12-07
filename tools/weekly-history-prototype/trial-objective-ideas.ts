@@ -1,98 +1,86 @@
-// Opt-in live trial for #320. See the weekly history prototype README.
+// Weekly-history benchmark for #320. Local runs and PRs use this same gate.
 import assert from "node:assert/strict";
+import { appendFileSync } from "node:fs";
 import { loadEvalEnvironment } from "../coach-eval/env.js";
 import { createCoachProvider, type CoachProvider } from "../../server/coach-provider.js";
 import { coachingFixture, draft } from "../../server/coach-test-support.js";
 import type { ObjectiveIdeas } from "../../shared/weekly-lookback.js";
-import type { WeeklyGoalDraft } from "../../shared/weekly.js";
+import type { WeekRecord } from "../../shared/weekly.js";
+import { checkObjectiveIdeas, scenarios } from "./objective-idea-scenarios.js";
 
-const earlier = ["Try a screen reader on the sign-in page", "List keyboard-only problems found on position focuses"];
-const later = ["Check colour contrast on My week and My team", "Write a short accessibility checklist for new pages"];
-const unrelated = ["Fix a typo in a help message", "Check a release note", "Run the smoke test", "Archive old screenshots"];
-const otherObjectives = ["Build Playwright automation for regression testing", "Mentor new testers"];
-const goals = (titles: string[]): WeeklyGoalDraft[] => titles.map(text => ({ text, links: [] }));
+const repeats = 5;
 
-interface Scenario {
-  name: string;
-  weeks: Record<string, WeeklyGoalDraft[]>;
-  objectives: string[];
-  expectAccessibility: boolean;
-}
-
-const scenarios: Scenario[] = [
-  {
-    name: "mixed",
-    weeks: {
-      "2026-11-23": goals([...earlier, ...unrelated]),
-      "2026-11-30": goals(later),
-      "2026-12-07": [
-        ...goals(["Review the rollback checklist", "Check release notes", "Walk a new tester through the checklist"]),
-        { text: "Agree on test-data naming", links: [], visibility: "private" },
-      ],
-    },
-    objectives: otherObjectives,
-    expectAccessibility: true,
-  },
-  {
-    name: "covered",
-    weeks: { "2026-11-23": goals(earlier), "2026-11-30": goals(later) },
-    objectives: ["Find accessibility barriers on Lantern pages and document checks for new pages"],
-    expectAccessibility: false,
-  },
-  {
-    name: "finished",
-    weeks: { "2026-11-30": [{ text: "Archive the screenshots from the closed ticket", links: [], completed: true }] },
-    objectives: otherObjectives,
-    expectAccessibility: false,
-  },
-];
-
-const repeats = Number(process.argv[2] ?? 3);
-assert.ok(Number.isSafeInteger(repeats) && repeats > 0, "Supply a positive repeat count");
-const env = loadEvalEnvironment();
-assert.ok(env.qwenKey, "Configure the local coach evaluation gateway");
-const primary = { url: env.gatewayUrl, key: env.qwenKey, model: "coding" };
-const model = createCoachProvider({ primary, fallback: primary, timeoutMs: 25000, cooldownMs: 60000 });
-const provider: CoachProvider = {
-  async suggest(system, context, validate) {
-    return validate(await model.primaryOnly(system, context));
-  },
-};
-
-let failures = 0;
-for (const scenario of scenarios) {
-  const f = await coachingFixture(provider, undefined, { now: () => new Date("2026-12-06T21:42:00Z") });
-  try {
-    for (const [week, entries] of Object.entries(scenario.weeks)) {
-      const response = await f.request("member", "/api/weeks/" + week + "/plans", "POST", { version: 0, goals: entries });
-      assert.equal(response.status, 201);
-    }
-    const sections = scenario.objectives.map(objective => ({ ...draft.sections[0], objective }));
-    const focus = await f.request("member", "/api/focuses", "POST", { ...draft, end: "2026-12-30", sections });
-    assert.equal(focus.status, 201);
-
-    for (let i = 1; i <= repeats; i++) {
-      for (const kind of scenario.expectAccessibility ? [undefined, "normal"] : [undefined]) {
-        const response = await f.request("member", "/api/weekly-lookback/directions", "POST", { kind });
-        if (response.status !== 200) {
-          failures++;
-          console.log(scenario.name, kind ?? "any", i, "FAIL", "HTTP", response.status);
-          continue;
+export async function runWeeklyHistoryBenchmark(provider: CoachProvider) {
+  const rows: string[] = [];
+  let passed = true;
+  for (const scenario of scenarios) {
+    const f = await coachingFixture(provider, undefined, { now: () => new Date("2026-12-06T21:42:00Z") });
+    try {
+      for (const [week, goals] of Object.entries(scenario.weeks)) {
+        const path = "/api/weeks/" + week;
+        const response = await f.request("member", path + "/plans", "POST", { version: 0, goals });
+        assert.equal(response.status, 201, "Create weekly plan for " + scenario.name);
+        if (week === scenario.reportDoneWeek) {
+          const record: WeekRecord = await response.json();
+          const plan = record.plans.at(-1)!;
+          const update = await f.request("member", path + "/updates", "POST", {
+            date: week, planVersion: plan.version, body: "",
+            goalStatuses: plan.goals.map(goal => ({ goalId: goal.id, status: "done" })),
+          });
+          assert.equal(update.status, 201, "Post final report for " + scenario.name);
         }
-        const { hasHistory, directions }: ObjectiveIdeas = await response.json();
-        assert.equal(hasHistory, true);
-        const pass = scenario.expectAccessibility ? directions.some(idea =>
-          /accessib|assistive|screen reader|keyboard|contrast/i.test(idea.wording) &&
-          idea.sources.some(s => s.week === "2026-11-23" && earlier.includes(s.title)) &&
-          idea.sources.some(s => s.week === "2026-11-30" && later.includes(s.title)) &&
-          (!kind || idea.kind === kind)
-        ) : directions.length === 0;
-        if (!pass) failures++;
-        console.log(scenario.name, kind ?? "any", i, pass ? "PASS" : "FAIL", JSON.stringify(directions));
       }
+      const sections = scenario.objectives.map(objective => ({ ...draft.sections[0], objective }));
+      const focus = await f.request("member", "/api/focuses", "POST", { ...draft, end: "2026-12-30", sections });
+      assert.equal(focus.status, 201, "Create existing objectives for " + scenario.name);
+
+      for (const kind of scenario.kinds) {
+        let successes = 0;
+        const reasons = new Set<string>();
+        for (let i = 1; i <= repeats; i++) {
+          const response = await f.request("member", "/api/weekly-lookback/directions", "POST", { kind });
+          if (response.status !== 200) {
+            reasons.add("HTTP " + response.status);
+            console.log(scenario.name, kind ?? "any", i, "HTTP", response.status);
+            continue;
+          }
+          const ideas: ObjectiveIdeas = await response.json();
+          const failures = checkObjectiveIdeas(scenario.expected, ideas, kind);
+          if (!failures.length) successes++;
+          for (const reason of failures) reasons.add(reason);
+          console.log(scenario.name, kind ?? "any", i, failures.join(", ") || "PASS", JSON.stringify(ideas.directions));
+        }
+        const majority = successes > repeats / 2;
+        if (!majority) passed = false;
+        rows.push(`| ${scenario.name} | ${kind ?? "any"} | ${successes}/${repeats} | ${majority ? "PASS" : "FAIL"} | ${[...reasons].join(". ") || "—"} |`);
+      }
+    } finally {
+      await f.close();
     }
-  } finally {
-    await f.close();
   }
+  const markdown = [
+    "## Weekly-history objective ideas", "",
+    `**${passed ? "PASS" : "FAIL"}** · Each case requires a majority of ${repeats} Qwen responses.`, "",
+    "| Scenario | Requested kind | Passed | Gate | Failed checks |",
+    "| --- | --- | --- | --- | --- |",
+    ...rows, "",
+  ].join("\n");
+  return { passed, markdown };
 }
-assert.equal(failures, 0, "Live objective-idea trials that missed their expected outcome");
+
+if (import.meta.main) {
+  assert.ok(process.argv.length === 2 || (process.argv.length === 3 && process.argv[2] === String(repeats)),
+    "The weekly-history benchmark uses five fixed repeats");
+  const env = loadEvalEnvironment();
+  assert.ok(env.qwenKey, "Configure the coach evaluation Qwen key");
+  const primary = { url: env.gatewayUrl, key: env.qwenKey, model: "coding" };
+  const model = createCoachProvider({ primary, fallback: primary, timeoutMs: 25000, cooldownMs: 60000 });
+  const result = await runWeeklyHistoryBenchmark({
+    async suggest(system, context, validate) {
+      return validate(await model.primaryOnly(system, context));
+    },
+  });
+  console.log(result.markdown);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, result.markdown + "\n");
+  if (!result.passed) process.exitCode = 1;
+}

@@ -1,5 +1,5 @@
 name: Coach benchmark
-# Replays the AI coach member benchmark against Qwen and applies tools/coach-eval/gate.json.
+# Live Qwen gates for guided authoring and objective ideas from weekly history.
 # Procedure, thresholds and setup: docs/development/coach-benchmark.md.
 on:
   pull_request:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       repeats:
-        description: Runs per scenario
+        description: Runs per guided-authoring scenario (weekly history always uses five)
         default: '3'
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
   benchmark:
     name: Coach benchmark
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     environment: coach-eval
     steps:
       - uses: actions/checkout@v7
@@ -30,26 +30,31 @@ jobs:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           REPO: ${{ github.repository }}
         run: |
-          # Files that change what the coach says. The pull request merge commit's first parent is main.
-          coaching='^(server/(coach-(turn|prompt|guidance|contract|provider)|guide-content|synthetic-direction|local-initiatives)\.ts|shared/(coach|direction|guide|focus)\.ts|client/workspace/ObjectiveEditor\.tsx|tools/coach-eval/|\.github/workflows/coach-benchmark\.yml)'
           if [ "$EVENT" = pull_request ] && [ "$HEAD_REPO" != "$REPO" ]; then
-            # Forks receive no secrets; a maintainer runs the benchmark locally instead.
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Pull requests from forks cannot use the benchmark key. If coaching changed, a maintainer runs the coach benchmark locally."
-            echo "Fork pull request: if coaching changed, run the coach benchmark locally (docs/development/coach-benchmark.md)." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$EVENT" = workflow_dispatch ] || git diff --name-only HEAD^1 HEAD | grep -Eq "$coaching"; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "guided=false" >> "$GITHUB_OUTPUT"
+            echo "weekly=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Pull requests from forks cannot use the benchmark key. If coaching changed, a maintainer runs the applicable benchmark locally."
+            echo "Fork pull request: if coaching changed, run the applicable coach benchmark locally (docs/development/coach-benchmark.md)." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$EVENT" = workflow_dispatch ]; then
+            echo "guided=true" >> "$GITHUB_OUTPUT"
+            echo "weekly=true" >> "$GITHUB_OUTPUT"
           else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "No coaching files changed; the benchmark was not needed." >> "$GITHUB_STEP_SUMMARY"
+            # HEAD is the PR merge commit. Include both paths of renames and fail if the diff is unavailable.
+            set -o pipefail
+            git diff --no-renames --name-only -z HEAD^1 HEAD | node tools/coach-eval/benchmark-scope.mjs >> "$GITHUB_OUTPUT"
           fi
+      - name: Report unrelated change
+        if: steps.scope.outputs.guided == 'false' && steps.scope.outputs.weekly == 'false' && github.event.pull_request.head.repo.full_name == github.repository
+        run: echo "No coaching files changed; the benchmarks were not needed." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v7
-        if: steps.scope.outputs.run == 'true'
+        if: steps.scope.outputs.guided == 'true' || steps.scope.outputs.weekly == 'true'
         with: { node-version: '26.13.1', cache: npm }
-      - if: steps.scope.outputs.run == 'true'
+      - id: install
+        if: steps.scope.outputs.guided == 'true' || steps.scope.outputs.weekly == 'true'
         run: npm ci
       - name: Run the member benchmark
-        if: steps.scope.outputs.run == 'true'
+        if: steps.scope.outputs.guided == 'true'
+        timeout-minutes: 30
         env:
           COACH_EVAL_QWEN_KEY: ${{ secrets.COACH_EVAL_QWEN_KEY }}
           COACH_EVAL_GATEWAY_URL: ${{ vars.COACH_EVAL_GATEWAY_URL }}
@@ -63,15 +68,27 @@ jobs:
           fi
           node --import tsx tools/coach-eval/run.ts benchmark --run "$RUN_NAME" --target qwen --repeats "$REPEATS" --concurrency 2
       - name: Publish the benchmark report
-        if: always() && steps.scope.outputs.run == 'true'
+        if: always() && steps.scope.outputs.guided == 'true'
         env:
           REPORT: ${{ runner.temp }}/coach-eval/ci-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           if [ -f "$REPORT/benchmark.md" ]; then cat "$REPORT/benchmark.md" >> "$GITHUB_STEP_SUMMARY"; fi
       - uses: actions/upload-artifact@v7
-        if: always() && steps.scope.outputs.run == 'true'
+        if: always() && steps.scope.outputs.guided == 'true'
         with:
           name: coach-benchmark-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/coach-eval
           if-no-files-found: ignore
           retention-days: 30
+      - name: Prepare weekly-history PostgreSQL fixtures and check the gate offline
+        id: weekly_fixture
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.scope.outputs.weekly == 'true' }}
+        run: |
+          docker compose --env-file .env.example up -d --wait database
+          node --env-file=.env.example --import tsx --test tools/coach-eval/weekly-history.test.ts tools/weekly-history-prototype/trial-objective-ideas.test.ts
+      - name: Run the weekly-history objective ideas benchmark
+        if: ${{ !cancelled() && steps.weekly_fixture.outcome == 'success' }}
+        env:
+          COACH_EVAL_QWEN_KEY: ${{ secrets.COACH_EVAL_QWEN_KEY }}
+          COACH_EVAL_GATEWAY_URL: ${{ vars.COACH_EVAL_GATEWAY_URL }}
+        run: node --env-file=.env.example --import tsx tools/weekly-history-prototype/trial-objective-ideas.ts
