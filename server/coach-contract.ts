@@ -102,8 +102,16 @@ const refinementDate = `(?:${deadlineDate}|${day} ${month}|${month} ${day}|${num
 const refinementPrefix = new RegExp(`^By ${refinementDate},\\s*`, "i");
 const calendarReference = new RegExp(`\\b${refinementDate}\\b`, "gi");
 
-function calendarReferences(wording: string): string[] {
-  return wording.toLowerCase().match(calendarReference) ?? [];
+// "By" alone also describes grouping and method. Only compare expressions
+// that indicate timing, independently of the wording surrounding a cutoff.
+const eventCutoff = /\b(?:by (?:close of (?:business|play)|(?:the )?(?:end|start|close|beginning) of)|(?:before|prior to|ahead of|in time for|by the time|when|once|until) (?:the |our |this |next )?[a-z-]+)\b/gi;
+const timeAnchor = new RegExp(`\\b(?:${month}|${weekday}|minutes?|hours?|days?|weeks?|fortnights?|months?|quarters?|years?|sprints?|weekends?|midnight|noon|EOD|EOB|COB|ASAP|deadline|spring|summer|autumn|winter|Q[1-4])\\b`, "gi");
+const timeWindow = /\b(?:within|in|over|before|after|by|during|for) (?:[a-z\d-]+ ){0,5}(?:minutes?|hours?|days?|weeks?|fortnights?|months?|quarters?|years?|sprints?)\b/gi;
+function calendarReferences(wording: string, structured: boolean): string[] {
+  const text = wording.toLowerCase();
+  const dates = [...text.matchAll(calendarReference)].map(match => match[0]);
+  if (!structured) return dates;
+  return [...dates, ...(text.match(timeWindow) ?? []), ...(text.match(timeAnchor) ?? []), ...(text.match(eventCutoff) ?? [])];
 }
 
 /**
@@ -112,19 +120,24 @@ function calendarReferences(wording: string): string[] {
  */
 export function datedGoal(text: string, selected: string, refiningFrom?: string): string | undefined {
   if (!date(selected)) return undefined;
-  const original = text.trim();
-  const prefix = refiningFrom === undefined ? modelDeadline : refinementPrefix;
-  const matchedDeadline = prefix.test(original);
+  const action = goalAction(text, refiningFrom);
+  if (!action) return undefined;
   const label = new Date(selected + "T12:00:00Z").toLocaleDateString("en-NZ", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return 'By ' + label + ', ' + (modelDeadline.test(text.trim()) || refiningFrom !== undefined && refinementPrefix.test(text.trim()) ? action : lowerCaseOrdinaryOpening(action));
+}
+
+function goalAction(text: string, refiningFrom?: string, structured = false) {
+  const original = text.trim();
+  const prefix = structured || refiningFrom !== undefined ? refinementPrefix : modelDeadline;
   const action = original.replace(prefix, "");
   if (refiningFrom !== undefined) {
     // Dates within the action can define its scope. Decline a changed date rather than editing the member's meaning.
-    const before = calendarReferences(refiningFrom.trim().replace(prefix, ""));
-    const after = calendarReferences(action);
+    const source = refiningFrom.trim().replace(prefix, "").toLowerCase();
+    const before = calendarReferences(source, structured);
+    const after = calendarReferences(action, structured);
     if (before.length !== after.length || before.some((value, index) => value !== after[index])) return undefined;
   }
-  if (!action.trim()) return undefined;
-  return 'By ' + label + ', ' + (matchedDeadline ? action : lowerCaseOrdinaryOpening(action));
+  return action.trim() || undefined;
 }
 export function validateCheckpoint(value: unknown, maxAnswers = 3, maxCharacters = 32000): CoachCheckpoint {
   const fail = (): never => {
@@ -155,6 +168,7 @@ export function validateCheckpoint(value: unknown, maxAnswers = 3, maxCharacters
     "initiatives",
     "actions",
     "date",
+    "targetDate",
     "start",
     "end",
     "answer",
@@ -196,7 +210,8 @@ export function validateCheckpoint(value: unknown, maxAnswers = 3, maxCharacters
     !date(value.start) ||
     !date(value.end) ||
     value.start > value.end ||
-    (value.date !== "" && !date(value.date))
+    (value.date !== "" && !date(value.date)) ||
+    (value.targetDate !== undefined && (value.targetDate !== null && !date(value.targetDate) || (value.targetDate ?? "") !== value.date))
   )
     return fail();
   if (
@@ -240,7 +255,7 @@ export function validateSuggestion(
   value: unknown,
   initiativeIds: string[],
   redesigned = false,
-  context?: Pick<CoachCheckpoint, "date" | "end"> & Partial<Pick<CoachCheckpoint, "work" | "objective" | "action" | "goal" | "answer" | "title" | "answers" | "siblings" | "entry">>,
+  context?: Pick<CoachCheckpoint, "date" | "end"> & Partial<Pick<CoachCheckpoint, "work" | "objective" | "action" | "goal" | "answer" | "title" | "answers" | "siblings" | "entry" | "targetDate">>,
 ): ModelSuggestion {
   const fail = (): never => {
     throw new Error("Invalid coach response");
@@ -321,7 +336,11 @@ export function validateSuggestion(
   const result = redesigned ? memberFacingCoachText(value as ModelSuggestion, context) : value as ModelSuggestion;
   // A review assesses supplied wording; it never rewrites it.
   if (redesigned && stage === "review") delete result.objective;
-  if (redesigned && context && result.goal && date(context.date)) {
+  if (context?.targetDate !== undefined && result.goal) {
+    const action = goalAction(result.goal, context.entry === "goal-refinement" ? context.goal : context.action ?? "", true);
+    if (!action) return fail();
+    result.goal = action;
+  } else if (redesigned && context && result.goal && date(context.date)) {
     const dated = datedGoal(result.goal, context.date, context.entry === "goal-refinement" ? context.goal ?? "" : undefined);
     if (!dated) return fail();
     result.goal = dated;

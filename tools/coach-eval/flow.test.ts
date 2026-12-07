@@ -260,3 +260,14 @@ test("cleared feedback is omitted from subsequent goal requests", async () => {
   assert.equal(outcome.completed, true);
   assert.equal(calls.find(call => call.stage === "actions")?.context.answers.some(answer => answer.answer === "online seekers"), false);
 });
+
+test("structured goal planning waits for an explicit date choice", async () => {
+  const { coach, calls } = scripted({
+    clarify: [{ ready:true, objective:"Help staff" }],
+    actions: [{ actions:["Publish the guide"], suggestedDate:base.focus.end }],
+    goal: [{ goal:"Publish the guide" }],
+  });
+  const { outcome } = await runCurrentFlow({...base,goals:[{action:0}]}, coach, member, {redesigned:true, structuredDates:true, today:base.focus.start});
+  assert.equal(outcome.completed, false);
+  assert.equal(calls.some(call => call.stage === "goal"), false);
+});

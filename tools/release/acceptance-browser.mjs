@@ -513,6 +513,7 @@ export async function runAcceptanceBrowser(
     );
     const own = await json(await write(lead, "post", "/api/focuses", {
       title: `Lead self-review ${runId}`,
+      ...(identities.lead.features?.includes("smart-goal-target-date") && {goalDateChanges:[{section:0,goal:0,targetDate:null}]}),
       start: "2026-01-01", end: periodEnd,
       sections: [{ kind: "normal", objective: "Support team development", goals: ["Discuss development with every team member by March."] }],
     }), 201);
@@ -548,6 +549,7 @@ export async function runAcceptanceBrowser(
       origin,
       runId,
       enabled: identities.peer.coachAvailable,
+      structuredDates: identities.peer.features?.includes("smart-goal-target-date") ?? false,
       focusDefaults: identities.peer.features?.includes("focus-draft-defaults"),
       redesigned: identities.peer.features?.includes("coach-redesign") ?? false,
       objectiveIdeas: identities.peer.features?.includes("objective-ideas") ?? false,

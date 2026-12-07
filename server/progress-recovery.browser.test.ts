@@ -29,7 +29,7 @@ async function withProgress(run:(page:Page,member:BrowserContext,origin:string,f
   const app=createApp(f.runtime,{origin,progressLog:event=>events.push(event),features:resolveFeatureConfig({},'local')});vite=await viteServer({server:{middlewareMode:{server},hmr:{server}},appType:'spa'});app.use(vite.middlewares);server.on('request',app);
   const mc=await browser.newContext({viewport:{width:1280,height:900}}),lc=await browser.newContext();
   await mc.addCookies([{name:'lantern-session',value:member,url:origin}]);await lc.addCookies([{name:'lantern-session',value:lead,url:origin}]);
-  const created=await mc.request.post(origin+'/api/focuses',{headers:{Origin:origin},data:{title:'Annual focus',start:'2026-01-01',end:fixtureEnd,sections:[{kind:'normal',objective:'Help onboarding',goals:['Publish a guide']}]}});const focus=await created.json() as PositionFocus;
+  const created=await mc.request.post(origin+'/api/focuses',{headers:{Origin:origin},data:{title:'Annual focus',start:'2026-01-01',end:fixtureEnd,goalDateChanges:[{section:0,goal:0,targetDate:null}],sections:[{kind:'normal',objective:'Help onboarding',goals:['Publish a guide']}]}});const focus=await created.json() as PositionFocus;
   assert.equal((await mc.request.post(`${origin}/api/coach/focuses/${focus.id}/request`,{headers:{Origin:origin},data:{version:1}})).status(),200);
   assert.equal((await lc.request.post(`${origin}/api/department/members/${member}/focuses/${focus.id}/confirm`,{headers:{Origin:origin},data:{version:1}})).status(),200);
   const page=await mc.newPage();

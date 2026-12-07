@@ -39,6 +39,7 @@ type PendingEdit = { key: number } & (
       goals: Array<{
         text: string;
         sourceGoal?: number;
+        targetDate?: string | null;
         coaching?: { date: string; feedback?: string };
       }>;
       alignment: ObjectiveAlignmentChoice;
@@ -49,7 +50,7 @@ type PendingEdit = { key: number } & (
       source: PositionFocus;
       section: number;
       goal?: number;
-      targetDate?: string;
+      targetDate?: string | null;
       adding?: boolean;
       text: string;
     }
@@ -81,7 +82,7 @@ export function hasUnsavedInput(edit: PendingEdit): boolean {
       ? undefined
       : edit.adding
         ? ""
-        : goalTargetDate(section, edit.goal);
+        : goalTargetDate(section, edit.goal) === undefined ? "" : goalTargetDate(section, edit.goal);
   return edit.text !== saved || edit.targetDate !== savedDate;
 }
 
@@ -93,7 +94,7 @@ export type EditChange =
       >;
     }
   | { type: "metadata"; values: Partial<Metadata> }
-  | { type: "target-date"; value: string }
+  | { type: "target-date"; value: string | null }
   | { type: "text"; text: string }
   | { type: "kind"; kind: ObjectiveKind }
   | { type: "initiative"; id: string; checked: boolean }
@@ -466,7 +467,7 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
         key,
         source: source!,
         targetDate: datedGoalsEnabled
-          ? target.adding ? "" : goalTargetDate(source!.sections[target.section], target.goal)
+          ? target.adding || goalTargetDate(source!.sections[target.section], target.goal) === undefined ? "" : goalTargetDate(source!.sections[target.section], target.goal)
           : undefined,
         text: target.adding
           ? ""
@@ -528,7 +529,7 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
       return api<PositionFocus>(
         pending.adding ? path : path + "/" + pending.goal,
         pending.adding ? "POST" : "PATCH",
-        { version: pending.source.version, text, targetDate: pending.targetDate },
+        { version: pending.source.version, text, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, targetDate: pending.targetDate === "" ? undefined : pending.targetDate },
       );
     }
     const draft = pending.source
@@ -550,6 +551,14 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
           throw new Error(
             "Wait for initiatives to load, or retry loading them before saving.",
           );
+        if (datedGoalsEnabled) {
+          const sectionIndex = pending.section;
+          pending = { ...pending, goals: pending.goals.filter(row =>
+            row.sourceGoal !== undefined || row.text.trim() || row.targetDate !== undefined && row.targetDate !== "") };
+          draft.timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          draft.goalDateChanges = pending.goals.flatMap((row, goal) =>
+            row.targetDate !== undefined && row.targetDate !== "" ? [{ section:sectionIndex, goal, targetDate:row.targetDate }] : []);
+        }
         if (pending.goals.some(({ text }) => !text.trim()))
           throw new Error(
             "Write or remove the empty SMART goal before saving.",

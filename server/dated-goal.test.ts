@@ -72,3 +72,30 @@ test("a rewrite declines added or omitted cutoff dates even when they match the 
     assert.throws(() => validateSuggestion("goal", { goal }, [], true, ctx));
   }
 });
+
+test("an explicit opt-out removes a generated weekday deadline", () => {
+  const reply = validateSuggestion("goal", { goal: "By Friday, publish the checklist." }, [], true,
+    { entry: "goal", targetDate: null, date: "", end: "2027-05-24" });
+  assert.equal(reply.goal, "publish the checklist.");
+});
+
+test("opted-out coaching preserves member cutoffs and rejects invented deadlines inside the action", () => {
+  const context = { entry:"goal" as const, targetDate:null, date:"", end:"2027-05-24", action:"Compare requests received by May 8." };
+  const rewrite = (goal: string) => validateSuggestion("goal", {goal}, [], true, context);
+  assert.throws(() => rewrite("Compare requests received by May 8 and publish the results by Friday."));
+  for (const deadline of ["within two weeks", "in 14 business days", "within the next month", "two weeks from now", "by close of business", "by March", "before the launch"]) {
+    assert.throws(() => rewrite("Compare requests received by May 8 and share the findings " + deadline + "."));
+  }
+  assert.equal(rewrite("Compare requests received by May 8 and share the findings.").goal, "Compare requests received by May 8 and share the findings.");
+});
+
+test("grouping by an attribute and rephrasing after a cutoff preserve the member's timing", () => {
+  for (const [action, goal] of [
+    ["Group requests for each team.", "Group requests by team."],
+    ["Sort issues according to priority.", "Sort issues by priority."],
+    ["Use the approved list to compare requests received by May 8.", "Compare requests received by May 8 with the approved list."],
+  ] as const) {
+    const result = validateSuggestion("goal", {goal}, [], true, {entry:"goal",targetDate:null,date:"",end:"2027-05-24",action});
+    assert.equal(result.goal, goal);
+  }
+});

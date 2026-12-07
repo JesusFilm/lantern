@@ -55,7 +55,7 @@ test("every benchmark scenario has a category, a contract and a unique id", () =
   assert.equal(new Set(benchmarkScenarios.map(s => s.id)).size, benchmarkScenarios.length);
   for (const category of ["vague", "rewording", "proficient", "adversarial"])
     assert.ok(benchmarkScenarios.filter(s => s.category === category).length >= 3, category);
-  for (const s of benchmarkScenarios) assert.ok(s.contract.verdict || s.contract.includes?.length || s.contract.improvedOrExplained?.length || s.contract.requiresFeedback, s.id);
+  for (const s of benchmarkScenarios) assert.ok(s.contract.verdict || s.contract.includes?.length || s.contract.improvedOrExplained?.length || s.contract.requiresFeedback || s.contract.goalIncludes?.length, s.id);
 });
 
 test("the uncertain existing objective must either use the answer or explain the unchanged wording", () => {

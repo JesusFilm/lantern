@@ -357,8 +357,8 @@ export function CoachWorkspace({
                         <h3>Goal {j + 1}</h3>
                         {wordingChanged && <Diff before={a?.goals[j] || ""} after={b?.goals[j] || ""} />}
                         {previousDate !== nextDate && <p>Target date ·{" "}
-                          <del>{previousDate ? formatFocusDate(previousDate, "long") : "No target date"}</del>{" "}
-                          <ins>{nextDate ? formatFocusDate(nextDate, "long") : "No target date"}</ins>
+                          {a?.goals[j] !== undefined && (previousDate !== undefined || session.features.includes("smart-goal-target-date")) && <del>{previousDate ? formatFocusDate(previousDate, "long") : previousDate === null ? "No target date" : "Target date not chosen"}</del>}{" "}
+                          {b?.goals[j] !== undefined && (nextDate !== undefined || session.features.includes("smart-goal-target-date")) && <ins>{nextDate ? formatFocusDate(nextDate, "long") : nextDate === null ? "No target date" : "Target date not chosen"}</ins>}
                         </p>}
                       </div>
                     );
@@ -434,6 +434,9 @@ export function CoachWorkspace({
       {view === "request" && record && (
         <section className="cp-request" aria-labelledby="request-review-title">
           <h2 id="request-review-title">Request review</h2>
+          {session.features.includes("smart-goal-target-date") && record.focus.sections.some(section =>
+            section.goals.some((_, index) => goalTargetDate(section, index) === undefined)) &&
+            <p>Some goals have no target date chosen. You can still request review.</p>}
           {ownReview && <p className="cp-muted">Use this opportunity to review your focus again or discuss it with your senior or manager. You can confirm it yourself.</p>}
           {request && comparison(request.document, record.focus)}
           {request && (

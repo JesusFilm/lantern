@@ -44,7 +44,7 @@ test("confirmed focus status badges do not appear on earlier-draft review snapsh
     // Request review of draft 1, then reorder the goals before sending draft 2.
     const created = await memberContext.request.post(origin + "/api/focuses", {
       headers: { Origin: origin },
-      data: { title: "Annual focus", start: "2026-01-01", end: fixtureEnd, sections: [{ kind: "normal", objective: "Help onboarding", goals: ["Publish a guide", "Run two sessions"] }] },
+      data: { title: "Annual focus", start: "2026-01-01", end: fixtureEnd, goalDateChanges: [{ section:0, goal:0, targetDate:null }, { section:0, goal:1, targetDate:null }], sections: [{ kind: "normal", objective: "Help onboarding", goals: ["Publish a guide", "Run two sessions"] }] },
     });
     assert.equal(created.status(), 201);
     const focus = (await created.json()) as PositionFocus;
@@ -60,7 +60,7 @@ test("confirmed focus status badges do not appear on earlier-draft review snapsh
     assert.equal(noted.status(), 200);
     const updated = await memberContext.request.put(origin + "/api/focuses/" + focus.id, {
       headers: { Origin: origin },
-      data: { title: "Annual focus", start: "2026-01-01", end: fixtureEnd, sections: [{ kind: "normal", objective: "Help onboarding", goals: ["Run two sessions", "Publish a guide"] }], version: 1 },
+      data: { title: "Annual focus", start: "2026-01-01", end: fixtureEnd, targetMoves: [{ from:[0,0], to:[0,1] }, { from:[0,1], to:[0,0] }], sections: [{ kind: "normal", objective: "Help onboarding", goals: ["Run two sessions", "Publish a guide"] }], version: 1 },
     });
     assert.equal(updated.status(), 200);
     await page.reload();

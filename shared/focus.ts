@@ -9,7 +9,7 @@ export interface FocusSection {
   kind: ObjectiveKind;
   objective: string;
   goals: string[];
-  goalTargetDates?: Array<{ goal: number; targetDate: string }>;
+  goalTargetDates?: Array<{ goal: number; targetDate: string | null }>;
   alignment?: ObjectiveAlignment;
 }
 export function goalTargetDate(section: Pick<FocusSection, "goalTargetDates"> | undefined, goal: number | undefined) {
@@ -36,14 +36,21 @@ export interface TargetMove {
   from: [number, number];
   to: [number, number] | null;
 }
+export interface GoalDateChange {
+  section: number;
+  goal: number;
+  targetDate: string | null;
+}
 export interface FocusDraft {
+  goalDateChanges?: GoalDateChange[];
+  timeZone?: string;
   targetMoves?: TargetMove[];
   title: string;
   start: string;
   end: string;
   sections: FocusDraftSection[];
 }
-export interface PositionFocus extends Omit<FocusDraft, "sections" | "targetMoves"> {
+export interface PositionFocus extends Omit<FocusDraft, "sections" | "targetMoves" | "goalDateChanges" | "timeZone"> {
   sections: FocusSection[];
   id: string;
   version: number;

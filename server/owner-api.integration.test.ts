@@ -1222,7 +1222,7 @@ test('owner people career lead handover preserves ordinary membership and reject
     method:'POST',headers:{Cookie:cookie,Origin:f.appOrigin,'Content-Type':'application/json'},body:JSON.stringify(body),
   });
   assert.equal((await post('/api/department/members',memberCookie,{userId:other.id})).status,204);
-  const created=await post('/api/focuses',otherCookie,{title:'Handover history',start:'2026-01-01',end:'2029-12-31',
+  const created=await post('/api/focuses',otherCookie,{title:'Handover history',goalDateChanges:[{section:0,goal:0,targetDate:null}],start:'2026-01-01',end:'2029-12-31',
     sections:[{kind:'normal',objective:'Improve QA',goals:['Publish the guide by June']}]});
   assert.equal(created.status,201);
   const focus=await readJson<{id:string;version:number}>(created);

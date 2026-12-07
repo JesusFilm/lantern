@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { createServer as createViteServer } from "vite";
-import { coachingFixture } from "./coach-test-support.js";
+import { resolveFeatureConfig } from "./features.js";
+import { coachingFixture, historicalFocus } from "./coach-test-support.js";
 import { createCoachProvider } from "./coach-provider.js";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
@@ -328,7 +329,7 @@ test("guiding one objective preserves every other objective and goal after reloa
 });
 
 test("clearing then explicitly removing a goal preserves its siblings on later saves and after reopening", async () => {
-  const f = await coachingFixture(),
+  const f = await coachingFixture(undefined, resolveFeatureConfig({LANTERN_FEATURES:"smart-goal-target-date=on"}, "local")),
     vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
@@ -336,8 +337,7 @@ test("clearing then explicitly removing a goal preserves its siblings on later s
   f.app.use(vite.middlewares);
   const browser = await chromium.launch();
   try {
-    const saved = await (
-      await f.request("member", "/api/focuses", "POST", {
+    const saved = await historicalFocus(f, {
         title: "Keep sibling goals",
         start: "2026-10-01",
         end: fixtureEnd,
@@ -352,8 +352,7 @@ test("clearing then explicitly removing a goal preserves its siblings on later s
             ],
           },
         ],
-      })
-    ).json();
+    });
     const context = await browser.newContext();
     await context.addCookies([
       { name: "lantern-session", value: "member", url: f.origin },

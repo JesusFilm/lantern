@@ -57,6 +57,7 @@ const planGoal = async (page: Page) => {
   await page.getByRole("checkbox", { name: "Other — none of these apply", exact: true }).check();
   await click("Next", "Add SMART goal")(page);
   await page.getByRole("radio", { name: "Publish runbooks for the three most common causes" }).check();
+  await page.getByLabel("Target date", {exact:true}).fill("2027-04-30");
 };
 
 const recoveryIdea = "Help on-call engineers recover a release using the guide";
@@ -68,7 +69,9 @@ const openGoalIdeas = async (page: Page) => {
 };
 const previewRefinement = async (page: Page) => {
   await openGoalIdeas(page);
-  await click(recoveryAction, "Draft goal", "Refine this goal with AI")(page);
+  await click(recoveryAction)(page);
+  await page.getByLabel("Target date", {exact:true}).fill("2027-04-30");
+  await click("Draft goal", "Refine this goal with AI")(page);
 };
 
 export const chapters: Chapter[] = [
@@ -389,7 +392,7 @@ export const chapters: Chapter[] = [
         title: "Write an objective yourself",
         roles: ["Member"],
         summary: "The objective page holds the objective, its ① type, its ② strategic initiatives and its SMART goals. **Save objective** saves them together.",
-        tryIt: ["Choose **Edit objective** on an objective.", "Change the text, type and initiatives.", "Edit, add or remove SMART goals, then **Save objective**."],
+        tryIt: ["Choose **Edit objective** on an objective.", "Change the text, type and initiatives.", "Edit a goal. Choose a target date or **No target date**, then **Save objective**."],
         check: [
           "A missing choice shows “Select an initiative or Other” inside Strategic initiatives, even if loading fails.",
           "Choosing Other clears the named initiatives.",
@@ -411,12 +414,12 @@ export const chapters: Chapter[] = [
         kind: "feature",
         title: "Quick SMART goal edits",
         roles: ["Member"],
-        summary: "**smart-goal-target-date** is hidden in production until released. With it enabled, the **+ Add SMART goal** shortcut requires a target date.",
-        tryIt: ["Add a goal from a draft objective. Try saving with the date blank or outside the focus period.", "Choose the first or last day of the period, save, then reload.", "Try adding the same wording with different case, extra spaces and another date."],
+        summary: "**smart-goal-target-date** is hidden in production until released. Choose a date or **No target date** when adding or changing a SMART goal in any editor.",
+        tryIt: ["Add a goal from a draft objective. Try saving with the date blank or outside the focus period.", "Choose an in-period date from today onward, save and reload.", "Try adding the same wording with different case, extra spaces and another date."],
         check: [
           "An invalid date or repeated wording keeps both entries in the dialog.",
           "Edit the saved goal. Its date is prefilled and can change independently.",
-          "Cancel discards edits. Older undated goals still allow wording edits.",
+          "Try No target date. An untouched older goal reads Target date not chosen.",
         ],
         shots: [{
           id: "goal-edit", persona: "member", path: draft, mutates: true,
@@ -484,12 +487,12 @@ export const chapters: Chapter[] = [
         kind: "feature",
         title: "Guide with AI: goals and final check",
         roles: ["Member"],
-        summary: "**coach-redesign** suggests goal ideas immediately. With **coach** available and **objective-ideas** off, the last step is **Check objective**.",
-        tryIt: ["At SMART goals, select an idea or **Add SMART goal**.", "Pick or write an action and date, then **Next**.", "Edit the goal, **Add to objective**, then **Next** to the check."],
+        summary: "With **coach-redesign** on and **objective-ideas** off, review your goals in **Check objective**.",
+        tryIt: ["Pick an action. Choose a date or **No target date**.", "Choose **Next**, edit the wording, then **Add to objective**.", "Choose **Next** to review."],
         check: [
-          "Target dates must be today or later, within the focus period.",
+          "New dates fit the focus period and start today or later.",
           "Answer \"not sure\" about evidence: you still get an editable goal.",
-          "Check shows your objective and goals without changing wording.",
+          "Check shows the action and date choice together.",
           "No goals warns but permits saving; failure keeps your writing.",
         ],
         shots: [
@@ -554,7 +557,7 @@ export const chapters: Chapter[] = [
         tryIt: [
           "Choose **Guide with AI**. On **Your work**, suggest objectives and pick one.",
           "On **Objective**, check the wording, type and initiative. Choose **Next**.",
-          "On **SMART goals**, pick an action, check its date and choose **Draft goal**. Or **Write my own goal**.",
+          "On **SMART goals**, pick an action, choose a date or **No target date**, then **Draft goal**. Or **Write my own goal**.",
         ],
         check: [
           "Picking an idea takes you straight to step 2 without typing a work description.",

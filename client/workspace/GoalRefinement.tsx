@@ -8,11 +8,12 @@ interface Props {
   focusId: string;
   version: number;
   earliest: string;
+  structured?: boolean;
   feedback?: string;
   onUse: (wording: string) => void;
 }
 
-export function GoalRefinement({context, focusId, version, earliest, feedback, onUse}: Props) {
+export function GoalRefinement({context, focusId, version, earliest, structured, feedback, onUse}: Props) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [proposal, setProposal] = useState("");
@@ -35,7 +36,11 @@ export function GoalRefinement({context, focusId, version, earliest, feedback, o
   }
   async function refine() {
     setOpen(true);
-    if (!date || date < earliest || date > context.end) return;
+    if (structured && context.targetDate === undefined) {setNotice("Choose a target date or select No target date before refining."); return;}
+    if (context.targetDate !== null && (!date || date < earliest || date > context.end)) {
+      if (structured) setNotice("Choose a target date today or later, within this position focus period.");
+      return;
+    }
     const controller = new AbortController();
     request.current?.abort();
     request.current = controller;
@@ -64,13 +69,13 @@ export function GoalRefinement({context, focusId, version, earliest, feedback, o
           <h3>Suggested wording</h3><p className="goal-proposal">{proposal}</p>
         </> : notice ? <p role="status">{notice}</p> : question ? <label>{question}
           <textarea value={answer} maxLength={4000} onChange={event => setAnswer(event.target.value)} />
-        </label> : <label>Target date for this goal
+        </label> : structured ? null : <label>Target date for this goal
           <input type="date" min={earliest} max={context.end} value={date} onChange={event => setDate(event.target.value)} />
         </label>}
       </div>
       <div className="goal-coaching-actions">
         {proposal ? <button type="button" className="primary" onClick={() => onUse(proposal)}>Use this wording</button>
-          : !busy && <button type="button" disabled={!date || date < earliest || date > context.end || (!!question && !answer.trim())} onClick={() => void refine()}>{notice ? "Try again" : "Suggest wording"}</button>}
+          : !busy && <button type="button" disabled={context.targetDate !== null && (!date || date < earliest || date > context.end) || (!!question && !answer.trim())} onClick={() => void refine()}>{notice ? "Try again" : "Suggest wording"}</button>}
         <button type="button" className="link" onClick={keep}>Keep original</button>
       </div>
     </>}

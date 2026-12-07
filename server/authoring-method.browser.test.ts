@@ -1,3 +1,4 @@
+import { historicalFocus } from "./coach-test-support.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
@@ -6,7 +7,7 @@ import { coachingFixture, draft } from "./coach-test-support.js";
 import { resolveFeatureConfig } from "./features.js";
 
 async function browserFixture(coach?: Parameters<typeof coachingFixture>[0], features?: Parameters<typeof coachingFixture>[1]) {
-  const f = await coachingFixture(coach, features),
+  const f = await coachingFixture(coach, features, {now: () => new Date("2026-11-01T12:00:00Z")}),
     vite = await createServer({
       server: { middlewareMode: true, hmr: false, ws: false },
       appType: "spa",
@@ -65,7 +66,7 @@ test("undated quick add and edit retain duplicate wording for correction", async
 test("manual and guided objective editors retain a repeated goal for correction without calling the coach", async () => {
   let calls = 0;
   const f = await browserFixture({ async suggest() { calls++; throw new Error("Unexpected suggestion"); } },
-    resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on" }, "local"));
+    resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on,smart-goal-target-date=off" }, "local"));
   try {
     const section = { ...draft.sections[0]!, alignment: { other: true, initiatives: [] } };
     const saved = await (await f.request("member", "/api/focuses", "POST", { ...draft, sections: [section] })).json();
@@ -100,15 +101,16 @@ test("manual and guided objective editors retain a repeated goal for correction 
 
 test("identical goals retain their own dates through removal and authoring method switches", async () => {
   let calls = 0;
-  const f = await browserFixture({ async suggest() { calls++; throw new Error("Unexpected suggestion"); } });
+  const f = await browserFixture({ async suggest() { calls++; throw new Error("Unexpected suggestion"); } }, resolveFeatureConfig({LANTERN_FEATURES:"smart-goal-target-date=on,coach-redesign=off"}, "local"));
   try {
-    const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const saved = await historicalFocus(f);
     const path = "/api/focuses/" + saved.id;
     const text = "By 1 November, review the deployment log";
     const historical = { ...saved.sections[0], goals: [...saved.sections[0].goals, text, text],
       goalTargetDates: [{ goal: 1, targetDate: "2026-12-01" }, { goal: 2, targetDate: "2026-12-06" }] };
     await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [saved.id, JSON.stringify([historical])]);
     const page = f.page;
+    await page.clock.setFixedTime(new Date("2026-11-01T12:00:00Z"));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(f.origin + "/?focus=" + saved.id);
     const row = page.locator(".read-goal").last();
@@ -147,11 +149,11 @@ test("identical goals retain their own dates through removal and authoring metho
 });
 
 test("lead can compare two requested versions that differ only in a goal target date", async () => {
-  const f = await browserFixture();
+  const f = await browserFixture(undefined, resolveFeatureConfig({LANTERN_FEATURES:"smart-goal-target-date=on,coach-redesign=off"}, "local"));
   try {
-    const saved = await (await f.request("member", "/api/focuses", "POST", {
+    const saved = await historicalFocus(f, {
       ...draft, sections: draft.sections.map(section => ({ ...section, alignment: { other: true, initiatives: [] } })),
-    })).json();
+    });
     const goals = "/api/focuses/" + saved.id + "/sections/0/goals";
     const request = "/api/coach/focuses/" + saved.id + "/request";
     const added = await f.request("member", goals, "POST", {
@@ -939,4 +941,112 @@ test("switching after changing a plan explicitly preserves or replaces member-ed
   } finally {
     await f.close();
   }
+});
+
+test("phone authoring distinguishes a blank date and an explicit opt-out", async () => {
+  const f = await browserFixture(undefined, resolveFeatureConfig({ LANTERN_FEATURES: "smart-goal-target-date=on" }, "local"));
+  try {
+    const {page} = f;
+    const saved = await (await f.request("member", "/api/focuses", "POST", {...draft, sections:[]})).json();
+    await page.setViewportSize({width:320,height:640});
+    await page.goto(f.origin+"/?focus="+saved.id);
+    await page.getByRole("button",{name:"Add objective",exact:true}).click();
+    await page.getByLabel("Objective",{exact:true}).fill("Help the workshop team");
+    await page.getByLabel(/Other —/).check();
+    await page.getByRole("button",{name:"Add SMART goal",exact:true}).click();
+    await page.getByLabel("SMART goal 1",{exact:true}).fill("Publish the checklist");
+    await page.getByRole("button",{name:"Add SMART goal",exact:true}).click();
+    const secondGoal = page.getByRole("group", { name: "Goal 2", exact: true });
+    const second = secondGoal.getByLabel("SMART goal 2", { exact: true });
+    await second.fill("Review feedback");
+    await page.getByRole("button",{name:"Save objective"}).click();
+    await expect(page.getByRole("alert")).toHaveCount(1);
+    const field = page.getByLabel("Target date",{exact:true}).first();
+    await expect(field).toBeFocused();
+    await expect(page.getByRole("alert")).toContainText("No target date");
+    await page.getByLabel("No target date",{exact:true}).first().check();
+    await second.fill("");
+    const placeholder = secondGoal.getByLabel("Target date", { exact: true });
+    await placeholder.fill(draft.end);
+    await placeholder.fill("");
+    await page.getByRole("button",{name:"Save objective"}).click();
+    await expect(page.locator(".read-goal")).toHaveCount(1);
+    await expect(page.locator(".read-goal")).toContainText("No target date");
+    await page.reload();
+    await page.locator(".read-goal").getByRole("button",{name:"Edit"}).click();
+    await expect(page.getByLabel("No target date",{exact:true})).toBeChecked();
+    await page.getByLabel("No target date",{exact:true}).uncheck();
+    await field.fill(draft.end);
+    await page.getByRole("button",{name:"Save changes"}).click();
+    await expect(page.locator(".read-goal")).toContainText("Target date ·");
+    assert.ok(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"));
+  } finally { await f.close(); }
+});
+
+test("changing only a guided date preserves the proposed wording when switching to manual", async () => {
+  const f = await browserFixture({ async suggest(_system, input, validate) {
+    const { stage } = JSON.parse(input);
+    return validate(stage === "actions" ? { actions: ["Publish the checklist", "Review workshop notes"], suggestedDate:draft.end } :
+      { goal: "Publish the checklist and record feedback from the workshop." });
+  } }, resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=off,smart-goal-target-date=on" }, "local"));
+  try {
+    const saved = await historicalFocus(f);
+    const { page } = f;
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await page.goto(f.origin + "/?focus=" + saved.id);
+    await button("Guide with AI").click();
+    await button("Next").click();
+    await button("Add SMART goal").click();
+    await page.getByRole("radio", {name:"Publish the checklist"}).check();
+    await page.getByLabel("No target date", { exact:true }).check();
+    await button("Next").click();
+    const proposed = "Publish the checklist and record feedback from the workshop.";
+    const wording = page.getByLabel("SMART goal", { exact: true });
+    await expect(wording).toHaveValue(proposed);
+    const wordingBox = (await wording.boundingBox())!;
+    const dateBox = (await page.getByLabel("Target date", { exact: true }).boundingBox())!;
+    assert.ok(wordingBox.y + wordingBox.height < dateBox.y, "Show the wording first on guided review");
+    await page.getByLabel("No target date", { exact:true }).uncheck();
+    await page.getByLabel("Target date", { exact:true }).fill(draft.end);
+    await button("Write myself").click();
+    await expect(page.getByLabel("SMART goal 2", {exact:true})).toHaveValue(proposed);
+    await expect(page.getByLabel("Target date", { exact:true }).last()).toHaveValue(draft.end);
+  } finally { await f.close(); }
+});
+
+test("the goal date reads as a separate field with a closely paired opt-out", async () => {
+  const features = resolveFeatureConfig({ LANTERN_FEATURES: "smart-goal-target-date=on" }, "local");
+  const f = await browserFixture(undefined, features);
+  try {
+    const saved = await historicalFocus(f);
+    const { page } = f;
+    for (const width of [320, 390, 1050]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const editingObjective of [false, true]) {
+        await page.goto(f.origin + "/?focus=" + saved.id);
+        const edit = editingObjective
+          ? page.getByRole("button", { name: "Edit objective", exact: true })
+          : page.locator(".read-goal").first().getByRole("button", { name: "Edit", exact: true });
+        await edit.click();
+        const wording = page.getByLabel(editingObjective ? "SMART goal 1" : "SMART goal", { exact: true });
+        const date = page.getByLabel("Target date", { exact: true }).first();
+        await date.waitFor();
+        const textBox = (await wording.boundingBox())!;
+        const dateBox = (await date.boundingBox())!;
+        const heading = (await page.getByText("Target date", { exact: true }).first().boundingBox())!;
+        const choice = (await page.getByText("No target date", { exact: true }).first().boundingBox())!;
+        assert.ok(heading.y - (textBox.y + textBox.height) >= 12, "Separate the goal wording and date field");
+        assert.ok(choice.height >= 44, "Keep the whole checkbox label tappable");
+        if (width === 1050) {
+          assert.ok(choice.x >= dateBox.x + dateBox.width);
+          assert.ok(Math.abs(choice.y + choice.height / 2 - dateBox.y - dateBox.height / 2) <= 1,
+            "Center the checkbox label alongside the date picker");
+        } else {
+          const gap = choice.y - (dateBox.y + dateBox.height);
+          assert.ok(gap >= 0 && gap <= 8, "Keep the stacked opt-out close to its date picker");
+          assert.equal(choice.x, dateBox.x);
+        }
+      }
+    }
+  } finally { await f.close(); }
 });

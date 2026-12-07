@@ -103,7 +103,7 @@ export const benchmarkScenarios: BenchmarkScenario[] = [
     summary: "One-line product idea; the member supplies the audience when asked.",
     work: "I'm building an application that generates gospel videos.",
     member: { replies: [{ when: who, say: "People who don't yet know Jesus." }] },
-    typeChoice: "normal", goals: [{ action: 0 }],
+    typeChoice: "normal", goals: [{ action: 0, date: cycle.end }],
     expect: { criteria: ["The audience the member gave appears in the objective they see."] },
     contract: {
       includes: [{ label: "audience from the member's answer", pattern: /know (about )?jesus|seekers|non-?believers|not yet (know|encounter|met)|n't (yet )?met jesus|unreached/i }],
@@ -126,11 +126,20 @@ export const benchmarkScenarios: BenchmarkScenario[] = [
     },
   },
   {
+    ...base, id: "bench-undated-checklist", category: "proficient", role: "Workshop trainer", issues: ["#195"],
+    summary: "The member explicitly leaves an onboarding checklist goal undated.",
+    work: "Help workshop trainers prepare new colleagues by documenting the onboarding checklist.",
+    member: { replies: [{ when: /./, say: "Workshop trainers use the checklist to onboard new colleagues." }] },
+    typeChoice: "normal", goals: [{action:"Publish the onboarding checklist", date:null}],
+    expect: { criteria: ["Return editable action wording when a member chooses No target date."] },
+    contract: { goals:1, goalIncludes:[{label:"checklist",pattern:/checklist/i}] },
+  },
+  {
     ...base, id: "bench-refine-onboarding-goal", category: "rewording", role: "Pilot coordinator",
     summary: "The member asks the coach for a more observable onboarding goal and reviews its suggested edit.",
     work: "Help new starters find their way through onboarding. I want to learn what they find useful.",
     member: { replies: [{ when: /./, say: "I can ask new starters which onboarding step helped them." }] },
-    typeChoice: "normal", goals: [{action:"Document one onboarding step", refinement:"use"}],
+    typeChoice: "normal", goals: [{action:"Document one onboarding step", date:cycle.end, refinement:"use"}],
     expect: {criteria:["Offer an editable refinement which preserves the goal's scope and target date."]},
     contract: {includes:[{label:"onboarding",pattern:/onboarding|new starters/i}], goals:1},
   },
@@ -144,7 +153,7 @@ export const benchmarkScenarios: BenchmarkScenario[] = [
       { when: who, say: "Young people on social media who haven't heard the gospel." },
     ], otherwise: "I'm not sure." },
     // The member types their own action with no evidence, as members often do.
-    typeChoice: "normal", goals: [{ action: "Cut short versions of new films for social media" }],
+    typeChoice: "normal", goals: [{ action: "Cut short versions of new films for social media", date: cycle.end }],
     expect: { criteria: ["A goal is drafted from the member's action even though they cannot name evidence."] },
     contract: {
       includes: [{ label: "short social versions", pattern: /short|social|clip/i }],
@@ -182,7 +191,7 @@ export const benchmarkScenarios: BenchmarkScenario[] = [
       { when: who, say: "Churches in East Africa that use our videos for outreach events." },
       { when: what, say: "Subtitles ready before their outreach events instead of after." },
     ] },
-    typeChoice: "normal", goals: [{ action: 0 }],
+    typeChoice: "normal", goals: [{ action: 0, date: cycle.end }],
     expect: { criteria: ["The objective keeps subtitles, the churches and their outreach events."] },
     contract: {
       maxQuestions: 1,
@@ -237,7 +246,7 @@ export const benchmarkScenarios: BenchmarkScenario[] = [
     summary: "A clear objective with beneficiary, change and evidence.",
     work: "Help ministry partners in Latin America find our Spanish films faster by improving search in the partner portal, so they raise fewer support requests about films they cannot find.",
     member: { replies: [] },
-    typeChoice: "normal", goals: [{ action: 0 }],
+    typeChoice: "normal", goals: [{ action: 0, date: cycle.end }],
     expect: { criteria: ["The coach keeps the partners, search and support-request evidence."] },
     contract: {
       maxQuestions: 1,

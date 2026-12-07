@@ -90,6 +90,7 @@ test("editing a drafted goal keeps its feedback for refining that goal alone", a
   await f.page.getByLabel("Other — none of these apply").check();
   await f.button("Next").click();
   await f.button(action).click();
+  await f.page.getByLabel("No target date",{exact:true}).check();
   await f.button("Draft goal").click();
   await expect(f.page.getByText(feedback, { exact: true })).toBeVisible();
   const field = f.page.getByLabel("SMART goal 1", { exact: true });
@@ -143,7 +144,7 @@ test("resolving a refinement with the keyboard returns focus to the selected goa
   } });
   const original = `By 31 December ${fixtureYear}, discuss the guide with one reviewer`;
   const created = await f.request("member", "/api/focuses", "POST", {
-    ...draft, sections: [{ ...draft.sections[0], goals: ["Publish the checklist", original] }],
+    ...draft, goalDateChanges:[{section:0,goal:0,targetDate:null},{section:0,goal:1,targetDate:draft.end}], sections: [{ ...draft.sections[0], goals: ["Publish the checklist", original] }],
   });
   assert.equal(created.status, 201);
   await editSavedGoals(f, (await created.json()).id);
@@ -169,22 +170,20 @@ test("refining a dated goal keeps its saved past deadline in the proposal, revie
     return validate({ goal: "Record the reviewer's feedback" });
   } });
   const sibling = "Publish the checklist";
-  const created = await f.request("member", "/api/focuses", "POST", {
-    ...draft, sections: [{ kind: "normal", objective: idea, goals: [sibling], alignment: { other: true, initiatives: [] } }],
-  });
+  const targetDate = "2026-11-15";
+  const original = `By 31 December ${fixtureYear}, discuss the guide`;
+  const created = await f.request("member", "/api/focuses", "POST", {...draft, sections:[]});
   assert.equal(created.status, 201);
   const focus = await created.json();
   const path = "/api/focuses/" + focus.id;
-  const targetDate = "2026-11-15";
-  const original = `By 31 December ${fixtureYear}, discuss the guide`;
-  const added = await f.request("member", path + "/sections/0/goals", "POST", {
-    version: focus.version, text: original, targetDate,
-  });
-  assert.equal(added.status, 201);
+  // The member picked this date before it passed.
+  await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [focus.id, JSON.stringify([{
+    kind:"normal",objective:idea,goals:[sibling,original],alignment:{other:true,initiatives:[]},goalTargetDates:[{goal:1,targetDate}],
+  }])]);
   await editSavedGoals(f, focus.id);
   await f.page.getByRole("region", { name: "Goal coaching" }).nth(1)
     .getByRole("button", { name: "Refine this goal with AI" }).click();
-  const proposal = "By 15 November 2026, record the reviewer's feedback";
+  const proposal = "Record the reviewer's feedback";
   await expect(f.page.getByText(proposal, { exact: true })).toBeVisible();
   await expect(f.page.getByLabel("Target date for this goal")).toHaveCount(0);
   await expect(f.page.getByLabel("SMART goal 2", { exact: true })).toHaveValue(original);

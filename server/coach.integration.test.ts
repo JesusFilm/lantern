@@ -1,3 +1,5 @@
+import { historicalFocus } from "./coach-test-support.js";
+import { resolveFeatureConfig } from "./features.js";
 import { fixtureYear } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -747,13 +749,13 @@ test("mixed focus replacements retain dates by source position and update coachi
 });
 
 test("dated commands enforce ownership, version, period and confirmed status", async () => {
-  const f = await coachingFixture();
+  const f = await coachingFixture(undefined, resolveFeatureConfig({LANTERN_FEATURES:"smart-goal-target-date=on,coach-redesign=off"}, "local"), { now: () => new Date("2026-10-01T12:00:00Z") });
   try {
-    const create = async () => (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const create = async () => historicalFocus(f);
     const focus = await create();
     const path = "/api/focuses/" + focus.id;
     const goals = path + "/sections/0/goals";
-    const input = { version: 1, text: "Same wording", targetDate: draft.start };
+    const input = { version: 1, text: "Same wording", targetDate: draft.start, timeZone:"UTC" };
     const write = (body: unknown, actor = "member", url = goals, method = "POST") => f.request(actor, url, method, body);
     for (const [role, status] of [["signed-out", 401], ["peer", 404], ["lead", 404], ["outsider", 404]] as const)
       assert.equal((await write(input, role)).status, status);
@@ -771,7 +773,7 @@ test("dated commands enforce ownership, version, period and confirmed status", a
     const adds = await Promise.all([write(input), write(input)]);
     assert.deepEqual(adds.map(r => r.status).sort(), [201, 409]);
     const patch = (body: object) => write(body, "member", goals + "/1", "PATCH");
-    for (const body of [{ version: 2 }, { version: 2, targetDate: null }, { version: 2, targetDate: "" }])
+    for (const body of [{ version: 2 }, { version: 2, targetDate: "" }])
       assert.equal((await patch(body)).status, 400);
     assert.equal((await write({ version: 2, text: "Legacy" }, "member", goals + "/0", "PATCH")).status, 400);
     const edits = await Promise.all([patch({ version: 2, text: "By another day" }), patch({ version: 2, text: "By another day" })]);
@@ -788,7 +790,7 @@ test("dated commands enforce ownership, version, period and confirmed status", a
     assert.deepEqual(record.focus.sections[0].goals, [checkpoint.goal, "By another day"]);
     assert.equal((await confirm(4)).status, 409);
     assert.equal((await review(4)).status, 200);
-    const race = await Promise.all([confirm(4), patch({ version: 4, targetDate: draft.start })]);
+    const race = await Promise.all([confirm(4), patch({ version: 4, targetDate: draft.start, timeZone:"UTC" })]);
     assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
     if (race[1].status === 200) {
       assert.equal((await review(5)).status, 200);
@@ -797,9 +799,9 @@ test("dated commands enforce ownership, version, period and confirmed status", a
     const frozen = await (await f.request("member", path)).json();
     assert.equal((await patch({ version: frozen.version, text: "Late edit" })).status, 409);
     assert.deepEqual(await (await f.request("member", path)).json(), frozen);
-    const full = await (await f.request("member", "/api/focuses", "POST", {
-      ...draft, sections: [{ ...draft.sections[0], goals: Array.from({ length: 100 }, (_, i) => `Existing goal ${i + 1}`) }],
-    })).json();
+    const full = await historicalFocus(f, {
+      ...draft, sections: [{ ...draft.sections[0]!, goals: Array.from({ length: 100 }, (_, i) => `Existing goal ${i + 1}`) }],
+    });
     assert.equal(full.sections[0].goals.length, 100);
     assert.equal((await write(input, "member", "/api/focuses/" + full.id + "/sections/0/goals")).status, 400);
     assert.deepEqual(await (await f.request("member", "/api/focuses/" + full.id)).json(), full);
@@ -828,7 +830,7 @@ test("date writes follow preview membership while existing data survives flag ch
   const states = new Map(config.states);
   const f = await coachingFixture(undefined, { ...config, states });
   try {
-    const focus = await (await f.request("member", "/api/focuses", "POST", draft)).json();
+    const focus = await historicalFocus(f);
     const path = "/api/focuses/" + focus.id;
     const goals = path + "/sections/0/goals";
     const body = { version: 1, text: "Preview goal", targetDate: draft.end };
@@ -853,7 +855,7 @@ test("date writes follow preview membership while existing data survives flag ch
 });
 
 test("dated goal writes retain archived initiative snapshots and refresh active snapshots", async () => {
-  const f = await coachingFixture();
+  const f = await coachingFixture(undefined, resolveFeatureConfig({LANTERN_FEATURES:"smart-goal-target-date=on"},"local"));
   try {
     const directionPath = "/api/department/direction";
     const configured = await f.request("lead", directionPath, "PUT", {
@@ -865,6 +867,7 @@ test("dated goal writes retain archived initiative snapshots and refresh active 
     const direction = await configured.json();
     const [historical, active] = direction.initiatives;
     const created = await f.request("member", "/api/focuses", "POST", { ...draft,
+      goalDateChanges: [{section:0,goal:0,targetDate:null}],
       sections: [{ ...draft.sections[0], alignment: { initiatives: [{ id: historical.id }, { id: active.id }], other: false } }],
     });
     assert.equal(created.status, 201);
