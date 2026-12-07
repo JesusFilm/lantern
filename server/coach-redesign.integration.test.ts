@@ -1065,3 +1065,16 @@ test("an explicit kind recommendation is translated even when the member names s
     assert.equal((await response.json()).question, "The objective type should be Personal development.");
   } finally { await f.close(); }
 });
+
+test("guided wording carries an explicitly undated choice without generating a deadline", async () => {
+  const coach: CoachProvider = {async suggest(_prompt,_input,validate) {return validate({goal:"By 31 March 2027, review the workshop checklist."});}};
+  const f = await coachingFixture(coach,resolveFeatureConfig({LANTERN_FEATURES:"coach=on,coach-redesign=on,smart-goal-target-date=on"},"local"));
+  try {
+    for (const targetDate of [null, activeCheckpoint.date]) {
+      const response = await f.request("member","/api/coach/suggest","POST",{stage:"goal",
+        context:{...activeCheckpoint, date:targetDate ?? "", targetDate}});
+      assert.equal(response.status,200);
+      assert.equal((await response.json()).goal,"review the workshop checklist.");
+    }
+  } finally {await f.close();}
+});

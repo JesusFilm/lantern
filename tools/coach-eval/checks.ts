@@ -110,11 +110,16 @@ export function checkTranscript(transcript: Transcript, scenario: Scenario, rede
   const { start, end } = scenario.focus;
   const earliest = transcript.today > start ? transcript.today : start;
   const dateIssues: string[] = [];
-  for (const plan of outcome.plans) {
+  for (const [index, plan] of outcome.plans.entries()) {
+    if (scenario.goals[index]?.date === null && plan.targetDate !== null)
+      dateIssues.push("The explicit No target date choice was lost.");
     if (plan.suggestedDate && (plan.suggestedDate < earliest || plan.suggestedDate > end))
       dateIssues.push(`suggested ${plan.suggestedDate} outside ${earliest}..${end}`);
     const written = plan.goal ? goalDate(plan.goal) : undefined;
-    if (plan.goal && written !== plan.date)
+    if (plan.targetDate !== undefined) {
+      if (written || (plan.targetDate ?? "") !== plan.date || plan.targetDate !== null && (plan.targetDate < earliest || plan.targetDate > end))
+        dateIssues.push("Goal must keep the selected date separately from the wording.");
+    } else if (plan.goal && written !== plan.date)
       dateIssues.push(`goal dated ${written ?? "(none)"} instead of ${plan.date}`);
   }
   const expected = scenario.expect.initiatives;

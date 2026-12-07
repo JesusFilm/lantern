@@ -1,10 +1,12 @@
-import { useId, type Ref } from "react";
+import { createContext, useContext, useId, type Ref } from "react";
 import { goalTargetDate, type PositionFocus } from "../../shared/focus.js";
 import type { EditTarget } from "./useDraftFocusWorkflow.js";
 import { FocusStatus } from "./FocusProgress.js";
 import { AlignmentSummary } from "./InitiativeChoices.js";
 import { ObjectiveType } from "./ObjectiveType.js";
 import { formatFocusDate } from "./focusDate.js";
+
+export const GoalDateVisibility = createContext(false);
 
 type DocumentAction = (target: EditTarget, source: PositionFocus) => void;
 interface DocumentProps {
@@ -29,6 +31,7 @@ export function FocusObjective({
   showProgress?: boolean;
 }) {
   const id = useId();
+  const showUnchosen = useContext(GoalDateVisibility);
   const section = focus.sections[index]!;
   const editable = focus.status === "draft" && !!onEdit;
   return (
@@ -89,7 +92,7 @@ export function FocusObjective({
                   </span>
                   <div>
                     <p className="read-text">{goal} {showProgress && <FocusStatus section={index} goal={goalIndex} />}</p>
-                    {targetDate && <p className="muted">Target date · <time dateTime={targetDate}>{formatFocusDate(targetDate, "long")}</time></p>}
+                    {targetDate ? <p className="muted">Target date · <time dateTime={targetDate}>{formatFocusDate(targetDate, "long")}</time></p> : (targetDate === null || showUnchosen) && <p className="muted">{targetDate === null ? "No target date" : "Target date not chosen"}</p>}
                   </div>
                   {editable && (
                     <div className="goal-tools">

@@ -1,0 +1,41 @@
+.focus-writing > .field + .goal-target-field {
+  margin-top: var(--space-4);
+}
+
+.goal-editor-list textarea + .goal-target-field {
+  margin-top: var(--space-2);
+}
+
+.goal-editor-list > .field:has(> .goal-target-field) > label {
+  font-size: var(--text-body);
+}
+
+.goal-target-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+.goal-target-controls input[type="date"] {
+  width: auto;
+  max-width: 100%;
+}
+
+.goal-target-controls input[type="date"]:disabled {
+  background: var(--surface-subtle);
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  .goal-target-controls {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .goal-target-controls input[type="date"] {
+    width: 100%;
+    font-size: var(--text-body);
+  }
+}

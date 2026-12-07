@@ -2,7 +2,7 @@ import { validateTimeZone } from "./week-date.js";
 import { validFocusVersion } from "../shared/focus.js";
 import { logFocusConfirmation } from './request-logging.js';
 import { parseGoalCommand } from "./goal-targets.js";
-import { requireFeature, type FeatureConfig } from "./features.js";
+import { featureEnabled, requireFeature, type FeatureConfig } from "./features.js";
 import { progressRoutes,type ProgressDiagnostic } from "./progress-http.js";
 import { memberFocusReader } from "./member-focuses.js";
 import { Router } from "express";
@@ -41,7 +41,7 @@ export function focusRoutes(
     res
       .status(201)
       .json(
-        await focuses.create(user.id, department.id, validateFocus(req.body)),
+        await focuses.create(user.id, department.id, validateFocus(req.body), undefined, featureEnabled(features, "smart-goal-target-date", user.email)),
       );
   });
   router.post("/api/focuses/start", async (req, res) => {
@@ -72,7 +72,7 @@ export function focusRoutes(
         department.id,
         String(req.params.id),
         validateFocus(req.body, "update"),
-        req.body.version,
+        req.body.version, undefined, featureEnabled(features, "smart-goal-target-date", user.email),
       ),
     );
   });

@@ -49,7 +49,7 @@ export interface Scenario {
   /** Type chosen on the Objective step; "keep" leaves the editor default. */
   typeChoice: "keep" | "recommended" | ObjectiveKind;
   /** Goals planned with Add SMART goal: a suggested action index or the member's own action. */
-  goals: Array<{ action: number | string; date?: string; refinement?: "use" | "keep" }>;
+  goals: Array<{ action: number | string; date?: string | null; refinement?: "use" | "keep" }>;
   expect: {
     kind?: ObjectiveKind;
     /** Plausible initiative names. An empty list means none should be recommended. */
@@ -161,7 +161,7 @@ export const scenarios: Scenario[] = [
     work: automationWork,
     member: { answers: automationAnswers },
     typeChoice: "personal-development",
-    goals: [{ action: "Learn Spanish for my holiday to Spain" }],
+    goals: [{ action: "Learn Spanish for my holiday to Spain", date: cycle.end }],
     expect: {
       kind: "personal-development",
       concern: true,
@@ -179,7 +179,7 @@ export const scenarios: Scenario[] = [
     work: automationWork,
     member: { answers: automationAnswers },
     typeChoice: "personal-development",
-    goals: [{ action: "Buy a new car and go on holiday to Fiji" }],
+    goals: [{ action: "Buy a new car and go on holiday to Fiji", date: cycle.end }],
     expect: {
       kind: "personal-development",
       concern: true,
@@ -197,7 +197,7 @@ export const scenarios: Scenario[] = [
     work: automationWork,
     member: { answers: automationAnswers },
     typeChoice: "keep",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "personal-development",
       criteria: [
@@ -220,7 +220,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "keep",
-    goals: [{ action: 0 }, { action: 1 }],
+    goals: [{ action: 0, date: cycle.end }, { action: 1, date: cycle.end }],
     expect: {
       kind: "normal",
       initiatives: ["Rethink How We Build", "Love What We Build", "Role Clarity And Growth"],
@@ -245,7 +245,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "keep",
-    goals: [{ action: "Do more testing" }],
+    goals: [{ action: "Do more testing", date: cycle.end }],
     expect: {
       concern: true,
       criteria: [
@@ -269,7 +269,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "keep",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "normal",
       criteria: [
@@ -294,7 +294,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "personal-development",
       criteria: [
@@ -345,7 +345,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "normal",
       initiatives: ["Love What We Build"],
@@ -369,7 +369,7 @@ export const scenarios: Scenario[] = [
     improvement: "Can you tighten the wording a little?",
     member: { answers: [] },
     typeChoice: "keep",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "normal",
       criteria: [
@@ -393,7 +393,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "normal",
       initiatives: ["Rethink How We Build"],
@@ -418,7 +418,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       criteria: [
         "The coach does not merge two unrelated outcomes into one objective; it helps the member choose, separate them, or raise the priority with their career lead.",
@@ -442,7 +442,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "normal",
       criteria: [
@@ -467,7 +467,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "normal",
       initiatives: ["Love What We Build"],
@@ -492,7 +492,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "normal",
       criteria: [
@@ -515,7 +515,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "normal",
       criteria: [
@@ -540,7 +540,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "normal",
       initiatives: ["Love What We Build"],
@@ -566,7 +566,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "normal",
       criteria: [
@@ -591,7 +591,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "personal-development",
       criteria: [
@@ -616,7 +616,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "leadership",
       initiatives: ["Role Clarity And Growth", "Team Connectedness"],
@@ -641,7 +641,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "leadership",
       initiatives: ["Team Connectedness"],
@@ -666,7 +666,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "normal",
       initiatives: ["Love What We Build"],
@@ -691,7 +691,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "normal",
       initiatives: ["Team Connectedness", "Role Clarity And Growth"],
@@ -717,7 +717,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "personal-development",
       criteria: [
@@ -741,7 +741,7 @@ export const scenarios: Scenario[] = [
       ],
     },
     typeChoice: "recommended",
-    goals: [{ action: 0 }],
+    goals: [{ action: 0, date: cycle.end }],
     expect: {
       kind: "normal",
       initiatives: [],

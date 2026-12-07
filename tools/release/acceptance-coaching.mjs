@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { expect } from "@playwright/test";
 
 // Ordinary authenticated routes; the enclosing fixture owns synthetic cleanup.
-export async function runCoachingJourney({ context, origin, runId, enabled, focusDefaults = false, redesigned = false, objectiveIdeas = false }) {
+export async function runCoachingJourney({ context, origin, runId, enabled, focusDefaults = false, redesigned = false, objectiveIdeas = false, structuredDates = false }) {
   const page = await context.newPage();
   const button = name => page.getByRole("button", { name, exact: true });
   const guidedIdeas = redesigned && objectiveIdeas;
@@ -112,6 +112,7 @@ export async function runCoachingJourney({ context, origin, runId, enabled, focu
     .getByLabel("Objective", { exact: true })
     .inputValue();
   let goal;
+  let selectedDate = null;
   let save = button("Save objective");
   if (enabled) {
     const next = page.getByRole("button", { name: "Next", exact: true });
@@ -128,6 +129,8 @@ export async function runCoachingJourney({ context, origin, runId, enabled, focu
         await addGoal.click();
         await page.getByLabel("SMART goal 1", { exact: true }).fill("Review three synthetic build failures and record useful diagnostic steps.");
       }
+      if (!planned && structuredDates)
+        await page.getByLabel("No target date", {exact:true}).check();
       return page.getByLabel("SMART goal 1", { exact: true }).inputValue();
     }
     let ideas = true;
@@ -158,6 +161,7 @@ export async function runCoachingJourney({ context, origin, runId, enabled, focu
       const targetDate = new Date(Date.now() + 30 * 86400000)
         .toISOString()
         .slice(0, 10);
+      selectedDate = targetDate;
       await page.getByLabel("Target date", { exact: true }).fill(targetDate);
       if (!guidedIdeas) await page.getByRole("radio").first().check();
       await expect(page.getByLabel("Target date", { exact: true })).toHaveValue(
@@ -192,6 +196,7 @@ export async function runCoachingJourney({ context, origin, runId, enabled, focu
     goal =
       "Review three synthetic build failures and record useful diagnostic steps.";
     await page.getByLabel("SMART goal 1", { exact: true }).fill(goal);
+    if (structuredDates) await page.getByLabel("No target date", {exact:true}).check();
   }
   const beforeSave = await context.request.get(
     origin + "/api/focuses/" + focusId,
@@ -227,7 +232,13 @@ export async function runCoachingJourney({ context, origin, runId, enabled, focu
       assert.equal(record.focus.sections.length, 1);
       assert.equal(record.focus.sections[0].objective, objective);
       assert.deepEqual(record.focus.sections[0].goals, [goal]);
-      return record.requests.at(-1)?.document.sections[0]?.goals[0];
+      const snapshot = record.requests.at(-1)?.document.sections[0];
+      if (structuredDates && snapshot) {
+        const expected = [{goal:0,targetDate:selectedDate}];
+        assert.deepEqual(record.focus.sections[0].goalTargetDates, expected);
+        assert.deepEqual(snapshot.goalTargetDates, expected);
+      }
+      return snapshot?.goals[0];
     })
     .toBe(goal);
   await page.close();

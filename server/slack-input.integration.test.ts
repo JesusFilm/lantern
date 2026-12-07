@@ -359,7 +359,7 @@ test('Slack goal and parent form changes roll back together, with stale retries 
 test('Slack preserves saved focus snapshots and hidden privacy while editing only goal fields',async()=>{
  const f=await world();
  try {
-  const draft={title:'Testing focus',start:'2026-01-01',end:fixtureEnd,sections:[{kind:'normal',objective:'Improve release confidence',goals:['Smoke test the apps']}]};
+  const draft={title:'Testing focus',goalDateChanges:[{section:0,goal:0,targetDate:null}],start:'2026-01-01',end:fixtureEnd,sections:[{kind:'normal',objective:'Improve release confidence',goals:['Smoke test the apps']}]};
   const created=await (await f.request('member','/api/focuses','POST',draft)).json();
   await f.request('member','/api/coach/focuses/'+created.id+'/request','POST',{version:created.version});
   const focus=(await (await f.request('lead','/api/coach/focuses/'+created.id+'/confirm','POST',{version:created.version})).json()).focus;

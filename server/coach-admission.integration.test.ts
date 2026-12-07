@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { checkpoint, coachingFixture, draft } from "./coach-test-support.js";
 import { resolveFeatureConfig } from "./features.js";
 
-const features = resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=off,objective-ideas=on" }, "local");
+const features = resolveFeatureConfig({ LANTERN_FEATURES: "smart-goal-target-date=off,coach=on,coach-redesign=off,objective-ideas=on" }, "local");
 const now = () => new Date("2026-12-03T00:00:00Z");
 const ideas = "/api/weekly-lookback/directions";
 const coach = "/api/coach/suggest";

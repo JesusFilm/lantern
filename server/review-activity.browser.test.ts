@@ -67,7 +67,7 @@ test('collapsed sidebar shows the unread count at the review icon corner', async
 
 test('hidden review activity retains the original ungrouped list', async t => {
  const {resolveFeatureConfig}=await import('./features.js');
- const f=await coachingFixture(undefined,resolveFeatureConfig({LANTERN_FEATURES:'review-activity=off'},'local'));t.after(()=>f.close());
+ const f=await coachingFixture(undefined,resolveFeatureConfig({LANTERN_FEATURES:'review-activity=off,smart-goal-target-date=off'},'local'));t.after(()=>f.close());
  const focus=await(await f.request('member','/api/focuses','POST',draft)).json();
  await f.request('member',`/api/coach/focuses/${focus.id}/request`,'POST',{version:focus.version});
  const vite=await createServer({server:{middlewareMode:true,hmr:false},appType:'spa'});t.after(()=>vite.close());f.app.use(vite.middlewares);

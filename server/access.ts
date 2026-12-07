@@ -151,7 +151,7 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   router.use(changelogRoutes(db, requireUser, features, config.pullRequest, config.discoverPullRequests, config.pullContext, config.writeChangelog));
   router.use(reviewActivityRoutes(db, requireUser, features));
   const coachAdmission = new CoachAdmission();
-  router.use(coachRoutes(db, requireUser, coachAdmission, config.coach, (user) => featureEnabled(features, 'coach', user.email), (user) => featureEnabled(features, 'coach-redesign', user.email), config.now, user => featureEnabled(features, 'objective-ideas', user.email)));
+  router.use(coachRoutes(db, requireUser, coachAdmission, config.coach, (user) => featureEnabled(features, 'coach', user.email), (user) => featureEnabled(features, 'coach-redesign', user.email), config.now, user => featureEnabled(features, 'objective-ideas', user.email), user => featureEnabled(features, 'smart-goal-target-date', user.email)));
   router.use(focusRoutes(db, requireUser, features, config.progressLog, config.now));
   router.use(directionRoutes(db, requireUser));
   router.use(weeklyRoutes(db, requireUser, coachAdmission, features, config.now, () => config.slack?.goalCoaching?.memberIds, config.coach));

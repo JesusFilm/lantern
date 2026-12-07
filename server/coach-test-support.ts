@@ -54,7 +54,7 @@ export async function coachingFixture(
   const origin = `http://127.0.0.1:${a.port}`;
   // Existing journeys retain legacy autosave publishing; publishing tests opt in explicitly.
   // Coaching tests show the coach unless a test chooses its own feature settings.
-  const shown = features ?? (options.defaultFeatures === false ? undefined : resolveFeatureConfig({ LANTERN_FEATURES: "coach-redesign=off,weekly-publishing=off" }, "local"));
+  const shown = features ?? (options.defaultFeatures === false ? undefined : resolveFeatureConfig({ LANTERN_FEATURES: "smart-goal-target-date=off,coach-redesign=off,weekly-publishing=off" }, "local"));
   const app = createApp(fixture.runtime, { origin, logging:options.logging, slack:options.slack, flagOwnerEmail:options.flagOwnerEmail, now: options.now, pullContext:options.pullContext, writeChangelog:options.writeChangelog, discoverPullRequests: options.discoverPullRequests, pullRequest:options.pullRequest, coach, features: shown,
     githubAvatars: options.githubAvatars, localUserId:options.localAccess?ids.member:undefined,
     github: options.github ? { ownerId: ids.lead, source: options.github } : undefined });
@@ -88,6 +88,16 @@ export async function coachingFixture(
     },
   };
 }
+// Represents a document written before the date picker existed. Normal saves in
+// the test still go through the authenticated HTTP interface.
+export async function historicalFocus(f: Awaited<ReturnType<typeof coachingFixture>>, values: import("../shared/focus.js").FocusDraft = draft as import("../shared/focus.js").FocusDraft) {
+  const response = await f.request("member", "/api/focuses", "POST", { ...values, sections: [] });
+  assert.equal(response.status, 201);
+  const saved = await response.json();
+  await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [saved.id, JSON.stringify(values.sections)]);
+  return { ...saved, sections: values.sections };
+}
+
 export const checkpoint = {
   step: 7,
   work: "Private project thoughts",
@@ -113,7 +123,7 @@ export const draft = {
   end: checkpoint.end,
   sections: [
     {
-      kind: "normal",
+      kind: "normal" as const,
       objective: checkpoint.objective,
       goals: [checkpoint.goal],
     },

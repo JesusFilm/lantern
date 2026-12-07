@@ -14,7 +14,7 @@ test("one request uses current member evidence and excludes saved objectives", a
       {wording:"Help engineers find failures!", why:"You planned to trace a delay.",sources:[id]},
       {wording:"Make approval delays visible to reviewers.", why:"You planned to trace a delay.",sources:[id]},
       {wording:"Make approval delays visible to reviewers", why:"You planned to trace a delay.",sources:[id]}]});
-  } },resolveFeatureConfig({LANTERN_FEATURES:"coach=on,objective-ideas=on"},"local"),{now:()=>new Date("2026-12-03T00:00:00Z")});
+  } },resolveFeatureConfig({LANTERN_FEATURES:"coach=on,objective-ideas=on,smart-goal-target-date=off"},"local"),{now:()=>new Date("2026-12-03T00:00:00Z")});
   try {
     const create = (week:string,text:string,role="member") => f.request(role,"/api/weeks/"+week+"/plans","POST",{version:0,goals:[{text,links:[]}]});
     const post = () => f.request("member","/api/weekly-lookback/directions","POST",{});
@@ -46,7 +46,7 @@ test("new saved objectives invalidate in-flight ideas and the experiment is opt-
   const f = await coachingFixture({async suggest(_system, payload, validate) {
     signalStarted(); await resume;
     return validate({directions:[{wording:"Help engineers find failures",why:"You planned to investigate failures.",sources:[JSON.parse(payload).goals[0].id]}]});
-  }},resolveFeatureConfig({LANTERN_FEATURES:"coach=on,coach-redesign=on,objective-ideas=preview",LANTERN_PREVIEW_EMAILS:"member@example.test"},"local"),
+  }},resolveFeatureConfig({LANTERN_FEATURES:"coach=on,coach-redesign=on,objective-ideas=preview,smart-goal-target-date=off",LANTERN_PREVIEW_EMAILS:"member@example.test"},"local"),
     {now:()=>new Date("2026-12-03T00:00:00Z")});
   try {
     const post = (role:string) => f.request(role,"/api/weekly-lookback/directions","POST",{});
@@ -75,7 +75,7 @@ test("guided author picks an objective in one click and saves only reviewed word
       return validate({directions:[{wording:"Find where approval stalls",kind:"leadership",initiativeId:input.initiatives?.[0]?.id,why:"You planned to trace handoff delays.",sources:[input.goals[0].id]}]});
     }
     throw Error("No optional review in fixture");
-  } }, resolveFeatureConfig({ LANTERN_FEATURES:"coach=on,objective-ideas=on,coach-redesign=on" },"local"),
+  } }, resolveFeatureConfig({ LANTERN_FEATURES:"coach=on,objective-ideas=on,coach-redesign=on,smart-goal-target-date=off" },"local"),
     { now: () => new Date("2026-12-03T00:00:00Z") });
   const vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:"spa"});
   f.app.use(vite.middlewares);
@@ -139,7 +139,7 @@ test("guided goals keep the original until the member chooses a proposed refinem
     }
     if (input.stage === "goal") return validate({goal:original,concern:feedback});
     throw Error("Unexpected request");
-  }},resolveFeatureConfig({LANTERN_FEATURES:"coach=on,objective-ideas=on,coach-redesign=on"},"local"));
+  }},resolveFeatureConfig({LANTERN_FEATURES:"coach=on,objective-ideas=on,coach-redesign=on,smart-goal-target-date=off"},"local"));
   const vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:"spa"});
   f.app.use(vite.middlewares);
   const browser = await chromium.launch();
@@ -204,7 +204,7 @@ test("guided goals keep the original until the member chooses a proposed refinem
 
 test("manual author can return to writing with an empty history", async () => {
   const f = await coachingFixture({ async suggest() { throw Error("Unexpected inference"); } },
-    resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,objective-ideas=on,coach-redesign=on" }, "local"));
+    resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,objective-ideas=on,coach-redesign=on,smart-goal-target-date=off" }, "local"));
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "spa" });
   f.app.use(vite.middlewares);
   const browser = await chromium.launch();
@@ -231,7 +231,7 @@ test("direct idea saves in three taps on desktop and mobile; replacing manual wo
   const f = await coachingFixture({async suggest(_system,payload,validate) {
     const {goals,initiatives} = JSON.parse(payload);
     return validate({directions:[{wording:"Make release alerts actionable",why:"You planned to try clearer alerts.",kind:"normal",initiativeId:initiatives[0].id,sources:[goals[0].id]}]});
-  }},resolveFeatureConfig({LANTERN_FEATURES:"coach=on,objective-ideas=on"},"local"),{now:()=>new Date("2026-12-03T00:00:00Z")});
+  }},resolveFeatureConfig({LANTERN_FEATURES:"coach=on,objective-ideas=on,smart-goal-target-date=off"},"local"),{now:()=>new Date("2026-12-03T00:00:00Z")});
   const vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:"spa"});
   f.app.use(vite.middlewares);
   const browser = await chromium.launch();
@@ -285,7 +285,7 @@ test("the planning trial supplies two weeks of work and distinguishes posted pro
     assert.equal(monitoring.status, "done");
     assert.equal(monitoring.completed, false);
     return validate({directions:[{wording:"Help pilot members draft a useful first objective",why:"The kickoff needs guidance.",sources:[rollout.id]}]});
-  } }, resolveFeatureConfig({LANTERN_FEATURES:"coach=on,objective-ideas=on"}, "local"),
+  } }, resolveFeatureConfig({LANTERN_FEATURES:"coach=on,objective-ideas=on,smart-goal-target-date=off"}, "local"),
   {now:() => new Date("2026-12-04T12:00:00Z")});
   try {
     await seedPlanningHistory(f.runtime, f.ids.member);

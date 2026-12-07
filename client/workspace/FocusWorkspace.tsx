@@ -1,3 +1,5 @@
+import { goalTargetDate } from "../../shared/focus.js";
+import { GoalTargetDate } from "./GoalTargetDate.js";
 import { formatFocusDate } from "./focusDate.js";
 import { useEffect, useRef, useState } from "react";
 import type { SessionView } from "../../shared/access.js";
@@ -19,30 +21,6 @@ import { FocusObjectives } from "./FocusObjectives.js";
 import { Dialog } from "./Dialog.js";
 import { FocusMetadataFields } from "./FocusMetadataFields.js";
 import { MissionBanner } from "./MissionBanner.js";
-function GoalTargetDate({ value, source, onChange }: {
-  value: string;
-  source: PositionFocus;
-  onChange: (value: string) => void;
-}) {
-  const [attempted, setAttempted] = useState(false);
-  const message = !value ? "Choose a target date."
-    : value < source.start || value > source.end
-      ? `Choose a target date between ${formatFocusDate(source.start)} and ${formatFocusDate(source.end)}.`
-      : "";
-  const error = attempted && message;
-  return (
-    <div className="field">
-      <label htmlFor="goal-target-date">Target date</label>
-      <input id="goal-target-date" name="targetDate" type="date" required
-        min={source.start} max={source.end} value={value}
-        aria-invalid={!!error} aria-describedby={error ? "goal-date-error" : undefined}
-        onInvalid={() => setAttempted(true)}
-        onChange={event => onChange(event.target.value)} />
-      {error && <p id="goal-date-error" role="alert">{error}</p>}
-    </div>
-  );
-}
-
 const removalPreviewLength = 120;
 // Name what is about to be removed. Long wording is shortened for sight but
 // stays complete for assistive technology.
@@ -166,6 +144,7 @@ export function FocusWorkspace({
         key={edit.key}
         edit={edit}
         initialMethod={method}
+        datedGoals={session.features.includes("smart-goal-target-date")}
         available={coachAvailable}
         ideasAvailable={session.features.includes("objective-ideas") && coachAvailable}
         redesigned={session.features.includes("coach-redesign")}
@@ -362,7 +341,9 @@ export function FocusWorkspace({
                 />
               </div>
               {edit.targetDate !== undefined && (
-                <GoalTargetDate value={edit.targetDate} source={edit.source}
+                <GoalTargetDate id="goal-target-date" value={edit.targetDate} start={edit.source.start} end={edit.source.end}
+                  required={!!edit.adding || edit.text.trim() !== edit.source.sections[edit.section]?.goals[edit.goal!] || goalTargetDate(edit.source.sections[edit.section], edit.goal) !== undefined}
+                  saved={goalTargetDate(edit.source.sections[edit.section], edit.goal)}
                   onChange={value => change({ type: "target-date", value })} />
               )}
             </div>
