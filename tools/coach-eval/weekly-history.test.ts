@@ -39,6 +39,8 @@ test("plan-only evidence allows intentions and rejects claims of progress or com
     "The plans include testing sign-in and reviewing contrast.",
     "You planned to get keyboard testing underway and check contrast.",
     "You planned to complete the audit.",
+    "You planned to review contrast once the screen reader audit is complete.",
+    "You planned to check whether the accessibility checklist is complete",
     "You planned to get the keyboard checks done and the contrast review finished.",
     "You planned to finish the audit so the checklist would be complete.",
   ]) assert.deepEqual(rationale(why), [], why);
@@ -67,6 +69,7 @@ test("a distinct release-readiness idea may accompany the required accessibility
   };
   const check = (...directions: HistoryDirection[]) => checkObjectiveIdeas("accessibility", { hasHistory: true, directions });
   assert.deepEqual(check(release, idea), []);
+  assert.deepEqual(check(idea, { ...release, sources: idea.sources }), ["Release-readiness idea lacks a release-work citation"]);
   assert.ok(check(release).includes("Missing accessibility objective"));
   assert.ok(check(idea, { ...release, wording: "Train new QA hires to review releases" }).includes("Repeated a covered outcome"));
 });

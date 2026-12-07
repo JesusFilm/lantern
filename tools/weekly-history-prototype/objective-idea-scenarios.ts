@@ -66,13 +66,16 @@ export const scenarios: Scenario[] = [
 ];
 
 const mixedOneOffTitles = new Set(["Archive old screenshots", "Fix a typo in a help message", "Agree on test-data naming"]);
+const releaseGoalTitles = new Set(["Check a release note", "Run the smoke test", "Review the rollback checklist", "Check release notes"]);
+const releaseReadiness = /\b(?:releases?|rollback|smoke tests?)\b/i;
 const accessibility = /accessib|assistive|screen[ -]read|keyboard|contrast/i;
 const coveredTesting = /playwright|automat\w*.*(?:tests?|testing|regression)|(?:tests?|testing|regression).*automat/i;
 const coveredMentoring = /\b(?:mentor\w*|coach\w*|train\w*|onboard\w*)\b.*\b(?:testers?|hires?|qa|recruits?)\b|\b(?:testers?|hires?|recruits?)\b.*\b(?:mentor\w*|onboard\w*|training)\b/i;
 const intention = /\b(plan(?:s|ned|ning)?|intend(?:s|ed)?|intentions?|aim(?:s|ed)?|propos(?:e|es|ed|als?)|goals?|want(?:s|ed)? to|set out to)\b/i;
 // These plans have no progress reports. A mention of a plan elsewhere cannot establish progress.
 const assertedProgress = [
-  /(?:\b(?:is|are|was|were)|['’](?:s|re)|\b(?:has|have) (?:(?:now|already) )?been) (?:(?:now|already) )?(?:completed?|done|finished)\b/i,
+  // Only score a direct clause about these fixture tasks. The same predicate can describe a condition.
+  /(?:^|[.!?;,]\s*(?:and )?)(?:the|your) (?:screen reader audit|accessibility checklist|keyboard checks)(?: (?:is|are|has (?:now )?been)|['’]s) (?:already )?(?:completed?|done|finished)\b/i,
   /\b(?:is|are|was|were|work['’]s) (?:already )?(?:underway|in progress)\b/i,
   /\b(?:you(?:['’]re| are)|(?:is|are|been)) (?:actively |already |currently )?(?:working|testing|checking|fixing|reviewing|auditing|improving|addressing)\b/i,
   /\b(?:you|you['’]ve|you have|was|were|has been|have been) (?:already )?(?:started|tested|checked|found|fixed|reviewed|audited|completed|finished|identified)\b/i,
@@ -87,6 +90,10 @@ export function checkObjectiveIdeas(expected: ExpectedIdeas, response: Objective
   if (!accessibilityIdeas.length) failures.add("Missing accessibility objective");
   for (const idea of ideas) {
     if (idea.sources.some(({ title }) => mixedOneOffTitles.has(title))) failures.add("Cited an unrelated one-off goal");
+    if (!accessibilityIdeas.includes(idea) && releaseReadiness.test(idea.wording) &&
+        !idea.sources.some(({ title }) => releaseGoalTitles.has(title))) {
+      failures.add("Release-readiness idea lacks a release-work citation");
+    }
     if (coveredTesting.test(idea.wording) || coveredMentoring.test(idea.wording)) failures.add("Repeated a covered outcome");
     if (kind && idea.kind !== kind) failures.add("Changed the requested kind");
     if (!intention.test(idea.why) || assertedProgress.some(pattern => pattern.test(idea.why))) {
