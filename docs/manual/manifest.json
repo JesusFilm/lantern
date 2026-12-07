@@ -1,9 +1,9 @@
 {
-  "edition": 116,
+  "edition": 117,
   "editionDate": "2026-12-07",
-  "deck": "92fc155054f27c9b97211100d00bc31ecd4ef18080e824e1245a7edc353e3bd9",
+  "deck": "37a08786c240d3b163fc67b8b8773b71f1e16b089700d8064666ad64fdc78824",
   "sources": {
-    "fingerprint": "0321b66fef889e0ce0a55932271aa8db5d15ced9cf1071309c8ced19a20a3680",
+    "fingerprint": "cd641d0db93c96ac400a2b1284118f6c9ede6512c964727ceb96f5fb6dbbce1c",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -96,7 +96,7 @@
       "client/workspace/weekly-lookback.css": "0ec7f298a3648f4dfd076477cc2848c5d77247df3f503074f2fa56ee7452b943",
       "client/workspace/weekly.css": "aa56b607aa6563fa0191b7f96e2745a436ef6dc72b732423830d06e47f9de35e",
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
-      "docs/PRD.md": "80fb92fa31f7e2485137d83d802ae80136817c5da8f9c7a9e9f7f4f486c7a6cd",
+      "docs/PRD.md": "0d05c1dd6877d8f4740138236a781732e228a17a0d54de88e1739ac19062f690",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "d72ef06932d37e0aeafb97d9d59e767987b92ca793eb72d95183d478852fb12e",
       "package.json": "5d97734c3040786e037e0ad1a2c4c46bfc5ddb4c0a3dd945b52ecf8a017ce3f5",
@@ -200,7 +200,7 @@
       "server/transition-database.ts": "b8e8eb9b982853b0225f71253841ba562a73049c737ad511e0836cd00a6bfff8",
       "server/verify-database.ts": "76a01de33a8d998c2a8c7cd6ac8d08679206f26c811fbdedce0b0159152df195",
       "server/week-date.ts": "38ea1f8623c74f38176b9157e6e13e161fc595166a4da177eb25aeb072bdfd6d",
-      "server/weekly-history-synthesis.ts": "81aaefa8d17c3efafcbf121c4586a48077732964e54b6ee29c88fa527fa09bf1",
+      "server/weekly-history-synthesis.ts": "e7d9cbc956c845cb660a39cd094a1e4ff4b03411737158d7a1ee56a629f777a1",
       "server/weekly-http.ts": "5ac7fd0879878e3638d7ca8e0e4b907a16a5dfaab95c500716c8fe2e2de8dc8e",
       "server/weekly.ts": "9c5366a4e00d8fa0caba91fb843525f1d72500d67696654be6b8e42547d3258f",
       "shared/access.ts": "e8d466f1dd23a984beb40452747c4cf5959a3458c878c595b40ea12b7b93256a",
@@ -226,7 +226,7 @@
       "shared/weekly.ts": "417308598cda8f0d72927da199e13a3c91573969c807f7f6b0bb68bcd3dfbf98",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "bd2371086143526dca4db1dbf0d48f17e02660035bbe92868aca1915b9d387ad",
+      "tools/manual/content.ts": "15f15f87e4fb0a9b6705d18f1664fc911c52156ea23266feeb18819f3e636f04",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "184b895fe8498f934e3350d69749c67375182f3ea5f4ab9c102432a83e864b70",
@@ -380,9 +380,9 @@
       }
     }
   },
-  "pdf": "1ceee55b450fb0df3d34210b41f9ed921f8a7d1b960dde84720714fbd0421f1c",
+  "pdf": "9ac34ec5cd35f1f61d37a99648d7fd500eccb3a9bb4466b4b6c0e668413a57ad",
   "verification": {
-    "generatedAt": "2026-12-07T00:18:17.988Z",
+    "generatedAt": "2026-12-07T01:24:01.568Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -476,7 +476,7 @@
       "client/workspace/weekly-lookback.css": "0ec7f298a3648f4dfd076477cc2848c5d77247df3f503074f2fa56ee7452b943",
       "client/workspace/weekly.css": "aa56b607aa6563fa0191b7f96e2745a436ef6dc72b732423830d06e47f9de35e",
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
-      "docs/PRD.md": "80fb92fa31f7e2485137d83d802ae80136817c5da8f9c7a9e9f7f4f486c7a6cd",
+      "docs/PRD.md": "0d05c1dd6877d8f4740138236a781732e228a17a0d54de88e1739ac19062f690",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "70a53649b32fbe257c275c1501a867c847253d15a211e2419b06a78aae4d199b",
       "package.json": "a015ad5729eb2fe20bd8ba532cda126383982e28b7eb3e23acb198a2348768d3",
@@ -580,7 +580,7 @@
       "server/transition-database.ts": "b8e8eb9b982853b0225f71253841ba562a73049c737ad511e0836cd00a6bfff8",
       "server/verify-database.ts": "76a01de33a8d998c2a8c7cd6ac8d08679206f26c811fbdedce0b0159152df195",
       "server/week-date.ts": "38ea1f8623c74f38176b9157e6e13e161fc595166a4da177eb25aeb072bdfd6d",
-      "server/weekly-history-synthesis.ts": "81aaefa8d17c3efafcbf121c4586a48077732964e54b6ee29c88fa527fa09bf1",
+      "server/weekly-history-synthesis.ts": "e7d9cbc956c845cb660a39cd094a1e4ff4b03411737158d7a1ee56a629f777a1",
       "server/weekly-http.ts": "5ac7fd0879878e3638d7ca8e0e4b907a16a5dfaab95c500716c8fe2e2de8dc8e",
       "server/weekly.ts": "9c5366a4e00d8fa0caba91fb843525f1d72500d67696654be6b8e42547d3258f",
       "shared/access.ts": "e8d466f1dd23a984beb40452747c4cf5959a3458c878c595b40ea12b7b93256a",
@@ -606,7 +606,7 @@
       "shared/weekly.ts": "417308598cda8f0d72927da199e13a3c91573969c807f7f6b0bb68bcd3dfbf98",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "bd2371086143526dca4db1dbf0d48f17e02660035bbe92868aca1915b9d387ad",
+      "tools/manual/content.ts": "15f15f87e4fb0a9b6705d18f1664fc911c52156ea23266feeb18819f3e636f04",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "184b895fe8498f934e3350d69749c67375182f3ea5f4ab9c102432a83e864b70",
