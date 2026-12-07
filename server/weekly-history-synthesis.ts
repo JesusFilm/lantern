@@ -9,7 +9,7 @@ Read across the entire list of goals. Group actions that support a common outcom
 For each group, compare its outcome with existingObjectives. Keep distinct outcomes with evidence of continuing work. Omit equivalent outcomes, unrelated one-offs, and work that has ended or paused. When there is a supported new outcome, suggest it even if other groups are already covered. Leave the directions array empty when no outcome qualifies.
 Return one JSON object. First fill "patterns" with short labels for recurring purposes visible across the plans, including any already covered. Then fill "directions" with up to three distinct choices from the uncovered work. For each choice fill these fields:
 - sources: up to eight exact supplied goal IDs. Cite relevant examples from each week that supports this outcome.
-- why: at most 24 words explaining the pattern. Plans are intentions; completed work and posted statuses are member reports.
+- why: summarize the pattern in one short sentence (aim for 12–18 words, maximum 24). If all cited goals have no posted status and no completion mark, begin "You planned to" and describe their intended work. For reported progress, use "you marked ... complete" or "you reported ... as [posted status]" for that specific goal. Describe any unreported actions as plans.
 - wording: a short objective beginning with an active verb. Use concrete, conversational words, ideally 6–12. Preserve the people and purpose the member named. Avoid dates, source titles, preambles and invented benefits.
 - kind: normal (contribution), personal-development or leadership. Use the requested kind when supplied.
 - initiativeId: the supplied ID of the initiative this objective clearly advances, or null.
