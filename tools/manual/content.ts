@@ -335,7 +335,7 @@ export const chapters: Chapter[] = [
         check: [
           "The mission matches Department → Mission & initiatives.",
           "Focuses are listed by period, newest first.",
-          "A member with no focuses sees a first-focus prompt: **Start my draft** opens New position focus; **Read the Guide** opens the Guide.",
+          "A member with no focuses sees a first-focus prompt: **Start my draft** starts a focus; **Read the Guide** opens the Guide.",
         ],
         shots: [{ id: "focus-list", persona: "member", ready: heading("Position focuses"), highlight: ['role=region[name="Our mission"]', 'role=button[name="Open"] >> nth=0'], caption: "Home" }],
       },
@@ -343,28 +343,20 @@ export const chapters: Chapter[] = [
         kind: "feature",
         title: "Start a new focus",
         roles: ["Member"],
-        summary: "A focus needs a title and a period. Everything else can be added later; empty and partial drafts are valid.",
-        tryIt: ["Choose **New position focus**.", "Enter a title and the start and end dates.", "Choose **Save changes**."],
+        summary: "Start writing immediately with focus-draft-defaults. The feature is hidden in production until released.",
+        tryIt: ["Choose **New position focus**.", "Check your name, focus number and six-month period.", "Choose **Edit title & dates**, change a value and save."],
         check: [
-          "The new focus opens as a Draft and appears in the list.",
-          "An end date before the start date, or before today, cannot be saved; today is accepted.",
-          "A blank or spaces-only title shows \"Enter a document title.\" beside the field.",
-          "Cancel closes the dialog without creating a focus. From Guide, Back after typing warns. Cancel keeps the title. OK returns to Guide.",
+          "One saved row appears at the top, then its draft opens. With reduced motion, the draft opens immediately.",
+          "The period covers January–June or July–December according to today’s date.",
+          "Reopen the draft to check the saved title and dates.",
+          "A blank title or an end date before the start or before today is rejected.",
         ],
-        shots: [
-          {
-            id: "focus-new",
-            persona: "member",
-            act: async (page) => {
-              await click("New position focus")(page);
-              await page.getByLabel("Document title").fill("Second half 2027");
-              await page.getByLabel("Period starts").fill("2027-07-01");
-              await page.getByLabel("Period ends").fill("2027-12-31");
-            },
-            ready: role("button", "Save changes"),
-            caption: "New focus dialog",
-          },
-        ],
+        shots: [{
+          id: "focus-new", persona: "member", mutates: true,
+          act: click("New position focus"), ready: role("button", "Edit title & dates"),
+          mode: { kind: "viewport", crop: ".workspace" },
+          caption: "New draft with its title, period and Add objective action",
+        }],
       },
       {
         kind: "feature",
@@ -884,7 +876,7 @@ export const chapters: Chapter[] = [
         roles: ["Member", "Career lead"],
         summary: "The first topic explains the process, initiative choices, draft visibility and why the career lead agrees development goals pursued in work time.",
         tryIt: ["Open **Guide** in the sidebar.", "Read **Start here**.", "Move between topics with the topic buttons."],
-        check: ["Personal means your own growth, not private goals.", "Saved development drafts are visible; review sends the whole focus.", "**Read the Guide** on the first-focus prompt opens this topic. **Start my draft** here returns to Position focuses with New position focus open.", "Text is readable at 200% zoom."],
+        check: ["Personal means your own growth, not private goals.", "Saved development drafts are visible; review sends the whole focus.", "**Read the Guide** on the first-focus prompt opens this topic. **Start my draft** here starts a focus in Position focuses.", "Text is readable at 200% zoom."],
         shots: [{ id: "guide-start", persona: "member", path: "/?page=guide", ready: heading("Your first position focus"), mode: longPage, caption: "Start here" }],
       },
       {

@@ -2,7 +2,8 @@ import { blankTitleMessage, maxGoalWordingLength, pastEndDateMessage, validFocus
 import { validateGoalWording } from "./goal-wording.js";
 import { applyGoalCommand, calendarDate, retainTargetDates, validTargetDates, validTargetMoves, type GoalCommand } from "./goal-targets.js";
 import type { CoachCheckpoint } from "../shared/coach.js";
-import { randomUUID } from "node:crypto";
+import { localCalendarDay } from "../shared/team-points.js";
+import { createHash, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { AccessError, membership, membershipWrite } from "./membership.js";
 import type {
@@ -41,6 +42,15 @@ export function earliestCurrentDate(now: Date): string {
 // have ended stay editable, and stored records are never re-checked against today.
 function requireCurrentEndDate(end: string, now: Date) {
   if (end < earliestCurrentDate(now)) throw new AccessError(400, pastEndDateMessage);
+}
+
+// A retry in the same member/department scope resolves to the same document.
+// PostgreSQL accepts the 16 UUID bytes as hex and returns the canonical spelling.
+function draftRequestUuid(userId: string, departmentId: string, requestId: string) {
+  const bytes = createHash("sha256").update([userId, departmentId, requestId.toLowerCase()].join("/")).digest();
+  bytes[6] = (bytes[6]! & 0x0f) | 0x80; // UUIDv8, application-defined contents.
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  return bytes.subarray(0, 16).toString("hex");
 }
 
 // A focus is saved atomically as one versioned document. Ownership never comes from its payload.
@@ -113,7 +123,7 @@ export function focusStore(db: Pool, now: () => Date = () => new Date()) {
     async create(
       userId: string,
       departmentId: string,
-      draft: FocusDraft,
+      input: FocusDraft | { requestId: string; timeZone: string },
       checkpoint?: CoachCheckpoint,
     ): Promise<PositionFocus> {
       return membershipWrite(db, async (client) => {
@@ -122,6 +132,33 @@ export function focusStore(db: Pool, now: () => Date = () => new Date()) {
             403,
             "Active department membership is required.",
           );
+        const id = "requestId" in input ? draftRequestUuid(userId, departmentId, input.requestId) : randomUUID();
+        let draft: FocusDraft;
+        if ("requestId" in input) {
+          const prior = await client.query(
+            `SELECT ${columns} FROM position_focuses WHERE id=$1 AND user_id=$2 AND department_id=$3`,
+            [id, userId, departmentId],
+          );
+          if (prior.rowCount) return prior.rows[0] as PositionFocus;
+
+          const { rows: [member] } = await client.query<{ name: string; number: number }>(
+            `SELECT name, (SELECT count(*) + 1 FROM position_focuses
+               WHERE user_id=users.id AND department_id=$2)::int AS number FROM users WHERE id=$1`,
+            [userId, departmentId],
+          );
+          const today = localCalendarDay(now(), input.timeZone);
+          const year = today.slice(0, 4);
+          const firstHalf = today.slice(5, 7) <= "06";
+          const suffix = " · Focus " + member!.number;
+          draft = {
+            title: member!.name.trim().slice(0, 200 - suffix.length) + suffix,
+            start: year + (firstHalf ? "-01-01" : "-07-01"),
+            end: year + (firstHalf ? "-06-30" : "-12-31"),
+            sections: [],
+          };
+        } else {
+          draft = input;
+        }
         requireCurrentEndDate(draft.end, now());
         validateGoalWording(draft.sections);
         const sections = await resolveAlignment(client, userId, draft.sections);
@@ -129,7 +166,7 @@ export function focusStore(db: Pool, now: () => Date = () => new Date()) {
           await client.query(
             `INSERT INTO position_focuses(id,user_id,department_id,title,period_start,period_end,sections) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${columns}`,
             [
-              randomUUID(),
+              id,
               userId,
               departmentId,
               draft.title,

@@ -102,9 +102,15 @@ export type EditChange =
 interface Reading {
   items: PositionFocus[];
   focus?: PositionFocus;
+  justCreated?: boolean;
   direction?: DepartmentDirection;
   loading: boolean;
   error: string;
+}
+
+function withSavedFocus(items: PositionFocus[], saved: PositionFocus) {
+  return [saved, ...items.filter(item => item.id !== saved.id)]
+    .sort((a, b) => b.start.localeCompare(a.start));
 }
 
 function selectedId() {
@@ -179,7 +185,12 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
     error: "",
   });
   const [edit, setEdit] = useState<PendingEdit>();
+  const [inserting, setInserting] = useState<PositionFocus>();
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
+  const startRequest = useRef<{ id: string; busy: boolean } | undefined>(undefined);
   const readRevision = useRef(0);
+  const creationRevision = useRef(0);
   const editRevision = useRef(0);
   const initiativeRevision = useRef(0);
   const historyIndex = useRef(workspaceHistoryIndex());
@@ -193,8 +204,13 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
     try {
       // Keep the authorized list available even when a URL points at a focus
       // that is no longer accessible after an account or membership change.
-      const items = await api<PositionFocus[]>("/api/focuses");
-      if (revision !== readRevision.current) return;
+      let items: PositionFocus[];
+      let creationsBeforeRead: number;
+      do {
+        creationsBeforeRead = creationRevision.current;
+        items = await api<PositionFocus[]>("/api/focuses");
+        if (revision !== readRevision.current) return;
+      } while (creationsBeforeRead !== creationRevision.current);
       setReading((old) => ({ ...old, items }));
       const direction = await api<DepartmentDirection>(
         "/api/department/direction",
@@ -205,7 +221,7 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
         ? await api<PositionFocus>("/api/focuses/" + encodeURIComponent(id))
         : undefined;
       if (revision === readRevision.current)
-        setReading({ items, direction, focus, loading: false, error: "" });
+        setReading(old => ({ items: old.items, direction, focus, loading: false, error: "" }));
     } catch (error) {
       if (revision === readRevision.current)
         setReading((old) => ({
@@ -249,11 +265,16 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
         ++initiativeRevision.current;
         setEdit(undefined);
       }
+      startRequest.current = undefined;
+      setInserting(undefined);
+      setStarting(false);
+      setStartError("");
       historyIndex.current = destination;
       void reload();
     };
     window.addEventListener("lantern-focus-history", pop);
     return () => {
+      startRequest.current = undefined;
       ++readRevision.current;
       ++editRevision.current;
       ++initiativeRevision.current;
@@ -262,11 +283,16 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
   }, []);
 
   async function select(id?: string) {
+    startRequest.current = undefined;
+    setInserting(undefined);
+    setStarting(false);
+    setStartError("");
     historyIndex.current = navigate(id);
     const revision = ++readRevision.current;
     setReading((old) => ({
       ...old,
       focus: undefined,
+      justCreated: false,
       loading: !!id,
       error: "",
     }));
@@ -287,19 +313,52 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
     }
   }
 
-  function acceptSaved(result: PositionFocus) {
+  function acceptSaved(result: PositionFocus, justCreated = false) {
     ++readRevision.current;
     setReading((old) => ({
       ...old,
       focus: result,
       loading: false,
       error: "",
-      items: [
-        result,
-        ...old.items.filter((item) => item.id !== result.id),
-      ].sort((a, b) => b.start.localeCompare(a.start)),
+      justCreated,
+      items: withSavedFocus(old.items, result),
     }));
     historyIndex.current = navigate(result.id);
+  }
+
+  async function startDraft() {
+    const request = startRequest.current ??= { id: crypto.randomUUID(), busy: false };
+    if (request.busy) return;
+    request.busy = true;
+    setStarting(true);
+    setStartError("");
+    try {
+      const focus = await api<PositionFocus>("/api/focuses/start", "POST", {
+        requestId: request.id,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      });
+      ++creationRevision.current;
+      // Navigation cancels the reveal. The write still belongs in this workspace's list.
+      setReading(old => old.items.some(item => item.id === focus.id)
+        ? old
+        : { ...old, items: withSavedFocus(old.items, focus) });
+      if (startRequest.current !== request) return;
+      setInserting(focus);
+    } catch (error) {
+      if (startRequest.current === request) {
+        request.busy = false;
+        setStarting(false);
+        setStartError((error as Error).message + " Try starting your draft again.");
+      }
+    }
+  }
+
+  function openCreated(focus: PositionFocus) {
+    if (!startRequest.current?.busy || focus !== inserting) return;
+    startRequest.current = undefined;
+    setInserting(undefined);
+    setStarting(false);
+    acceptSaved(focus, true);
   }
 
   function acceptConfirmed(result: PositionFocus) {
@@ -538,6 +597,11 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
 
   return {
     ...reading,
+    inserting,
+    openCreated,
+    startDraft,
+    starting,
+    startError,
     edit,
     select,
     reload,

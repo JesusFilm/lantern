@@ -1,4 +1,4 @@
-import { weekOf } from './week-date.js';
+import { validateTimeZone, weekOf } from './week-date.js';
 import type { ChangelogView, DiscoveryResults, EntryDraft } from '../shared/changelog.js';
 import { githubProfileStore } from './github-profile.js';
 import { verifyPullRequests, type DiscoverPullRequests, type PullRequestLookup } from './changelog-pr.js';
@@ -16,12 +16,6 @@ async function department(db: Pool | PoolClient, user: string) {
   if (!current)
     throw new AccessError(403, 'Active department membership required.');
   return current.id;
-}
-
-export function validateTimeZone(zone: unknown): asserts zone is string {
-  if (typeof zone !== 'string') throw new AccessError(400, 'Choose a valid time zone.');
-  try { new Intl.DateTimeFormat('en', { timeZone: zone }); }
-  catch { throw new AccessError(400, 'Choose a valid time zone.'); }
 }
 
 export async function discoverMemberPRs(db: Pool, user: string, week: unknown, zone: unknown = 'UTC', discover?: DiscoverPullRequests): Promise<DiscoveryResults> {

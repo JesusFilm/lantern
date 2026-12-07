@@ -8,7 +8,8 @@ import { requireFeature, type FeatureConfig } from './features.js';
 import { AccessError } from './membership.js';
 import { addProduct, readChangelog, saveEntry, publishBatch } from './changelog.js';
 
-import { discoverMemberPRs, validateTimeZone } from './changelog.js';
+import { validateTimeZone } from './week-date.js';
+import { discoverMemberPRs } from './changelog.js';
 import type { DiscoverPullRequests } from './changelog-pr.js';
 import type { EntryOperation } from './changelog.js';
 import type { PullRequestLookup } from './changelog-pr.js';

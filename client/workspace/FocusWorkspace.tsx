@@ -13,6 +13,7 @@ import { ObjectiveEditor, type AuthoringMethod } from "./ObjectiveEditor.js";
 import { ObjectiveType } from "./ObjectiveType.js";
 import { FocusWeeklyWork } from "./FocusWeeklyWork.js";
 import { FocusProgress } from "./FocusProgress.js";
+import { useFocusCreationMotion } from "./useFocusCreationMotion.js";
 import { FocusHeading } from "./FocusHeading.js";
 import { FocusObjectives } from "./FocusObjectives.js";
 import { Dialog } from "./Dialog.js";
@@ -68,7 +69,7 @@ export function FocusWorkspace({
   member: { id: string; name: string };
   canConfirm: boolean;
   onGuide: () => void;
-  // The Guide asked to land here with the New position focus dialog open.
+  // The member chose Start my draft in the Guide.
   startDraft?: boolean;
   onStartDraftHandled?: () => void;
   coachAvailable?: boolean;
@@ -90,7 +91,15 @@ export function FocusWorkspace({
     save,
     retryInitiatives,
     acceptConfirmed,
+    startDraft: createDraft,
+    inserting,
+    justCreated,
+    openCreated,
+    starting,
+    startError,
   } = useDraftFocusWorkflow(session.features.includes("smart-goal-target-date"));
+  const { rowRef, headingRef } = useFocusCreationMotion(inserting, focus?.id, openCreated);
+  const listItems = inserting ? [inserting, ...items.filter(item => item.id !== inserting.id)] : items;
   const {
     record,
     error: recordError,
@@ -103,11 +112,15 @@ export function FocusWorkspace({
   const objectiveChanged = useRef(false);
   const openEdit = useRef(edit);
   openEdit.current = edit;
+  function newFocus() {
+    if (session.features.includes("focus-draft-defaults")) void createDraft();
+    else begin({ type: "create" });
+  }
   useEffect(() => {
-    if (!startDraft) return;
-    begin({ type: "create" });
+    if (!startDraft || loading) return;
+    newFocus();
     onStartDraftHandled?.();
-  }, [startDraft]);
+  }, [startDraft, loading]);
   useEffect(() => {
     const unsaved = () => {
       const open = openEdit.current;
@@ -168,6 +181,7 @@ export function FocusWorkspace({
   }
   return (
     <>
+      {startError && <p role="alert">{startError}</p>}
       {error && (
         <p role="alert">
           {error} <button onClick={() => void reload()}>Try again</button>
@@ -180,6 +194,8 @@ export function FocusWorkspace({
           <FocusHeading
             key={"heading-" + focus.id}
             focus={record ? { ...focus, latestRequestedVersion: record.requests.at(-1)?.document.version ?? null } : focus}
+            headingRef={headingRef}
+            justCreated={justCreated}
             member={member}
             onBack={() => { if (leaveReview()) select(); }}
             onMetadata={reviewing ? undefined : () => begin({ type: "metadata" })}
@@ -238,7 +254,7 @@ export function FocusWorkspace({
             </div>
             <button
               className={items.length ? "primary" : undefined}
-              onClick={() => begin({ type: "create" })}
+              onClick={newFocus} disabled={starting}
             >
               New position focus
             </button>
@@ -259,8 +275,9 @@ export function FocusWorkspace({
                 </tr>
               </thead>
               <tbody>
-                {items.map((x) => (
-                  <tr key={x.id}>
+                {listItems.map((x) => (
+                  <tr key={x.id} ref={x === inserting ? rowRef : undefined}
+                    className={x === inserting ? "focus-list-created" : undefined}>
                     <td>
                       <button className="link" onClick={() => select(x.id)}>
                         {x.title}
@@ -290,7 +307,7 @@ export function FocusWorkspace({
               <div className="empty-base-actions">
                 <button
                   className="primary"
-                  onClick={() => begin({ type: "create" })}
+                  onClick={newFocus} disabled={starting}
                 >
                   Start my draft
                 </button>
