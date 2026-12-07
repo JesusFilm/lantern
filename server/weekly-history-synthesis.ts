@@ -24,6 +24,14 @@ function overlaps(a: string, b: string) {
   return shared > 0 && shared / new Set([...x,...y]).size >= 0.72;
 }
 
+function distinctIdeas(ideas: HistoryDirection[]) {
+  const distinct: HistoryDirection[] = [];
+  for (const idea of ideas) {
+    if (!distinct.some(other => overlaps(other.wording, idea.wording))) distinct.push(idea);
+  }
+  return distinct;
+}
+
 export function suggestDirections(provider: CoachProvider, history: {goals: HistoryGoal[]; existingObjectives:string[]; initiatives:IdeaInitiative[]}, signal: AbortSignal, kind?: ObjectiveKind) {
   // Short references let the model cite a record without reproducing a database UUID.
   const goals = history.goals.map(({visibility: _visibility,...goal}, index) => ({...goal,id:"G"+(index+1)}));
@@ -38,25 +46,24 @@ export function suggestDirections(provider: CoachProvider, history: {goals: Hist
   return provider.suggest(prompt, context, value => {
     const directions = (value as {directions?: unknown} | null)?.directions;
     if (!Array.isArray(directions) || directions.length > 3) throw Error("Invalid directions");
-    const accepted: HistoryDirection[] = [];
-    const covered = [...history.existingObjectives];
+    const candidates: HistoryDirection[] = [];
     for (const item of directions) {
       if (typeof item?.wording !== "string" || !item.wording.trim() || item.wording.length > 180 ||
           typeof item.why !== "string" || !item.why.trim() || item.why.length > 260 ||
           !Array.isArray(item.sources) || !item.sources.length || item.sources.length > 8 ||
           !item.sources.every((id: unknown) => typeof id === "string" && byId.has(id))) throw Error("Invalid objective idea");
       const wording = item.wording.trim();
-      if (!words(wording).length || covered.some(text => overlaps(text, wording))) continue;
+      if (!words(wording).length || history.existingObjectives.some(text => overlaps(text, wording))) continue;
       const sources = [...new Set<string>(item.sources)].map(id => {
         const {week,title} = byId.get(id)!;
         return {week,title};
       });
       const initiative = initiatives.get(item.initiativeId);
       const suggestedKind = kind ?? (["normal","personal-development","leadership"].includes(item.kind) ? item.kind as ObjectiveKind : undefined);
-      accepted.push({wording, why:item.why.trim(), sources, kind:suggestedKind,
+      candidates.push({wording, why:item.why.trim(), sources, kind:suggestedKind,
         ...(initiative && {initiative:{id:initiative.id,name:initiative.name}})});
-      covered.push(wording);
     }
-    return accepted;
+    const recurring = distinctIdeas(candidates.filter(idea => new Set(idea.sources.map(source => source.week)).size >= 2));
+    return recurring.length >= 2 ? recurring : distinctIdeas(candidates);
   }, signal);
 }
