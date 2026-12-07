@@ -3,7 +3,7 @@
   "editionDate": "2026-12-07",
   "deck": "d0bac84d0342efe021225fe1cad64c60796214d3fe86cbd36315d580a3189050",
   "sources": {
-    "fingerprint": "a6ccf69d6f90757d0c01d2f5cd4db03ff9efdf527c255562c5e3c45796fc9ec5",
+    "fingerprint": "a08db4ee177987c16f7622fd00da2901d7f62937a08dbc4346030d562547e769",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -200,7 +200,7 @@
       "server/transition-database.ts": "b8e8eb9b982853b0225f71253841ba562a73049c737ad511e0836cd00a6bfff8",
       "server/verify-database.ts": "76a01de33a8d998c2a8c7cd6ac8d08679206f26c811fbdedce0b0159152df195",
       "server/week-date.ts": "38ea1f8623c74f38176b9157e6e13e161fc595166a4da177eb25aeb072bdfd6d",
-      "server/weekly-history-synthesis.ts": "ce7a05dbc752cf49fb01a29502b754b2dce977ea426b0f4db9fe279557b92502",
+      "server/weekly-history-synthesis.ts": "612f103f08f60912e50a14311ecb27e3cfce88fd780c919d325c140038992196",
       "server/weekly-http.ts": "5ac7fd0879878e3638d7ca8e0e4b907a16a5dfaab95c500716c8fe2e2de8dc8e",
       "server/weekly.ts": "9c5366a4e00d8fa0caba91fb843525f1d72500d67696654be6b8e42547d3258f",
       "shared/access.ts": "e8d466f1dd23a984beb40452747c4cf5959a3458c878c595b40ea12b7b93256a",
@@ -382,7 +382,7 @@
   },
   "pdf": "f153a97d9d91d4046ad5953de8244853aad6371770f00ab5e2953228b6787e01",
   "verification": {
-    "generatedAt": "2026-12-07T00:00:34.269Z",
+    "generatedAt": "2026-12-07T00:07:53.947Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -580,7 +580,7 @@
       "server/transition-database.ts": "b8e8eb9b982853b0225f71253841ba562a73049c737ad511e0836cd00a6bfff8",
       "server/verify-database.ts": "76a01de33a8d998c2a8c7cd6ac8d08679206f26c811fbdedce0b0159152df195",
       "server/week-date.ts": "38ea1f8623c74f38176b9157e6e13e161fc595166a4da177eb25aeb072bdfd6d",
-      "server/weekly-history-synthesis.ts": "ce7a05dbc752cf49fb01a29502b754b2dce977ea426b0f4db9fe279557b92502",
+      "server/weekly-history-synthesis.ts": "612f103f08f60912e50a14311ecb27e3cfce88fd780c919d325c140038992196",
       "server/weekly-http.ts": "5ac7fd0879878e3638d7ca8e0e4b907a16a5dfaab95c500716c8fe2e2de8dc8e",
       "server/weekly.ts": "9c5366a4e00d8fa0caba91fb843525f1d72500d67696654be6b8e42547d3258f",
       "shared/access.ts": "e8d466f1dd23a984beb40452747c4cf5959a3458c878c595b40ea12b7b93256a",
