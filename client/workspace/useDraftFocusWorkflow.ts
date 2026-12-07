@@ -190,6 +190,7 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
   const [startError, setStartError] = useState("");
   const startRequest = useRef<{ id: string; busy: boolean } | undefined>(undefined);
   const readRevision = useRef(0);
+  const creationRevision = useRef(0);
   const editRevision = useRef(0);
   const initiativeRevision = useRef(0);
   const historyIndex = useRef(workspaceHistoryIndex());
@@ -203,8 +204,13 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
     try {
       // Keep the authorized list available even when a URL points at a focus
       // that is no longer accessible after an account or membership change.
-      const items = await api<PositionFocus[]>("/api/focuses");
-      if (revision !== readRevision.current) return;
+      let items: PositionFocus[];
+      let creationsBeforeRead: number;
+      do {
+        creationsBeforeRead = creationRevision.current;
+        items = await api<PositionFocus[]>("/api/focuses");
+        if (revision !== readRevision.current) return;
+      } while (creationsBeforeRead !== creationRevision.current);
       setReading((old) => ({ ...old, items }));
       const direction = await api<DepartmentDirection>(
         "/api/department/direction",
@@ -331,6 +337,7 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
         requestId: request.id,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
+      ++creationRevision.current;
       // Navigation cancels the reveal. The write still belongs in this workspace's list.
       setReading(old => old.items.some(item => item.id === focus.id)
         ? old

@@ -88,12 +88,37 @@ test("a member starts a saved focus in one click and can edit its title and peri
     await expect(button("member · Focus 5")).toBeVisible();
     await page.unroute(path);
 
+    // A list snapshot taken before the save can also arrive after its acknowledgment.
+    const list = "**/api/focuses";
+    const snapshot = await f.request("member", "/api/focuses");
+    const beforeSave = await snapshot.json();
+    let releaseList!: () => void;
+    let allowSave!: () => void;
+    const listHeld = new Promise<void>(resolve => { releaseList = resolve; });
+    const saveHeld = new Promise<void>(resolve => { allowSave = resolve; });
+    await page.route(path, async route => { await saveHeld; await route.continue(); });
+    await page.route(list, async route => {
+      await listHeld;
+      await route.fulfill({ json: beforeSave });
+    }, { times: 1 });
+    const creating = page.waitForRequest(path);
+    await button("New position focus").click();
+    await creating;
+    const readingList = page.waitForRequest(list);
+    await page.getByRole("link", { name: "Position focuses", exact: true }).click();
+    await readingList;
+    const saved = page.waitForResponse(path);
+    allowSave();
+    await (await saved).finished();
+    releaseList();
+    await expect(button("member · Focus 6")).toBeVisible();
+    await page.unroute(path);
+
     // Leave the Guide handoff before the focus list has loaded. Returning later
     // must not carry a stale Start my draft intent into a fresh list visit.
     await page.goto(f.origin + "/?page=guide");
     let resume!: () => void;
     const held = new Promise<void>(resolve => { resume = resolve; });
-    const list = "**/api/focuses";
     const pendingList = page.waitForRequest(list);
     await page.route(list, async route => { await held; await route.continue(); });
     await button("Start my draft").click();
@@ -107,7 +132,7 @@ test("a member starts a saved focus in one click and can edit its title and peri
     await expect(button("Team onboarding")).toBeVisible();
     await page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
     assert.equal(starts, 0);
-    assert.equal((await (await f.request("member", "/api/focuses")).json()).length, 5);
+    assert.equal((await (await f.request("member", "/api/focuses")).json()).length, 6);
   } finally {
     await browser.close();
     await vite.close();
