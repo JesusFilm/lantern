@@ -10,7 +10,7 @@ import { migrate } from '../../dist/server/schema.js';
 import { runAcceptanceBrowser } from './acceptance-browser.mjs';
 import { withAcceptanceFixture } from './acceptance-fixture.mjs';
 
-async function fixture(work, { rejectFocusSave = false, rejectImageSave = false, allowUnrequestedConfirmation = false, rejectSelfReview = false, directionDelay = 0, targetDates = false, dropTargetDate, coach, coachingFlags = '' } = {}) {
+async function fixture(work, { rejectFocusSave = false, rejectImageSave = false, allowUnrequestedConfirmation = false, rejectSelfReview = false, directionDelay = 0, focusDefaults = true, targetDates = false, dropTargetDate, coach, coachingFlags = '' } = {}) {
   const database = await privilegeFixture();
   const server = createServer();
   try {
@@ -61,7 +61,7 @@ async function fixture(work, { rejectFocusSave = false, rejectImageSave = false,
         else next();
       });
     }
-    const flags = [coachingFlags, `smart-goal-target-date=${targetDates ? 'on' : 'off'}`].filter(Boolean);
+    const flags = [coachingFlags, `focus-draft-defaults=${focusDefaults ? 'on' : 'off'}`, `smart-goal-target-date=${targetDates ? 'on' : 'off'}`].filter(Boolean);
     const features = resolveFeatureConfig({ LANTERN_FEATURES: flags.join(',') }, 'stage');
     app.use(createApp(database.runtime, { origin, coach, features }));
     app.use(express.static('dist/client'));
@@ -148,11 +148,11 @@ test('a failed deployed focus save blocks acceptance, hides private diagnostics 
 
 // Hosted latency must not make the runner submit an objective before its
 // initiative choices have loaded through the real application boundary.
-test('deployed acceptance waits for delayed initiative choices before editing an objective', { timeout: 120000 }, async () => {
+test('deployed acceptance uses the manual creation dialog with focus defaults off and waits for delayed initiatives', { timeout: 120000 }, async () => {
   await fixture(async input => {
     const checks = await runAcceptanceBrowser(input);
     assert.ok(checks.includes('focus-authoring-persistence'));
-  }, { directionDelay: 750, targetDates: true });
+  }, { directionDelay: 750, targetDates: true, focusDefaults: false });
 });
 
 async function withProvider(work, { primaryFails = false, bothFail = false, budgetProbe = false, clarificationQuestions = 1, noIdeas = false, concernWithOutput = false, duplicateActions = false } = {}) {

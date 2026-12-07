@@ -68,6 +68,26 @@ test("a member starts a saved focus in one click and can edit its title and peri
     await expect(heading("Team onboarding")).toBeVisible();
     await expect(button("Draft · details")).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 720 });
+    await button("← Position focuses").click();
+    let deliver!: () => void;
+    const delayed = new Promise<void>(resolve => { deliver = resolve; });
+    await page.route(path, async route => {
+      const response = await route.fetch();
+      await delayed;
+      await route.fulfill({ response });
+    });
+    const pendingCreation = page.waitForRequest(path);
+    await button("New position focus").click();
+    await pendingCreation;
+    await button("Team onboarding").click();
+    await expect(heading("Team onboarding")).toBeVisible();
+    const completed = page.waitForResponse(path);
+    deliver();
+    await completed;
+    await button("← Position focuses").click();
+    await expect(button("member · Focus 5")).toBeVisible();
+    await page.unroute(path);
+
     // Leave the Guide handoff before the focus list has loaded. Returning later
     // must not carry a stale Start my draft intent into a fresh list visit.
     await page.goto(f.origin + "/?page=guide");
@@ -87,7 +107,7 @@ test("a member starts a saved focus in one click and can edit its title and peri
     await expect(button("Team onboarding")).toBeVisible();
     await page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
     assert.equal(starts, 0);
-    assert.equal((await (await f.request("member", "/api/focuses")).json()).length, 4);
+    assert.equal((await (await f.request("member", "/api/focuses")).json()).length, 5);
   } finally {
     await browser.close();
     await vite.close();

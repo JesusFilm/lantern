@@ -215,7 +215,7 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
         ? await api<PositionFocus>("/api/focuses/" + encodeURIComponent(id))
         : undefined;
       if (revision === readRevision.current)
-        setReading({ items, direction, focus, loading: false, error: "" });
+        setReading(old => ({ items: old.items, direction, focus, loading: false, error: "" }));
     } catch (error) {
       if (revision === readRevision.current)
         setReading((old) => ({
@@ -331,8 +331,11 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
         requestId: request.id,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
+      // Navigation cancels the reveal. The write still belongs in this workspace's list.
+      setReading(old => old.items.some(item => item.id === focus.id)
+        ? old
+        : { ...old, items: withSavedFocus(old.items, focus) });
       if (startRequest.current !== request) return;
-      setReading(old => ({ ...old, items: withSavedFocus(old.items, focus) }));
       setInserting(focus);
     } catch (error) {
       if (startRequest.current === request) {

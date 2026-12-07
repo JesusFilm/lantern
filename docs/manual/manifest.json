@@ -3,7 +3,7 @@
   "editionDate": "2026-12-07",
   "deck": "1a5553f519b313bd9a988d680a04805d11cb9a741c701863a3a96822058f916b",
   "sources": {
-    "fingerprint": "992172e0054d1b027e1c5b405c98682c531516e614a1453fd646fab467019483",
+    "fingerprint": "dfbbc37f847a710f275975117c94d8e24c1ba5d2288a26a4d6dec65b944eaaed",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -87,7 +87,7 @@
       "client/workspace/team-api.css": "30a2ac3551782330cae117f5158b3193be3248e6fa0ea9f7f5e6826896903ed9",
       "client/workspace/team-weekly.css": "414cbde4f5ce134ec6f6cb69c9233183db5513515e1deb05c438524289dcc48d",
       "client/workspace/useAfterDelay.ts": "54880c27e9d1762d6f37581f9b237dd61b319d677ecfdf70fdafe203b594ddfe",
-      "client/workspace/useDraftFocusWorkflow.ts": "b3b3fc58e230dcd731d2af6c886d009be4043e61f99f8986c06499498f9a7eae",
+      "client/workspace/useDraftFocusWorkflow.ts": "d67579734952134b45315b0ec424db32bbd2ff2cc700074b7c095ccdc66ce190",
       "client/workspace/useFocusCreationMotion.ts": "89b9cc39c7c29674e48e340d643caf0e8a9d7676ff9df9ae5445f004fb36ec7b",
       "client/workspace/useGoalGuidance.ts": "2f258377f4f7dc9164335f803b137e62df2e1b8f312a784c2a295f271a7b72b4",
       "client/workspace/usePhoneLayout.ts": "eda4b107cebeca888fbf15d99ada307b256711ae56c4100e5b184b72467447bf",
@@ -383,7 +383,7 @@
   },
   "pdf": "d2a0f3b49a2ab9897931598f2861195452b6a49c5f5c9252fb5a6b2fc386cbc9",
   "verification": {
-    "generatedAt": "2026-12-07T01:56:28.738Z",
+    "generatedAt": "2026-12-07T02:06:39.810Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -468,7 +468,7 @@
       "client/workspace/team-api.css": "30a2ac3551782330cae117f5158b3193be3248e6fa0ea9f7f5e6826896903ed9",
       "client/workspace/team-weekly.css": "414cbde4f5ce134ec6f6cb69c9233183db5513515e1deb05c438524289dcc48d",
       "client/workspace/useAfterDelay.ts": "54880c27e9d1762d6f37581f9b237dd61b319d677ecfdf70fdafe203b594ddfe",
-      "client/workspace/useDraftFocusWorkflow.ts": "b3b3fc58e230dcd731d2af6c886d009be4043e61f99f8986c06499498f9a7eae",
+      "client/workspace/useDraftFocusWorkflow.ts": "d67579734952134b45315b0ec424db32bbd2ff2cc700074b7c095ccdc66ce190",
       "client/workspace/useFocusCreationMotion.ts": "89b9cc39c7c29674e48e340d643caf0e8a9d7676ff9df9ae5445f004fb36ec7b",
       "client/workspace/useGoalGuidance.ts": "2f258377f4f7dc9164335f803b137e62df2e1b8f312a784c2a295f271a7b72b4",
       "client/workspace/usePhoneLayout.ts": "eda4b107cebeca888fbf15d99ada307b256711ae56c4100e5b184b72467447bf",
