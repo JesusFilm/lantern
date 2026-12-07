@@ -53,10 +53,14 @@ jobs:
       - run: npm run typecheck
       - name: Coach evaluation harness
         run: npx tsc -p tools/coach-eval/tsconfig.json && node --import tsx --test tools/coach-eval/*.test.ts
-  tests:
-    name: PostgreSQL HTTP and browser tests
+  test-shards:
+    name: PostgreSQL and browser shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     services:
       postgres:
         image: postgres:18
@@ -75,6 +79,19 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm test
+        env:
+          NODE_OPTIONS: --test-shard=${{ matrix.shard }}/${{ strategy.job-total }}
+  tests:
+    name: PostgreSQL HTTP and browser tests
+    needs: test-shards
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all test shards to pass
+        env:
+          SHARD_RESULT: ${{ needs.test-shards.result }}
+        run: test "$SHARD_RESULT" = success
   build:
     name: production build
     runs-on: ubuntu-latest
