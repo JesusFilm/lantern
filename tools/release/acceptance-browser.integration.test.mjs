@@ -53,7 +53,7 @@ async function fixture(work, { rejectFocusSave = false, rejectImageSave = false,
       });
     }
     if (rejectFocusSave) {
-      app.post('/api/focuses', (_request, response) => response.status(503).json({ error: `Private diagnostic ${sessions.member}` }));
+      app.post(['/api/focuses', '/api/focuses/start'], (_request, response) => response.status(503).json({ error: `Private diagnostic ${sessions.member}` }));
     }
     if (rejectImageSave) {
       app.put('/api/department/direction', express.json(), (request, response, next) => {
