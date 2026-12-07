@@ -153,7 +153,7 @@ export async function startWorld(clientDirectory: string, { objectiveIdeas = fal
     const address = server.address();
     assert.ok(address && typeof address !== "string");
     const origin = `http://127.0.0.1:${address.port}`;
-    const features = resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on,smart-goal-target-date=on,sidebar-collapse=on,focus-progress=on,weekly-goal-privacy=on,weekly-focus-links=on,review-activity=on,team-api=on,changelog=on,slack-updates=on" }, "production");
+    const features = resolveFeatureConfig({ LANTERN_FEATURES: "focus-draft-defaults=on,coach=on,coach-redesign=on,smart-goal-target-date=on,sidebar-collapse=on,focus-progress=on,weekly-goal-privacy=on,weekly-focus-links=on,review-activity=on,team-api=on,changelog=on,slack-updates=on" }, "production");
     const publishingStates = new Map(features.states);
     publishingStates.set("objective-ideas", objectiveIdeas ? "on" : "off");
     let publishingNow = manualNow;

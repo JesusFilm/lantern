@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { expect } from "@playwright/test";
 
 // Ordinary authenticated routes; the enclosing fixture owns synthetic cleanup.
-export async function runCoachingJourney({ context, origin, runId, enabled, redesigned = false, objectiveIdeas = false }) {
+export async function runCoachingJourney({ context, origin, runId, enabled, focusDefaults = false, redesigned = false, objectiveIdeas = false }) {
   const page = await context.newPage();
   const button = name => page.getByRole("button", { name, exact: true });
   const guidedIdeas = redesigned && objectiveIdeas;
@@ -18,6 +18,7 @@ export async function runCoachingJourney({ context, origin, runId, enabled, rede
   await page
     .getByRole("button", { name: "New position focus", exact: true })
     .click();
+  if (focusDefaults) await button("Edit title & dates").click();
   await page.getByLabel("Document title").fill(title);
   const today = new Date().toISOString().slice(0, 10);
   const end = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
@@ -197,7 +198,8 @@ export async function runCoachingJourney({ context, origin, runId, enabled, rede
     { timeout: 10000 },
   );
   assert.equal(beforeSave.status(), 200);
-  assert.deepEqual((await beforeSave.json()).sections, []);
+  const beforeObjective = await beforeSave.json();
+  assert.deepEqual(beforeObjective.sections, []);
   await save.click();
   await expect(
     page.getByRole("heading", { name: title, exact: true }),
@@ -221,7 +223,7 @@ export async function runCoachingJourney({ context, origin, runId, enabled, rede
       assert.equal(response.status(), 200);
       const record = await response.json();
       assert.equal(record.focus.title, title);
-      assert.equal(record.focus.version, 2);
+      assert.equal(record.focus.version, beforeObjective.version + 1);
       assert.equal(record.focus.sections.length, 1);
       assert.equal(record.focus.sections[0].objective, objective);
       assert.deepEqual(record.focus.sections[0].goals, [goal]);

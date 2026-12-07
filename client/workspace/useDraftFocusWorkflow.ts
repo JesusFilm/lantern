@@ -179,6 +179,9 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
     error: "",
   });
   const [edit, setEdit] = useState<PendingEdit>();
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
+  const startRequest = useRef<{ id: string; busy: boolean } | undefined>(undefined);
   const readRevision = useRef(0);
   const editRevision = useRef(0);
   const initiativeRevision = useRef(0);
@@ -249,11 +252,15 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
         ++initiativeRevision.current;
         setEdit(undefined);
       }
+      startRequest.current = undefined;
+      setStarting(false);
+      setStartError("");
       historyIndex.current = destination;
       void reload();
     };
     window.addEventListener("lantern-focus-history", pop);
     return () => {
+      startRequest.current = undefined;
       ++readRevision.current;
       ++editRevision.current;
       ++initiativeRevision.current;
@@ -262,6 +269,9 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
   }, []);
 
   async function select(id?: string) {
+    startRequest.current = undefined;
+    setStarting(false);
+    setStartError("");
     historyIndex.current = navigate(id);
     const revision = ++readRevision.current;
     setReading((old) => ({
@@ -300,6 +310,30 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
       ].sort((a, b) => b.start.localeCompare(a.start)),
     }));
     historyIndex.current = navigate(result.id);
+  }
+
+  async function startDraft() {
+    const request = startRequest.current ??= { id: crypto.randomUUID(), busy: false };
+    if (request.busy) return;
+    request.busy = true;
+    setStarting(true);
+    setStartError("");
+    try {
+      const focus = await api<PositionFocus>("/api/focuses/start", "POST", {
+        requestId: request.id,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      });
+      if (startRequest.current !== request) return;
+      startRequest.current = undefined;
+      acceptSaved(focus);
+    } catch (error) {
+      if (startRequest.current === request) {
+        setStartError((error as Error).message + " Try starting your draft again.");
+      }
+    } finally {
+      request.busy = false;
+      if (!startRequest.current || startRequest.current === request) setStarting(false);
+    }
   }
 
   function acceptConfirmed(result: PositionFocus) {
@@ -538,6 +572,9 @@ export function useDraftFocusWorkflow(datedGoalsEnabled: boolean) {
 
   return {
     ...reading,
+    startDraft,
+    starting,
+    startError,
     edit,
     select,
     reload,

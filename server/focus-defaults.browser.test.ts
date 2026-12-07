@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { chromium, expect } from "@playwright/test";
+import { createServer } from "vite";
+import { coachingFixture } from "./coach-test-support.js";
+
+test("a member starts a saved focus in one click and can edit its title and period", async () => {
+  const f = await coachingFixture(undefined, undefined, { now: () => new Date("2027-03-08T12:00:00Z") });
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "spa" });
+  f.app.use(vite.middlewares);
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.context().addCookies([{ name: "lantern-session", value: "member", url: f.origin }]);
+    await page.clock.setFixedTime(new Date("2027-03-08T12:00:00Z"));
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const heading = (name: string) => page.getByRole("heading", { name, exact: true });
+    await page.goto(f.origin);
+    await button("Start my draft").dblclick();
+    await expect(heading("member · Focus 1")).toBeVisible();
+    await expect(button("Add objective")).toBeVisible();
+    await expect(page.locator("main header")).toContainText("1 Jan 2027 – 30 Jun 2027");
+    await button("Edit title & dates").click();
+    await page.getByLabel("Document title").fill("Team onboarding");
+    await page.getByLabel("Period starts").fill("2027-09-01");
+    await page.getByLabel("Period ends").fill("2028-01-31");
+    await button("Save changes").click();
+    await expect(heading("Team onboarding")).toBeVisible();
+    await page.reload();
+    await expect(page.locator("main header")).toContainText("1 Sept 2027 – 31 Jan 2028");
+
+    await button("← Position focuses").click();
+    const path = "**/api/focuses/start";
+    await page.route(path, async route => {
+      const saved = await route.fetch();
+      assert.ok(saved.ok());
+      await route.abort("failed");
+    });
+    await button("New position focus").click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await page.unroute(path);
+    await button("New position focus").click();
+    await expect(heading("member · Focus 2")).toBeVisible();
+
+    await page.goto(f.origin + "/?page=guide");
+    await button("Start my draft").click();
+    await expect(heading("member · Focus 3")).toBeVisible();
+    // Leave the Guide handoff before the focus list has loaded. Returning later
+    // must not carry a stale Start my draft intent into a fresh list visit.
+    await page.goto(f.origin + "/?page=guide");
+    let resume!: () => void;
+    const held = new Promise<void>(resolve => { resume = resolve; });
+    const list = "**/api/focuses";
+    const pendingList = page.waitForRequest(list);
+    await page.route(list, async route => { await held; await route.continue(); });
+    await button("Start my draft").click();
+    await pendingList;
+    await page.getByRole("link", { name: "Account", exact: true }).click();
+    await expect(heading("Account")).toBeVisible();
+    resume();
+    let starts = 0;
+    page.on("request", request => { if (request.url().endsWith("/api/focuses/start")) starts++; });
+    await page.getByRole("link", { name: "Position focuses", exact: true }).click();
+    await expect(button("Team onboarding")).toBeVisible();
+    await page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+    assert.equal(starts, 0);
+    assert.equal((await (await f.request("member", "/api/focuses")).json()).length, 3);
+  } finally {
+    await browser.close();
+    await vite.close();
+    await f.close();
+  }
+});

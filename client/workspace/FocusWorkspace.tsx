@@ -68,7 +68,7 @@ export function FocusWorkspace({
   member: { id: string; name: string };
   canConfirm: boolean;
   onGuide: () => void;
-  // The Guide asked to land here with the New position focus dialog open.
+  // The member chose Start my draft in the Guide.
   startDraft?: boolean;
   onStartDraftHandled?: () => void;
   coachAvailable?: boolean;
@@ -90,6 +90,9 @@ export function FocusWorkspace({
     save,
     retryInitiatives,
     acceptConfirmed,
+    startDraft: createDraft,
+    starting,
+    startError,
   } = useDraftFocusWorkflow(session.features.includes("smart-goal-target-date"));
   const {
     record,
@@ -103,11 +106,15 @@ export function FocusWorkspace({
   const objectiveChanged = useRef(false);
   const openEdit = useRef(edit);
   openEdit.current = edit;
+  function newFocus() {
+    if (session.features.includes("focus-draft-defaults")) void createDraft();
+    else begin({ type: "create" });
+  }
   useEffect(() => {
-    if (!startDraft) return;
-    begin({ type: "create" });
+    if (!startDraft || loading) return;
+    newFocus();
     onStartDraftHandled?.();
-  }, [startDraft]);
+  }, [startDraft, loading]);
   useEffect(() => {
     const unsaved = () => {
       const open = openEdit.current;
@@ -168,6 +175,7 @@ export function FocusWorkspace({
   }
   return (
     <>
+      {startError && <p role="alert">{startError}</p>}
       {error && (
         <p role="alert">
           {error} <button onClick={() => void reload()}>Try again</button>
@@ -238,7 +246,7 @@ export function FocusWorkspace({
             </div>
             <button
               className={items.length ? "primary" : undefined}
-              onClick={() => begin({ type: "create" })}
+              onClick={newFocus} disabled={starting}
             >
               New position focus
             </button>
@@ -290,7 +298,7 @@ export function FocusWorkspace({
               <div className="empty-base-actions">
                 <button
                   className="primary"
-                  onClick={() => begin({ type: "create" })}
+                  onClick={newFocus} disabled={starting}
                 >
                   Start my draft
                 </button>
