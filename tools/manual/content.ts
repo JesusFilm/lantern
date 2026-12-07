@@ -454,7 +454,7 @@ export const chapters: Chapter[] = [
           "Personal development counts your growth, without invented team benefits.",
         ],
         shots: [
-          { id: "guided-work", persona: "member", path: draft, act: async (page) => { await guided(page); await click("Next", "Back")(page); }, ready: role("button", "Try again"), caption: "Return to your work to try again" },
+          { id: "guided-work", persona: "member", path: draft, act: async (page) => { await guided(page); await click("Next", "Back", "About Contribution")(page); }, ready: (p) => p.getByText(/A useful outcome your work contributes to/), caption: "Contribution help open on Your work" },
           { id: "guided-objective", persona: "member", path: draft, act: async (page) => { await guided(page); await click("Next", "Help me address this")(page); await page.getByLabel("Details for the coach").fill("Engineers can find the cause of a failed deployment faster."); }, ready: (p) => p.getByText("Update objective or clear these details before continuing or saving."), mode: longPage, caption: "Pending coach details" },
         ],
       },
@@ -463,7 +463,7 @@ export const chapters: Chapter[] = [
         title: "Guide with AI: objective type wording",
         roles: ["Member"],
         summary: "The coach uses the same objective type names as the editor. This path requires **coach** and **coach-redesign**.",
-        tryIt: ["Read the three type descriptions in **Guide with AI** and select Contribution.", "Describe work that develops a skill, then choose **Next**.", "Read the coach's question and feedback."],
+        tryIt: ["In **Guide with AI**, click ⓘ to show or hide a type description. Select Contribution.", "Describe work that develops a skill, then choose **Next**.", "Read the coach's question and feedback."],
         check: [
           "The coach says Contribution, Personal development or Leadership.",
           "It says Objective type when referring to the selected type.",

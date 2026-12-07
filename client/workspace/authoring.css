@@ -691,11 +691,6 @@ dialog [role="alert"] {
 .type-choice-row > .muted {
   font-size: var(--text-small);
 }
-.type-choice-help {
-  margin: 0 0 var(--space-2) calc(18px + var(--space-3));
-  color: var(--muted);
-  font-size: var(--text-small);
-}
 .objective-type {
   display: inline-flex;
   align-items: center;

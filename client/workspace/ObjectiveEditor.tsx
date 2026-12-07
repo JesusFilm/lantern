@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Sparkles } from "lucide-react";
 import { coachContextLimits, type CoachCheckpoint, type CoachSuggestion, type ObjectiveAssessment } from "../../shared/coach.js";
 import type { EditChange, ObjectiveEdit } from "./useDraftFocusWorkflow.js";
-import { objectiveTypes, ObjectiveType, ObjectiveTypeChoices } from "./ObjectiveType.js";
+import { objectiveTypes, ObjectiveType, ObjectiveTypeChoices, TypeInfo } from "./ObjectiveType.js";
 import { AlignmentSummary, InitiativeChoices } from "./InitiativeChoices.js";
 import { CoachPreparing, type CoachStage } from "../coach/CoachPreparing.js";
 import { api } from "./api.js";
@@ -906,13 +906,12 @@ export function ObjectiveEditor({
                     {redesigned && <fieldset className="objective-types">
                       <legend>What type of objective are you drafting?</legend>
                       {([...Object.keys(objectiveTypes), "unsure"] as Array<keyof typeof objectiveTypes | "unsure">).map(kind => (
-                        <div key={kind}>
+                        <div className="type-choice-row" key={kind}>
                           <label className="type-choice">
                             <input
                               type="radio"
                               name="starting-kind"
                               checked={chosenKind === kind}
-                              aria-describedby={kind === "unsure" ? undefined : `starting-kind-${kind}-help`}
                               onChange={() => {
                                 setChosenKind(kind);
                                 if (kind !== "unsure") onChange({ type: "kind", kind });
@@ -920,11 +919,7 @@ export function ObjectiveEditor({
                             />
                             <span>{kind === "unsure" ? "Not sure" : objectiveTypes[kind].label}</span>
                           </label>
-                          {kind !== "unsure" && (
-                            <p id={`starting-kind-${kind}-help`} className="type-choice-help">
-                              {objectiveTypes[kind].description}
-                            </p>
-                          )}
+                          {kind !== "unsure" && <TypeInfo kind={kind} />}
                         </div>
                       ))}
                     </fieldset>}
