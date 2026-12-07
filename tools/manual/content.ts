@@ -514,7 +514,7 @@ export const chapters: Chapter[] = [
         ],
         check: [
           "Each source belongs to you in your active department. A plan can still be unfinished.",
-          "Look for a useful new direction. Flag repeated objectives or claims the plans do not support.",
+          "For an idea spanning two weeks, check both weeks support it. Flag already-covered outcomes.",
           "With no history or no distinct ideas, close the picker and write. On failure, try again.",
         ],
         shots: [{ ...ideasShot, id: "objective-ideas-evidence",

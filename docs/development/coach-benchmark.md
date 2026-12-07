@@ -3,8 +3,9 @@
 The coach benchmark is the required check for any change to what the AI coach
 says or how guided authoring proceeds. It replays realistic members through the
 shipped coaching turn on Qwen, judges each run against rules written before
-running, and applies a committed gate. Use it to say whether a change improved,
-kept or reduced coaching quality, instead of retesting by hand.
+running, and applies a committed gate. The weekly-history picker has its own
+[objective ideas gate](#weekly-history-objective-ideas) because it calls a separate
+synthesis endpoint.
 
 ## When to run it
 
@@ -30,7 +31,7 @@ the benchmark does that.
 
 ## Procedure
 
-1. When a member or QA reports a coaching problem, add a scenario to
+1. When a member or QA reports a guided-authoring problem, add a scenario to
    `tools/coach-eval/benchmark.ts` first. Give it a category and a contract that
    describes the behavior you want, then confirm it fails on the current code.
 2. Make the change. Keep `flow.ts` in step with `ObjectiveEditor.tsx`.
@@ -106,20 +107,51 @@ improvement is encouraged.
 When most failures say `completed` with `unavailable`, the Qwen gateway was down
 or rate limited. Rerun the benchmark rather than treating it as a quality result.
 
+## Weekly-history objective ideas
+
+Run the focused benchmark before and after changing how **Suggest objectives**
+interprets weekly history. For a reported problem, add its synthetic plans, saved
+objectives and expected result to the [weekly-history scenarios](../../tools/weekly-history-prototype/objective-idea-scenarios.ts)
+and reproduce it on the prior code. The runner saves the records through the local HTTP
+API in disposable PostgreSQL databases and calls the shipped suggestions endpoint with
+the primary Qwen provider.
+
+With the repository Node version, installed dependencies and the usual coach evaluation key, run
+
+```sh
+docker compose --env-file .env.example up -d --wait database
+node --env-file=.env.example --import tsx tools/weekly-history-prototype/trial-objective-ideas.ts
+```
+
+| Case | Passing result |
+| --- | --- |
+| Mixed plans, any kind | At least one accessibility idea cites relevant goals from both November weeks. Each accessibility citation belongs to that thread. A distinct release-readiness idea may accompany it. Saved testing and mentoring outcomes must stay out of the list. Each rationale describes the plans as intentions in at most 24 words. |
+| Mixed plans, Contribution selected | The same checks apply, and the suggestions retain the requested kind. |
+| Existing objective covers accessibility | Empty suggestions. |
+| Finished one-off | Empty suggestions for a completed archive task. |
+| Closed recurring work | Empty suggestions for a two-week accessibility pilot whose final audit closes the project and was reported done. |
+
+**Each row must pass at least three of five runs.** All 25 requests are sequential.
+An unsuccessful HTTP response counts as a failed run. Setup failure or an interrupted
+runner cannot produce a passing table. The output shows every response and the gate
+table gives counts and failed checks per row. Include the table in the PR under
+`## Coach benchmark`. The guided-authoring baseline and category thresholds apply to
+the guided replay only.
+
 ## Pull request check
 
 The **Coach benchmark** workflow
 ([coach-benchmark.yml](../../.github/workflows/coach-benchmark.yml)) runs on
-pull requests to main. It runs the benchmark only when the PR changes coaching
-files: the coach server modules, Guide content, synthetic direction, shared coach
-types, `ObjectiveEditor.tsx`, the harness or the workflow itself. Otherwise it
-passes immediately with a note. The benchmark replays the guided flow from
-`flow.ts`, so a change to `ObjectiveEditor.tsx` is measured only once `flow.ts`
-is updated to match it. It can also be started manually from the Actions tab
-with a chosen number of repeats.
+pull requests to main. Its [path selection](../../tools/coach-eval/benchmark-scope.mjs)
+runs the guided gate for changes to guided coaching, and the weekly-history gate
+for changes to the synthesis module, history endpoint and retrieval, picker, or
+focused runner and fixtures. Shared inputs such as the provider and workflow run both.
+Unrelated changes pass with a scope note. A manual dispatch runs both gates. Its
+repeat input applies to guided authoring.
 
-The check posts `benchmark.md` as the job summary and uploads the transcripts as
-an artifact for 30 days. It fails when the gate fails or the key is missing.
+The weekly-history gate posts its table to the job summary. The guided gate posts
+`benchmark.md` and uploads transcripts for 30 days. A failed gate or missing key
+fails the check.
 
 The check needs one-time setup by a repository administrator:
 
