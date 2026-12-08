@@ -53,28 +53,34 @@ jobs:
       - run: npm run typecheck
       - name: Coach evaluation harness
         run: npx tsc -p tools/coach-eval/tsconfig.json && node --import tsx --test tools/coach-eval/*.test.ts
+  shard-1:
+    name: PostgreSQL and browser shard 1
+    uses: ./.github/workflows/test-shard.yml
+    with: { shard: 1 }
+  shard-2:
+    name: PostgreSQL and browser shard 2
+    uses: ./.github/workflows/test-shard.yml
+    with: { shard: 2 }
+  shard-3:
+    name: PostgreSQL and browser shard 3
+    uses: ./.github/workflows/test-shard.yml
+    with: { shard: 3 }
   tests:
     name: PostgreSQL HTTP and browser tests
+    needs: [shard-1, shard-2, shard-3]
+    if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: isolated_ci
-          POSTGRES_DB: lantern_test
-        ports: ['5432:5432']
-        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_URL: postgresql://postgres:isolated_ci@127.0.0.1:5432/lantern_test
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: '26.13.1', cache: npm }
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run build
-      - run: npm test
+      - name: Require all test shards to pass
+        env:
+          SHARD_1: ${{ needs.shard-1.result == 'success' && needs.shard-1.outputs.test-outcome }}
+          SHARD_2: ${{ needs.shard-2.result == 'success' && needs.shard-2.outputs.test-outcome }}
+          SHARD_3: ${{ needs.shard-3.result == 'success' && needs.shard-3.outputs.test-outcome }}
+        run: |
+          test "$SHARD_1" = success
+          test "$SHARD_2" = success
+          test "$SHARD_3" = success
   build:
     name: production build
     runs-on: ubuntu-latest

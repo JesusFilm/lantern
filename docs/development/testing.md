@@ -31,6 +31,8 @@ Use TDD and a focused test while changing behavior; run typecheck, build and the
 
 [package.json](../../package.json) defines the exact test files. [CI](../../.github/workflows/ci.yml) runs typecheck, the full Node suite against isolated PostgreSQL with Chromium, and a production build plus Docker packaging. PRs run these checks; main pushes can additionally deploy staging.
 
+CI splits the same test files across three runners. Each runner has its own PostgreSQL service and runs one file at a time. The required **PostgreSQL HTTP and browser tests** check passes when all three shards succeed. To reproduce one shard locally after building, run `NODE_OPTIONS=--test-shard=1/3 npm run test:local` with the desired shard number.
+
 | Area | Behavior checked; source entry points |
 | --- | --- |
 | Identity and access | Signed OIDC ID-token claims through local token/JWKS HTTP fixtures, approval/enrollment, membership, session expiry/revocation and browser account switching. `server/jesusfilm.test.ts`, `server/access.integration.test.ts`, `server/session.browser.test.ts`, `server/sign-in-collision.integration.test.ts`, `server/auth-recovery.integration.test.ts`, `server/auth-recovery.browser.test.ts` |
