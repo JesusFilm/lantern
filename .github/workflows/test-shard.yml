@@ -1,0 +1,40 @@
+name: PostgreSQL and browser test shard
+on:
+  workflow_call:
+    inputs:
+      shard:
+        required: true
+        type: number
+    outputs:
+      test-outcome:
+        description: Outcome of the npm test step
+        value: ${{ jobs.tests.outputs.test-outcome }}
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      test-outcome: ${{ steps.suite.outcome }}
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: isolated_ci
+          POSTGRES_DB: lantern_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:isolated_ci@127.0.0.1:5432/lantern_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: '26.13.1', cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - id: suite
+        run: npm test
+        env:
+          NODE_OPTIONS: --test-shard=${{ inputs.shard }}/3
