@@ -284,6 +284,7 @@ test("a newer focus in the review record hides stale confirmation and lets the l
   try {
     await page.goto(f.origin + "/?focus=" + focus.id);
     await expect(page.getByRole("heading", { name: draft.title, exact: true })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Draft actions" })).toHaveAttribute("aria-busy", "true");
     const newer = await f.request("lead", "/api/focuses/" + focus.id, "PUT", { ...draft, title: "Updated in another tab", version: focus.version });
     assert.equal(newer.status, 200);
   } finally {
@@ -293,7 +294,35 @@ test("a newer focus in the review record hides stale confirmation and lets the l
   await expect(reload).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm and lock" })).toHaveCount(0);
   await expect(page.getByText("Review requested", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Draft actions" })).toHaveAttribute("aria-busy", "false");
   await reload.click();
   await expect(page.getByRole("heading", { name: "Updated in another tab" })).toBeVisible();
   await expect(page.getByText("Changes not sent", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Review & discussion" }).click();
+  await page.getByRole("button", { name: "Send changes for review" }).click();
+  const confirm = page.getByRole("button", { name: "Confirm and lock", exact: true });
+  await expect(confirm).toBeEnabled();
+  await page.getByRole("button", { name: "+ Add note", exact: true }).click();
+  await page.getByLabel("Add a note").fill("Discuss the next steps.");
+  let finishRefresh!: () => void;
+  const refreshHeld = new Promise<void>(resolve => { finishRefresh = resolve; });
+  await page.route("**" + recordPath, async route => {
+    await refreshHeld;
+    await route.continue();
+  });
+  try {
+    const refreshing = page.waitForRequest(request => request.url().endsWith(recordPath));
+    await page.getByRole("button", { name: "Add note", exact: true }).click();
+    await refreshing;
+    await confirm.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    const changedAgain = await f.request("lead", "/api/focuses/" + focus.id, "PUT", {
+      ...draft, title: "Changed during confirmation", version: focus.version + 1,
+    });
+    assert.equal(changedAgain.status, 200);
+  } finally {
+    finishRefresh();
+  }
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(confirm).toHaveCount(0);
 });

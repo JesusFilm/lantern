@@ -185,11 +185,12 @@ export function FocusWorkspace({
             onMetadata={reviewing ? undefined : () => begin({ type: "metadata" })}
             onConfirmed={canConfirm && record?.focus.version === focus.version && latestRequestedVersion === focus.version ? acceptConfirmed : undefined}
           />
-          {!reviewing && newerVersionAvailable && <p role="status">
+          {newerVersionAvailable && <p role="status">
             A newer version of this focus is available.{" "}
-            <button onClick={() => void reload()}>Reload focus</button>
+            <button onClick={() => { if (leaveReview()) void reload(); }}>Reload focus</button>
           </p>}
-          {!reviewing && focus.status === "draft" && (hasObjectives || hasReviewHistory) && <div className="focus-review-actions">
+          {!reviewing && focus.status === "draft" && (hasObjectives || hasReviewHistory) && <div className="focus-review-actions"
+            role="group" aria-label="Draft actions" aria-busy={!record && !recordError}>
             <button onClick={() => setReviewing(true)}>
               Review & discussion
             </button>

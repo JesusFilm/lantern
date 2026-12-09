@@ -20,7 +20,8 @@ export function FocusHeading({ focus, headingRef, justCreated, member, onBack, o
   const period = <p className="muted">{date(focus.start)} – {date(focus.end)}</p>;
   const edit = focus.status === "draft" && onMetadata && <button onClick={onMetadata}>Edit title & dates</button>;
   const heading = <h1 ref={headingRef} aria-description={justCreated ? "Draft created" : undefined} tabIndex={justCreated ? -1 : undefined}>{focus.title}</h1>;
-  const confirmation = <FocusConfirmation justCreated={justCreated} focus={focus} member={member} viewerId={member.id} onConfirmed={onConfirmed} />;
+  // A newer review record can revoke eligibility while the lock dialog is open.
+  const confirmation = <FocusConfirmation key={onConfirmed ? "eligible" : "reading"} justCreated={justCreated} focus={focus} member={member} viewerId={member.id} onConfirmed={onConfirmed} />;
   const back = <button className="link back" onClick={onBack}>← Position focuses</button>;
   if (focus.status === "draft" && !focus.sections.length) return <>
     {back}
