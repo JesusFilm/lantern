@@ -954,9 +954,10 @@ export const chapters: Chapter[] = [
         title: "Reading a focus on a phone",
         roles: ["Member"],
         summary: "On a phone, objectives are read one at a time. Swipe, the objective picker, or **Previous / Next** move between them.",
-        tryIt: ["Open a focus with several objectives on a phone.", "Swipe left and right, then use Previous / Next.", "Rotate the phone."],
-        check: ["The current objective number matches the picker.", "Buttons are never hidden behind the bottom bar.", "Rotating keeps your place and any unsaved input."],
-        shots: [{ id: "phone-focus", persona: "member", device: "phone", path: draft, ready: heading("First half 2027"), mode: { kind: "frames" }, caption: "Draft focus" }],
+        tryIt: ["Open a focus with several objectives on a phone.", "Open the objective picker and choose an objective.", "Rotate the phone."],
+        check: ["Full objective descriptions wrap within the picker.", "Buttons are never hidden behind the bottom bar.", "Rotating keeps your place and any unsaved input."],
+        shots: [{ id: "phone-focus", persona: "member", device: "phone", path: draft, ready: heading("First half 2027"), mode: { kind: "frames" }, caption: "Draft focus" },
+          { id: "phone-picker", persona: "member", device: "phone", path: draft, act: async p => { await p.getByLabel("Read objectives").click(); }, ready: heading("Choose an objective", 2), caption: "Choose an objective" }],
       },
       {
         kind: "feature",
