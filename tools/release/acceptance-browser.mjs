@@ -521,7 +521,8 @@ export async function runAcceptanceBrowser(
     const ownConfirmPath = `/api/department/members/${identities.lead.user.id}/focuses/${own.id}/confirm`;
     assert.equal((await write(lead, "post", ownConfirmPath, { version: own.version })).status(), 409);
     await leadPage.goto(`${origin}/?focus=${own.id}`);
-    await expect(leadPage.getByRole("button", { name: "Confirm and lock", exact: true })).toBeDisabled();
+    await expect(leadPage.getByRole("button", { name: "Review & discussion", exact: true })).toBeVisible();
+    await expect(leadPage.getByRole("button", { name: "Confirm and lock", exact: true })).toHaveCount(0);
     await leadPage.getByRole("button", { name: "Review & discussion", exact: true }).click();
     await leadPage.getByRole("button", { name: "Send request", exact: true }).click();
     await expect.poll(async () => {

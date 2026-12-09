@@ -158,6 +158,10 @@ export function FocusWorkspace({
   function leaveReview() {
     return window.dispatchEvent(new Event("lantern-coach-leave", { cancelable: true }));
   }
+  const hasObjectives = !!focus?.sections.length;
+  const latestRequestedVersion = record?.requests.at(-1)?.document.version ?? focus?.latestRequestedVersion;
+  const hasReviewHistory = latestRequestedVersion != null ||
+    !!record?.notes.some(note => !note.deletedAt);
   return (
     <>
       {startError && <p role="alert">{startError}</p>}
@@ -172,20 +176,19 @@ export function FocusWorkspace({
         <>
           <FocusHeading
             key={"heading-" + focus.id}
-            focus={record ? { ...focus, latestRequestedVersion: record.requests.at(-1)?.document.version ?? null } : focus}
+            focus={{ ...focus, latestRequestedVersion }}
             headingRef={headingRef}
             justCreated={justCreated}
             member={member}
             onBack={() => { if (leaveReview()) select(); }}
             onMetadata={reviewing ? undefined : () => begin({ type: "metadata" })}
-            onConfirmed={canConfirm ? acceptConfirmed : undefined}
+            onConfirmed={canConfirm && latestRequestedVersion === focus.version ? acceptConfirmed : undefined}
           />
-          {focus.status === "draft" && <p className="muted">Saved drafts, including Personal development and Leadership objectives, are visible to you and your career lead. Request review sends the whole focus for agreement and confirmation.</p>}
-          {!reviewing && focus.status === "draft" && <div className="focus-review-actions">
-            {!reviewing && <button onClick={() => setReviewing(true)}>
+          {!reviewing && focus.status === "draft" && (hasObjectives || hasReviewHistory) && <div className="focus-review-actions">
+            <button onClick={() => setReviewing(true)}>
               Review & discussion
-            </button>}
-            {!reviewing && focus.status === "draft" && <button onClick={() => start({ type: "objective", section: focus.sections.length, adding: true })}>+ Add objective</button>}
+            </button>
+            {hasObjectives && <button onClick={() => start({ type: "objective", section: focus.sections.length, adding: true })}>+ Add objective</button>}
             {record?.requests.length ? (
               <span className="muted">
                 {record.requests.at(-1)?.document.version === focus.version

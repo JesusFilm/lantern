@@ -59,3 +59,42 @@ test('lead sees whole-focus draft backlinks in department and review views only 
  assert.equal((await f.request('lead','/api/focuses/'+focus.id+'/weekly-work')).status,404);
  await page.goto(f.origin+'/?page=department&member='+f.ids.member+'&memberFocus='+focus.id);await expect(page.getByRole('heading',{name:draft.title,exact:true})).toBeVisible();await expect(page.getByRole('region',{name:'Linked weekly work'})).toHaveCount(0);
 });
+
+test("an emptied draft keeps its discussion and whole-focus links; an empty weekly panel disappears after retry", async t => {
+  const f = await coachingFixture();
+  t.after(() => f.close());
+  const created = await f.request("member", "/api/focuses", "POST", draft);
+  assert.equal(created.status, 201);
+  const focus = await created.json();
+  const review = "/api/coach/focuses/" + focus.id;
+  assert.equal((await f.request("member", review + "/request", "POST", { version: focus.version, note: "Review the onboarding plan" })).status, 200);
+  assert.equal((await f.request("member", "/api/focuses/" + focus.id, "PUT", { ...draft, version: focus.version, sections: [] })).status, 200);
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "spa" });
+  t.after(() => vite.close());
+  f.app.use(vite.middlewares);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  await page.context().addCookies([{ name: "lantern-session", value: "member", url: f.origin }]);
+  await page.route("**/weekly-work", route => route.fulfill({ status: 503, json: { error: "Could not load linked work." } }));
+  await page.goto(f.origin + "/?focus=" + focus.id);
+  const panel = page.getByRole("region", { name: "Linked weekly work" });
+  const retry = panel.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  await page.unroute("**/weekly-work");
+  const loaded = page.waitForResponse(response => response.url().endsWith("/weekly-work") && response.ok());
+  await retry.click();
+  await (await loaded).finished();
+  await expect(panel).toHaveCount(0);
+  const plan = await f.request("member", "/api/weeks/2026-11-23/plans", "POST", {
+    version: 0, goals: [{ text: "Try the onboarding plan", links: [{ kind: "focus", focusId: focus.id }] }],
+  });
+  assert.ok(plan.ok);
+  await page.reload();
+  await expect(panel).toContainText("Try the onboarding plan");
+  await expect(page.getByRole("button", { name: /Add objective/i })).toHaveCount(1);
+  await page.getByRole("button", { name: "Review & discussion" }).click();
+  await page.getByRole("button", { name: "Review discussion", exact: true }).click();
+  await expect(page.getByText("Review the onboarding plan", { exact: true })).toBeVisible();
+});

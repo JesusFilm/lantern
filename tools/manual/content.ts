@@ -251,7 +251,7 @@ export const chapters: Chapter[] = [
         shots:[{id:"weekly-privacy",persona:"member",path:"/?page=week&week=2026-11-02",act:async(p)=>{await p.getByRole("tab",{name:"Goals",exact:true}).click();await p.getByRole("button",{name:"Visibility for goal 1: Team",exact:true}).click();},ready:(p)=>p.getByRole("menu",{name:"Visibility for goal 1",exact:true}),caption:"Choose who can read a weekly goal"}]},
       {kind:"feature",title:"Link weekly work to focus progress",roles:["Member"],summary:"Flag: weekly-focus-links. Confirmed objectives and SMART goals can be targets; drafts link to the whole focus.",
         tryIt:["Goals → Add link → Position focus; pick a target.","Open the focus and read Linked weekly work.","Review suggested progress; Cancel, then Save."],
-        check:["On track → In progress; At risk/Blocked → Needs attention.","Done suggests Achieved; only Save changes progress.","Whole-focus links show work without a target suggestion."],
+        check:["On track → In progress; At risk/Blocked → Needs attention.","Done suggests Achieved; only Save changes progress.","Whole-focus links appear even on blank drafts. Empty panels stay hidden."],
         shots:[{id:"weekly-link-target",persona:"member",path:"/?page=week&week=2026-11-02",act:async(p)=>{await p.getByRole("tab",{name:"Goals",exact:true}).click();await p.getByRole("button",{name:"Actions for goal 1",exact:true}).click();await p.getByRole("menuitem",{name:"Add link",exact:true}).click();await p.getByRole("button",{name:/Second half 2026/}).click();await p.getByLabel("Link to",{exact:true}).selectOption("goal:0:0");},ready:(p)=>p.getByLabel("Link to",{exact:true}),caption:"Choose a confirmed objective or SMART goal"},
           {id:"weekly-linked-work",persona:"member",path:confirmed,mutates:true,act:async(p,ids)=>{
             const call=async(path:string,method="GET",body?:unknown)=>{const response=await p.request.fetch(new URL(path,p.url()).href,{method,headers:{Origin:new URL(p.url()).origin},data:body});if(!response.ok())throw new Error(`Linked work fixture failed: ${response.status()}`);return response.json();};
@@ -351,7 +351,7 @@ export const chapters: Chapter[] = [
         check: [
           "One saved row appears at the top, then its draft opens. With reduced motion, the draft opens immediately.",
           "The period covers January–June or July–December according to today’s date.",
-          "Reopen the draft to check the saved title and dates.",
+          "Reopen a blank draft: one Add objective action, dates and Edit title & dates.",
           "A blank title or an end date before the start or before today is rejected.",
         ],
         shots: [{
@@ -365,7 +365,7 @@ export const chapters: Chapter[] = [
         kind: "feature",
         title: "Reading a focus",
         roles: ["Member"],
-        summary: "A focus opens in a compact reading view. Each objective shows its type, initiatives and numbered SMART goals.",
+        summary: "After the first objective, the draft shows its goals, Add objective and Review & discussion. Prior discussions stay available after the last objective is removed.",
         tryIt: ["Open a draft focus.", "Use ① **Edit title & dates** to change the period.", "Use ② **+ Add objective**, or the actions on each objective and goal."],
         check: [
           "Contribution, Personal development and Leadership labels match what was saved.",
@@ -641,7 +641,7 @@ export const chapters: Chapter[] = [
         title: "When a review request is unavailable",
         roles: ["Member", "Career lead"],
         summary: "Notes remain optional. Note and Send share one disabled state and an accessible reason.",
-        tryIt: ["As each role, open review for blank, development-only and no-goal drafts.", "Save a Contribution with a SMART goal; reopen review."],
+        tryIt: ["As each role, open review for development-only and no-goal drafts.", "Save a Contribution with a SMART goal; reopen review."],
         check: ["Reason is beside Send; above it on phones.", "Saving enables both without sending.", "Sending, stale, requested and locked states explain why both are disabled.", "With retained text, open **Copy unsent note** and select/copy using the keyboard."],
         shots: [
           { id: "request-missing-contribution", persona: "member", path: (ids) => "/?focus=" + ids.missingContributionFocus, act: click("Review & discussion"), ready: heading("Request review", 2), mode: { kind: "element", target: ".cp-request", padding: 16 }, caption: "Member: missing Contribution objective" },
@@ -717,9 +717,9 @@ export const chapters: Chapter[] = [
         roles: ["Member", "Career lead"],
         summary: "Save partial drafts freely. Confirmation needs a Contribution objective with a SMART goal and a review request matching the latest saved version.",
         tryIt: ["Try blank, no-goal and development-only drafts.", "View an unrequested draft as its career lead.", "Edit a requested focus without sending changes.", "Add missing content and send the latest version."],
-        check: ["No unusable confirmation action or dialog is offered.", "Inline reasons say Contribution and work on phones.", "Sending the latest version restores eligibility.", "Direct ineligible attempts preserve the draft."],
+        check: ["On your own draft, Confirm and lock appears after the latest version is sent.", "Inline reasons say Contribution and work on phones.", "Sending the latest version restores eligibility.", "Direct ineligible attempts preserve the draft."],
         shots: [
-          { id: "confirm-incomplete", persona: "lead", path: (ids) => "/?focus=" + ids.incompleteFocus, ready: heading("Morgan's unfinished draft"), caption: "Contribution objective needs a SMART goal" },
+          { id: "confirm-incomplete", persona: "lead", path: (ids) => "/?focus=" + ids.incompleteFocus, ready: heading("Morgan's unfinished draft"), caption: "Own draft awaiting a SMART goal" },
           { id: "confirm-unrequested", persona: "lead", device: "phone", path: (ids) => `/?page=department&member=${ids.member}&memberFocus=${ids.draftFocus}`, ready: heading("First half 2027"), caption: "Request the saved version first" },
           { id: "confirm-unsent", persona: "lead", path: (ids) => `/?page=department&member=${ids.peer}&memberFocus=${ids.staleReviewFocus}`, ready: heading("Changes not yet sent"), caption: "Send the latest saved changes" },
         ],
