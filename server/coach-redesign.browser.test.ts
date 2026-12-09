@@ -856,7 +856,7 @@ test("with Not sure chosen, the alignment check is labelled for the type the coa
   try {
     const { page } = f;
     await page.getByRole("radio", { name: "Not sure", exact: true }).check();
-    await page.getByLabel("Your work", { exact: true }).fill("I want to mentor the two new engineers weekly.");
+    await page.getByLabel("Your work", { exact: true }).fill("My manager asked me to mentor the two new engineers weekly.");
     await page.getByRole("button", { name: "Next", exact: true }).click();
     const feedback = page.getByRole("region", { name: "AI coach feedback" });
     await expect(feedback).toContainText("Connection to your work");

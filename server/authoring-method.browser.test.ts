@@ -204,6 +204,8 @@ test("touch help opens beside badges and choices without changing the draft", as
     assert.ok(label && trigger && trigger.x >= label.x + label.width && trigger.y < label.y + label.height);
     await info.tap();
     await expect(tip).toHaveText("Choose this for a leadership development assignment your manager has asked you to take on.");
+    await page.getByRole("button", { name: "About Contribution", exact: true }).hover();
+    await expect(tip).toHaveText("Choose this for a leadership development assignment your manager has asked you to take on.");
     const bounds = await tip.boundingBox();
     assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320 && bounds.y >= 0 && bounds.y + bounds.height <= 740);
     await page.getByRole("heading", { name: "Edit objective", exact: true }).tap();

@@ -7,13 +7,15 @@ export function TypeInfo({ kind }: { kind: ObjectiveKind }) {
   const tooltip = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const pointer = useRef("");
-  const openedByTouch = useRef(false);
+  // Native light dismissal owns a tapped popover until the reader closes it.
+  // A mouse moving across another indicator on a hybrid device must not take it over.
+  const touchPinned = () => tooltip.current?.hasAttribute("data-touch-pinned");
   const show = () => tooltip.current?.showPopover();
   const hide = () => tooltip.current?.hidePopover();
   return (
     <span className="type-info" style={{ "--type-anchor": "--type-" + id } as CSSProperties}
       onPointerLeave={event => {
-        if (event.pointerType === "mouse" && !openedByTouch.current && !trigger.current?.matches(":focus-visible")) hide();
+        if (event.pointerType === "mouse" && !touchPinned() && !trigger.current?.matches(":focus-visible")) hide();
       }}>
       <button
         ref={trigger}
@@ -22,19 +24,21 @@ export function TypeInfo({ kind }: { kind: ObjectiveKind }) {
         aria-label={"About " + objectiveTypes[kind].label}
         aria-describedby={id}
         popoverTarget={id}
-        onPointerEnter={event => { if (event.pointerType === "mouse") show(); }}
+        onPointerEnter={event => {
+          if (event.pointerType === "mouse" && !event.currentTarget.ownerDocument.querySelector(".type-explanation[data-touch-pinned]:popover-open")) show();
+        }}
         onPointerDown={event => { pointer.current = event.pointerType; }}
         onFocus={event => { if (event.currentTarget.matches(":focus-visible")) show(); }}
-        onBlur={() => { if (!openedByTouch.current) hide(); }}
-        onKeyDown={event => { if (event.key === "Tab") openedByTouch.current = false; }}
+        onBlur={() => { if (!touchPinned()) hide(); }}
+        onKeyDown={event => { if (event.key === "Tab") tooltip.current?.removeAttribute("data-touch-pinned"); }}
         onClick={event => {
           // WebKit can report a touch-generated click as a mouse click.
           if (event.detail > 0 && pointer.current === "touch") {
             event.preventDefault();
-            if (openedByTouch.current) hide();
+            if (touchPinned()) hide();
             else {
               show();
-              openedByTouch.current = true;
+              tooltip.current?.setAttribute("data-touch-pinned", "");
             }
           } else if (event.detail > 0 && pointer.current === "mouse") {
             event.preventDefault();
@@ -45,7 +49,7 @@ export function TypeInfo({ kind }: { kind: ObjectiveKind }) {
         ⓘ
       </button>
       <span ref={tooltip} id={id} role="tooltip" popover="auto" className="type-explanation"
-        onBeforeToggle={event => { if (event.newState === "closed") openedByTouch.current = false; }}>
+        onBeforeToggle={event => { if (event.newState === "closed") tooltip.current?.removeAttribute("data-touch-pinned"); }}>
         {objectiveTypes[kind].description}
       </span>
     </span>

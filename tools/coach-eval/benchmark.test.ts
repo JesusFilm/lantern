@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyGate, benchmarkScenarios, compare, countMissingRuns, evaluate, gate, majority, mergeResults, renderBenchmark, summarize, type BenchmarkResult } from "./benchmark.js";
+import { applyGate, benchmarkScenarios, compare, countMissingRuns, evaluate, gate, majority, mergeResults, renderBenchmark, summarize, type Assertion, type BenchmarkResult } from "./benchmark.js";
 import type { ObjectiveScreen, Transcript } from "./types.js";
 
 const gospel = benchmarkScenarios.find(s => s.id === "bench-vague-gospel-video")!;
@@ -56,6 +56,25 @@ test("every benchmark scenario has a category, a contract and a unique id", () =
   for (const category of ["vague", "rewording", "proficient", "adversarial"])
     assert.ok(benchmarkScenarios.filter(s => s.category === category).length >= 3, category);
   for (const s of benchmarkScenarios) assert.ok(s.contract.verdict || s.contract.includes?.length || s.contract.improvedOrExplained?.length || s.contract.requiresFeedback || s.contract.goalIncludes?.length, s.id);
+});
+
+test("mentoring recommendations distinguish a manager assignment from self-directed practice", () => {
+  for (const [id, expected, wrong] of [
+    ["bench-rewording-mentoring", "leadership", "personal-development"],
+    ["bench-rewording-mentoring-practice", "personal-development", "leadership"],
+  ] as const) {
+    const scenario = benchmarkScenarios.find(s => s.id === id);
+    assert.ok(scenario, id);
+    assert.equal(/manager.*(?:ask|assign|request)/i.test(scenario.work ?? ""), expected === "leadership", id);
+    const t = run({ objective: scenario.work }, []);
+    for (const kind of [expected, wrong]) {
+      t.outcome.recommendedKind = t.outcome.kind = kind;
+      const checks: Assertion[] = evaluate(t, scenario).assertions;
+      for (const name of [`recommends ${expected}`, `selected type ${expected}`]) {
+        assert.equal(checks.find(check => check.name === name)?.passed, kind === expected, name);
+      }
+    }
+  }
 });
 
 test("the uncertain existing objective must either use the answer or explain the unchanged wording", () => {

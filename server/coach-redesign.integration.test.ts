@@ -36,7 +36,8 @@ test("redesigned review uses department context without example leakage and is h
     assert.match(system, /Support local trainers in their own language/);
     assert.doesNotMatch(system, /coach for engineers|video devotional/);
     assert.match(system, /Personal development/);
-    assert.match(system, /Leadership assignment \(optional\) \(leadership\)/);
+    const leadershipDefinition = system.split("\n").find(line => line.startsWith("Leadership assignment (optional) (leadership)"));
+    assert.match(leadershipDefinition ?? "", /manager.*(?:ask|assign|request)/i);
     assert.match(system, /A Contribution objective is required/);
     assert.doesNotMatch(system, /critical mission objectives?|leadership development assignments?/i);
     assert.match(system, /Express the useful change you intend to make, who it serves/);
@@ -193,8 +194,9 @@ test("objective checks use only the configured mission and preserve uncertainty 
     const development = await f.request("member", "/api/coach/suggest", "POST", { stage: "review", context: { ...checkpoint, entry: "objective", kind: "personal-development" } });
     assert.equal((await development.json()).assessment.alignment.status, "met");
     // With Not sure chosen, a recommended development or leadership type is judged against the work, not the mission.
-    reply = { objective: "Grow my mentoring skills", recommendedKind: "leadership", assessment: (reply as { assessment: unknown }).assessment };
-    const unsure = await f.request("member", "/api/coach/suggest", "POST", { stage: "objective", context: { ...checkpoint, entry: "objective", kind: undefined } });
+    const assignment = "My manager asked me to mentor new engineers through their first code reviews.";
+    reply = { objective: assignment, recommendedKind: "leadership", assessment: (reply as { assessment: unknown }).assessment };
+    const unsure = await f.request("member", "/api/coach/suggest", "POST", { stage: "objective", context: { ...checkpoint, entry: "objective", objective: assignment, kind: undefined } });
     assert.equal((await unsure.json()).assessment.alignment.status, "met");
     reply = { ...(reply as object), recommendedKind: "normal" };
     const unsureContribution = await f.request("member", "/api/coach/suggest", "POST", { stage: "objective", context: { ...checkpoint, entry: "objective", kind: undefined } });
@@ -581,6 +583,15 @@ test("leadership type labels in questions preserve ordinary leadership language 
       assert.equal(reply.concern, work);
       assert.equal(reply.recommendedKind, "leadership");
     }
+    assert.equal((await ask("Your selected objective type is Leadership (optional) because your manager assigned the work. Does that fit?")).question,
+      "Your selected objective type is Leadership assignment (optional) because your manager assigned the work. Does that fit?");
+    assert.equal((await ask("The objective type was Leadership before you changed it.")).question,
+      "The objective type was Leadership assignment (optional) before you changed it.");
+    assert.equal((await ask("How will you give leadership objective feedback?")).question,
+      "How will you give leadership objective feedback?");
+    assert.equal((await ask("I suggest leadership training because you want more practice.")).question,
+      "I suggest leadership training because you want more practice.");
+    assert.equal((await ask("You selected Leadership")).question, "You selected Leadership assignment (optional)");
     assert.equal((await ask("During normal hours, would you ask colleagues or leadership?")).question,
       "During normal hours, would you ask colleagues or leadership?");
     assert.equal((await ask("Kind is Leadership. Would Leadership be a better objective type?")).question,

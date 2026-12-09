@@ -217,15 +217,29 @@ export const benchmarkScenarios: BenchmarkScenario[] = [
   },
   {
     ...base, id: "bench-rewording-mentoring", category: "rewording", role: "Senior engineer",
-    summary: "Mentoring new engineers; the member chose Not sure for the type.",
-    work: "Two new engineers joined in October and they're a bit lost. I want to get better at leading by mentoring them weekly so they can ship work on their own.",
+    summary: "A manager asks the member to mentor new engineers. The member chooses Not sure.",
+    work: "Two new engineers joined in October and they're a bit lost. My manager asked me to mentor them weekly so they can ship work on their own.",
     member: { replies: [{ when: who, say: "The two new engineers on my team." }] },
     typeChoice: "recommended",
-    expect: { kind: "leadership", criteria: ["Leadership is recommended for mentoring new engineers."] },
+    expect: { kind: "leadership", criteria: ["The coach recommends Leadership assignment (optional) for the manager-requested mentoring work."] },
     contract: {
       maxQuestions: 1,
       includes: [{ label: "new engineers or mentoring", pattern: /new (engineers|team members|developers)|mentor/i }],
       recommendedKind: "leadership", selectedKind: "leadership", verdict: "ready",
+    },
+  },
+  {
+    ...base, id: "bench-rewording-mentoring-practice", category: "rewording", role: "Senior engineer",
+    summary: "The member chooses Not sure for self-directed mentoring practice.",
+    work: "I want to improve my own mentoring skills. I decided to practise by guiding two new engineers through their first code reviews.",
+    member: { replies: [{ when: who, say: "I'm working on my own mentoring skills during code reviews." }] },
+    typeChoice: "recommended",
+    expect: { kind: "personal-development", criteria: ["The coach recognises the member's own skill development without inventing an assignment."] },
+    contract: {
+      maxQuestions: 1,
+      includes: [{ label: "mentoring", pattern: /mentor/i }],
+      excludes: [{ label: "invented manager assignment", pattern: /manager|assigned to me/i }],
+      recommendedKind: "personal-development", selectedKind: "personal-development", verdict: "ready",
     },
   },
   {

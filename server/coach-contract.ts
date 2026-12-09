@@ -50,11 +50,13 @@ function coachTypeReferences(text: string, typeContext: boolean): string {
     (name, offset: number) => {
       const before = text.slice(0, offset);
       const after = text.slice(offset + name.length);
-      if (/^\s+(?:be )?(?:(?:the right|a better) )?objective\b/i.test(after)) return typeOptionLabel(name)!;
-      const selected = /\b(?:objective type\s*(?:is|was|:|=)|(?:recommend|suggest|choose|chose|select))\s*["'`]?$/i.test(before);
+      const declaredType = /\bobjective (?:type|kind)\s*(?:is|was|:|=)\s*["'`]?$/i.test(before);
+      const namesObjective = /^\s+(?:be )?(?:(?:the right|a better) )?objective(?:\s+(?:type|kind)\b|\s*(?:[.,;!?]|$))/i.test(after);
+      if (declaredType || namesObjective) return typeOptionLabel(name)!;
+      const selected = /\b(?:recommend|suggest|choose|chose|select(?:ed)?)\s*["'`]?$/i.test(before);
       const alternative = /\b(?:which|what) objective (?:type|kind)\b[^.!?]*$/i.test(before) &&
         (/\bor\s+$/i.test(before) || /^\s+or\s+/i.test(after));
-      const endsLabel = /^["'`]?\s*(?:$|[.,;!?]|or\b)/i.test(after);
+      const endsLabel = name.endsWith(")") || /^["'`]?\s*(?:$|[.,;!?]|or\b)/i.test(after);
       return typeContext && (selected || alternative) && endsLabel ? typeOptionLabel(name)! : name;
     });
 }
