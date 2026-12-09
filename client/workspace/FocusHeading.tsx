@@ -20,10 +20,21 @@ export function FocusHeading({ focus, headingRef, justCreated, member, onBack, o
   const period = <p className="muted">{date(focus.start)} – {date(focus.end)}</p>;
   const edit = focus.status === "draft" && onMetadata && <button onClick={onMetadata}>Edit title & dates</button>;
   const heading = <h1 ref={headingRef} aria-description={justCreated ? "Draft created" : undefined} tabIndex={justCreated ? -1 : undefined}>{focus.title}</h1>;
-  const confirmation = <FocusConfirmation justCreated={justCreated} focus={focus} member={member} viewerId={member.id} onConfirmed={onConfirmed} />;
+  // A newer review record can revoke eligibility while the lock dialog is open.
+  const confirmation = <FocusConfirmation key={onConfirmed ? "eligible" : "reading"} justCreated={justCreated} focus={focus} member={member} viewerId={member.id} onConfirmed={onConfirmed} />;
+  const back = <button className="link back" onClick={onBack}>← Position focuses</button>;
+  if (focus.status === "draft" && !focus.sections.length) return <>
+    {back}
+    <header className="blank-focus-heading">
+      <div>{heading}<div className="blank-focus-period">
+        <span className="focus-draft">{justCreated ? "Draft created" : "Draft"}</span>{period}
+      </div></div>
+      {edit}
+    </header>
+  </>;
   return phone ? <div className="phone-focus-heading">
     <div className="focus-context-row">
-      <button className="link back" onClick={onBack}>← Position focuses</button>
+      {back}
       <button className="link" aria-expanded={details} aria-controls="focus-details" onClick={() => setDetails(!details)}>
         {justCreated ? "Draft created" : focus.status === "draft" ? "Draft" : "Confirmed"} · details
       </button>
@@ -33,7 +44,7 @@ export function FocusHeading({ focus, headingRef, justCreated, member, onBack, o
       {period}{edit}{confirmation}
     </div>
   </div> : <>
-    <button className="link back" onClick={onBack}>← Position focuses</button>
+    {back}
     <header><div>{heading}{period}</div>{edit}</header>
     {confirmation}
   </>;

@@ -1154,6 +1154,7 @@ export function ObjectiveEditor({
             </div> : <button type="button" disabled={busy} onClick={() => setAddressingConcern(true)}>Help me address this</button>)}
           </section>}
           {redesigned && !goalSelection && canSave && !goalTexts.some(g => g.trim()) && <p role="status">No SMART goals yet. You can save this draft and add goals later. Goals make the objective actionable.</p>}
+          {canSave && <p className="muted">Your career lead can see all saved objectives, including Personal development and Leadership. Request review sends the whole focus for agreement and confirmation.</p>}
           {error && error !== alignmentError && <p role="alert">{error}</p>}
           <div className="authoring-actions">
             <button type="button" className={pickingGoal ? "link" : undefined} disabled={busy} onClick={cancel}>

@@ -2,6 +2,7 @@ import { goalTargetDate } from "../../shared/focus.js";
 import { GoalTargetDate } from "./GoalTargetDate.js";
 import { formatFocusDate } from "./focusDate.js";
 import { useEffect, useRef, useState } from "react";
+import type { CoachRecord } from "../../shared/coach.js";
 import type { SessionView } from "../../shared/access.js";
 import type { PositionFocus } from "../../shared/focus.js";
 import { useFocusRecord } from "../coach/useFocusRecord.js";
@@ -82,6 +83,7 @@ export function FocusWorkspace({
     record,
     error: recordError,
     refresh: refreshRecord,
+    accept: acceptRecord,
   } = useFocusRecord(focus?.id, focus?.version);
   const [method, setMethod] = useState<AuthoringMethod>("manual"),
     [reviewing, setReviewing] = useState(false);
@@ -155,9 +157,25 @@ export function FocusWorkspace({
         onRetryInitiatives={retryInitiatives}
       />
     );
+  function reviewChanged(updated?: CoachRecord) {
+    if (!updated) {
+      void refreshRecord();
+      return;
+    }
+    // A poll adds eligibility information only when the document or its request history advances.
+    if (!record || updated.focus.version > record.focus.version ||
+        (updated.focus.version === record.focus.version && updated.requests.length > record.requests.length)) {
+      acceptRecord(updated);
+    }
+  }
   function leaveReview() {
     return window.dispatchEvent(new Event("lantern-coach-leave", { cancelable: true }));
   }
+  const hasObjectives = !!focus?.sections.length;
+  const latestRequestedVersion = record?.requests.at(-1)?.document.version ?? focus?.latestRequestedVersion;
+  const newerVersionAvailable = !!record && !!focus && record.focus.version > focus.version;
+  const hasReviewHistory = latestRequestedVersion != null ||
+    !!record?.notes.some(note => !note.deletedAt);
   return (
     <>
       {startError && <p role="alert">{startError}</p>}
@@ -172,21 +190,25 @@ export function FocusWorkspace({
         <>
           <FocusHeading
             key={"heading-" + focus.id}
-            focus={record ? { ...focus, latestRequestedVersion: record.requests.at(-1)?.document.version ?? null } : focus}
+            focus={{ ...focus, latestRequestedVersion }}
             headingRef={headingRef}
             justCreated={justCreated}
             member={member}
             onBack={() => { if (leaveReview()) select(); }}
             onMetadata={reviewing ? undefined : () => begin({ type: "metadata" })}
-            onConfirmed={canConfirm ? acceptConfirmed : undefined}
+            onConfirmed={canConfirm && record?.focus.version === focus.version && latestRequestedVersion === focus.version ? acceptConfirmed : undefined}
           />
-          {focus.status === "draft" && <p className="muted">Saved drafts, including Personal development and Leadership objectives, are visible to you and your career lead. Request review sends the whole focus for agreement and confirmation.</p>}
-          {!reviewing && focus.status === "draft" && <div className="focus-review-actions">
-            {!reviewing && <button onClick={() => setReviewing(true)}>
+          {newerVersionAvailable && <p role="status">
+            A newer version of this focus is available.{" "}
+            <button onClick={() => { if (leaveReview()) void reload(); }}>Reload focus</button>
+          </p>}
+          {!reviewing && focus.status === "draft" && (hasObjectives || hasReviewHistory) && <div className="focus-review-actions"
+            role="group" aria-label="Draft actions" aria-busy={!record && !recordError}>
+            <button onClick={() => setReviewing(true)}>
               Review & discussion
-            </button>}
-            {!reviewing && focus.status === "draft" && <button onClick={() => start({ type: "objective", section: focus.sections.length, adding: true })}>+ Add objective</button>}
-            {record?.requests.length ? (
+            </button>
+            {hasObjectives && <button onClick={() => start({ type: "objective", section: focus.sections.length, adding: true })}>+ Add objective</button>}
+            {!newerVersionAvailable && record?.requests.length ? (
               <span className="muted">
                 {record.requests.at(-1)?.document.version === focus.version
                   ? "Review requested"
@@ -201,7 +223,7 @@ export function FocusWorkspace({
                   : ""}
               </span>
             ) : null}
-            {!!record?.requests.length && record.requests.at(-1)?.document.version !== focus.version && (
+            {!newerVersionAvailable && !!record?.requests.length && latestRequestedVersion !== focus.version && (
               <p className="focus-review-guidance">You have changed this focus since sending it for review. Open Review &amp; discussion and send the latest saved version before it can be confirmed.</p>
             )}
           </div>}
@@ -211,7 +233,8 @@ export function FocusWorkspace({
               <button onClick={() => void refreshRecord()}>Refresh</button>
             </p>
           )}
-          {reviewing && focus.status === "draft" && <CoachWorkspace session={session} focusId={focus.id} displayedVersion={focus.version} onChanged={() => void refreshRecord()} />}
+          {reviewing && focus.status === "draft" && <CoachWorkspace session={session} focusId={focus.id} displayedVersion={focus.version}
+            onChanged={reviewChanged} />}
           {focus.status === "confirmed" ? <FocusProgress weeklyLinksEnabled={session.features.includes("weekly-focus-links")} key={focus.id} focus={focus} enabled={session.features.includes("focus-progress")}><FocusObjectives focus={focus} />
             {record && (record.requests.length ?
               <CoachWorkspace key={focus.id} session={session} focusId={focus.id} confirmedView onChanged={() => void refreshRecord()} /> :

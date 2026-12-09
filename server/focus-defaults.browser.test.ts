@@ -19,6 +19,11 @@ test("a member starts a saved focus in one click and can edit its title and peri
     await button("Start my draft").dblclick();
     await expect(heading("member · Focus 1")).toBeVisible();
     await expect(button("Add objective")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Add objective/i })).toHaveCount(1);
+    await expect(button("Review & discussion")).toHaveCount(0);
+    await button("Add objective").click();
+    await button("Cancel").click();
+    await expect(heading("A blank position focus")).toBeVisible();
     await expect(page.locator("main header")).toContainText("1 Jan 2027 – 30 Jun 2027");
     await button("Edit title & dates").click();
     await page.getByLabel("Document title").fill("Team onboarding");
@@ -46,6 +51,8 @@ test("a member starts a saved focus in one click and can edit its title and peri
     await expect(rows.nth(1)).toContainText("Team onboarding");
     assert.equal(new URL(page.url()).searchParams.get("focus"), null);
     await expect(heading("member · Focus 2")).toBeFocused();
+    await expect(page.getByRole("button", { name: /Add objective/i })).toHaveCount(1);
+    await expect(button("Review & discussion")).toHaveCount(0);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -56,7 +63,8 @@ test("a member starts a saved focus in one click and can edit its title and peri
     await button("Start my draft").dispatchEvent("click");
     // The saved draft must open even while the presentation timer cannot advance.
     await expect(heading("member · Focus 3")).toBeFocused();
-    await expect(button("Draft created · details")).toBeVisible();
+    await expect(page.getByText("Draft created", { exact: true })).toBeVisible();
+    await expect(button("Edit title & dates")).toBeVisible();
     await page.clock.resume();
     await button("← Position focuses").click();
     await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -66,7 +74,7 @@ test("a member starts a saved focus in one click and can edit its title and peri
     await expect(heading("Team onboarding")).toBeVisible();
     await page.clock.runFor(1000);
     await expect(heading("Team onboarding")).toBeVisible();
-    await expect(button("Draft · details")).toBeVisible();
+    await expect(page.getByText("Draft", { exact: true })).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 720 });
     await button("← Position focuses").click();
     let deliver!: () => void;
