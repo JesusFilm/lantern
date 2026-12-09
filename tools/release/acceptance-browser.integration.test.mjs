@@ -10,7 +10,7 @@ import { migrate } from '../../dist/server/schema.js';
 import { runAcceptanceBrowser } from './acceptance-browser.mjs';
 import { withAcceptanceFixture } from './acceptance-fixture.mjs';
 
-async function fixture(work, { rejectFocusSave = false, rejectImageSave = false, allowUnrequestedConfirmation = false, rejectSelfReview = false, directionDelay = 0, focusDefaults = true, targetDates = false, dropTargetDate, coach, coachingFlags = '' } = {}) {
+async function fixture(work, { rejectFocusSave = false, rejectImageSave = false, allowUnrequestedConfirmation = false, rejectSelfReview = false, beforeNoteSave, directionDelay = 0, focusDefaults = true, targetDates = false, dropTargetDate, coach, coachingFlags = '' } = {}) {
   const database = await privilegeFixture();
   const server = createServer();
   try {
@@ -31,6 +31,12 @@ async function fixture(work, { rejectFocusSave = false, rejectImageSave = false,
         if (request.headers.cookie === `lantern-session=${sessions.lead}`)
           response.status(503).json({ error: 'Synthetic self-review failure' });
         else next();
+      });
+    }
+    if (beforeNoteSave) {
+      app.post('/api/coach/focuses/:id/notes', async (_request, _response, next) => {
+        await beforeNoteSave();
+        next();
       });
     }
     if (directionDelay) app.get('/api/department/direction', async (_request, _response, next) => {
@@ -98,6 +104,20 @@ test('deployed acceptance exercises built browser assets, persisted workflows an
       assert.equal(response.status, 401, 'Each supplied session must be revoked after acceptance.');
       assert.ok(!JSON.stringify(checks).includes(token));
     }
+  });
+});
+
+test('deployed acceptance waits for the posted lead reply when saving a review note is slow', { timeout: 120000 }, async () => {
+  let delayedSaves = 0;
+  await fixture(async input => {
+    const checks = await runAcceptanceBrowser(input);
+    assert.ok(checks.includes('review-requests-and-notes'));
+    assert.equal(delayedSaves, 1);
+  }, {
+    async beforeNoteSave() {
+      delayedSaves++;
+      await new Promise(resolve => setTimeout(resolve, 750));
+    },
   });
 });
 

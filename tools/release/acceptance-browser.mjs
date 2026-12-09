@@ -448,7 +448,7 @@ export async function runAcceptanceBrowser(
       .getByRole("button", { name: "Add note", exact: true })
       .click();
     await expect(
-      leadPage.getByText("Synthetic lead reply", { exact: true }),
+      leadPage.getByRole("article").getByText("Synthetic lead reply", { exact: true }),
     ).toBeVisible();
     const reviewPath = "/api/coach/focuses/" + focusId;
     const review = await json(await read(member, reviewPath));
