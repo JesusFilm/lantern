@@ -3,7 +3,7 @@
   "editionDate": "2026-12-10",
   "deck": "365d85e6b45d263215ed8826207170758fc5cdeda21ba5014e9703de528fc951",
   "sources": {
-    "fingerprint": "21164f1287f1706236513e5f50d202d32fd8ebf612ee37b444ddc1e85a2dd264",
+    "fingerprint": "087c51109765bbc968db5099d19cb8d14f8eddc46650ca422c1078c6d72d5ade",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -101,7 +101,7 @@
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
       "docs/PRD.md": "4fb322be3a4865fd587918a13c37eb3eb49bfab13eac8cdf29d7fc8af5a35b20",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
-      "package-lock.json": "a1001f3be5c76ccb832fd65445d61e08b1360577a2fcd75a6e4c12ff55143477",
+      "package-lock.json": "a15b0cd8be7ba2e62187b85f7fdb83b374e56f784389668015ae93f37b926f2f",
       "package.json": "5d97734c3040786e037e0ad1a2c4c46bfc5ddb4c0a3dd945b52ecf8a017ce3f5",
       "public/appearance.js": "bab973833cf6924356e32d9818eb4142294bbcde7d587cc6bf263268f456b8d4",
       "public/lantern.svg": "3525f31ec77634d4ed9bd979e916ca5b3639199c23cd25578089cb319b1b2d57",
@@ -388,7 +388,7 @@
   },
   "pdf": "93cf27045bd550f7c4b866e734ea5cde243d4e0e1d206efe9343285c29da6d88",
   "verification": {
-    "generatedAt": "2026-12-09T22:10:16.523Z",
+    "generatedAt": "2026-12-09T22:38:07.164Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -487,7 +487,7 @@
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
       "docs/PRD.md": "4fb322be3a4865fd587918a13c37eb3eb49bfab13eac8cdf29d7fc8af5a35b20",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
-      "package-lock.json": "319c03354c3f691abc614a163471cb5ff40e9129ad9ee45e642d7220af282842",
+      "package-lock.json": "ab6b928c6443040d15dca307badf14b524c0b5a4bcf2b0b3070e0539ca4a8759",
       "package.json": "a015ad5729eb2fe20bd8ba532cda126383982e28b7eb3e23acb198a2348768d3",
       "public/appearance.js": "bab973833cf6924356e32d9818eb4142294bbcde7d587cc6bf263268f456b8d4",
       "public/lantern.svg": "3525f31ec77634d4ed9bd979e916ca5b3639199c23cd25578089cb319b1b2d57",
