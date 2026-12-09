@@ -2,6 +2,7 @@ import { goalTargetDate } from "../../shared/focus.js";
 import { GoalTargetDate } from "./GoalTargetDate.js";
 import { formatFocusDate } from "./focusDate.js";
 import { useEffect, useRef, useState } from "react";
+import type { CoachRecord } from "../../shared/coach.js";
 import type { SessionView } from "../../shared/access.js";
 import type { PositionFocus } from "../../shared/focus.js";
 import { useFocusRecord } from "../coach/useFocusRecord.js";
@@ -156,6 +157,17 @@ export function FocusWorkspace({
         onRetryInitiatives={retryInitiatives}
       />
     );
+  function reviewChanged(updated?: CoachRecord) {
+    if (!updated) {
+      void refreshRecord();
+      return;
+    }
+    // A poll adds eligibility information only when the document or its request history advances.
+    if (!record || updated.focus.version > record.focus.version ||
+        (updated.focus.version === record.focus.version && updated.requests.length > record.requests.length)) {
+      acceptRecord(updated);
+    }
+  }
   function leaveReview() {
     return window.dispatchEvent(new Event("lantern-coach-leave", { cancelable: true }));
   }
@@ -222,7 +234,7 @@ export function FocusWorkspace({
             </p>
           )}
           {reviewing && focus.status === "draft" && <CoachWorkspace session={session} focusId={focus.id} displayedVersion={focus.version}
-            onChanged={updated => updated ? acceptRecord(updated) : void refreshRecord()} />}
+            onChanged={reviewChanged} />}
           {focus.status === "confirmed" ? <FocusProgress weeklyLinksEnabled={session.features.includes("weekly-focus-links")} key={focus.id} focus={focus} enabled={session.features.includes("focus-progress")}><FocusObjectives focus={focus} />
             {record && (record.requests.length ?
               <CoachWorkspace key={focus.id} session={session} focusId={focus.id} confirmedView onChanged={() => void refreshRecord()} /> :

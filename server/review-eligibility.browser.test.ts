@@ -327,7 +327,7 @@ test("a newer focus in the review record hides stale confirmation and lets the l
   await expect(confirm).toHaveCount(0);
 });
 
-test("a normal discussion refresh revokes an open lock dialog when another session edits the draft", async t => {
+test("a normal discussion refresh tracks another session requesting and later editing the draft", async t => {
   const f = await coachingFixture();
   t.after(() => f.close());
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "spa" });
@@ -339,10 +339,13 @@ test("a normal discussion refresh revokes an open lock dialog when another sessi
   await page.context().addCookies([{ name: "lantern-session", value: "lead", url: f.origin }]);
   const focus = await (await f.request("lead", "/api/focuses", "POST", draft)).json();
   const recordPath = "/api/coach/focuses/" + focus.id;
-  assert.equal((await f.request("lead", recordPath + "/request", "POST", { version: focus.version })).status, 200);
   await page.goto(f.origin + "/?focus=" + focus.id);
   await page.getByRole("button", { name: "Review & discussion" }).click();
+  await expect(page.getByRole("button", { name: "Send request" })).toBeEnabled();
+  assert.equal((await f.request("lead", recordPath + "/request", "POST", { version: focus.version })).status, 200);
+  await page.evaluate("window.dispatchEvent(new Event('focus'))");
   await expect(page.getByRole("button", { name: "Review requested" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Confirm and lock" })).toBeEnabled();
   await page.getByRole("button", { name: "Confirm and lock" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   const updated = await f.request("lead", "/api/focuses/" + focus.id, "PUT", { ...draft, title: "Revised elsewhere", version: focus.version });

@@ -78,9 +78,9 @@ export function CoachWorkspace({
     locked = record?.focus.status === "confirmed";
   const ownReview = record?.memberId === actor && session.department?.role === "career-lead";
   const staleDisplayedVersion = record && displayedVersion !== undefined && displayedVersion !== record.focus.version;
-  // The document heading and the discussion must agree when polling discovers a newer draft.
+  // Requesting review changes eligibility without incrementing the document version.
   useEffect(() => {
-    if (record && displayedVersion !== undefined && record.focus.version > displayedVersion) {
+    if (record && displayedVersion !== undefined && record.focus.version >= displayedVersion) {
       changed.current?.(record);
     }
   }, [record, displayedVersion]);
