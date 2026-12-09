@@ -216,9 +216,7 @@ test("manual author can return to writing with an empty history", async () => {
     await page.getByRole("button", { name: "Add objective", exact: true }).click();
     await page.getByRole("button", { name: "Write myself", exact: true }).click();
     await expect(page.getByLabel("Objective", { exact: true })).toBeVisible();
-    await page.getByRole("button",{name:"Suggest objectives",exact:true}).click({timeout:3000});
-    await expect(page.getByText("No weekly goals in the last four weeks.")).toBeVisible();
-    await page.getByRole("button",{name:"Close suggestions"}).click();
+    await expect(page.getByRole("button", {name:"Suggest objectives", exact:true})).toBeDisabled();
     await page.getByLabel("Objective", {exact: true}).fill("Try a new direction");
     await page.getByLabel("Other — none of these apply").check();
     await page.getByRole("button", {name:"Save objective"}).click();
@@ -302,4 +300,27 @@ test("the planning trial supplies two weeks of work and distinguishes posted pro
     const {directions} = await response.json();
     assert.deepEqual(directions[0].sources, [{week:"2026-11-30",title:"Help the pilot team start its first planning drafts"}]);
   } finally { await f.close(); }
+});
+
+test("availability uses only the current member's latest four weeks, including Only me goals", async t => {
+  const f = await coachingFixture({ async suggest() { throw Error("Checking availability must skip inference"); } },
+    resolveFeatureConfig({ LANTERN_FEATURES: "objective-ideas=preview,coach=on,weekly-goal-privacy=on",
+      LANTERN_PREVIEW_EMAILS: "member@example.test" }, "local"), { now: () => new Date("2026-12-03T00:00:00Z") });
+  t.after(() => f.close());
+  const availability = (role = "member") => f.request(role, "/api/weekly-lookback/availability");
+  const save = (role: string, week: string) => f.request(role, "/api/weeks/" + week + "/plans", "POST", {
+    version: 0, goals: [{ text: "Review a weekly goal", visibility: "private", links: [] }],
+  });
+  assert.equal((await availability("peer")).status, 404);
+  assert.deepEqual(await (await availability()).json(), { hasHistory: false });
+  assert.equal((await save("member", "2026-11-02")).status, 201);
+  assert.equal((await save("member", "2026-12-07")).status, 201);
+  assert.equal((await save("peer", "2026-11-30")).status, 201);
+  assert.deepEqual(await (await availability()).json(), { hasHistory: false });
+  assert.equal((await save("member", "2026-11-09")).status, 201);
+  const response = await availability();
+  assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+  assert.deepEqual(await response.json(), { hasHistory: true });
+  await f.admin.query("UPDATE memberships SET deleted_at=now() WHERE user_id=$1", [f.ids.member]);
+  assert.equal((await availability()).status, 403);
 });
