@@ -50,14 +50,20 @@ function coachTypeReferences(text: string, typeContext: boolean): string {
     (name, offset: number) => {
       const before = text.slice(0, offset);
       const after = text.slice(offset + name.length);
-      const declaredType = /\bobjective (?:type|kind)\s*(?:is|was|:|=)\s*["'`]?$/i.test(before);
+      const declaredType = /\bobjective (?:type|kind)\s*(?:(?:should|could|might|will|can|may|must)\s+)?(?:be|is|was|:|=)\s*["'`]?$/i.test(before);
       const namesObjective = /^\s+(?:be )?(?:(?:the right|a better) )?objective(?:\s+(?:type|kind)\b|\s*(?:[.,;!?]|$))/i.test(after);
       if (declaredType || namesObjective) return typeOptionLabel(name)!;
       const selected = /\b(?:recommend|suggest|choose|chose|select(?:ed)?)\s*["'`]?$/i.test(before);
       const alternative = /\b(?:which|what) objective (?:type|kind)\b[^.!?]*$/i.test(before) &&
         (/\bor\s+$/i.test(before) || /^\s+or\s+/i.test(after));
-      const endsLabel = name.endsWith(")") || /^["'`]?\s*(?:$|[.,;!?]|or\b)/i.test(after);
-      return typeContext && (selected || alternative) && endsLabel ? typeOptionLabel(name)! : name;
+      const endsLabel = name.endsWith(")") || /^["'`]?\s*(?:$|[.,;:!?]|(?:or|and|because|since|if|when|as|for|to|so|given|based|rather|instead)\b)/i.test(after);
+      // A recommendation alone does not turn ordinary nouns (e.g. "leadership
+      // and communication") into labels. Preserve them outside explicit type syntax.
+      const titled = name[0] === name[0]?.toUpperCase();
+      const sentenceBefore = before.split(/[.!?]/).at(-1) ?? "";
+      const discussingType = /\bobjective (?:type|kind)\b/i.test(sentenceBefore);
+      const namedChoice = titled && (selected || discussingType);
+      return endsLabel && (namedChoice || (typeContext && alternative)) ? typeOptionLabel(name)! : name;
     });
 }
 

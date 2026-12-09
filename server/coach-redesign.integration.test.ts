@@ -565,9 +565,10 @@ test("coach questions use member-facing objective type names without changing or
 
 test("leadership type labels in questions preserve ordinary leadership language and member wording", async () => {
   let question = "";
+  let recommend = true;
   const work = "Our form asks: Is Leadership the right objective type?";
   const coach: CoachProvider = { async suggest(_system, _context, validate) {
-    return validate({ question, concern: work, recommendedKind: "leadership" });
+    return validate({ question, concern: work, ...(recommend && { recommendedKind: "leadership" }) });
   } };
   const f = await coachingFixture(coach, resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on" }, "local"));
   try {
@@ -591,6 +592,9 @@ test("leadership type labels in questions preserve ordinary leadership language 
       "How will you give leadership objective feedback?");
     assert.equal((await ask("I suggest leadership training because you want more practice.")).question,
       "I suggest leadership training because you want more practice.");
+    assert.equal((await ask("I recommend Leadership because your manager assigned the workshop. Does that objective type fit?")).question,
+      "I recommend Leadership assignment (optional) because your manager assigned the workshop. Does that objective type fit?");
+    assert.equal((await ask("Should your objective type be Leadership?")).question, "Should your objective type be Leadership assignment (optional)?");
     assert.equal((await ask("You selected Leadership")).question, "You selected Leadership assignment (optional)");
     assert.equal((await ask("During normal hours, would you ask colleagues or leadership?")).question,
       "During normal hours, would you ask colleagues or leadership?");
@@ -601,6 +605,14 @@ test("leadership type labels in questions preserve ordinary leadership language 
     assert.equal((await ask("Is Leadership the right objective type?")).question,
       "Is Leadership assignment (optional) the right objective type?");
     assert.equal((await ask("Is this a Leadership objective?")).question, "Is this a Leadership assignment (optional) objective?");
+    for (const wording of ["If you choose leadership and communication as your two skills, where will you practise?", "Why did you choose leadership as the audience for your workshop?"]) {
+      assert.equal((await ask(wording)).question, wording);
+    }
+    assert.equal((await ask("Would you change the objective type from Contribution to Leadership?")).question,
+      "Would you change the objective type from Contribution to Leadership assignment (optional)?");
+    recommend = false;
+    assert.equal((await ask("I recommend Leadership because your manager assigned the workshop.")).question,
+      "I recommend Leadership assignment (optional) because your manager assigned the workshop.");
   } finally { await f.close(); }
 });
 
