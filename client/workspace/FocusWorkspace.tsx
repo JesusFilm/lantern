@@ -160,6 +160,7 @@ export function FocusWorkspace({
   }
   const hasObjectives = !!focus?.sections.length;
   const latestRequestedVersion = record?.requests.at(-1)?.document.version ?? focus?.latestRequestedVersion;
+  const newerVersionAvailable = !!record && !!focus && record.focus.version > focus.version;
   const hasReviewHistory = latestRequestedVersion != null ||
     !!record?.notes.some(note => !note.deletedAt);
   return (
@@ -182,14 +183,18 @@ export function FocusWorkspace({
             member={member}
             onBack={() => { if (leaveReview()) select(); }}
             onMetadata={reviewing ? undefined : () => begin({ type: "metadata" })}
-            onConfirmed={canConfirm && latestRequestedVersion === focus.version ? acceptConfirmed : undefined}
+            onConfirmed={canConfirm && record?.focus.version === focus.version && latestRequestedVersion === focus.version ? acceptConfirmed : undefined}
           />
+          {!reviewing && newerVersionAvailable && <p role="status">
+            A newer version of this focus is available.{" "}
+            <button onClick={() => void reload()}>Reload focus</button>
+          </p>}
           {!reviewing && focus.status === "draft" && (hasObjectives || hasReviewHistory) && <div className="focus-review-actions">
             <button onClick={() => setReviewing(true)}>
               Review & discussion
             </button>
             {hasObjectives && <button onClick={() => start({ type: "objective", section: focus.sections.length, adding: true })}>+ Add objective</button>}
-            {record?.requests.length ? (
+            {!newerVersionAvailable && record?.requests.length ? (
               <span className="muted">
                 {record.requests.at(-1)?.document.version === focus.version
                   ? "Review requested"
@@ -204,7 +209,7 @@ export function FocusWorkspace({
                   : ""}
               </span>
             ) : null}
-            {!!record?.requests.length && record.requests.at(-1)?.document.version !== focus.version && (
+            {!newerVersionAvailable && !!record?.requests.length && latestRequestedVersion !== focus.version && (
               <p className="focus-review-guidance">You have changed this focus since sending it for review. Open Review &amp; discussion and send the latest saved version before it can be confirmed.</p>
             )}
           </div>}

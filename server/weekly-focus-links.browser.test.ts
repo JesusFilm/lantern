@@ -68,7 +68,6 @@ test("an emptied draft keeps its discussion and whole-focus links; an empty week
   const focus = await created.json();
   const review = "/api/coach/focuses/" + focus.id;
   assert.equal((await f.request("member", review + "/request", "POST", { version: focus.version, note: "Review the onboarding plan" })).status, 200);
-  assert.equal((await f.request("member", "/api/focuses/" + focus.id, "PUT", { ...draft, version: focus.version, sections: [] })).status, 200);
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "spa" });
   t.after(() => vite.close());
   f.app.use(vite.middlewares);
@@ -93,8 +92,19 @@ test("an emptied draft keeps its discussion and whole-focus links; an empty week
   assert.ok(plan.ok);
   await page.reload();
   await expect(panel).toContainText("Try the onboarding plan");
+  await page.getByRole("button", { name: "Remove", exact: true }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "A blank position focus" })).toBeVisible();
+  await expect(page.getByText("Changes not sent", { exact: true })).toBeVisible();
+  await expect(panel).toContainText("Try the onboarding plan");
   await expect(page.getByRole("button", { name: /Add objective/i })).toHaveCount(1);
   await page.getByRole("button", { name: "Review & discussion" }).click();
+  const send = page.getByRole("button", { name: "Send changes for review" });
+  const note = page.getByLabel("Note to career lead · optional");
+  for (const control of [send, note]) {
+    await expect(control).toBeDisabled();
+    await expect(control).toHaveAccessibleDescription("Add a Contribution objective with at least one SMART goal before requesting review.");
+  }
   await page.getByRole("button", { name: "Review discussion", exact: true }).click();
   await expect(page.getByText("Review the onboarding plan", { exact: true })).toBeVisible();
 });
