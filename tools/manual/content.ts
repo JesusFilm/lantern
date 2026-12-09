@@ -381,6 +381,7 @@ export const chapters: Chapter[] = [
         summary: "Write an objective yourself or let AI guide you. With **objective-ideas** and **coach**, you can also start with a suggestion from your weekly goals.",
         tryIt: ["Open a draft and choose **+ Add objective**.", "Choose ① **Write myself** or ② **Guide with AI**."],
         check: [
+          "In both methods, type to move the hint below the label. Clear the field to see it inside the box again.",
           "Both methods edit the same objective; switching keeps your text.",
           "Cancel returns to the focus without changes.",
           "Guide with AI is offered only when the AI service is available.",
@@ -447,7 +448,7 @@ export const chapters: Chapter[] = [
         title: "Guide with AI: from your work to an objective",
         roles: ["Member"],
         summary: "Choose an objective type, then describe your work. **coach-redesign** is hidden in production until released; **coach** must also be available.",
-        tryIt: ["Choose **+ Add objective**, then **Guide with AI**.", "Choose a type or Not sure; describe your work and role.", "Review the suggestion; choose an initiative or Other."],
+        tryIt: ["Choose **+ Add objective**, then **Guide with AI**.", "Choose a type or Not sure. Describe the difference you hope to make.", "Review the suggestion; choose an initiative or Other."],
         check: [
           "Not sure selects the recommendation, or asks you to choose.",
           "Update objective is primary; Clear details is spaced apart.",
@@ -455,7 +456,7 @@ export const chapters: Chapter[] = [
           "Personal development counts your growth, without invented team benefits.",
         ],
         shots: [
-          { id: "guided-work", persona: "member", path: draft, act: async (page) => { await guided(page); await click("Next", "Back", "About Contribution")(page); }, ready: (p) => p.getByText(/Choose this for an outcome your work will deliver/), caption: "Contribution help open on Your work" },
+          { id: "guided-work", persona: "member", path: draft, act: async (page) => { await click("+ Add objective", "Guide with AI", "About Contribution")(page); }, ready: (p) => p.getByText(/Choose this for an outcome your work will deliver/), caption: "Contribution help open on Your work" },
           { id: "guided-objective", persona: "member", path: draft, act: async (page) => { await guided(page); await click("Next", "Help me address this")(page); await page.getByLabel("Details for the coach").fill("Engineers can find the cause of a failed deployment faster."); }, ready: (p) => p.getByText("Update objective or clear these details before continuing or saving."), mode: longPage, caption: "Pending coach details" },
         ],
       },
@@ -467,7 +468,7 @@ export const chapters: Chapter[] = [
         tryIt: ["In **Guide with AI**, select Contribution. Open and close the Leadership assignment ⓘ.", "Describe work that develops a skill, then choose **Next**.", "Read the coach's question and feedback."],
         check: [
           "Contribution stays selected when you open Leadership assignment help.",
-          "The coach says Contribution, Personal development or Leadership.",
+          "Type choices match the editor, including Leadership assignment (optional).",
           "It says Objective type when referring to the selected type.",
           "You can still choose a different type on the Objective step.",
         ],

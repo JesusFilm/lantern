@@ -189,6 +189,11 @@ test("touch help opens beside badges and choices without changing the draft", as
     await badgeHelp.tap();
     const tip = page.getByRole("tooltip");
     await expect(tip).toHaveText("Choose this for an outcome your work will deliver for the mission.");
+    await tip.tap();
+    await expect(tip).toBeVisible();
+    await badgeHelp.hover();
+    await page.mouse.move(0, 0);
+    await expect(tip).toBeVisible();
     await badgeHelp.tap();
     await expect(tip).toBeHidden();
     await page.getByRole("button", { name: "Edit objective", exact: true }).tap();

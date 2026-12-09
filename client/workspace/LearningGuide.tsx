@@ -6,26 +6,21 @@ import { useEffect, useRef, useState } from "react";
 import { useSwipeNavigation } from "./useSwipeNavigation.js";
 import { usePhoneLayout } from "./usePhoneLayout.js";
 import { useAfterDelay } from "./useAfterDelay.js";
-import { objectiveTypes } from "../../shared/objective-types.js";
+import { objectiveTypeWorkshop, objectiveTypes } from "../../shared/objective-types.js";
 import { lessons } from "./lessons.js";
 import { FocusExample } from "./FocusExample.js";
 import { FocusProcess } from "./FocusProcess.js";
 function ObjectiveTypeGuide() {
-  const examples = [
-    ["normal", "I’ll facilitate a workshop so the team can agree on a launch plan.", "Did the team agree on a plan it can use?"],
-    ["personal-development", "I’ll practise inviting quieter teammates into the workshop discussion so we hear their concerns before we agree on the launch plan.", "Whose concerns did you bring into the discussion, and what would you do differently next time?"],
-    ["leadership", "My manager asked me to coach a teammate to lead the next workshop.", "How did the coaching help your teammate lead the workshop?"],
-  ] as const;
   return <section className="lesson-card" aria-labelledby="objective-type-guide">
-    <h3 id="objective-type-guide">Choose an objective type</h3>
-    <p>The same workshop can serve three purposes. When planning your focus with your career lead, ask what you want to review afterward.</p>
-    {examples.map(([kind, example, question]) => <div key={kind}>
+    <h3 id="objective-type-guide">{objectiveTypeWorkshop.title}</h3>
+    <p>{objectiveTypeWorkshop.introduction}</p>
+    {objectiveTypeWorkshop.examples.map(({ kind, example, question }) => <div key={kind}>
       <h4>{objectiveTypes[kind].label}</h4>
       <p>{objectiveTypes[kind].description}</p>
       <p>“{example}”</p>
       <p><strong>At review</strong> · <span>{question}</span></p>
     </div>)}
-    <p>You can have a complete focus with contribution objectives alone.</p>
+    <p>{objectiveTypeWorkshop.closing}</p>
   </section>;
 }
 

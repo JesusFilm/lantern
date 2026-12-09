@@ -40,7 +40,30 @@ function memberFacingText(text: string, terms: MemberTerms, typeChoices = false,
     match => match[0] === "K" ? "Objective type" : "objective type");
   result = result.replace(/\bkind(?=\s*[:=]\s*["'`]*Contribution\b)/gi, match => match[0] === "K" ? "Objective type" : "objective type");
   if (!terms.kind) result = result.replace(/\bkind(?=\s*[:=])/gi, match => match[0] === "K" ? "Objective type" : "objective type");
+  if (!memberDraft) result = coachTypeReferences(result, typeContext || recommended);
   return result.replace(/\bin the editor\b/gi, match => typeContext || (recommended && /\bchange\s+(?:it|the type|your type)\s+in the editor\b/i.test(text)) ? "on the Objective step" : match);
+}
+
+// Only expand earlier labels where the coach is identifying an objective type.
+function coachTypeReferences(text: string, typeContext: boolean): string {
+  return text.replace(/\b(?:leadership\b(?: (?:development )?assignment\b)?(?: \(optional\))?|critical mission objective\b)/gi,
+    (name, offset: number) => {
+      const before = text.slice(0, offset);
+      const after = text.slice(offset + name.length);
+      if (/^\s+(?:be )?(?:(?:the right|a better) )?objective\b/i.test(after)) return typeOptionLabel(name)!;
+      const selected = /\b(?:objective type\s*(?:is|was|:|=)|(?:recommend|suggest|choose|chose|select))\s*["'`]?$/i.test(before);
+      const alternative = /\b(?:which|what) objective (?:type|kind)\b[^.!?]*$/i.test(before) &&
+        (/\bor\s+$/i.test(before) || /^\s+or\s+/i.test(after));
+      const endsLabel = /^["'`]?\s*(?:$|[.,;!?]|or\b)/i.test(after);
+      return typeContext && (selected || alternative) && endsLabel ? typeOptionLabel(name)! : name;
+    });
+}
+
+function typeOptionLabel(value: string): string | undefined {
+  const option = value.trim();
+  if (/^(?:normal|contribution|critical mission objective)$/i.test(option)) return objectiveTypes.normal.label;
+  if (/^personal[-_ ]development(?: \(optional\))?$/i.test(option)) return objectiveTypes["personal-development"].label;
+  if (/^leadership(?: (?:development )?assignment)?(?: \(optional\))?$/i.test(option)) return objectiveTypes.leadership.label;
 }
 
 /** Keep the machine-readable type unchanged while using the member's labels in prose. */
@@ -53,15 +76,15 @@ function memberFacingCoachText<T extends CoachSuggestion>(reply: T, context?: Pa
     kind: memberText.some(own => /(?:`kind`|["']kind["']|\bkind\s*[:=]|\bkind\s+(?:field|key|parameter|property|to)\b|\b(?!(?:what|which|your|the|a|this|that|any|some)\b)[\w-]+\s+kind\b)/i.test(own ?? "")),
     normal: memberText.some(own => /\bnormal\b/i.test(own ?? "")),
   };
+  const optionLabels = reply.options?.map(typeOptionLabel);
   const typeChoices = /\bobjective (?:type|kind)\b/i.test(reply.question ?? "") ||
-    (!!reply.options && reply.options.length > 1 && reply.options.some(value => /^(personal[-_ ]development|leadership)$/i.test(value.trim())) &&
-      reply.options.every(value => /^(normal|contribution|personal[-_ ]development|leadership)$/i.test(value.trim())));
-  const draft = (value: string) => memberText.some(own => own?.trim() && own.trim() === value.trim()) ? value : memberFacingText(value, terms, false, false, true);
-  const text = (value: string | undefined) => value === undefined ? undefined : memberFacingText(value, terms, typeChoices, !!reply.recommendedKind);
-  const option = (value: string) => {
-    if (typeChoices && value.trim().toLowerCase() === "normal") return "Contribution";
-    if (typeChoices && value.trim().toLowerCase() === "leadership") return objectiveTypes.leadership.label;
-    if (typeChoices && /^personal[-_ ]development$/i.test(value.trim())) return objectiveTypes["personal-development"].label;
+    (!!optionLabels && optionLabels.length > 1 && optionLabels.every(Boolean) && optionLabels.some(label => label !== objectiveTypes.normal.label));
+  const memberWrote = (value: string) => memberText.some(own => own?.trim() && own.trim() === value.trim());
+  const draft = (value: string) => memberWrote(value) ? value : memberFacingText(value, terms, false, false, true);
+  const text = (value: string | undefined) => value === undefined || memberWrote(value) ? value : memberFacingText(value, terms, typeChoices, !!reply.recommendedKind);
+  const option = (value: string, index: number) => {
+    const label = optionLabels?.[index];
+    if (typeChoices && label) return label;
     return typeChoices ? memberFacingText(value, { development: false, kind: false, normal: false, recommendedKind: false }) : draft(value);
   };
   const assessment = reply.assessment && {

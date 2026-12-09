@@ -1,3 +1,4 @@
+import type { GuideContent } from "../shared/guide.js";
 import { fixtureEnd } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -72,6 +73,21 @@ test(
           await expect(example.getByText(question, { exact: true })).toBeVisible();
         }
         await expect(example.getByText("You can have a complete focus with contribution objectives alone.")).toBeVisible();
+      });
+
+      await t.test("Guide API pairs each workshop objective with its review question", async () => {
+        const response = await page.request.get(origin + "/api/guide");
+        assert.equal(response.status(), 200);
+        const guide: GuideContent = await response.json();
+        const workshop = guide.objectives.steps.find(step => step.title === "Choose an objective type");
+        assert.ok(workshop, "the Objectives walkthrough includes the workshop");
+        assert.deepEqual(workshop.paragraphs, [
+          "The same workshop can serve three purposes. When planning your focus with your career lead, ask what you want to review afterward.",
+          "Contribution · “I’ll facilitate a workshop so the team can agree on a launch plan.” At review · Did the team agree on a plan it can use?",
+          "Personal development (optional) · “I’ll practise inviting quieter teammates into the workshop discussion so we hear their concerns before we agree on the launch plan.” At review · Whose concerns did you bring into the discussion, and what would you do differently next time?",
+          "Leadership assignment (optional) · “My manager asked me to coach a teammate to lead the next workshop.” At review · How did the coaching help your teammate lead the workshop?",
+          "You can have a complete focus with contribution objectives alone.",
+        ]);
       });
 
       await t.test("served guide requires review and does not promise confirmed amendments", async () => {

@@ -7,12 +7,13 @@ export function TypeInfo({ kind }: { kind: ObjectiveKind }) {
   const tooltip = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const pointer = useRef("");
+  const openedByTouch = useRef(false);
   const show = () => tooltip.current?.showPopover();
   const hide = () => tooltip.current?.hidePopover();
   return (
     <span className="type-info" style={{ "--type-anchor": "--type-" + id } as CSSProperties}
       onPointerLeave={event => {
-        if (event.pointerType === "mouse" && !trigger.current?.matches(":focus-visible")) hide();
+        if (event.pointerType === "mouse" && !openedByTouch.current && !trigger.current?.matches(":focus-visible")) hide();
       }}>
       <button
         ref={trigger}
@@ -24,10 +25,18 @@ export function TypeInfo({ kind }: { kind: ObjectiveKind }) {
         onPointerEnter={event => { if (event.pointerType === "mouse") show(); }}
         onPointerDown={event => { pointer.current = event.pointerType; }}
         onFocus={event => { if (event.currentTarget.matches(":focus-visible")) show(); }}
-        onBlur={hide}
+        onBlur={() => { if (!openedByTouch.current) hide(); }}
+        onKeyDown={event => { if (event.key === "Tab") openedByTouch.current = false; }}
         onClick={event => {
           // WebKit can report a touch-generated click as a mouse click.
-          if (event.detail > 0 && pointer.current === "mouse") {
+          if (event.detail > 0 && pointer.current === "touch") {
+            event.preventDefault();
+            if (openedByTouch.current) hide();
+            else {
+              show();
+              openedByTouch.current = true;
+            }
+          } else if (event.detail > 0 && pointer.current === "mouse") {
             event.preventDefault();
             show();
           }
@@ -35,7 +44,8 @@ export function TypeInfo({ kind }: { kind: ObjectiveKind }) {
       >
         ⓘ
       </button>
-      <span ref={tooltip} id={id} role="tooltip" popover="auto" className="type-explanation">
+      <span ref={tooltip} id={id} role="tooltip" popover="auto" className="type-explanation"
+        onBeforeToggle={event => { if (event.newState === "closed") openedByTouch.current = false; }}>
         {objectiveTypes[kind].description}
       </span>
     </span>
