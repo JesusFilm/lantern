@@ -50,7 +50,7 @@ export function CoachWorkspace({
   session: SessionView;
   lead?: boolean;
   focusId?: string;
-  onChanged?: () => void;
+  onChanged?: (record?: CoachRecord) => void;
   displayedVersion?: number;
   confirmedView?: boolean;
 }) {
@@ -78,6 +78,12 @@ export function CoachWorkspace({
     locked = record?.focus.status === "confirmed";
   const ownReview = record?.memberId === actor && session.department?.role === "career-lead";
   const staleDisplayedVersion = record && displayedVersion !== undefined && displayedVersion !== record.focus.version;
+  // The document heading and the discussion must agree when polling discovers a newer draft.
+  useEffect(() => {
+    if (record && displayedVersion !== undefined && record.focus.version > displayedVersion) {
+      changed.current?.(record);
+    }
+  }, [record, displayedVersion]);
   const requestUnavailableReason = !record ? ""
     : locked ? "This focus is confirmed and locked. No further review requests can be sent."
     : busy ? "Sending your review request. Please wait."

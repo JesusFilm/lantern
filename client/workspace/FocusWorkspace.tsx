@@ -82,6 +82,7 @@ export function FocusWorkspace({
     record,
     error: recordError,
     refresh: refreshRecord,
+    accept: acceptRecord,
   } = useFocusRecord(focus?.id, focus?.version);
   const [method, setMethod] = useState<AuthoringMethod>("manual"),
     [reviewing, setReviewing] = useState(false);
@@ -220,7 +221,8 @@ export function FocusWorkspace({
               <button onClick={() => void refreshRecord()}>Refresh</button>
             </p>
           )}
-          {reviewing && focus.status === "draft" && <CoachWorkspace session={session} focusId={focus.id} displayedVersion={focus.version} onChanged={() => void refreshRecord()} />}
+          {reviewing && focus.status === "draft" && <CoachWorkspace session={session} focusId={focus.id} displayedVersion={focus.version}
+            onChanged={updated => updated ? acceptRecord(updated) : void refreshRecord()} />}
           {focus.status === "confirmed" ? <FocusProgress weeklyLinksEnabled={session.features.includes("weekly-focus-links")} key={focus.id} focus={focus} enabled={session.features.includes("focus-progress")}><FocusObjectives focus={focus} />
             {record && (record.requests.length ?
               <CoachWorkspace key={focus.id} session={session} focusId={focus.id} confirmedView onChanged={() => void refreshRecord()} /> :
