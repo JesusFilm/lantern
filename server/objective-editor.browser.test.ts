@@ -147,6 +147,25 @@ test("an Add objective screen with nothing entered leaves without a warning", as
   } finally { await f.close(); }
 });
 
+test("Write myself keeps the six-month prompt available while writing an objective", async () => {
+  const f = await browserFixture(withCoach);
+  try {
+    await openAddObjective(f);
+    await f.page.getByRole("button", { name: "Write myself", exact: true }).click();
+    const objective = f.page.getByRole("textbox", { name: "Objective", exact: true });
+    const hint = "What difference could the work you take on over the next six months make for the people you’d like to help?";
+    const help = f.page.getByText(hint, { exact: true });
+    await expect(objective).toHaveAttribute("placeholder", hint);
+    await expect(help).toBeHidden();
+    await expect(objective).toHaveValue("");
+    await objective.fill("Help trainers lead their own workshops.");
+    await expect(help).toBeVisible();
+    await expect(objective).toHaveAccessibleDescription(hint);
+    await objective.fill("");
+    await expect(help).toBeHidden();
+  } finally { await f.close(); }
+});
+
 test("empty goal rows and an untouched Add objective chooser do not count as changes", async () => {
   const f = await browserFixture(withCoach);
   try {

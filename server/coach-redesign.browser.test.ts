@@ -30,6 +30,35 @@ async function world(reply: (stage: string, context: CoachCheckpoint) => CoachSu
   return { ...f, calls, page, focus, async close() { await browser.close(); await vite.close(); await f.close(); } };
 }
 
+test("Your work keeps the six-month prompt available while the member types", async () => {
+  const f = await world(() => ({}));
+  try {
+    const work = f.page.getByRole("textbox", { name: "Your work", exact: true });
+    const next = f.page.getByRole("button", { name: "Next", exact: true });
+    await f.page.getByRole("radio", { name: "Contribution", exact: true }).check();
+    const hint = "What difference could the work you take on over the next six months make for the people you’d like to help?";
+    const help = f.page.getByText(hint, { exact: true });
+    await expect(work).toHaveAttribute("placeholder", hint);
+    await expect(help).toBeHidden();
+    await f.page.setViewportSize({ width: 320, height: 660 });
+    await f.page.addStyleTag({ content: ":root { --text-body: 24px; }" });
+    const showingHint = work.and(f.page.locator(":placeholder-shown"));
+    await expect(showingHint).toBeVisible();
+    await expect(work).toHaveValue("");
+    assert.ok(await work.evaluate(el => el.scrollHeight <= el.clientHeight), "the complete hint fits with enlarged text");
+    await expect(next).toBeDisabled();
+    await work.fill("Help new trainers lead workshops independently.");
+    await expect(showingHint).toBeHidden();
+    await expect(help).toBeVisible();
+    await expect(work).toHaveAccessibleDescription(hint);
+    await expect(next).toBeEnabled();
+    await work.fill("");
+    await expect(help).toBeHidden();
+    await expect(showingHint).toBeVisible();
+    await expect(next).toBeDisabled();
+  } finally { await f.close(); }
+});
+
 test("members can expand and collapse each type description without changing their objective type in the coach", async () => {
   const f = await world(() => ({}));
   try {
