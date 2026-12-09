@@ -15,6 +15,7 @@ import { FocusObjective } from "./FocusDocument.js";
 import { Dialog } from "./Dialog.js";
 import { localToday } from "./focusDate.js";
 
+const objectiveWorkHint = "What difference could the work you take on over the next six months make for the people you’d like to help?";
 const guidedSteps = ["Your work", "Objective", "SMART goals", "Review & save"] as const;
 
 const alignmentError = "Select an initiative or Other before saving this objective.";
@@ -704,6 +705,7 @@ export function ObjectiveEditor({
         <label id="objective-label" tabIndex={-1} htmlFor="objective-text">Objective</label>
         <textarea
           id="objective-text"
+          placeholder={method === "manual" ? objectiveWorkHint : undefined}
           maxLength={10000}
           value={edit.text}
           onChange={(e) => onChange({ type: "text", text: e.target.value })}
@@ -965,6 +967,7 @@ export function ObjectiveEditor({
                     <div className="field"><label htmlFor="project-work">Your work</label>
                     <textarea
                       id="project-work"
+                      placeholder={objectiveWorkHint}
                       value={work}
                       maxLength={10000}
                       onChange={(e) => setWork(e.target.value)}

@@ -157,6 +157,9 @@ test("empty goal rows and an untouched Add objective chooser do not count as cha
     await expect(f.page.getByRole("button", { name: "+ Add objective", exact: true })).toBeVisible();
     await f.page.getByRole("button", { name: "+ Add objective", exact: true }).click();
     await f.page.getByRole("button", { name: "Write myself", exact: true }).click();
+    const objective = f.page.getByRole("textbox", { name: "Objective", exact: true });
+    await expect(objective).toHaveAttribute("placeholder", "What difference could the work you take on over the next six months make for the people you’d like to help?");
+    await expect(objective).toHaveValue("");
     await f.page.getByRole("button", { name: "Add SMART goal", exact: true }).click();
     await expect(f.page.getByLabel("SMART goal 1", { exact: true })).toHaveValue("");
     // Nothing is typed, so neither the page's Cancel nor leaving the site warns.

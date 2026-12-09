@@ -431,6 +431,14 @@ dialog [role="alert"] {
   padding: 0;
   border: 0;
 }
+/* Leave room for the six-month prompt to wrap on small phones. */
+.authoring-fields textarea[placeholder] {
+  min-height: max(120px, calc(4lh + 2 * var(--space-3) + 2px));
+}
+.authoring-fields textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
 .authoring-fields > :last-child {
   margin-bottom: 0;
 }

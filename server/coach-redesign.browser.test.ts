@@ -30,6 +30,26 @@ async function world(reply: (stage: string, context: CoachCheckpoint) => CoachSu
   return { ...f, calls, page, focus, async close() { await browser.close(); await vite.close(); await f.close(); } };
 }
 
+test("Your work prompts for a six-month outcome until the member enters their own answer", async () => {
+  const f = await world(() => ({}));
+  try {
+    const work = f.page.getByRole("textbox", { name: "Your work", exact: true });
+    const next = f.page.getByRole("button", { name: "Next", exact: true });
+    await f.page.getByRole("radio", { name: "Contribution", exact: true }).check();
+    await expect(work).toHaveAttribute("placeholder", "What difference could the work you take on over the next six months make for the people you’d like to help?");
+    const showingHint = work.and(f.page.locator(":placeholder-shown"));
+    await expect(showingHint).toBeVisible();
+    await expect(work).toHaveValue("");
+    await expect(next).toBeDisabled();
+    await work.fill("Help new trainers lead workshops independently.");
+    await expect(showingHint).toBeHidden();
+    await expect(next).toBeEnabled();
+    await work.fill("");
+    await expect(showingHint).toBeVisible();
+    await expect(next).toBeDisabled();
+  } finally { await f.close(); }
+});
+
 test("members can expand and collapse each type description without changing their objective type in the coach", async () => {
   const f = await world(() => ({}));
   try {
