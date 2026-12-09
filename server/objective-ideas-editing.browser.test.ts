@@ -10,7 +10,7 @@ import { fixtureYear } from "./fixture-dates.js";
 const idea = "Help reviewers find their onboarding steps";
 const fixtureNow = new Date("2026-12-03T12:00:00Z");
 
-async function authoring(t: TestContext, coach: CoachProvider, phone = false) {
+async function authoring(t: TestContext, coach: CoachProvider, touchWidth?: number) {
   const features = resolveFeatureConfig({
     LANTERN_FEATURES: "objective-ideas=on,coach=on,coach-redesign=on,smart-goal-target-date=on,weekly-goal-privacy=on",
   }, "local");
@@ -21,7 +21,7 @@ async function authoring(t: TestContext, coach: CoachProvider, phone = false) {
   f.app.use(vite.middlewares);
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const page = await browser.newPage({ timezoneId: "UTC", ...(phone && { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }) });
+  const page = await browser.newPage({ timezoneId: "UTC", ...(touchWidth && { viewport: { width: touchWidth, height: 844 }, hasTouch: true, isMobile: true }) });
   page.setDefaultTimeout(5000);
   await page.clock.setFixedTime(fixtureNow);
   await page.context().addCookies([{ name: "lantern-session", value: "member", url: f.origin }]);
@@ -115,9 +115,9 @@ test("editing a drafted goal keeps its feedback for refining that goal alone", a
 
 const unavailableReason = "Suggestions use your weekly goals from the last four weeks. Add a goal in My week to get started.";
 
-for (const phone of [false, true]) {
-  test(`empty history explains the disabled suggestion on both drafting screens on ${phone ? "mobile" : "desktop"}`, async t => {
-    const f = await authoring(t, { async suggest() { throw Error("Unexpected inference"); } }, phone);
+for (const touchWidth of [undefined, 390, 768]) {
+  test(`empty history explains the disabled suggestion on both drafting screens on ${touchWidth ? touchWidth + "px touch screen" : "desktop"}`, async t => {
+    const f = await authoring(t, { async suggest() { throw Error("Unexpected inference"); } }, touchWidth);
     let requests = 0;
     f.page.on("request", request => { if (request.url().endsWith("/weekly-lookback/directions")) requests++; });
     const created = await f.request("member", "/api/focuses", "POST", { ...draft, sections: [] });
@@ -131,15 +131,15 @@ for (const phone of [false, true]) {
       await expect(trigger).toBeDisabled();
       await trigger.click({ force: true });
       await expect(f.page.getByRole("dialog")).toHaveCount(0);
-      if (phone) {
+      if (touchWidth) {
         const explanation = f.page.getByText(unavailableReason, { exact: true });
         await expect(info).toHaveAttribute("aria-expanded", "false");
         await expect(explanation).toBeHidden();
         const nextControl = mode === "Guide with AI" ? f.page.getByLabel("Your work", { exact: true }) : f.button("Write myself");
-        const before = await nextControl.evaluate(el => el.getBoundingClientRect().top + window.scrollY);
+        const before = await nextControl.evaluate(el => el.getBoundingClientRect().top + el.ownerDocument.defaultView!.scrollY);
         await info.tap();
         await expect(info).toHaveAttribute("aria-expanded", "true");
-        assert.ok(await nextControl.evaluate(el => el.getBoundingClientRect().top + window.scrollY) > before);
+        assert.ok(await nextControl.evaluate(el => el.getBoundingClientRect().top + el.ownerDocument.defaultView!.scrollY) > before);
         await expect(explanation).toBeVisible();
         await info.tap();
         await expect(explanation).toBeHidden();
@@ -162,6 +162,24 @@ for (const phone of [false, true]) {
     assert.equal(requests, 0);
   });
 }
+
+test("returning to a draft after saving the first weekly goal enables suggestions and preserves writing", async t => {
+  const f = await authoring(t, { async suggest() { throw Error("Unexpected inference"); } });
+  const created = await f.request("member", "/api/focuses", "POST", { ...draft, sections: [] });
+  await f.page.goto(f.origin + "/?focus=" + (await created.json()).id);
+  await f.button("Add objective").click();
+  await f.button("Write myself").click();
+  const objective = f.page.getByLabel("Objective", { exact: true });
+  await objective.fill("Keep my writing");
+  await expect(f.button("Why are objective suggestions unavailable?")).toBeVisible();
+  assert.equal((await f.request("member", "/api/weeks/2026-11-30/plans", "POST", {
+    version: 0, goals: [{ text: "Review onboarding", links: [] }],
+  })).status, 201);
+  await objective.evaluate(el => el.ownerDocument.defaultView!.dispatchEvent(new Event("focus")));
+  await expect(f.button("Suggest objectives")).toBeEnabled();
+  await expect(f.button("Why are objective suggestions unavailable?")).toHaveCount(0);
+  await expect(objective).toHaveValue("Keep my writing");
+});
 
 test("an unavailable history check can be retried without treating a failure as empty history", async t => {
   const f = await authoring(t, { async suggest() { throw Error("Unexpected inference"); } });

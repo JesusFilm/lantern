@@ -6,24 +6,24 @@ import type { ObjectiveKind } from "../../shared/focus.js";
 import { api } from "./api.js";
 import { formatFocusDate } from "./focusDate.js";
 import { lockPageScroll } from "./scrollLock.js";
-import { usePhoneLayout } from "./usePhoneLayout.js";
+import { useInlineHelp } from "./usePhoneLayout.js";
 import "./weekly-lookback.css";
 
 const reason = "Suggestions use your weekly goals from the last four weeks. Add a goal in My week to get started.";
 const infoLabel = "Why are objective suggestions unavailable?";
 
-function UnavailableHelp({ phone }: { phone: boolean }) {
+function UnavailableHelp({ inline }: { inline: boolean }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (phone || !open) return;
+    if (inline || !open) return;
     function dismissOnEscape(event: KeyboardEvent) {
       if (event.key === "Escape") setOpen(false);
     }
     document.addEventListener("keydown", dismissOnEscape);
     return () => document.removeEventListener("keydown", dismissOnEscape);
-  }, [open, phone]);
-  if (phone) return <>
+  }, [open, inline]);
+  if (inline) return <>
     <button type="button" className="idea-info" aria-label={infoLabel} aria-controls={id}
       aria-expanded={open} onClick={() => setOpen(!open)}><Info aria-hidden="true" size={19}/></button>
     <p className="idea-explanation" id={id} hidden={!open}>{reason}</p>
@@ -44,15 +44,28 @@ export function ObjectiveIdeasPicker({kind, replacing, changing, onPick}: {
   changing: boolean;
   onPick: (idea:HistoryDirection) => void;
 }) {
-  const phone = usePhoneLayout();
+  const inline = useInlineHelp();
   const [availability, setAvailability] = useState<"checking" | "empty" | "available" | "failed">("checking");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    const controller = new AbortController();
-    api<Pick<ObjectiveIdeas, "hasHistory">>("/api/weekly-lookback/availability", "GET", undefined, controller.signal)
-      .then(result => { if (!controller.signal.aborted) setAvailability(result.hasHistory ? "available" : "empty"); })
-      .catch(() => { if (!controller.signal.aborted) setAvailability("failed"); });
-    return () => controller.abort();
+    let pendingCheck: AbortController | undefined;
+    function check() {
+      if (document.visibilityState === "hidden") return;
+      pendingCheck?.abort();
+      const controller = new AbortController();
+      pendingCheck = controller;
+      api<Pick<ObjectiveIdeas, "hasHistory">>("/api/weekly-lookback/availability", "GET", undefined, controller.signal)
+        .then(result => { if (!controller.signal.aborted) setAvailability(result.hasHistory ? "available" : "empty"); })
+        .catch(() => { if (!controller.signal.aborted) setAvailability("failed"); });
+    }
+    check();
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      pendingCheck?.abort();
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
   }, [attempt]);
   const [open, setOpen] = useState(false);
   const [ideas, setIdeas] = useState<ObjectiveIdeas>();
@@ -88,7 +101,7 @@ export function ObjectiveIdeasPicker({kind, replacing, changing, onPick}: {
   return <div className="idea-entry">
     <div className="idea-controls">
       <button disabled={availability !== "available"} className={changing ? "idea-trigger" : "idea-trigger primary"} type="button" onClick={() => void generate()}><Sparkles size={16} aria-hidden="true"/>{changing ? "Change idea" : "Suggest objectives"}</button>
-      {availability === "empty" && <UnavailableHelp key={String(phone)} phone={phone}/>}
+      {availability === "empty" && <UnavailableHelp key={String(inline)} inline={inline}/>}
     </div>
     {availability === "failed" && <small role="status">Couldn’t check your weekly goals.{" "}
       <button type="button" className="link" onClick={() => { setAvailability("checking"); setAttempt(attempt + 1); }}>Try again</button>
