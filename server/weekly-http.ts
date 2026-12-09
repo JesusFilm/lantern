@@ -72,11 +72,19 @@ export function weeklyRoutes(db: Pool, requireUser: (request: Request) => Promis
     const user=await requireUser(req);requireFeature(features,'weekly-focus-links',user.email);
     res.json(await store.linkedWork(user.id,String(req.params.id)));
   });
-  router.post('/api/weekly-lookback/directions', async (req,res) => {
-    const { signal } = req;
+  async function ideaMember(req: Request) {
     const user = await requireUser(req);
     requireFeature(features,'coach',user.email);
     requireFeature(features,'objective-ideas',user.email);
+    return user;
+  }
+  router.get('/api/weekly-lookback/availability', async (req, res) => {
+    const user = await ideaMember(req);
+    res.set('Cache-Control', 'private, no-store').json({ hasHistory: await store.hasRecentGoals(user.id) });
+  });
+  router.post('/api/weekly-lookback/directions', async (req,res) => {
+    const { signal } = req;
+    const user = await ideaMember(req);
     if (!coach) throw new AccessError(503, new CoachUnavailable().message);
     object(req.body,['kind']);
     const kind = req.body.kind;

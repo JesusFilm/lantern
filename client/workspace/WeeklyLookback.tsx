@@ -1,12 +1,42 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, LoaderCircle, Sparkles } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowRight, Info, LoaderCircle, Sparkles } from "lucide-react";
 import { objectiveTypes } from "./ObjectiveType.js";
 import type { ObjectiveIdeas, HistoryDirection } from "../../shared/weekly-lookback.js";
 import type { ObjectiveKind } from "../../shared/focus.js";
 import { api } from "./api.js";
 import { formatFocusDate } from "./focusDate.js";
 import { lockPageScroll } from "./scrollLock.js";
+import { usePhoneLayout } from "./usePhoneLayout.js";
 import "./weekly-lookback.css";
+
+const reason = "Suggestions use your weekly goals from the last four weeks. Add a goal in My week to get started.";
+const infoLabel = "Why are objective suggestions unavailable?";
+
+function UnavailableHelp({ phone }: { phone: boolean }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (phone || !open) return;
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => document.removeEventListener("keydown", dismissOnEscape);
+  }, [open, phone]);
+  if (phone) return <>
+    <button type="button" className="idea-info" aria-label={infoLabel} aria-controls={id}
+      aria-expanded={open} onClick={() => setOpen(!open)}><Info aria-hidden="true" size={19}/></button>
+    <p className="idea-explanation" id={id} hidden={!open}>{reason}</p>
+  </>;
+  return <span className="idea-help" onMouseEnter={() => setOpen(true)}
+    onMouseLeave={event => { if (!event.currentTarget.contains(document.activeElement)) setOpen(false); }}>
+    <button type="button" className="idea-info" aria-label={infoLabel} aria-describedby={id}
+      onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onClick={() => setOpen(true)}>
+      <Info aria-hidden="true" size={19}/>
+    </button>
+    <span id={id} role="tooltip" className="idea-tooltip" hidden={!open}>{reason}</span>
+  </span>;
+}
 
 export function ObjectiveIdeasPicker({kind, replacing, changing, onPick}: {
   kind?: ObjectiveKind;
@@ -14,6 +44,16 @@ export function ObjectiveIdeasPicker({kind, replacing, changing, onPick}: {
   changing: boolean;
   onPick: (idea:HistoryDirection) => void;
 }) {
+  const phone = usePhoneLayout();
+  const [availability, setAvailability] = useState<"checking" | "empty" | "available" | "failed">("checking");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    api<Pick<ObjectiveIdeas, "hasHistory">>("/api/weekly-lookback/availability", "GET", undefined, controller.signal)
+      .then(result => { if (!controller.signal.aborted) setAvailability(result.hasHistory ? "available" : "empty"); })
+      .catch(() => { if (!controller.signal.aborted) setAvailability("failed"); });
+    return () => controller.abort();
+  }, [attempt]);
   const [open, setOpen] = useState(false);
   const [ideas, setIdeas] = useState<ObjectiveIdeas>();
   const [error, setError] = useState("");
@@ -46,8 +86,14 @@ export function ObjectiveIdeasPicker({kind, replacing, changing, onPick}: {
     }
   }
   return <div className="idea-entry">
-    <button className={changing ? "idea-trigger" : "idea-trigger primary"} type="button" onClick={() => void generate()}><Sparkles size={16} aria-hidden="true"/>{changing ? "Change idea" : "Suggest objectives"}</button>
-    {!changing && <small>AI compares your last four weeks of goals, including Only me entries, with your existing objectives.</small>}
+    <div className="idea-controls">
+      <button disabled={availability !== "available"} className={changing ? "idea-trigger" : "idea-trigger primary"} type="button" onClick={() => void generate()}><Sparkles size={16} aria-hidden="true"/>{changing ? "Change idea" : "Suggest objectives"}</button>
+      {availability === "empty" && <UnavailableHelp key={String(phone)} phone={phone}/>}
+    </div>
+    {availability === "failed" && <small role="status">Couldn’t check your weekly goals.{" "}
+      <button type="button" className="link" onClick={() => { setAvailability("checking"); setAttempt(attempt + 1); }}>Try again</button>
+    </small>}
+    {availability === "available" && !changing && <small>AI compares your last four weeks of goals, including Only me entries, with your existing objectives.</small>}
     {open && <dialog ref={dialog} className="idea-dialog" aria-labelledby="idea-title" onCancel={e => { e.preventDefault(); dismiss(); }}>
       <header className="idea-heading"><h2 id="idea-title">Choose an objective</h2>
         <button type="button" onClick={dismiss} aria-label="Close suggestions">Close</button>

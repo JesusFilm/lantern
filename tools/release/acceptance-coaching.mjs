@@ -61,9 +61,12 @@ export async function runCoachingJourney({ context, origin, runId, enabled, focu
       .click();
     if (objectiveIdeas) {
       // The new synthetic peer has no weekly history and can continue from their own work.
-      await button("Suggest objectives").click();
-      await expect(page.getByRole("dialog")).toContainText("No weekly goals in the last four weeks.");
-      await button("Close suggestions").click();
+      await expect(button("Suggest objectives")).toBeDisabled();
+      const info = button("Why are objective suggestions unavailable?");
+      await info.focus();
+      await expect(page.getByRole("tooltip")).toContainText("Add a goal in My week");
+      await info.press("Escape");
+      await expect(page.getByRole("tooltip")).toBeHidden();
     }
     if (redesigned) await page.getByRole("radio", { name: "Contribution", exact: true }).check();
     await page

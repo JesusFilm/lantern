@@ -508,6 +508,32 @@ export const chapters: Chapter[] = [
         ],
       },
       {
+        kind: "feature", title: "Start an objective without weekly goals", roles: ["Member"],
+        summary: `${ideasRollout} Members with no recent goals can still write an objective or use guided drafting.`,
+        tryIt: [
+          "Use a member with no goals in the current or previous three weeks.",
+          "Open **Add objective**. On desktop, hover over or tab to the info button. Press Escape.",
+          "In **Guide with AI → Your work** on a phone, tap the info button twice.",
+        ],
+        check: [
+          "**Suggest objectives** stays disabled. On desktop the tooltip explains why.",
+          "On mobile the explanation expands below the button and collapses on the next tap.",
+          "A recent **Only me** goal also makes suggestions available.",
+        ],
+        shots: [
+          { id: "objective-ideas-unavailable-desktop", persona: "lead", objectiveIdeas: true,
+            path: ids => "/?focus=" + ids.incompleteFocus,
+            act: async page => { await click("+ Add objective")(page); await button(page, "Why are objective suggestions unavailable?").focus(); },
+            ready: page => page.getByRole("tooltip"), mode: { kind: "element", target: ".objective-editor", padding: 4 },
+            caption: "Add objective · desktop tooltip" },
+          { id: "objective-ideas-unavailable-phone", persona: "lead", objectiveIdeas: true, device: "phone",
+            path: ids => "/?focus=" + ids.incompleteFocus,
+            act: async page => { await click("+ Add objective", "Guide with AI")(page); await button(page, "Why are objective suggestions unavailable?").tap(); },
+            ready: page => page.locator(".idea-explanation"), mode: { kind: "viewport" },
+            caption: "Your work · expanded phone explanation" },
+        ],
+      },
+      {
         kind: "feature", title: "Find ideas in recent weekly goals", roles: ["Member"],
         summary: `${ideasRollout} The **coach** compares this week’s goals and the prior three weeks’ goals, including Only me, with your existing objectives.`,
         tryIt: [
@@ -518,7 +544,7 @@ export const chapters: Chapter[] = [
         check: [
           "Each source belongs to you in your active department. A plan can still be unfinished.",
           "For an idea spanning two weeks, check both weeks support it. Flag already-covered outcomes.",
-          "With no history or no distinct ideas, close the picker and write. On failure, try again.",
+          "If no distinct idea emerges, close the picker and write. On failure, try again.",
         ],
         shots: [{ ...ideasShot, id: "objective-ideas-evidence",
           act: async (page) => {
