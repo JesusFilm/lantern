@@ -381,7 +381,7 @@ export const chapters: Chapter[] = [
         summary: "Write an objective yourself or let AI guide you. With **objective-ideas** and **coach**, you can also start with a suggestion from your weekly goals.",
         tryIt: ["Open a draft and choose **+ Add objective**.", "Choose ① **Write myself** or ② **Guide with AI**."],
         check: [
-          "In both methods, typing moves the six-month hint below the field label.",
+          "In both methods, type to move the hint below the label. Clear the field to see it inside the box again.",
           "Both methods edit the same objective; switching keeps your text.",
           "Cancel returns to the focus without changes.",
           "Guide with AI is offered only when the AI service is available.",

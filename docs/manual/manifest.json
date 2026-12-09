@@ -1,9 +1,9 @@
 {
   "edition": 123,
   "editionDate": "2026-12-10",
-  "deck": "a073a57740352be081d93b6dc60d153b39f6d28caf1e33805e7d14f95e5687ad",
+  "deck": "cf6a8f1f6e65475ae6756d492b20337bdd30e23339fa279b1575220a3bf54c35",
   "sources": {
-    "fingerprint": "a59bb9a297c209fa271f57e34e35d66650eaa742a38489e63d9e2f54b3a0bba4",
+    "fingerprint": "711343e9682a022636c3e3aaa77aae4191e6efd5a5d7e485de906534754c1d40",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -229,7 +229,7 @@
       "shared/weekly.ts": "417308598cda8f0d72927da199e13a3c91573969c807f7f6b0bb68bcd3dfbf98",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "06f9d9e36e4a40430b9d117bf257bfb8698df052b81eaa565a53526c5a92be9b",
+      "tools/manual/content.ts": "53f4896fc15c4b14aeaf2ff84fa11eddf23b797083fdef7a0f1b7ed56a606597",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "184b895fe8498f934e3350d69749c67375182f3ea5f4ab9c102432a83e864b70",
@@ -386,9 +386,9 @@
       }
     }
   },
-  "pdf": "ceae05dc3e7b572d243b048f87e4497513f31a15217a8a6c507bebe1efb4a942",
+  "pdf": "dc3711f87ff9aa8231b73fc85464dc459793f6cd7d6e46b10c7c757d3e45689c",
   "verification": {
-    "generatedAt": "2026-12-09T23:10:48.693Z",
+    "generatedAt": "2026-12-09T23:16:55.404Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -615,7 +615,7 @@
       "shared/weekly.ts": "417308598cda8f0d72927da199e13a3c91573969c807f7f6b0bb68bcd3dfbf98",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "06f9d9e36e4a40430b9d117bf257bfb8698df052b81eaa565a53526c5a92be9b",
+      "tools/manual/content.ts": "53f4896fc15c4b14aeaf2ff84fa11eddf23b797083fdef7a0f1b7ed56a606597",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "184b895fe8498f934e3350d69749c67375182f3ea5f4ab9c102432a83e864b70",
