@@ -281,7 +281,7 @@ test('member saves a username, reviews grouped drafts and publishes linked goals
 });
 
 
-for (const regroup of [false, true]) test('retry regenerates incomplete drafts, preserves edits and retains drafts on failure (regroup=' + regroup + ')', async t => {
+for (const regroup of [false, true, 'attach'] as const) test('retry regenerates incomplete drafts, preserves edits and retains drafts on failure (regroup=' + regroup + ')', async t => {
   const links = [21,22,23].map(n => ({url:'https://github.com/JesusFilm/library/pull/'+n,title:'Change '+n}));
   let phase = 0;
   const f = await coachingFixture(undefined, undefined, {
@@ -290,7 +290,8 @@ for (const regroup of [false, true]) test('retry regenerates incomplete drafts, 
     writeChangelog: async raw => {
       const {pulls} = JSON.parse(raw);
       if (phase===1) throw Error('Unavailable');
-      if (phase===2 && regroup) return {entries:[{title:'Draft 21',changed:'Updated change',benefit:'Supported benefit',links:pulls.map((pr: {url:string}) => pr.url)}]};
+      if (phase===2 && regroup === 'attach') return {entries:pulls.map((pr: {url:string}) => ({title:'Draft '+pr.url.split('/').at(-1),changed:'Updated change',benefit:'Supported benefit',groupIndex:2,links:[pr.url]}))};
+      if (phase===2 && regroup === true) return {entries:[{title:'Draft 21',changed:'Updated change',benefit:'Supported benefit',links:pulls.map((pr: {url:string}) => pr.url)}]};
       return {entries:pulls.map((pr: {url:string}, i:number) => ({title:'Draft '+pr.url.split('/').at(-1),changed:phase?'Updated change':'Initial change',benefit:phase?'Supported benefit':i===0?'':'Initial benefit',links:[pr.url]}))};
     },
     pullRequest:async()=>({title:'Change',merged:true,base:'main',defaultBranch:'main'}),
@@ -326,7 +327,7 @@ for (const regroup of [false, true]) test('retry regenerates incomplete drafts, 
   await expect(first.getByLabel('What changed')).toHaveValue('My edited change');
   await expect(first.getByLabel('Product',{exact:true})).toHaveValue((await (await f.request('member','/api/changelog?week='+week)).json()).products[0].id);
   await expect(first.getByRole('checkbox',{name:'Keep my goal'})).toBeChecked();
-  if (regroup) {
+  if (regroup === true) {
     await expect(second).toHaveCount(0);
     await expect(first.getByRole('checkbox',{name:'Keep second goal'})).toBeChecked();
   } else {
@@ -334,6 +335,9 @@ for (const regroup of [false, true]) test('retry regenerates incomplete drafts, 
     await expect(second.getByRole('checkbox',{name:'Keep second goal'})).toBeChecked();
   }
   await expect(complete.getByLabel('What changed')).toHaveValue('Initial change');
-  await expect(page.locator('fieldset.read-section')).toHaveCount(regroup?2:3);
+  await expect(complete.getByLabel('Pull request links')).toHaveValue(links[2]!.url);
+  for (const link of links) await expect(page.getByRole('link', {name:link.title, exact:true})).toHaveCount(1);
+  await expect(page.getByRole('button', {name:'Retry drafting'})).toHaveCount(0);
+  await expect(page.locator('fieldset.read-section')).toHaveCount(regroup === true?2:3);
   await expect(page.getByText('Some pull requests or supporting context could not be retrieved.')).toHaveCount(0);
 });

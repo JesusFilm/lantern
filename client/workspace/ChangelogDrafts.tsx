@@ -35,6 +35,7 @@ export function ChangelogDrafts({
     [busy, setBusy] = useState(false);
   const retained = useRef<Extract<DraftEvent, { stage: 'result' }>>(undefined);
   const reviewed = useRef<string[][]>([]);
+  const regeneratingLinks = useRef<string[]>([]);
   const regenerating = useRef(new Set<string>());
   const edits = useRef(new Map<string, Partial<EntryDraft>>());
   const unassigned =
@@ -52,6 +53,8 @@ export function ChangelogDrafts({
   }
   function retryDrafting() {
     regenerating.current = new Set(entries.filter(incomplete).map(entry => entry.publicationKey));
+    regeneratingLinks.current = entries.filter(entry => regenerating.current.has(entry.publicationKey))
+      .flatMap(entry => entry.links.map(url => url.trim()));
     reviewed.current = entries.map(entry => regenerating.current.has(entry.publicationKey)
       ? [] : entry.links.map(url => url.trim()));
     retry((n) => n + 1);
@@ -67,6 +70,7 @@ export function ChangelogDrafts({
         body: JSON.stringify({
           week,
           reviewed: reviewed.current,
+          regenerating: regeneratingLinks.current,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         }),
         signal: controller.signal,
