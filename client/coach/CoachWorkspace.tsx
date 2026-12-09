@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CoachRecord } from "../../shared/coach.js";
 import { goalTargetDate, type PositionFocus } from "../../shared/focus.js";
 import type { SessionView } from "../../shared/access.js";
-import { objectiveTypes } from "../workspace/ObjectiveType.js";
+import { objectiveTypes } from "../../shared/objective-types.js";
 import { FocusDocument } from "../workspace/FocusDocument.js";
 import { FocusWeeklyWork } from "../workspace/FocusWeeklyWork.js";
 import { FocusProgress } from "../workspace/FocusProgress.js";

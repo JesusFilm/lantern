@@ -1,45 +1,43 @@
-import { useId, useState } from "react";
+import { useId, useRef, type CSSProperties } from "react";
 import type { ObjectiveKind } from "../../shared/focus.js";
-export const objectiveTypes: Record<
-  ObjectiveKind,
-  { label: string; description: string }
-> = {
-  normal: {
-    label: "Contribution",
-    description:
-      "A useful outcome your work contributes to. Use this for improving a product, service or team capability.",
-  },
-  "personal-development": {
-    label: "Personal development",
-    description:
-      "Your own growth through learning, practice and feedback, not private goals. It can extend beyond immediate work tasks, but happens in work time and should support your career. Your career lead sees and agrees these goals as part of the whole focus.",
-  },
-  leadership: {
-    label: "Leadership",
-    description:
-      "Develop leadership through a practical assignment. Use this for helping others succeed, such as facilitating or mentoring. Your career lead sees and agrees these goals as part of the whole focus.",
-  },
-};
+import { objectiveTypes } from "../../shared/objective-types.js";
+
 export function TypeInfo({ kind }: { kind: ObjectiveKind }) {
-  const [open, setOpen] = useState(false),
-    id = useId();
+  const id = useId();
+  const tooltip = useRef<HTMLSpanElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const pointer = useRef("");
+  const show = () => tooltip.current?.showPopover();
+  const hide = () => tooltip.current?.hidePopover();
   return (
-    <span className="type-info">
+    <span className="type-info" style={{ "--type-anchor": "--type-" + id } as CSSProperties}
+      onPointerLeave={event => {
+        if (event.pointerType === "mouse" && !trigger.current?.matches(":focus-visible")) hide();
+      }}>
       <button
+        ref={trigger}
         type="button"
         className="link"
         aria-label={"About " + objectiveTypes[kind].label}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
+        aria-describedby={id}
+        popoverTarget={id}
+        onPointerEnter={event => { if (event.pointerType === "mouse") show(); }}
+        onPointerDown={event => { pointer.current = event.pointerType; }}
+        onFocus={event => { if (event.currentTarget.matches(":focus-visible")) show(); }}
+        onBlur={hide}
+        onClick={event => {
+          // WebKit can report a touch-generated click as a mouse click.
+          if (event.detail > 0 && pointer.current === "mouse") {
+            event.preventDefault();
+            show();
+          }
+        }}
       >
         ⓘ
       </button>
-      {open && (
-        <span id={id} className="type-explanation">
-          {objectiveTypes[kind].description}
-        </span>
-      )}
+      <span ref={tooltip} id={id} role="tooltip" popover="auto" className="type-explanation">
+        {objectiveTypes[kind].description}
+      </span>
     </span>
   );
 }
@@ -76,10 +74,10 @@ export function ObjectiveTypeChoices({
             />
             <span>{objectiveTypes[value].label}</span>
           </label>
+          <TypeInfo kind={value} />
           {recommended === value && (
             <span className="muted">(recommended)</span>
           )}
-          <TypeInfo kind={value} />
         </div>
       ))}
     </fieldset>

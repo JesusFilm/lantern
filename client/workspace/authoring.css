@@ -690,6 +690,9 @@ dialog [role="alert"] {
   gap: 0 var(--space-2);
   min-height: 44px;
 }
+.type-choice-row > .type-choice {
+  max-width: calc(100% - 44px - var(--space-2));
+}
 .type-choice-row > .muted {
   font-size: var(--text-small);
 }
@@ -700,19 +703,33 @@ dialog [role="alert"] {
   gap: var(--space-1);
 }
 .type-info {
-  display: contents;
+  display: inline-flex;
 }
 .type-info > button {
+  anchor-name: var(--type-anchor);
   min-width: 44px;
   min-height: 44px;
   padding: var(--space-2);
 }
 .type-explanation {
-  display: block;
-  flex-basis: 100%;
-  max-width: 38rem;
-  padding: var(--space-2) 0;
-  color: var(--muted);
+  position: fixed;
+  position-anchor: var(--type-anchor);
+  --tip-width: min(20rem, calc(100vw - 1rem));
+  width: var(--tip-width);
+  box-sizing: border-box;
+  inset: auto;
+  top: anchor(bottom);
+  left: clamp(.5rem, calc(anchor(center) - var(--tip-width) / 2), calc(100vw - var(--tip-width) - .5rem));
+  position-try-fallbacks: flip-block;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 4px 16px #102a4c26;
+  text-align: left;
+  line-height: 1.5;
   font-size: var(--text-small);
   font-weight: 400;
 }

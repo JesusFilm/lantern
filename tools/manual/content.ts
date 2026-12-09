@@ -368,7 +368,7 @@ export const chapters: Chapter[] = [
         summary: "After the first objective, the draft shows its goals, Add objective and Review & discussion. Prior discussions stay available after the last objective is removed.",
         tryIt: ["Open a draft focus.", "Use ① **Edit title & dates** to change the period.", "Use ② **+ Add objective**, or the actions on each objective and goal."],
         check: [
-          "Contribution, Personal development and Leadership labels match what was saved.",
+          "Contribution, Personal development and Leadership assignment labels match what was saved.",
           "Initiative badges show the configured icon and color.",
           "Remove names the objective or goal in a dialog with a red Remove button; Cancel keeps it.",
         ],
@@ -403,12 +403,18 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "feature",
-        title: "Personal development and Leadership",
+        title: "Choose an objective type",
         roles: ["Member", "Career lead"],
-        summary: "Development objectives are optional. Personal means your own growth, not private goals. Growth in work time should support your career, even beyond immediate work tasks.",
-        tryIt: ["Edit an objective and open **About Personal development**.", "Read **About Leadership** and **Guide → Start here**."],
-        check: ["Your career lead sees saved drafts, including both development types.", "The lead provides input and agrees development goals.", "Request review sends the whole focus for agreement and confirmation."],
-        shots: [{ id: "objective-development-help", persona: "member", path: draft, act: click("Edit objective", "About Personal development", "About Leadership"), ready: role("button", "About Personal development"), mode: { kind: "element", target: ".objective-types", padding: 16 }, caption: "Development type help in the objective editor" }],
+        summary: "Choose the type by what you plan to review. Both development types are optional and visible to the career lead.",
+        tryIt: ["Hover or tab to ⓘ beside a type. Press Escape to dismiss it.", "On a phone, tap ⓘ. Tap again or outside to close.", "Read the workshop example in **Guide → Objectives**."],
+        check: ["Help leaves the selection and form in place.", "Leadership assignment identifies work your manager asked you to take on.", "Request review sends all saved objectives for agreement."],
+        shots: [
+          { id: "objective-development-help", persona: "member", path: draft, act: async page => {
+            await click("Edit objective")(page);
+            await button(page, "About Leadership assignment (optional)").hover();
+          }, ready: page => page.getByRole("tooltip"), mode: { kind: "element", target: ".objective-types", padding: 88 }, caption: "Leadership assignment help" },
+          { id: "objective-workshop", persona: "member", path: "/?page=guide", act: click("Objectives"), ready: role("region", "Choose an objective type"), mode: { kind: "element", target: 'role=region[name="Choose an objective type"]' }, caption: "One workshop, three purposes" },
+        ],
       },
       {
         kind: "feature",
@@ -449,7 +455,7 @@ export const chapters: Chapter[] = [
           "Personal development counts your growth, without invented team benefits.",
         ],
         shots: [
-          { id: "guided-work", persona: "member", path: draft, act: async (page) => { await guided(page); await click("Next", "Back", "About Contribution")(page); }, ready: (p) => p.getByText(/A useful outcome your work contributes to/), caption: "Contribution help open on Your work" },
+          { id: "guided-work", persona: "member", path: draft, act: async (page) => { await guided(page); await click("Next", "Back", "About Contribution")(page); }, ready: (p) => p.getByText(/Choose this for an outcome your work will deliver/), caption: "Contribution help open on Your work" },
           { id: "guided-objective", persona: "member", path: draft, act: async (page) => { await guided(page); await click("Next", "Help me address this")(page); await page.getByLabel("Details for the coach").fill("Engineers can find the cause of a failed deployment faster."); }, ready: (p) => p.getByText("Update objective or clear these details before continuing or saving."), mode: longPage, caption: "Pending coach details" },
         ],
       },
@@ -458,9 +464,9 @@ export const chapters: Chapter[] = [
         title: "Guide with AI: objective type wording",
         roles: ["Member"],
         summary: "The coach uses the same objective type names as the editor. This path requires **coach** and **coach-redesign**.",
-        tryIt: ["In **Guide with AI**, select Contribution. Open and close Leadership’s ⓘ.", "Describe work that develops a skill, then choose **Next**.", "Read the coach's question and feedback."],
+        tryIt: ["In **Guide with AI**, select Contribution. Open and close the Leadership assignment ⓘ.", "Describe work that develops a skill, then choose **Next**.", "Read the coach's question and feedback."],
         check: [
-          "Contribution stays selected when you toggle Leadership help.",
+          "Contribution stays selected when you open Leadership assignment help.",
           "The coach says Contribution, Personal development or Leadership.",
           "It says Objective type when referring to the selected type.",
           "You can still choose a different type on the Objective step.",

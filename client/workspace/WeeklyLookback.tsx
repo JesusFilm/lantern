@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Info, LoaderCircle, Sparkles } from "lucide-react";
-import { objectiveTypes } from "./ObjectiveType.js";
+import { objectiveTypes } from "../../shared/objective-types.js";
 import type { ObjectiveIdeas, HistoryDirection } from "../../shared/weekly-lookback.js";
 import type { ObjectiveKind } from "../../shared/focus.js";
 import { api } from "./api.js";

@@ -60,9 +60,9 @@ test("member can change objective type without changing content; type is visible
       .first()
       .click();
     await expect(
-      page.getByRole("radio", { name: "Leadership", exact: true }),
+      page.getByRole("radio", { name: "Leadership assignment (optional)", exact: true }),
     ).toBeVisible({ timeout: 2000 });
-    await page.getByRole("radio", { name: "Leadership", exact: true }).check();
+    await page.getByRole("radio", { name: "Leadership assignment (optional)", exact: true }).check();
     await page
       .getByRole("button", { name: "Save objective", exact: true })
       .click();
@@ -82,7 +82,7 @@ test("member can change objective type without changing content; type is visible
       .getByRole("button", { name: "Edit", exact: true })
       .click();
     await expect(
-      page.getByRole("dialog").getByText("Leadership", { exact: true }),
+      page.getByRole("dialog").getByText("Leadership assignment (optional)", { exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await context.addCookies([
@@ -98,7 +98,7 @@ test("member can change objective type without changing content; type is visible
     await expect(
       page
         .locator(".member-focus-detail")
-        .getByText("Leadership", { exact: true })
+        .getByText("Leadership assignment (optional)", { exact: true })
         .first(),
     ).toBeVisible();
   } finally {
@@ -160,7 +160,7 @@ test("guided editing changes one existing goal without rewriting its parent or s
     await page
       .getByRole("button", { name: "Review & discussion", exact: true })
       .click();
-    for (const label of ["Contribution", "Personal development", "Leadership"])
+    for (const label of ["Contribution", "Personal development (optional)", "Leadership assignment (optional)"])
       await expect(
         page.locator(".focus-document").getByText(label, { exact: true }),
       ).toBeVisible();
@@ -223,13 +223,13 @@ test("member confirms the objective type; a failed save retains the complete gui
       page.getByRole("radio", { name: "Contribution", exact: true }),
     ).toBeChecked();
     await page
-      .getByRole("button", { name: "About Leadership", exact: true })
+      .getByRole("button", { name: "About Leadership assignment (optional)", exact: true })
       .click();
     await expect(
-      page.getByText(/Develop leadership through a practical assignment/),
+      page.getByText(/Choose this for a leadership development assignment your manager/),
     ).toBeVisible();
     await page
-      .getByRole("radio", { name: "Personal development", exact: true })
+      .getByRole("radio", { name: "Personal development (optional)", exact: true })
       .check();
     await page.getByRole("checkbox", { name: "Other — none of these apply" }).check();
     const fail = async (route: import("@playwright/test").Route) =>
@@ -251,7 +251,7 @@ test("member confirms the objective type; a failed save retains the complete gui
       "Help new facilitators lead useful discussions",
     );
     await expect(
-      page.getByRole("radio", { name: "Personal development", exact: true }),
+      page.getByRole("radio", { name: "Personal development (optional)", exact: true }),
     ).toBeChecked();
     assert.deepEqual(
       await (await f.request("member", "/api/focuses/" + saved.id)).json(),

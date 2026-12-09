@@ -54,7 +54,7 @@ test("Back from an edited weekly idea lets the member return and save without re
   const objective = f.page.getByLabel("Objective", { exact: true });
   const edited = "Help the first two reviewers lead their own onboarding";
   await objective.fill(edited);
-  await f.page.getByRole("radio", { name: "Leadership", exact: true }).check();
+  await f.page.getByRole("radio", { name: "Leadership assignment (optional)", exact: true }).check();
   const other = f.page.getByLabel("Other — none of these apply");
   await other.check();
   await f.button("Back").click();
@@ -62,7 +62,7 @@ test("Back from an edited weekly idea lets the member return and save without re
   await f.button("Return to draft").click();
   await expect(objective).toHaveValue(edited);
   await expect(other).toBeChecked();
-  await expect(f.page.getByRole("radio", { name: "Leadership", exact: true })).toBeChecked();
+  await expect(f.page.getByRole("radio", { name: "Leadership assignment (optional)", exact: true })).toBeChecked();
   await objective.fill("");
   await f.button("Back").click();
   await f.button("Return to draft").click();

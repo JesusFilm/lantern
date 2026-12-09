@@ -1,3 +1,4 @@
+import { objectiveTypes } from "../shared/objective-types.js";
 import type { CoachCheckpoint, CoachSuggestion } from "../shared/coach.js";
 import { lowerCaseOrdinaryOpening } from "../shared/goal-wording.js";
 import { AccessError } from "./membership.js";
@@ -59,7 +60,8 @@ function memberFacingCoachText<T extends CoachSuggestion>(reply: T, context?: Pa
   const text = (value: string | undefined) => value === undefined ? undefined : memberFacingText(value, terms, typeChoices, !!reply.recommendedKind);
   const option = (value: string) => {
     if (typeChoices && value.trim().toLowerCase() === "normal") return "Contribution";
-    if (typeChoices && value.trim().toLowerCase() === "leadership") return "Leadership";
+    if (typeChoices && value.trim().toLowerCase() === "leadership") return objectiveTypes.leadership.label;
+    if (typeChoices && /^personal[-_ ]development$/i.test(value.trim())) return objectiveTypes["personal-development"].label;
     return typeChoices ? memberFacingText(value, { development: false, kind: false, normal: false, recommendedKind: false }) : draft(value);
   };
   const assessment = reply.assessment && {

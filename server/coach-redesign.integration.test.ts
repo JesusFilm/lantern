@@ -601,7 +601,7 @@ test("type-selection options use the same names shown in the editor", async () =
   try {
     const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "clarify", context: { ...checkpoint, answers: [], kind: "normal" } });
     assert.equal(response.status, 200);
-    assert.deepEqual((await response.json()).options, ["Contribution", "Personal development", "Leadership"]);
+    assert.deepEqual((await response.json()).options, ["Contribution", "Personal development (optional)", "Leadership assignment (optional)"]);
   } finally { await f.close(); }
 });
 
@@ -665,7 +665,7 @@ test("internal type choices are labelled even when the question omits objective 
   try {
     const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "clarify", context: { ...checkpoint, answers: [], kind: "normal" } });
     assert.equal(response.status, 200);
-    assert.deepEqual((await response.json()).options, ["Contribution", "Personal development", "Leadership"]);
+    assert.deepEqual((await response.json()).options, ["Contribution", "Personal development (optional)", "Leadership assignment (optional)"]);
   } finally { await f.close(); }
 });
 
@@ -723,7 +723,7 @@ test("mixed internal and displayed objective choices use member-facing labels", 
     const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "clarify", context: { ...checkpoint, answers: [], kind: "normal" } });
     const result = await response.json();
     assert.equal(result.question, "You chose Contribution. Which one fits?");
-    assert.deepEqual(result.options, ["Contribution", "Personal development", "Leadership"]);
+    assert.deepEqual(result.options, ["Contribution", "Personal development (optional)", "Leadership assignment (optional)"]);
   } finally { await f.close(); }
 });
 
@@ -796,7 +796,7 @@ test("the coach translates a selected type in conversational recommendations", a
     const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "clarify", context: { ...checkpoint, answers: [], kind: "normal" } });
     const result = await response.json();
     assert.equal(result.question, "You chose Contribution and I suggest Personal development. Which type fits?");
-    assert.deepEqual(result.options, ["Contribution", "Leadership"]);
+    assert.deepEqual(result.options, ["Contribution", "Leadership assignment (optional)"]);
   } finally { await f.close(); }
 });
 
