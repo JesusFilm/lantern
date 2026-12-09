@@ -29,6 +29,11 @@ function storedSubmission(base: WeeklyGoal[], stored: WeeklyGoal[], submitted: W
   });
 }
 
+const recentPlans = `SELECT DISTINCT ON (week_start) week_start, goals FROM weekly_plans
+  WHERE user_id=$1 AND department_id=$2 AND week_start BETWEEN
+    date_trunc('week',$3::date)::date-21 AND $3::date
+  ORDER BY week_start DESC, version DESC`;
+
 /** Each operation rechecks active membership under the same lock as membership changes. */
 export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transaction?: PoolClient, features?:FeatureConfig) {
   async function owned<T>(userId: string, work: (client: PoolClient, departmentId: string) => Promise<T>) {
@@ -59,14 +64,19 @@ export function weeklyStore(db: Pool, now: () => Date = () => new Date(), transa
     }), ...(drafts.rows.length ? {drafts:drafts.rows} : {}) };
   }
   return {
+    hasRecentGoals: (userId: string) => owned(userId, async (client, department) => {
+      const day = await memberCalendarDay(client, userId, now(), features);
+      const { rows } = await client.query<{ available: boolean }>(`
+        WITH plans AS (${recentPlans})
+        SELECT EXISTS (SELECT 1 FROM plans WHERE jsonb_array_length(goals) > 0) AS available`,
+        [userId, department, day]);
+      return rows[0]!.available;
+    }),
     recentHistory: (userId: string) => owned(userId, async (client, department) => {
       const day = await memberCalendarDay(client, userId, now(), features);
       const { rows: goals } = await client.query<HistoryGoal>(`
         WITH plans AS (
-          SELECT DISTINCT ON (week_start) week_start, goals FROM weekly_plans
-          WHERE user_id=$1 AND department_id=$2 AND week_start BETWEEN
-            date_trunc('week',$3::date)::date-21 AND $3::date
-          ORDER BY week_start DESC, version DESC
+          ${recentPlans}
         ), updates AS (
           SELECT DISTINCT ON (update_date) week_start,update_date,goal_statuses,plan_version FROM daily_updates
           WHERE user_id=$1 AND department_id=$2 AND update_date BETWEEN

@@ -328,7 +328,7 @@ test(
             })
             .click();
           await page
-            .getByRole("button", { name: "+ Add objective", exact: true })
+            .getByRole("button", { name: "Add objective", exact: true })
             .click();
           const objective =
             "Help engineers diagnose failed releases quickly so service can be restored with confidence.";

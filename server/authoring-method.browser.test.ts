@@ -183,8 +183,8 @@ test("draft and objective help explain development visibility and career lead ag
   try {
     const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
     await f.page.goto(f.origin + "/?focus=" + saved.id);
-    await expect(f.page.getByText("Saved drafts, including Personal development and Leadership objectives, are visible to you and your career lead. Request review sends the whole focus for agreement and confirmation.", { exact: true })).toBeVisible();
     await f.page.getByRole("button", { name: "Edit objective", exact: true }).click();
+    await expect(f.page.getByText("Your career lead can see all saved objectives, including Personal development and Leadership. Request review sends the whole focus for agreement and confirmation.", { exact: true })).toBeVisible();
     for (const viewport of [{ width: 1440, height: 900 }, { width: 320, height: 740 }]) {
       await f.page.setViewportSize(viewport);
       const personal = f.page.getByRole("button", { name: "About Personal development", exact: true });

@@ -2172,3 +2172,20 @@ dialog .initiative-description-field textarea {
 .dialog-heading h2 { flex-shrink:1; margin:0; min-width:0; overflow-wrap:anywhere; }
 .dialog-close { flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; padding:8px; border:0; background:transparent; color:var(--ink); }
 .mission-image-dialog input::file-selector-button { min-height:44px; padding:10px 16px; margin-right:12px; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--ink); font:inherit; cursor:pointer; }
+
+.blank-focus-heading {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.blank-focus-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.blank-focus-period .focus-draft {
+  padding: 3px 10px;
+}
+.blank-focus-period p {
+  margin: 0;
+}

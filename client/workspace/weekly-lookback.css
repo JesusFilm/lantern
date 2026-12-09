@@ -28,3 +28,14 @@ dialog.idea-dialog { width: min(38rem, calc(100vw - 2rem)); max-height: 86dvh; b
 .idea-sources ul { margin-top: 0; }
 .idea-card:focus-within { border-color: var(--border,#ccdce3); }
 .idea-card:has(details[open]) { background: var(--surface-subtle,#f4f8fa); }
+.idea-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.idea-controls .idea-trigger:disabled { background: var(--surface-subtle); border-color: var(--border); color: var(--muted); opacity: 1; cursor: default; }
+.idea-controls .idea-info { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--accent); }
+.idea-controls .idea-info:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--surface-subtle); }
+.idea-help { position: relative; display: inline-flex; }
+.idea-tooltip, .idea-explanation { padding: .65rem .85rem; border-radius: .4rem; font-size: .875rem; line-height: 1.45; }
+.idea-tooltip { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); z-index: 2; width: 16rem; background: var(--ink); color: var(--surface); box-shadow: 0 3px 12px #0003; }
+.idea-explanation { flex-basis: 100%; margin: .25rem 0 0; background: var(--surface-subtle); border-inline-start: 3px solid var(--accent); }
+@media (min-width: 960px) {
+  .idea-tooltip { bottom: auto; top: 50%; left: 100%; transform: translateY(-50%); }
+}

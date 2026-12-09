@@ -49,7 +49,7 @@ test("missing Contribution content keeps the request form visible with an adjace
   try {
     for (const actor of ["member", "lead"] as const) {
       const page = await f.page(actor);
-      for (const sections of [[], [{ ...draft.sections[0], goals: [] }], [{ ...draft.sections[0], kind: "personal-development" }]]) {
+      for (const sections of [[{ ...draft.sections[0], goals: [] }], [{ ...draft.sections[0], kind: "personal-development" }]]) {
         const created = await f.request(actor, "/api/focuses", "POST", { ...draft, sections });
         assert.equal(created.status, 201);
         const focus = await created.json();

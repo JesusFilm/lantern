@@ -251,7 +251,7 @@ export const chapters: Chapter[] = [
         shots:[{id:"weekly-privacy",persona:"member",path:"/?page=week&week=2026-11-02",act:async(p)=>{await p.getByRole("tab",{name:"Goals",exact:true}).click();await p.getByRole("button",{name:"Visibility for goal 1: Team",exact:true}).click();},ready:(p)=>p.getByRole("menu",{name:"Visibility for goal 1",exact:true}),caption:"Choose who can read a weekly goal"}]},
       {kind:"feature",title:"Link weekly work to focus progress",roles:["Member"],summary:"Flag: weekly-focus-links. Confirmed objectives and SMART goals can be targets; drafts link to the whole focus.",
         tryIt:["Goals → Add link → Position focus; pick a target.","Open the focus and read Linked weekly work.","Review suggested progress; Cancel, then Save."],
-        check:["On track → In progress; At risk/Blocked → Needs attention.","Done suggests Achieved; only Save changes progress.","Whole-focus links show work without a target suggestion."],
+        check:["On track → In progress; At risk/Blocked → Needs attention.","Done suggests Achieved; only Save changes progress.","Whole-focus links appear even on blank drafts. Empty panels stay hidden."],
         shots:[{id:"weekly-link-target",persona:"member",path:"/?page=week&week=2026-11-02",act:async(p)=>{await p.getByRole("tab",{name:"Goals",exact:true}).click();await p.getByRole("button",{name:"Actions for goal 1",exact:true}).click();await p.getByRole("menuitem",{name:"Add link",exact:true}).click();await p.getByRole("button",{name:/Second half 2026/}).click();await p.getByLabel("Link to",{exact:true}).selectOption("goal:0:0");},ready:(p)=>p.getByLabel("Link to",{exact:true}),caption:"Choose a confirmed objective or SMART goal"},
           {id:"weekly-linked-work",persona:"member",path:confirmed,mutates:true,act:async(p,ids)=>{
             const call=async(path:string,method="GET",body?:unknown)=>{const response=await p.request.fetch(new URL(path,p.url()).href,{method,headers:{Origin:new URL(p.url()).origin},data:body});if(!response.ok())throw new Error(`Linked work fixture failed: ${response.status()}`);return response.json();};
@@ -352,7 +352,7 @@ export const chapters: Chapter[] = [
         check: [
           "One saved row appears at the top, then its draft opens. With reduced motion, the draft opens immediately.",
           "The period covers January–June or July–December according to today’s date.",
-          "Reopen the draft to check the saved title and dates.",
+          "Reopen a blank draft: one Add objective action, dates and Edit title & dates.",
           "A blank title or an end date before the start or before today is rejected.",
         ],
         shots: [{
@@ -366,7 +366,7 @@ export const chapters: Chapter[] = [
         kind: "feature",
         title: "Reading a focus",
         roles: ["Member"],
-        summary: "A focus opens in a compact reading view. Each objective shows its type, initiatives and numbered SMART goals.",
+        summary: "After the first objective, the draft shows its goals, Add objective and Review & discussion. Prior discussions stay available after the last objective is removed.",
         tryIt: ["Open a draft focus.", "Use ① **Edit title & dates** to change the period.", "Use ② **+ Add objective**, or the actions on each objective and goal."],
         check: [
           "Contribution, Personal development and Leadership labels match what was saved.",
@@ -382,6 +382,7 @@ export const chapters: Chapter[] = [
         summary: "Write an objective yourself or let AI guide you. With **objective-ideas** and **coach**, you can also start with a suggestion from your weekly goals.",
         tryIt: ["Open a draft and choose **+ Add objective**.", "Choose ① **Write myself** or ② **Guide with AI**."],
         check: [
+          "In both methods, type to move the hint below the label. Clear the field to see it inside the box again.",
           "Both methods edit the same objective; switching keeps your text.",
           "Cancel returns to the focus without changes.",
           "Guide with AI is offered only when the AI service is available.",
@@ -442,7 +443,7 @@ export const chapters: Chapter[] = [
         title: "Guide with AI: from your work to an objective",
         roles: ["Member"],
         summary: "Choose an objective type, then describe your work. **coach-redesign** is hidden in production until released; **coach** must also be available.",
-        tryIt: ["Choose **+ Add objective**, then **Guide with AI**.", "Choose a type or Not sure; describe your work and role.", "Review the suggestion; choose an initiative or Other."],
+        tryIt: ["Choose **+ Add objective**, then **Guide with AI**.", "Choose a type or Not sure. Describe the difference you hope to make.", "Review the suggestion; choose an initiative or Other."],
         check: [
           "Not sure selects the recommendation, or asks you to choose.",
           "Update objective is primary; Clear details is spaced apart.",
@@ -450,7 +451,7 @@ export const chapters: Chapter[] = [
           "Personal development counts your growth, without invented team benefits.",
         ],
         shots: [
-          { id: "guided-work", persona: "member", path: draft, act: async (page) => { await guided(page); await click("Next", "Back", "About Contribution")(page); }, ready: (p) => p.getByText(/A useful outcome your work contributes to/), caption: "Contribution help open on Your work" },
+          { id: "guided-work", persona: "member", path: draft, act: async (page) => { await click("+ Add objective", "Guide with AI", "About Contribution")(page); }, ready: (p) => p.getByText(/A useful outcome your work contributes to/), caption: "Contribution help open on Your work" },
           { id: "guided-objective", persona: "member", path: draft, act: async (page) => { await guided(page); await click("Next", "Help me address this")(page); await page.getByLabel("Details for the coach").fill("Engineers can find the cause of a failed deployment faster."); }, ready: (p) => p.getByText("Update objective or clear these details before continuing or saving."), mode: longPage, caption: "Pending coach details" },
         ],
       },
@@ -509,6 +510,32 @@ export const chapters: Chapter[] = [
         ],
       },
       {
+        kind: "feature", title: "Start an objective without weekly goals", roles: ["Member"],
+        summary: `${ideasRollout} Members with no recent goals can still write an objective or use guided drafting.`,
+        tryIt: [
+          "Use a member with no goals in the current or previous three weeks.",
+          "Open **Add objective**. On desktop, hover over or tab to the info button. Press Escape.",
+          "In **Guide with AI → Your work** on a phone, tap the info button twice.",
+        ],
+        check: [
+          "**Suggest objectives** stays disabled. On desktop the tooltip explains why.",
+          "On mobile the explanation expands below the button and collapses on the next tap.",
+          "A recent **Only me** goal also makes suggestions available.",
+        ],
+        shots: [
+          { id: "objective-ideas-unavailable-desktop", persona: "lead", objectiveIdeas: true,
+            path: ids => "/?focus=" + ids.incompleteFocus,
+            act: async page => { await click("+ Add objective")(page); await button(page, "Why are objective suggestions unavailable?").focus(); },
+            ready: page => page.getByRole("tooltip"), mode: { kind: "element", target: ".objective-editor", padding: 4 },
+            caption: "Add objective · desktop tooltip" },
+          { id: "objective-ideas-unavailable-phone", persona: "lead", objectiveIdeas: true, device: "phone",
+            path: ids => "/?focus=" + ids.incompleteFocus,
+            act: async page => { await click("+ Add objective", "Guide with AI")(page); await button(page, "Why are objective suggestions unavailable?").tap(); },
+            ready: page => page.locator(".idea-explanation"), mode: { kind: "viewport" },
+            caption: "Your work · expanded phone explanation" },
+        ],
+      },
+      {
         kind: "feature", title: "Find ideas in recent weekly goals", roles: ["Member"],
         summary: `${ideasRollout} The **coach** compares this week’s goals and the prior three weeks’ goals, including Only me, with your existing objectives.`,
         tryIt: [
@@ -519,7 +546,7 @@ export const chapters: Chapter[] = [
         check: [
           "Each source belongs to you in your active department. A plan can still be unfinished.",
           "For an idea spanning two weeks, check both weeks support it. Flag already-covered outcomes.",
-          "With no history or no distinct ideas, close the picker and write. On failure, try again.",
+          "If no distinct idea emerges, close the picker and write. On failure, try again.",
         ],
         shots: [{ ...ideasShot, id: "objective-ideas-evidence",
           act: async (page) => {
@@ -642,7 +669,7 @@ export const chapters: Chapter[] = [
         title: "When a review request is unavailable",
         roles: ["Member", "Career lead"],
         summary: "Notes remain optional. Note and Send share one disabled state and an accessible reason.",
-        tryIt: ["As each role, open review for blank, development-only and no-goal drafts.", "Save a Contribution with a SMART goal; reopen review."],
+        tryIt: ["As each role, open review for development-only and no-goal drafts.", "Save a Contribution with a SMART goal; reopen review."],
         check: ["Reason is beside Send; above it on phones.", "Saving enables both without sending.", "Sending, stale, requested and locked states explain why both are disabled.", "With retained text, open **Copy unsent note** and select/copy using the keyboard."],
         shots: [
           { id: "request-missing-contribution", persona: "member", path: (ids) => "/?focus=" + ids.missingContributionFocus, act: click("Review & discussion"), ready: heading("Request review", 2), mode: { kind: "element", target: ".cp-request", padding: 16 }, caption: "Member: missing Contribution objective" },
@@ -718,9 +745,9 @@ export const chapters: Chapter[] = [
         roles: ["Member", "Career lead"],
         summary: "Save partial drafts freely. Confirmation needs a Contribution objective with a SMART goal and a review request matching the latest saved version.",
         tryIt: ["Try blank, no-goal and development-only drafts.", "View an unrequested draft as its career lead.", "Edit a requested focus without sending changes.", "Add missing content and send the latest version."],
-        check: ["No unusable confirmation action or dialog is offered.", "Inline reasons say Contribution and work on phones.", "Sending the latest version restores eligibility.", "Direct ineligible attempts preserve the draft."],
+        check: ["On your own draft, Confirm and lock appears after the latest version is sent.", "Inline reasons say Contribution and work on phones.", "Sending the latest version restores eligibility.", "Direct ineligible attempts preserve the draft."],
         shots: [
-          { id: "confirm-incomplete", persona: "lead", path: (ids) => "/?focus=" + ids.incompleteFocus, ready: heading("Morgan's unfinished draft"), caption: "Contribution objective needs a SMART goal" },
+          { id: "confirm-incomplete", persona: "lead", path: (ids) => "/?focus=" + ids.incompleteFocus, ready: heading("Morgan's unfinished draft"), caption: "Own draft awaiting a SMART goal" },
           { id: "confirm-unrequested", persona: "lead", device: "phone", path: (ids) => `/?page=department&member=${ids.member}&memberFocus=${ids.draftFocus}`, ready: heading("First half 2027"), caption: "Request the saved version first" },
           { id: "confirm-unsent", persona: "lead", path: (ids) => `/?page=department&member=${ids.peer}&memberFocus=${ids.staleReviewFocus}`, ready: heading("Changes not yet sent"), caption: "Send the latest saved changes" },
         ],

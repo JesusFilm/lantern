@@ -89,7 +89,7 @@ test(
         "objective types reset to normal; editing, cancel and goal removal persist",
         async () => {
           await page
-            .getByRole("button", { name: "+ Add objective", exact: true })
+            .getByRole("button", { name: "Add objective", exact: true })
             .click();
           await expect(
             page.getByRole("radio", { name: "Contribution", exact: true }),

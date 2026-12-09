@@ -21,8 +21,14 @@ test("confirmation requires a request for the latest saved version on personal a
       if (actor === "lead") routes.push(`/?focus=${focus.id}`);
       for (const route of routes) {
         await page.goto(f.origin + route);
-        await expect(page.getByRole("button", { name: "Confirm and lock", exact: true })).toBeDisabled();
-        await expect(page.getByText("Request review of the latest saved version before confirming.", { exact: true })).toBeVisible();
+        await expect(page.getByRole("heading", { name: focus.title, exact: true })).toBeVisible();
+        const confirm = page.getByRole("button", { name: "Confirm and lock", exact: true });
+        if (route.startsWith("/?focus=")) {
+          await expect(confirm).toHaveCount(0);
+        } else {
+          await expect(confirm).toBeDisabled();
+          await expect(page.getByText("Request review of the latest saved version before confirming.", { exact: true })).toBeVisible();
+        }
       }
       assert.equal((await f.request(actor, `/api/coach/focuses/${focus.id}/request`, "POST", { version: focus.version })).status, 200);
       for (const route of routes) {
@@ -34,8 +40,14 @@ test("confirmation requires a request for the latest saved version on personal a
       const newer = await changed.json();
       for (const route of routes) {
         await page.goto(f.origin + route);
-        await expect(page.getByRole("button", { name: "Confirm and lock", exact: true })).toBeDisabled();
-        await expect(page.getByText("This focus has changed since review was requested. Request review of the latest saved version before confirming.", { exact: true })).toBeVisible();
+        await expect(page.getByRole("heading", { name: newer.title, exact: true })).toBeVisible();
+        const confirm = page.getByRole("button", { name: "Confirm and lock", exact: true });
+        if (route.startsWith("/?focus=")) {
+          await expect(confirm).toHaveCount(0);
+        } else {
+          await expect(confirm).toBeDisabled();
+          await expect(page.getByText("This focus has changed since review was requested. Request review of the latest saved version before confirming.", { exact: true })).toBeVisible();
+        }
       }
       assert.equal((await f.request(actor, `/api/coach/focuses/${focus.id}/request`, "POST", { version: newer.version })).status, 200);
       await page.reload();
@@ -120,7 +132,7 @@ test("a failed review request retains its note for retry, and a browser edit req
     await page.getByRole("button", { name: "Send request", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("Review temporarily unavailable.");
     await expect(note).toHaveValue("Keep this review note");
-    await expect(confirm).toBeDisabled();
+    await expect(confirm).toHaveCount(0);
     const failed = await (await f.request("lead", path)).json();
     assert.equal(failed.focus.status, "draft");
     assert.deepEqual(failed.requests, []);
@@ -135,8 +147,8 @@ test("a failed review request retains its note for retry, and a browser edit req
     await page.getByRole("button", { name: "Edit title & dates", exact: true }).click();
     await page.getByRole("dialog").getByRole("textbox", { name: "Document title", exact: true }).fill("Changed after requesting review");
     await page.getByRole("dialog").getByRole("button", { name: "Save changes", exact: true }).click();
-    await expect(confirm).toBeDisabled();
-    await expect(page.getByText("This focus has changed since review was requested. Request review of the latest saved version before confirming.", { exact: true })).toBeVisible();
+    await expect(confirm).toHaveCount(0);
+    await expect(page.getByText("Changes not sent", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Review & discussion", exact: true }).click();
     await page.getByRole("button", { name: "Send changes for review", exact: true }).click();
     await expect(confirm).toBeEnabled();
@@ -171,10 +183,15 @@ test("incomplete drafts stay saveable but cannot request review or confirm; memb
       assert.equal(created.status, 201);
       const focus = await created.json();
       await leadPage.goto(f.origin + `/?focus=${focus.id}`);
-      await expect(leadPage.getByRole("button", { name: "Confirm and lock", exact: true })).toBeDisabled();
-      await expect(leadPage.getByText("Add a Contribution objective with at least one SMART goal before requesting review or confirming.", { exact: true })).toBeVisible();
-      await leadPage.getByRole("button", { name: "Review & discussion", exact: true }).click();
-      await expect(leadPage.getByRole("button", { name: "Send request", exact: true })).toBeDisabled();
+      await expect(leadPage.getByRole("heading", { name: draft.title, exact: true })).toBeVisible();
+      await expect(leadPage.getByRole("button", { name: "Confirm and lock", exact: true })).toHaveCount(0);
+      const review = leadPage.getByRole("button", { name: "Review & discussion", exact: true });
+      if (sections.length) {
+        await review.click();
+        await expect(leadPage.getByRole("button", { name: "Send request", exact: true })).toBeDisabled();
+      } else {
+        await expect(review).toHaveCount(0);
+      }
       assert.equal((await f.request("lead", `/api/coach/focuses/${focus.id}/request`, "POST", { version: focus.version })).status, 400);
       const saved = await (await f.request("lead", `/api/focuses/${focus.id}`)).json();
       assert.equal(saved.status, "draft");
@@ -225,13 +242,13 @@ test("confirmation and review actions stay separated on desktop and phones", asy
           page.getByRole("button", { name: "Review & discussion", exact: true }),
           page.getByRole("button", { name: "+ Add objective", exact: true }),
         ];
-        for (const action of actions) await expect(action).toBeVisible();
         if (requested) await expect(actions[0]!).toBeEnabled();
-        else await expect(actions[0]!).toBeDisabled();
+        else await expect(actions.shift()!).toHaveCount(0);
+        for (const action of actions) await expect(action).toBeVisible();
         for (let index = 1; index < actions.length; index++) {
           const previous = await actions[index - 1]!.boundingBox(), next = await actions[index]!.boundingBox();
           assert.ok(previous && next);
-          const minimumGap = index === 1 ? 16 : 12;
+          const minimumGap = requested && index === 1 ? 16 : 12;
           assert.ok(next.y - previous.y - previous.height >= minimumGap || next.x - previous.x - previous.width >= minimumGap,
             `Actions need at least ${minimumGap}px separation at ${width}px (${requested ? "requested" : "unrequested"})`);
         }
@@ -243,4 +260,99 @@ test("confirmation and review actions stay separated on desktop and phones", asy
     await vite.close();
     await f.close();
   }
+});
+
+test("a newer focus in the review record hides stale confirmation and lets the lead reload", async t => {
+  const f = await coachingFixture();
+  t.after(() => f.close());
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "spa" });
+  t.after(() => vite.close());
+  f.app.use(vite.middlewares);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.context().addCookies([{ name: "lantern-session", value: "lead", url: f.origin }]);
+  const focus = await (await f.request("lead", "/api/focuses", "POST", draft)).json();
+  const recordPath = "/api/coach/focuses/" + focus.id;
+  assert.equal((await f.request("lead", recordPath + "/request", "POST", { version: focus.version })).status, 200);
+  let releaseRecord!: () => void;
+  const held = new Promise<void>(resolve => { releaseRecord = resolve; });
+  await page.route("**" + recordPath, async route => {
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.goto(f.origin + "/?focus=" + focus.id);
+    await expect(page.getByRole("heading", { name: draft.title, exact: true })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Draft actions" })).toHaveAttribute("aria-busy", "true");
+    const newer = await f.request("lead", "/api/focuses/" + focus.id, "PUT", { ...draft, title: "Updated in another tab", version: focus.version });
+    assert.equal(newer.status, 200);
+  } finally {
+    releaseRecord();
+  }
+  const reload = page.getByRole("button", { name: "Reload focus" });
+  await expect(reload).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm and lock" })).toHaveCount(0);
+  await expect(page.getByText("Review requested", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Draft actions" })).toHaveAttribute("aria-busy", "false");
+  await reload.click();
+  await expect(page.getByRole("heading", { name: "Updated in another tab" })).toBeVisible();
+  await expect(page.getByText("Changes not sent", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Review & discussion" }).click();
+  await page.getByRole("button", { name: "Send changes for review" }).click();
+  const confirm = page.getByRole("button", { name: "Confirm and lock", exact: true });
+  await expect(confirm).toBeEnabled();
+  await page.getByRole("button", { name: "+ Add note", exact: true }).click();
+  await page.getByLabel("Add a note").fill("Discuss the next steps.");
+  let finishRefresh!: () => void;
+  const refreshHeld = new Promise<void>(resolve => { finishRefresh = resolve; });
+  await page.route("**" + recordPath, async route => {
+    await refreshHeld;
+    await route.continue();
+  });
+  try {
+    const refreshing = page.waitForRequest(request => request.url().endsWith(recordPath));
+    await page.getByRole("button", { name: "Add note", exact: true }).click();
+    await refreshing;
+    await confirm.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    const changedAgain = await f.request("lead", "/api/focuses/" + focus.id, "PUT", {
+      ...draft, title: "Changed during confirmation", version: focus.version + 1,
+    });
+    assert.equal(changedAgain.status, 200);
+  } finally {
+    finishRefresh();
+  }
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(confirm).toHaveCount(0);
+});
+
+test("a normal discussion refresh tracks another session requesting and later editing the draft", async t => {
+  const f = await coachingFixture();
+  t.after(() => f.close());
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "spa" });
+  t.after(() => vite.close());
+  f.app.use(vite.middlewares);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.context().addCookies([{ name: "lantern-session", value: "lead", url: f.origin }]);
+  const focus = await (await f.request("lead", "/api/focuses", "POST", draft)).json();
+  const recordPath = "/api/coach/focuses/" + focus.id;
+  await page.goto(f.origin + "/?focus=" + focus.id);
+  await page.getByRole("button", { name: "Review & discussion" }).click();
+  await expect(page.getByRole("button", { name: "Send request" })).toBeEnabled();
+  assert.equal((await f.request("lead", recordPath + "/request", "POST", { version: focus.version })).status, 200);
+  await page.evaluate("window.dispatchEvent(new Event('focus'))");
+  await expect(page.getByRole("button", { name: "Review requested" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Confirm and lock" })).toBeEnabled();
+  await page.getByRole("button", { name: "Confirm and lock" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  const updated = await f.request("lead", "/api/focuses/" + focus.id, "PUT", { ...draft, title: "Revised elsewhere", version: focus.version });
+  assert.equal(updated.status, 200);
+  await page.evaluate("window.dispatchEvent(new Event('focus'))");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Confirm and lock" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Reload focus" }).click();
+  await expect(page.getByRole("heading", { name: "Revised elsewhere" })).toBeVisible();
 });
