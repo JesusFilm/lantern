@@ -431,9 +431,17 @@ dialog [role="alert"] {
   padding: 0;
   border: 0;
 }
-/* Leave room for the six-month prompt to wrap on small phones. */
-.authoring-fields textarea[placeholder] {
-  min-height: max(120px, calc(4lh + 2 * var(--space-3) + 2px));
+/* Share the empty textarea's grid cell so the wrapped prompt sets its minimum height. */
+.objective-hint-sizer,
+.objective-hint-sizer + textarea {
+  grid-area: 2 / 1;
+}
+.objective-hint-sizer {
+  visibility: hidden;
+  padding: var(--space-3);
+  border: 1px solid transparent;
+  font-size: var(--text-body);
+  line-height: 1.5;
 }
 .authoring-fields textarea::placeholder {
   color: var(--muted);

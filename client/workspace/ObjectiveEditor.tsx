@@ -16,6 +16,33 @@ import { Dialog } from "./Dialog.js";
 import { localToday } from "./focusDate.js";
 
 const objectiveWorkHint = "What difference could the work you take on over the next six months make for the people you’d like to help?";
+
+function ObjectiveTextField({ id, label, labelId, value, showHint, onChange }: {
+  id: string;
+  label: string;
+  labelId?: string;
+  value: string;
+  showHint: boolean;
+  onChange: (value: string) => void;
+}) {
+  const descriptionId = showHint && value.length > 0 ? id + "-hint" : undefined;
+  return (
+    <div className="field">
+      <label id={labelId} tabIndex={labelId ? -1 : undefined} htmlFor={id}>{label}</label>
+      {showHint && <small id={descriptionId} className={descriptionId ? undefined : "objective-hint-sizer"}
+        aria-hidden={descriptionId ? undefined : true}>{objectiveWorkHint}</small>}
+      <textarea
+        id={id}
+        aria-describedby={descriptionId}
+        placeholder={showHint ? objectiveWorkHint : undefined}
+        value={value}
+        maxLength={10000}
+        onChange={event => onChange(event.target.value)}
+      />
+    </div>
+  );
+}
+
 const guidedSteps = ["Your work", "Objective", "SMART goals", "Review & save"] as const;
 
 const alignmentError = "Select an initiative or Other before saving this objective.";
@@ -701,16 +728,9 @@ export function ObjectiveEditor({
   />;
   const fields = (
     <>
-      <div className="field">
-        <label id="objective-label" tabIndex={-1} htmlFor="objective-text">Objective</label>
-        <textarea
-          id="objective-text"
-          placeholder={method === "manual" ? objectiveWorkHint : undefined}
-          maxLength={10000}
-          value={edit.text}
-          onChange={(e) => onChange({ type: "text", text: e.target.value })}
-        />
-      </div>
+      <ObjectiveTextField id="objective-text" label="Objective" labelId="objective-label"
+        value={edit.text} showHint={method === "manual"}
+        onChange={text => onChange({ type: "text", text })} />
       {(method === "manual" || pickedIdea) && ideasPicker}
       {pickedIdea?.before.text && edit.text === pickedIdea.applied.text && <button type="button" className="link" onClick={() => {
         const {before,applied} = pickedIdea;
@@ -964,14 +984,7 @@ export function ObjectiveEditor({
                         </div>
                       ))}
                     </fieldset>}
-                    <div className="field"><label htmlFor="project-work">Your work</label>
-                    <textarea
-                      id="project-work"
-                      placeholder={objectiveWorkHint}
-                      value={work}
-                      maxLength={10000}
-                      onChange={(e) => setWork(e.target.value)}
-                    /></div>
+                    <ObjectiveTextField id="project-work" label="Your work" value={work} showHint onChange={setWork} />
                   </div>
                 )}
                 {stage === "question" && (

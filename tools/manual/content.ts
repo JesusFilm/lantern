@@ -381,7 +381,7 @@ export const chapters: Chapter[] = [
         summary: "Write an objective yourself or let AI guide you. With **objective-ideas** and **coach**, you can also start with a suggestion from your weekly goals.",
         tryIt: ["Open a draft and choose **+ Add objective**.", "Choose ① **Write myself** or ② **Guide with AI**."],
         check: [
-          "Both methods show the six-month hint until you enter text.",
+          "In both methods, typing moves the six-month hint below the field label.",
           "Both methods edit the same objective; switching keeps your text.",
           "Cancel returns to the focus without changes.",
           "Guide with AI is offered only when the AI service is available.",
@@ -442,7 +442,7 @@ export const chapters: Chapter[] = [
         title: "Guide with AI: from your work to an objective",
         roles: ["Member"],
         summary: "Choose an objective type, then describe your work. **coach-redesign** is hidden in production until released; **coach** must also be available.",
-        tryIt: ["Choose **+ Add objective**, then **Guide with AI**.", "Choose a type or Not sure. Use the six-month hint to describe your work.", "Review the suggestion; choose an initiative or Other."],
+        tryIt: ["Choose **+ Add objective**, then **Guide with AI**.", "Choose a type or Not sure. Describe the difference you hope to make.", "Review the suggestion; choose an initiative or Other."],
         check: [
           "Not sure selects the recommendation, or asks you to choose.",
           "Update objective is primary; Clear details is spaced apart.",
