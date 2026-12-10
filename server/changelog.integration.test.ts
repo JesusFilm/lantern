@@ -486,3 +486,25 @@ test('retry can attach supporting work to an edited group using only discovered 
   assert.deepEqual(result.attached,[[second.url]]);
   assert.deepEqual(result.unassigned,[]);
 });
+
+test('regenerating hints cannot fetch undiscovered PRs and require a URL list', async t => {
+  const contexts: string[] = [];
+  const unknown = url.replace('/17', '/999');
+  const f = await coachingFixture(undefined, undefined, {
+    discoverPullRequests: async () => ({status:'complete',links:[{title:'Caption search',url}]}),
+    pullContext: async link => { contexts.push(link); return {project:'Library',body:'',issues:[],partial:false}; },
+    writeChangelog: async () => ({entries:[{title:'Caption search',changed:'Search captions.',benefit:'Find translations.',links:[url]}]}),
+  });
+  t.after(() => f.close());
+  await f.request('member','/api/integrations/github/profile','PATCH',{username:'caption-editor'});
+  for (const regenerating of [null, url, [42], {}]) {
+    assert.equal((await f.request('member',path+'/drafts','POST',{week,timeZone:'UTC',regenerating})).status,400);
+  }
+  assert.deepEqual(contexts,[]);
+  const response = await f.request('member',path+'/drafts','POST',{week,timeZone:'UTC',regenerating:[url,unknown]});
+  assert.equal(response.status,200);
+  const result = JSON.parse((await response.text()).trim().split('\n').at(-1)!);
+  assert.deepEqual(contexts,[url]);
+  assert.deepEqual(result.entries[0].links,[url]);
+  assert.deepEqual((await (await f.request('member',path+'?week='+week)).json()).entries,[]);
+});

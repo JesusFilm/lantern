@@ -31,6 +31,7 @@ export async function draftWeek(
   active: () => boolean,
   reviewed: string[][],
   onWritingError?: () => void,
+  regenerating: string[] = [],
 ) {
   const scope = (await membership(db, user))?.id;
   async function checkAccess() {
@@ -129,9 +130,11 @@ export async function draftWeek(
             )
               continue;
             for (const url of entry.links) remaining.delete(url);
+            // Regenerated drafts need replacement wording, not link-only attachments.
             if (
               Number.isInteger(entry.groupIndex) &&
-              priorGroups[entry.groupIndex]?.length
+              priorGroups[entry.groupIndex]?.length &&
+              !entry.links.some((url: string) => regenerating.includes(url))
             ) {
               attached[entry.groupIndex]!.push(...entry.links);
               continue;

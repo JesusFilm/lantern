@@ -279,3 +279,65 @@ test('member saves a username, reviews grouped drafts and publishes linked goals
   await expect(page.getByRole('button',{name:/My caption goal/})).toBeVisible();
   assert.equal(writes,3);
 });
+
+
+for (const regroup of [false, true, 'attach'] as const) test('retry regenerates incomplete drafts, preserves edits and retains drafts on failure (regroup=' + regroup + ')', async t => {
+  const links = [21,22,23].map(n => ({url:'https://github.com/JesusFilm/library/pull/'+n,title:'Change '+n}));
+  let phase = 0;
+  const f = await coachingFixture(undefined, undefined, {
+    discoverPullRequests: async () => ({status:'complete',links}),
+    pullContext: async url => ({body:'Supported benefit',project:'Library',issues:[],partial:phase===0 && url===links[1]!.url}),
+    writeChangelog: async raw => {
+      const {pulls} = JSON.parse(raw);
+      if (phase===1) throw Error('Unavailable');
+      if (phase===2 && regroup === 'attach') return {entries:pulls.map((pr: {url:string}) => ({title:'Draft '+pr.url.split('/').at(-1),changed:'Updated change',benefit:'Supported benefit',groupIndex:2,links:[pr.url]}))};
+      if (phase===2 && regroup === true) return {entries:[{title:'Draft 21',changed:'Updated change',benefit:'Supported benefit',links:pulls.map((pr: {url:string}) => pr.url)}]};
+      return {entries:pulls.map((pr: {url:string}, i:number) => ({title:'Draft '+pr.url.split('/').at(-1),changed:phase?'Updated change':'Initial change',benefit:phase?'Supported benefit':i===0?'':'Initial benefit',links:[pr.url]}))};
+    },
+    pullRequest:async()=>({title:'Change',merged:true,base:'main',defaultBranch:'main'}),
+  });
+  t.after(()=>f.close());
+  await f.request('member','/api/integrations/github/profile','PATCH',{username:'editor'});
+  await f.request('member','/api/changelog/products','POST',{name:'Library'});
+  const vite=await createServer({server:{middlewareMode:true,hmr:false},appType:'spa'});
+  t.after(()=>vite.close()); f.app.use(vite.middlewares);
+  const browser=await chromium.launch(); t.after(()=>browser.close());
+  const page=await browser.newPage(); page.setDefaultTimeout(5000);
+  await page.context().addCookies([{name:'lantern-session',value:'member',url:f.origin}]);
+  await page.goto(f.origin+'/?page=changelog');
+  const week=(await page.getByText(/^Week of /).innerText()).slice(8);
+  await f.request('member','/api/weeks/'+week+'/plans','POST',{version:0,goals:[{text:'Keep my goal',visibility:'private',links:[]},{text:'Keep second goal',visibility:'private',links:[]}]});
+  await page.getByRole('button',{name:'Draft with AI'}).click();
+  const first=page.getByRole('group',{name:'Draft 21',exact:true});
+  const second=page.getByRole('group',{name:'Draft 22',exact:true});
+  const complete=page.getByRole('group',{name:'Draft 23',exact:true});
+  await first.getByLabel('What changed').fill('My edited change');
+  await first.getByLabel('Product',{exact:true}).selectOption({label:'Library'});
+  await first.getByRole('checkbox',{name:'Keep my goal'}).check();
+  await second.getByRole('checkbox',{name:'Keep second goal'}).check();
+  phase=1;
+  await page.getByRole('button',{name:'Retry drafting'}).click();
+  await expect(page.getByRole('alert')).toContainText('Drafting could not finish');
+  await expect(first.getByLabel('What changed')).toHaveValue('My edited change');
+  await expect(first.getByLabel('Why it helps')).toHaveValue('');
+  phase=2;
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Retry drafting'}).click();
+  await expect(first.getByLabel('Why it helps')).toHaveValue('Supported benefit');
+  await expect(first.getByLabel('What changed')).toHaveValue('My edited change');
+  await expect(first.getByLabel('Product',{exact:true})).toHaveValue((await (await f.request('member','/api/changelog?week='+week)).json()).products[0].id);
+  await expect(first.getByRole('checkbox',{name:'Keep my goal'})).toBeChecked();
+  if (regroup === true) {
+    await expect(second).toHaveCount(0);
+    await expect(first.getByRole('checkbox',{name:'Keep second goal'})).toBeChecked();
+  } else {
+    await expect(second.getByLabel('What changed')).toHaveValue('Updated change');
+    await expect(second.getByRole('checkbox',{name:'Keep second goal'})).toBeChecked();
+  }
+  await expect(complete.getByLabel('What changed')).toHaveValue('Initial change');
+  await expect(complete.getByLabel('Pull request links')).toHaveValue(links[2]!.url);
+  for (const link of links) await expect(page.getByRole('link', {name:link.title, exact:true})).toHaveCount(1);
+  await expect(page.getByRole('button', {name:'Retry drafting'})).toHaveCount(0);
+  await expect(page.locator('fieldset.read-section')).toHaveCount(regroup === true?2:3);
+  await expect(page.getByText('Some pull requests or supporting context could not be retrieved.')).toHaveCount(0);
+});

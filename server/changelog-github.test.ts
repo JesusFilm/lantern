@@ -143,7 +143,7 @@ test('the hosted app verifies merges and discovers authored and commit-contribut
     assert.equal(init?.redirect, 'error');
     if (url.pathname === '/app/installations/34/access_tokens') {
       assert.deepEqual(JSON.parse(String(init?.body)), {
-        permissions: { pull_requests: 'read', metadata: 'read' },
+        permissions: { pull_requests: 'read', metadata: 'read', issues: 'read' },
       });
       return Response.json({
         token: 'installation',
@@ -241,11 +241,34 @@ test('draft context uses the discovered repository and reports unavailable linke
   assert.equal(details.partial,true);
 });
 
-test('private repository drafting uses only the approved discovered title and URL', async () => {
+test('private repository drafting includes PR, project and linked issue context', async () => {
   const app = changelogGitHub(config, async input => {
-    if(String(input).endsWith('/access_tokens')) return tokenReply();
-    return Response.json({body:'Confidential context #12',base:{repo:{private:true,description:'Restricted project'}}});
+    const path = new URL(String(input)).pathname;
+    if(path.endsWith('/access_tokens')) return tokenReply();
+    if(path.endsWith('/pulls/1')) return Response.json({body:'Order notes by recency. Refs #12',base:{repo:{private:true,description:'Office dashboard'}}});
+    if(path.endsWith('/issues/12')) return Response.json({title:'Show recent updates first',body:'Help teammates find current work.'});
+    throw Error('Unexpected request');
   });
   assert.deepEqual(await app.pullContext('https://github.com/JesusFilm/video/pull/1'),
-    {body:'',project:'',issues:[],partial:true});
+    {body:'Order notes by recency. Refs #12',project:'Office dashboard',issues:['Show recent updates first\nHelp teammates find current work.'],partial:false});
+});
+
+
+test('installations awaiting Issues permission still retrieve private PR descriptions', async () => {
+  let tokens = 0;
+  const app = changelogGitHub(config, async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith('/access_tokens')) {
+      tokens++;
+      const {permissions} = JSON.parse(String(init?.body));
+      if (permissions.issues) return new Response(null, {status:422});
+      return tokenReply();
+    }
+    if (path.endsWith('/pulls/1')) return Response.json({body:'Improved notes. Refs #12',base:{repo:{private:true,description:'Office dashboard'}}});
+    return new Response(null, {status:403});
+  });
+  const result = await app.pullContext('https://github.com/JesusFilm/video/pull/1');
+  assert.equal(tokens, 2);
+  assert.equal(result.body, 'Improved notes. Refs #12');
+  assert.equal(result.partial, true);
 });
