@@ -51,10 +51,12 @@ test('member records status and goal note; lead reads progress after reload', {t
   await expect(page.getByRole('region',{name:'Objective 2'})).toBeHidden();
   await page.getByRole('button',{name:'Next objective'}).click();
   await expect(page.getByRole('region',{name:'Objective 2'})).toBeVisible();
-  await page.getByLabel('Read progress objectives').selectOption('all');
+  await page.getByLabel('Read progress objectives').click();
+  await page.getByRole('dialog').getByRole('button',{name:/Full document/}).click();
   await expect(page.getByRole('region',{name:'Objective 1'})).toBeVisible();
   await expect(page.getByRole('region',{name:'Objective 2'})).toBeVisible();
-  await page.getByLabel('Read progress objectives').selectOption('0');
+  await page.getByLabel('Read progress objectives').click();
+  await page.getByRole('dialog').getByRole('button',{name:/Objective 1 of 2/}).click();
   const touch=await mc.newCDPSession(page), heading=page.getByRole('heading',{name:'Help onboarding'});
   await heading.scrollIntoViewIfNeeded();const box=await heading.boundingBox();assert.ok(box);
   const y=box.y+box.height/2;
