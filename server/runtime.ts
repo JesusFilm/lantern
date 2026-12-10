@@ -55,7 +55,7 @@ export function resolveRuntime(env: NodeJS.ProcessEnv = process.env) {
     catch { throw new Error('LANTERN_FLAG_OWNER_EMAIL must be one valid email address.'); }
   }
   let ownerApi: OwnerApiConfig | undefined;
-  if (env.LANTERN_ENV !== undefined && !hostingOnly && features.states.get('owner-api') !== 'off') {
+  if (env.LANTERN_ENV !== undefined && !hostingOnly && (features.states.get('owner-api') !== 'off' || features.states.get('member-focus-mcp') !== 'off')) {
     const setting = env.LANTERN_ADMIN_API_OWNER_EMAILS?.trim();
     try {
       ownerApi = {

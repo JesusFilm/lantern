@@ -10,6 +10,18 @@ interface PeopleTool {
 }
 const leadPath = '/api/v1/departments/:id/career-lead';
 export const peopleTools = {
+  'agentAccess.listFocusRead': {
+    method: 'get', path: '/api/v1/agent-access/focus-read', fields: [],
+    description: 'List active account grants for reading own position focuses.',
+  },
+  'agentAccess.grantFocusRead': {
+    method: 'put', path: '/api/v1/agent-access/focus-read/:id', fields: ['id'],
+    description: 'Grant an account permission to read its own focuses through MCP.',
+  },
+  'agentAccess.revokeFocusRead': {
+    method: 'delete', path: '/api/v1/agent-access/focus-read/:id', fields: ['id'],
+    description: 'Revoke own-focus MCP access for an account.',
+  },
   'accounts.suspend': {
     method: 'put',
     path: '/api/v1/accounts/:id/suspension',
@@ -82,6 +94,7 @@ export async function peopleOperation(
   action: PeopleAction,
   args: unknown,
   ownerEmails: ReadonlySet<string>,
+  actorId: string,
 ): Promise<Record<string, unknown>> {
   const allowed: readonly string[] = peopleTools[action].fields;
   if (
@@ -90,6 +103,25 @@ export async function peopleOperation(
     !allowed.every((k) => Object.hasOwn(args, k))
   )
     throw invalid();
+  if (action === 'agentAccess.listFocusRead') {
+    const grants = await db.query(`SELECT account_id AS "accountId", granted_by AS "grantedBy", granted_at AS "grantedAt"
+      FROM focus_read_grants WHERE revoked_at IS NULL ORDER BY account_id`);
+    return { grants: grants.rows };
+  }
+  if (action === 'agentAccess.grantFocusRead' || action === 'agentAccess.revokeFocusRead') {
+    if (!isId(args.id)) throw invalid();
+    if (!(await db.query('SELECT 1 FROM users WHERE id=$1', [args.id])).rowCount)
+      throw new DepartmentError(404, 'account_not_found', 'Account not found.');
+    const active = action === 'agentAccess.grantFocusRead';
+    if (active) {
+      await db.query(`INSERT INTO focus_read_grants(account_id, granted_by) VALUES ($1,$2)
+        ON CONFLICT (account_id) WHERE revoked_at IS NULL DO NOTHING`, [args.id, actorId]);
+    } else {
+      await db.query(`UPDATE focus_read_grants SET revoked_at=now(), revoked_by=$2
+        WHERE account_id=$1 AND revoked_at IS NULL`, [args.id, actorId]);
+    }
+    return { id: args.id, active };
+  }
   if (action === 'approvals.list') return { emails: await approvedEmails(db) };
   if (action === 'accounts.suspend' || action === 'accounts.reinstate') {
     if (!isId(args.id) || !Number.isSafeInteger(args.revision)) throw invalid();

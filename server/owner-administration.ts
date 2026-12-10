@@ -14,10 +14,11 @@ import { featureEnabled, type FeatureConfig } from './features.js';
 import { isPeopleAction, peopleOperation, peopleTools, type PeopleAction } from './owner-people.js';
 type OwnerAction = DepartmentAction | PeopleAction;
 export interface OwnerPrincipal {
+  focusGrantsEnabled: boolean;
   run(action: OwnerAction, args: unknown, inputFailure?: DepartmentError): Promise<Record<string,unknown>>;
 }
 
-async function findLinkedAccount(db: Pool | PoolClient, subject: string) {
+export async function findLinkedAccount(db: Pool | PoolClient, subject: string) {
   const {
     rows: [account],
   } = await db.query<{ email: string; id: string; suspended: boolean }>(
@@ -69,6 +70,7 @@ export async function linkedOwner(
   }
   if (!account) throw new Error('Owner identity unavailable.');
   return {
+    focusGrantsEnabled: featureEnabled(features, 'member-focus-mcp', account.email),
     async run(action, args, inputFailure) {
       const client = await db.connect();
       const supportedFields: readonly string[] = isPeopleAction(action)
@@ -98,7 +100,9 @@ export async function linkedOwner(
         const current = await findLinkedAccount(client, subject);
         const denied = refusal(current, account.id);
         if (denied) throw denied;
-        const result = isPeopleAction(action) ? await peopleOperation(client, action, args, ownerEmails) : await departmentOperation(client, account.id, action, args);
+        if (action.startsWith('agentAccess.') && !featureEnabled(features, 'member-focus-mcp', account.email))
+          throw new DepartmentError(404, 'not_found', 'Not found.');
+        const result = isPeopleAction(action) ? await peopleOperation(client, action, args, ownerEmails, account.id) : await departmentOperation(client, account.id, action, args);
         const receiptTarget = 'id' in result && isId(result.id) ? result.id : target;
         await recordReceipt(client, request, account.id, action, receiptTarget, 'success',related);
         await client.query('COMMIT');

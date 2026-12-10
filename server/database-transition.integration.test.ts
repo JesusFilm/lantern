@@ -15,6 +15,7 @@ async function legacyFixture() {
   const fixture = await privilegeFixture();
   try {
     await migrate(fixture.bootstrap);
+    await fixture.bootstrap.query('DROP TABLE public.focus_read_grants; DELETE FROM public.schema_migrations WHERE version=28');
     await fixture.bootstrap.query('CREATE TABLE public.allowed_domains(domain text PRIMARY KEY); ALTER TABLE public.users DROP COLUMN github_username; ALTER TABLE public.users ADD COLUMN hosted_domain text');
     await fixture.bootstrap.query('DROP FUNCTION public.guard_suspended_membership() CASCADE; DROP FUNCTION public.owner_set_suspension(uuid,boolean), public.owner_set_lead(uuid,uuid,uuid), public.owner_approve_email(text); ALTER TABLE public.users DROP COLUMN suspended_at, DROP COLUMN access_revision; ALTER TABLE public.approved_emails DROP COLUMN approval_id');
     await fixture.bootstrap.query('DROP FUNCTION public.expire_owner_receipts(),public.create_owner_department(uuid,text),public.change_owner_department(uuid,integer,text,text); DROP INDEX public.department_active_name; ALTER TABLE public.departments DROP COLUMN revision; DROP TABLE public.department_creation_keys,public.owner_audit,public.owner_rate_limits');
@@ -127,7 +128,7 @@ test('fresh setup creates the complete empty database under separate roles witho
     for (const table of ['users','departments','memberships','position_focuses','sessions','login_attempts','approved_emails']) {
       assert.equal((await fresh.runtime.query(`SELECT count(*) AS count FROM ${table}`)).rows[0].count,'0');
     }
-    assert.deepEqual((await fresh.runtime.query('SELECT version FROM schema_migrations ORDER BY version')).rows,[{version:1},{version:2},{version:3},{version:4},{version:5},{version:6},{version:7},{version:8},{version:9},{version:10},{version:11},{version:12},{version:13},{version:14},{version:15},{version:16},{version:17},{version:18},{version:19},{version:20},{version:21},{version:22},{version:23},{version:24},{version:25},{version:26},{version:27}]);
+    assert.deepEqual((await fresh.runtime.query('SELECT version FROM schema_migrations ORDER BY version')).rows,[{version:1},{version:2},{version:3},{version:4},{version:5},{version:6},{version:7},{version:8},{version:9},{version:10},{version:11},{version:12},{version:13},{version:14},{version:15},{version:16},{version:17},{version:18},{version:19},{version:20},{version:21},{version:22},{version:23},{version:24},{version:25},{version:26},{version:27},{version:28}]);
     assert.equal((await stage.bootstrap.query('SELECT count(*) AS count FROM public.position_focuses')).rows[0].count,'1');
   } finally { await fresh.close(); await stage.close(); }
 });

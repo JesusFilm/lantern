@@ -1,3 +1,4 @@
+import { focusTools, type FocusRead } from './member-focus-mcp.js';
 import { peopleActions, peopleTools } from './owner-people.js';
 import { actions, fields, DepartmentError } from './department-lifecycle.js';
 import type { Request, Response } from 'express';
@@ -67,7 +68,12 @@ function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export async function handleOwnerMcp(req: Request, res: Response, owner: OwnerPrincipal) {
+export interface McpAccess {
+  owner?: OwnerPrincipal;
+  readFocus?: FocusRead;
+}
+
+export async function handleMcp(req: Request, res: Response, { owner, readFocus }: McpAccess) {
   const version = req.get('MCP-Protocol-Version');
   if (version !== undefined && !protocolVersions.some((supported) => supported === version)) {
     res.status(400).json({ error: 'Unsupported MCP protocol version.' });
@@ -110,18 +116,28 @@ export async function handleOwnerMcp(req: Request, res: Response, owner: OwnerPr
       res.json({ ...reply, result: {} });
       return;
     case 'tools/list':
-      res.json({ ...reply, result: { tools } });
+      res.json({ ...reply, result: { tools: [
+        ...(owner ? tools.filter(tool => owner.focusGrantsEnabled || !tool.name.startsWith('agentAccess.')) : []),
+        ...(readFocus ? focusTools : []),
+      ] } });
       return;
     case 'tools/call': {
       const params = body.params;
-      const action = actions.find((candidate) => object(params) && params.name === 'departments.' + candidate) ?? peopleActions.find(name=>object(params) && params.name===name);
-      if (!action || !object(params)) {
-        res.json({ ...reply, error: { code: -32602, message: 'Unknown owner tool.' } });
+      if (!object(params)) {
+        res.json({ ...reply, error: { code: -32602, message: 'Unknown MCP tool.' } });
+        return;
+      }
+      const focusTool = readFocus && focusTools.find(tool => tool.name === params.name);
+      const action = owner && (actions.find(candidate => params.name === 'departments.' + candidate)
+        ?? peopleActions.find(name => params.name === name && (owner.focusGrantsEnabled || !name.startsWith('agentAccess.'))));
+      if (!focusTool && !action) {
+        res.json({ ...reply, error: { code: -32602, message: 'Unknown MCP tool.' } });
         return;
       }
       const requestRef = res.get('X-Lantern-Request-Ref');
+      const args = params.arguments === undefined ? {} : params.arguments;
       try {
-        const result = await owner.run(action, params.arguments === undefined ? {} : params.arguments);
+        const result = focusTool && readFocus ? await readFocus(focusTool.name, args) : await owner!.run(action!, args);
         res.json({
           ...reply,
           result: {

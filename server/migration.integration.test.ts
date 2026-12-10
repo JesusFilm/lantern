@@ -53,7 +53,7 @@ test('schema 22 and Slack schema 23 installations upgrade to changelog schema 24
   await assert.rejects(assertSchemaReady(db));
   await Promise.all([migrate(db),migrate(db)]);
   await assertSchemaReady(db);
-  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25},{version:26},{version:27}]);
+  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25},{version:26},{version:27},{version:28}]);
   await db.query('SELECT change_type,goal_refs FROM changelog_entries LIMIT 0');
   await db.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
  } finally {await db.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}

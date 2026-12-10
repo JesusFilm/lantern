@@ -5,7 +5,7 @@ Every create, read, update and delete operation Lantern performs on its data, ho
 ## Priorities
 
 1. **Owner administration**: The [owner access contract](owner-people.md) covers approvals, career leads and account suspension. Ordinary enrollment stays with the career lead. The [foundation design](https://github.com/JesusFilm/lantern/issues/252) tracks remaining API-wide decisions.
-2. **Members' own work and team updates through MCP**: agent access first (AGT-1 to AGT-3), then FOC-1 to FOC-4, WK-1 to WK-4 and WK-6. Wanted by the owner; not yet planned.
+2. **Members' own work and team updates through MCP**: AGT-1 to AGT-3 cover own-focus read grants and FOC-1 and FOC-2 use them. Draft writes and weekly work remain wanted.
 
 Other operations wait for a need. The owner sets this order; record changes here.
 
@@ -34,13 +34,13 @@ Other operations wait for a need. The owner sets this order; record changes here
 
 ## Agent access
 
-Agent access is the planned per-person setting described in the [API and MCP guide](README.md#ways-in). Its design, including the new schema it needs, is part of [#252](https://github.com/JesusFilm/lantern/issues/252).
+Agent access is the per-person setting described in the [API and MCP guide](README.md#ways-in). Schema 28 implements own-focus read grants. Broader capabilities are part of [#252](https://github.com/JesusFilm/lantern/issues/252).
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AGT-1 | List people's agent access | R | Owner | Not built | — | wanted | wanted | Owner administration. |
-| AGT-2 | Grant agent access to a person | C | Owner | Not built | — | wanted | wanted | Records who granted it and when. |
-| AGT-3 | Revoke a person's agent access | U | Owner | Not built | — | wanted | wanted | Applies from the next request, even while the agent's token is still valid; keeps history. |
+| AGT-1 | List people's agent access | R | Owner | API, MCP | `GET /api/v1/agent-access/focus-read` | v1 | `agentAccess.listFocusRead` | Own-focus reads only. |
+| AGT-2 | Grant agent access to a person | C | Owner | API, MCP | `PUT /api/v1/agent-access/focus-read/:id` | v1 | `agentAccess.grantFocusRead` | Own-focus reads only. Records who granted it and when. |
+| AGT-3 | Revoke a person's agent access | U | Owner | API, MCP | `DELETE /api/v1/agent-access/focus-read/:id` | v1 | `agentAccess.revokeFocusRead` | Applies from the next request, even while the agent's token is still valid; keeps history. |
 | AGT-4 | Read own agent access | R | Signed-in person | Not built | — | — | candidate | Lets a person, or their agent, see what it may do. |
 
 ## Sign-in approval
@@ -74,8 +74,8 @@ Agent access is the planned per-person setting described in the [API and MCP gui
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| FOC-1 | List own focuses | R | Member | UI | `GET /api/focuses`, `GET /api/coach/focuses` | — | wanted | Members' own work. |
-| FOC-2 | Read one of own focuses | R | Member | UI | `GET /api/focuses/:id`, `GET /api/coach/focuses/:id` | — | wanted | Each section keeps `goals: string[]`. Optional `goalTargetDates` entries pair a zero-based goal position with its saved `targetDate` in every flag state. A JSON null records No target date. An absent entry is undecided. Flagged whole-focus writes accept `goalDateChanges` with destination section/goal and selected value, plus the member’s IANA `timeZone`. Retained dates are resolved from the saved version. |
+| FOC-1 | List own focuses | R | Member | UI, MCP | `GET /api/focuses`, `GET /api/coach/focuses` | — | `focuses.list` | Members' own work. |
+| FOC-2 | Read one of own focuses | R | Member | UI, MCP | `GET /api/focuses/:id`, `GET /api/coach/focuses/:id` | — | `focuses.get` | Each section keeps `goals: string[]`. Optional `goalTargetDates` entries pair a zero-based goal position with its saved `targetDate` in every flag state. A JSON null records No target date. An absent entry is undecided. Flagged whole-focus writes accept `goalDateChanges` with destination section/goal and selected value, plus the member’s IANA `timeZone`. Retained dates are resolved from the saved version. |
 | FOC-3 | Create a focus draft | C | Member | UI | `POST /api/focuses`, `POST /api/focuses/start`, `POST /api/coach/save` | — | wanted | With `focus-draft-defaults`, start accepts a v4 UUID request ID and browser time zone. Repeating the request returns the saved focus. |
 | FOC-4 | Update own draft | U | Member | UI | `PUT /api/focuses/:id`, `POST /api/coach/save` | — | wanted | New duplicate SMART goal wording within an objective returns 400 on create or update, including coach saves. Stale or confirmed writes return 409. On a mixed draft, section replacements carry `targetMoves` mapping each dated source position to its new position or to null for removal. Identical sections allow a title or period edit without a map. Retained dates must fit the resulting period. |
 | FOC-5 | Save or clear the guided-writing checkpoint | U D | Member | UI | `PUT` and `DELETE /api/coach/focuses/:id/progress` | — | — | Records where guided writing stopped. |

@@ -33,6 +33,10 @@ Once a date has been saved, roll back only to a revision that preserves `goalTar
 
 Use the manual schema-change release and the [staging agent journey and rollback restrictions](../api/owner-people.md#manual-staging-acceptance). Complete application replacement before suspending accounts. Keep suspension-aware enforcement in service for as long as any account is suspended.
 
+## Member focus reads (schema 28)
+
+Follow the [member MCP release and staging walkthrough](../api/member-focus-reads.md#release). Keep the member flag off until the compatible Forge registration and Lantern migration are ready.
+
 ## Manual release and schema changes
 
 1. Review compatibility with the application still serving: migrations run **before** app replacement. Check expected schema settings in both workflows when adding a migration. Destructive changes may need a compatibility release first and a production backup; for installations still before schema 6, use the [legacy domain-removal procedure](remove-hosted-domain.md). Staging cannot prove a production backfill is safe.

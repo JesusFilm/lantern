@@ -407,7 +407,7 @@ test('flag-off requests on the canonical host return 404 before JWKS, origin che
       check.after(f.close);
       const health = await f.request('/health');
       assert.equal(health.status, 200);
-      assert.equal(health.headers.get('x-lantern-schema'), '27');
+      assert.equal(health.headers.get('x-lantern-schema'), '28');
       const claim = environment === 'production' ? 'production' : 'staging';
       for (const headers of [{}, bearer(await f.sign({ 'https://jesusfilm.org/claims/environment': claim }))]) {
         const attempts = [
@@ -1489,4 +1489,99 @@ test('a linked suspended owner is denied with actor attribution in REST and MCP'
       [response.headers.get('X-Lantern-Request-Ref')]);
     assert.deepEqual(rows, [{actor_id:owner.id, outcome:'owner_required'}]);
   }
+});
+
+const memberSettings = { ...ownerSettings, LANTERN_FEATURES: 'owner-api=on,member-focus-mcp=on' };
+const focusScope = 'lantern:focus:read';
+
+test('an owner can grant, list and revoke account-level own-focus access through the admin API', async t => {
+  const f = await fixture('stage', memberSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  await f.signIn('member');
+  const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
+  const headers = bearer(await f.sign());
+  const path = '/api/v1/agent-access/focus-read';
+  const list = async () => (await readJson<{grants: {accountId: string}[]}>(await f.request(path, { headers }))).grants;
+  assert.deepEqual(await list(), []);
+  for (const method of ['PUT', 'PUT']) {
+    assert.equal((await f.request(path + '/' + member.id, { method, headers })).status, 200);
+  }
+  assert.deepEqual((await list()).map((g: { accountId: string }) => g.accountId), [member.id]);
+  const revoked = await f.request('/mcp', mcpRequest(rpc('tools/call', {
+    name: 'agentAccess.revokeFocusRead', arguments: { id: member.id },
+  }), headers));
+  assert.equal((await readJson<ToolResult<{active:boolean}>>(revoked)).result.structuredContent.active, false);
+  assert.deepEqual(await list(), []);
+});
+
+test('a focus read grant follows the account and only opens its work in the current department', async t => {
+  const f = await fixture('stage', memberSettings);
+  t.after(f.close);
+  await f.signIn('member');
+  await f.signIn('owner');
+  const accountId = (await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'")).rows[0].id;
+  const peerId = (await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:owner'")).rows[0].id;
+  const nextDept = randomUUID();
+  await f.db.admin.query("INSERT INTO departments(id,name) VALUES ($1,'Next team')", [nextDept]);
+  await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member'),($3,$2,'career-lead')", [accountId, departmentId, peerId]);
+  async function focus(user: string, dept: string, year: number) {
+    const id = randomUUID();
+    await f.db.runtime.query(`INSERT INTO position_focuses(id,user_id,department_id,title,period_start,period_end,sections)
+      VALUES($1,$2,$3,'Six-month plan',$4,$5,$6)`, [id,user,dept,year+'-01-01',year+'-06-30',
+      JSON.stringify([{kind:'normal',objective:'Support members',goals:['Publish guide']}])]);
+    return id;
+  }
+  const first = await focus(accountId,departmentId,2026);
+  const second = await focus(accountId,departmentId,2027);
+  const peer = await focus(peerId,departmentId,2027);
+  const member = bearer(await f.sign({sub:'member',scope:focusScope}));
+  const owner = bearer(await f.sign());
+  const grantPath = '/api/v1/agent-access/focus-read/' + accountId;
+  const request = (method: string, params: unknown = {}) => f.request('/mcp',mcpRequest(rpc(method,params),member));
+  const call = (name: string, args: Record<string,unknown> = {}) => request('tools/call',{name,arguments:args});
+  assert.equal((await call('focuses.list')).status,403);
+  assert.equal((await f.request(grantPath,{method:'PUT',headers:owner})).status,200);
+  assert.equal((await request('initialize')).status,200);
+  const catalogue = (await readJson<{result:{tools:{name:string;annotations:{readOnlyHint:boolean}}[]}}>(await request('tools/list'))).result.tools;
+  assert.deepEqual(catalogue.map((tool: { name: string })=>tool.name),['focuses.list','focuses.get']);
+  assert.ok(catalogue.every((tool: { annotations: {readOnlyHint: boolean} })=>tool.annotations.readOnlyHint));
+  type FocusSummary = {id:string;title:string;start:string;end:string;status:string};
+  const list = async () => (await readJson<ToolResult<{focuses:FocusSummary[]}>>(await call('focuses.list'))).result.structuredContent.focuses;
+  assert.deepEqual((await list()).map((row: {id:string})=>row.id),[second,first]);
+  const selected = (await readJson<ToolResult<{id:string;version:number;submitted:boolean;sections:{objectiveNumber:number;numberedGoals:unknown[]}[]}>>(await call('focuses.get',{id:first}))).result.structuredContent;
+  assert.equal(selected.id,first);
+  assert.equal(selected.version,1);
+  assert.equal(selected.submitted,false);
+  assert.equal(selected.sections[0]!.objectiveNumber,1);
+  assert.deepEqual(selected.sections[0]!.numberedGoals,[{goalNumber:1,wording:'Publish guide'}]);
+  assert.equal((await readJson<ToolResult<unknown>>(await call('focuses.get',{id:peer}))).result.isError,true);
+  assert.ok((await readJson<{error:unknown}>(await call('agentAccess.grantFocusRead',{id:peerId}))).error);
+  await f.db.admin.query('UPDATE memberships SET deleted_at=now() WHERE user_id=$1',[accountId]);
+  assert.equal((await call('focuses.list')).status,403);
+  await f.db.admin.query('UPDATE memberships SET department_id=$2,deleted_at=NULL WHERE user_id=$1',[accountId,nextDept]);
+  assert.deepEqual(await list(),[]);
+  assert.equal((await readJson<ToolResult<unknown>>(await call('focuses.get',{id:first}))).result.isError,true);
+  const moved = await focus(accountId,nextDept,2028);
+  assert.deepEqual((await list()).map((row: {id:string})=>row.id),[moved]);
+  assert.equal((await f.request(grantPath,{method:'DELETE',headers:owner})).status,200);
+  assert.equal((await call('focuses.get',{id:moved})).status,403);
+});
+
+test('member MCP discovery works independently of the owner API and requires current consent and admission', async t => {
+  const f = await fixture('stage', { LANTERN_FEATURES: 'member-focus-mcp=on,owner-api=off' });
+  t.after(f.close);
+  await f.signIn('member');
+  const { rows: [account] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
+  await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES($1,$2,'member')", [account.id, departmentId]);
+  await f.db.runtime.query('INSERT INTO focus_read_grants(account_id,granted_by) VALUES ($1,$1)', [account.id]);
+  const metadata = await readJson<{scopes_supported:string[]}>(await f.request('/.well-known/oauth-protected-resource'));
+  assert.deepEqual(metadata.scopes_supported, [focusScope]);
+  const initialize = rpc('initialize');
+  assert.equal((await f.request('/mcp', mcpRequest(initialize, bearer(await f.sign({sub:'member'}))))).status,403);
+  const member = bearer(await f.sign({sub:'member',scope:focusScope}));
+  assert.equal((await f.request('/mcp', mcpRequest(initialize, member))).status,200);
+  assert.equal((await f.request('/api/v1/departments',{headers:member})).status,404);
+  await revokeEmail(f.db.admin,'member@example.test');
+  assert.equal((await f.request('/mcp', mcpRequest(rpc('tools/list'), member))).status,403);
 });

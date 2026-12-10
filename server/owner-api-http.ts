@@ -1,3 +1,4 @@
+import { memberFocusAccess, memberFocusScope } from './member-focus-mcp.js';
 import { peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
 import { randomUUID } from 'node:crypto';
 import { DepartmentError, isId, isObject, type DepartmentAction } from './department-lifecycle.js';
@@ -5,10 +6,10 @@ import { logFailure } from './request-logging.js';
 import { json, Router, type NextFunction, type Request, type Response } from 'express';
 import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose';
 import type { Pool } from 'pg';
-import type { FeatureConfig } from './features.js';
+import { featureEnabled, type FeatureConfig } from './features.js';
 import { jesusFilmIssuer } from './jesusfilm.js';
-import { linkedOwner, type OwnerPrincipal } from './owner-administration.js';
-import { handleOwnerMcp } from './owner-mcp-http.js';
+import { findLinkedAccount, linkedOwner } from './owner-administration.js';
+import { handleMcp, type McpAccess } from './owner-mcp-http.js';
 import { AccessError } from './membership.js';
 
 export interface OwnerApiConfig {
@@ -31,20 +32,26 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   const router = Router();
   router.all(paths, (_req, res, next) => { res.set('Cache-Control', 'no-store'); if (!res.get('X-Lantern-Request-Ref')) res.set('X-Lantern-Request-Ref',randomUUID()); next(); });
   const state = features?.states.get('owner-api');
-  if (!config || !features || !state || state === 'off') {
+  const ownerEnabled = Boolean(state && state !== 'off');
+  const memberState = features?.states.get('member-focus-mcp');
+  const memberEnabled = Boolean(memberState && memberState !== 'off');
+  if (!config || !features || (!ownerEnabled && !memberEnabled)) {
     router.all(paths, (_req, res) => { res.status(404).json({ error: 'Not found.' }); });
     return router;
   }
 
+  if (!ownerEnabled) router.all([...peoplePaths, departmentsPath, detailPath], (_req, res) => { res.status(404).json({error:'Not found.'}); });
+  if (!memberEnabled) router.all(peopleActions.filter(name => name.startsWith('agentAccess.')).map(name => peopleTools[name].path),
+    (_req, res) => { res.status(404).json({error:'Not found.'}); });
   const resource = origin + mcpPath;
-  const challenge = `Bearer resource_metadata="${origin + metadataPath}", scope="${scope}"`;
+  const challenge = (requested: string) => `Bearer resource_metadata="${origin + metadataPath}", scope="${requested}"`;
   const keys = createRemoteJWKSet(new URL(jesusFilmIssuer + '/jwks'), {
     timeoutDuration: 5000,
     [customFetch]: (url, options) => (config.fetch ?? fetch)(url, { ...options, redirect: 'error' }),
   });
   const { host } = new URL(origin);
 
-  const requireOwner = async (req: Request, res: Response, adapter: 'rest' | 'mcp', peopleAction?:PeopleAction) => {
+  const verify = async (req: Request, res: Response, requestedScope: string) => {
     const token = /^Bearer +([\w-]+\.[\w-]+\.[\w-]+)$/i.exec(req.headers.authorization ?? '')?.[1];
     let payload;
     if (token && token.length <= 16384) {
@@ -73,22 +80,27 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       payload['https://jesusfilm.org/claims/environment'] !== config.environment ||
       payload['https://jesusfilm.org/claims/app'] !== 'lantern-mcp'
     ) {
-      res.set('WWW-Authenticate', challenge);
+      res.set('WWW-Authenticate', challenge(requestedScope));
       throw new DepartmentError(401, 'invalid_token', 'A valid JFP One access token is required.');
     }
-    const hasScope = typeof payload.scope === 'string' && payload.scope.split(' ').includes(scope);
-    if (!hasScope) res.set('WWW-Authenticate', challenge + ', error="insufficient_scope"');
+    return { subject: payload.sub, scopes: typeof payload.scope === 'string' ? payload.scope.split(' ') : [], clientId: payload.client_id ?? payload.azp };
+  };
+  const requireOwner = async (req: Request, res: Response, adapter: 'rest' | 'mcp', peopleAction?:PeopleAction,
+    credential?: Awaited<ReturnType<typeof verify>>) => {
+    const token = credential ?? await verify(req, res, scope);
+    const hasScope = token.scopes.includes(scope);
+    if (!hasScope) res.set('WWW-Authenticate', challenge(scope) + ', error="insufficient_scope"');
     const id = req.params.id;
     let action = 'authenticate';
     if (adapter === 'rest') {
       const resourceAction: Record<string, string> = { GET: id ? 'get' : 'list', POST: 'create', PATCH: 'change', DELETE: 'delete' };
       action = peopleAction ?? resourceAction[req.method] ?? 'request';
     }
-    const clientId = payload.client_id ?? payload.azp;
+    const clientId = token.clientId;
     const owner = await linkedOwner(
       db,
       config.ownerEmails,
-      payload.sub,
+      token.subject,
       {
         ref: res.get('X-Lantern-Request-Ref')!,
         adapter,
@@ -171,7 +183,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     res.status(204).end();
   });
   router.get(metadataPath, (_req, res) => {
-    res.json({ resource, authorization_servers: [jesusFilmIssuer], scopes_supported: [scope], bearer_methods_supported: ['header'] });
+    res.json({ resource, authorization_servers: [jesusFilmIssuer], scopes_supported: [...(memberEnabled ? [memberFocusScope] : []), ...(ownerEnabled ? [scope] : [])], bearer_methods_supported: ['header'] });
   });
   router.all(mcpPath, (req, _res, next) => {
     // MCP is independent of cookies and accepts requests from native clients
@@ -181,11 +193,33 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     }
     next();
   });
-  type McpResponse = Response<unknown, { owner: OwnerPrincipal }>;
+  type McpResponse = Response<unknown, { access: McpAccess }>;
   router.post(mcpPath, async (req: Request, res: McpResponse, next: NextFunction) => {
-    res.locals.owner = await requireOwner(req, res, 'mcp');
+    const token = await verify(req, res, memberEnabled ? memberFocusScope : scope);
+    const access: McpAccess = {};
+    if (memberEnabled && token.scopes.includes(memberFocusScope)) {
+      access.readFocus = await memberFocusAccess(db, token.subject, features);
+    }
+    if (ownerEnabled && token.scopes.includes(scope)) {
+      // A dual-scope token may belong to a member who was never an owner.
+      const account = access.readFocus && await findLinkedAccount(db, token.subject);
+      if (!access.readFocus || (account && config.ownerEmails.has(account.email) && featureEnabled(features, 'owner-api', account.email)))
+        access.owner = await requireOwner(req, res, 'mcp', undefined, token);
+    }
+    if (!access.owner && !access.readFocus) {
+      if (ownerEnabled && !token.scopes.includes(memberFocusScope)) {
+        // Preserve owner-only challenges and denial receipts.
+        await requireOwner(req, res, 'mcp', undefined, token);
+      }
+      if (!token.scopes.includes(memberFocusScope)) {
+        res.set('WWW-Authenticate', challenge(memberFocusScope) + ', error="insufficient_scope"');
+        throw new DepartmentError(403, 'insufficient_scope', 'The focus read scope is required.');
+      }
+      throw new DepartmentError(403, 'focus_access_required', 'Focus read access is required.');
+    }
+    res.locals.access = access;
     next();
-  }, json({ limit: '64kb', strict: false }), (req: Request, res: McpResponse) => handleOwnerMcp(req, res, res.locals.owner),
+  }, json({ limit: '64kb', strict: false }), (req: Request, res: McpResponse) => handleMcp(req, res, res.locals.access),
   (error: unknown, _req: Request, res: Response, next: NextFunction) => {
     const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
     if (error instanceof SyntaxError) {
