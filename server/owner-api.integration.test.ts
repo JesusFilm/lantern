@@ -1505,8 +1505,8 @@ test('an owner can grant, list and revoke account-level own-focus access through
   const path = '/api/v1/agent-access/focus-read';
   const list = async () => (await readJson<{grants: {accountId: string}[]}>(await f.request(path, { headers }))).grants;
   assert.deepEqual(await list(), []);
-  for (const method of ['PUT', 'PUT']) {
-    assert.equal((await f.request(path + '/' + member.id, { method, headers })).status, 200);
+  for (const id of [member.id.toUpperCase(), member.id]) {
+    assert.equal((await f.request(path + '/' + id, { method:'PUT', headers })).status, 200);
   }
   assert.deepEqual((await list()).map((g: { accountId: string }) => g.accountId), [member.id]);
   const revoked = await f.request('/mcp', mcpRequest(rpc('tools/call', {
