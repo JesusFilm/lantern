@@ -151,7 +151,9 @@ the tables and columns on rollback. Retry and stale-edit protection require the
 schema-20 app. The `changelog` flag controls visibility. Publication requires an
 installation of the [changelog GitHub App](../adrs/0022-changelog-github-app.md).
 For staging and production, install separate GitHub Apps on **All repositories**
-in JesusFilm with read-only Pull requests and Metadata. Disable webhooks.
+in JesusFilm with read-only Pull requests, Issues and Metadata. Disable webhooks.
+Approve Issues access for each installation to include linked issue context in
+changelog drafts. Installations awaiting approval can still use PR descriptions.
 
 1. On each environment's Railway web service, set `CHANGELOG_GITHUB_APP_ID` and
    `CHANGELOG_GITHUB_INSTALLATION_ID` for that environment's App.

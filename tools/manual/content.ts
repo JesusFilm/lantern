@@ -271,7 +271,8 @@ export const chapters: Chapter[] = [
       {kind:"feature",title:"Draft a weekly changelog with AI",roles:["Member","Career lead"],
         summary:"Review grouped updates from merged PRs. The changelog flag is hidden in production until released.",
         tryIt:["Choose Draft with AI and save your GitHub username if prompted.","Check the PRs for each change. Edit the product, type, week and benefit.","Link saved weekly goals if relevant, then choose Publish all."],
-        check:["Related PRs share an outcome; unrelated work stays separate. Review the wording and type.","PR titles open in new tabs. Retry partial searches; edits and goals survive.","A failed publication keeps the batch open. Discard all leaves no saved entries."],
+        check:["Related PRs share an outcome; unrelated work stays separate. Review the wording and type.","Public and private PRs supply context. Review Why it helps.",
+          "Retry incomplete drafts; edits and goals survive, including on failure.","A failed publication keeps the batch open. Discard all leaves no saved entries."],
         shots:[{id:"changelog-ai",persona:"member",mutates:true,path:"/?page=changelog",act:async p=>{
           await p.request.patch(new URL("/api/integrations/github/profile",p.url()).href,{data:{username:"manual-member"},headers:{Origin:new URL(p.url()).origin}});
           await p.getByRole("button",{name:"Draft with AI"}).click();

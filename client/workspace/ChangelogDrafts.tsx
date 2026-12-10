@@ -35,6 +35,9 @@ export function ChangelogDrafts({
     [busy, setBusy] = useState(false);
   const retained = useRef<Extract<DraftEvent, { stage: 'result' }>>(undefined);
   const reviewed = useRef<string[][]>([]);
+  const regeneratingLinks = useRef<string[]>([]);
+  const regenerating = useRef(new Set<string>());
+  const edits = useRef(new Map<string, Partial<EntryDraft>>());
   const unassigned =
     event.stage === 'result'
       ? event.links.filter(
@@ -44,10 +47,16 @@ export function ChangelogDrafts({
             ),
         )
       : [];
+  function incomplete(entry: ReviewEntry) {
+    return !entry.title.trim() || !entry.changed.trim() || !entry.benefit.trim() ||
+      entry.links.some(url => retained.current?.incompleteContext.includes(url.trim()));
+  }
   function retryDrafting() {
-    reviewed.current = entries.map((entry) =>
-      entry.links.map((url) => url.trim()),
-    );
+    regenerating.current = new Set(entries.filter(incomplete).map(entry => entry.publicationKey));
+    regeneratingLinks.current = entries.filter(entry => regenerating.current.has(entry.publicationKey))
+      .flatMap(entry => entry.links.map(url => url.trim()));
+    reviewed.current = entries.map(entry => regenerating.current.has(entry.publicationKey)
+      ? [] : entry.links.map(url => url.trim()));
     retry((n) => n + 1);
   }
   useEffect(() => {
@@ -61,6 +70,7 @@ export function ChangelogDrafts({
         body: JSON.stringify({
           week,
           reviewed: reviewed.current,
+          regenerating: regeneratingLinks.current,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         }),
         signal: controller.signal,
@@ -96,27 +106,43 @@ export function ChangelogDrafts({
                 ),
               ).values(),
             );
-            const assigned = new Set(reviewed.current.flat());
-            next.incompleteContext.push(
-              ...(retained.current?.incompleteContext ?? []).filter((url) =>
-                assigned.has(url),
+            const replaced = new Set(next.entries.flatMap(entry => entry.links));
+            next.incompleteContext = Array.from(new Set([
+              ...next.incompleteContext,
+              ...(retained.current?.incompleteContext ?? []).filter(url =>
+                !replaced.has(url),
               ),
-            );
+            ]));
             if (next.writingFailed)
-              setError(
-                'Drafting could not finish. Try again or write manually.',
-              );
+              setError('Drafting could not finish. Try again or write manually.');
             retained.current = next;
-            setEntries((previous) => [
-              ...previous.map((entry, index) => ({
-                ...entry,
-                links: [...entry.links, ...(next.attached[index] ?? [])],
-              })),
-              ...next.entries.map((entry) => ({
-                ...entry,
-                publicationKey: crypto.randomUUID(),
-              })),
-            ]);
+            setEntries(previous => {
+              const generated = next.entries.map(entry => {
+                const sources = previous.filter(old => regenerating.current.has(old.publicationKey) &&
+                  old.links.some(url => entry.links.includes(url.trim())));
+                const patch = sources.reduce<Partial<EntryDraft>>((saved, old) => ({
+                  ...saved, ...edits.current.get(old.publicationKey),
+                }), {});
+                for (const field of ['title', 'changed', 'benefit'] as const) {
+                  if (!patch[field]?.trim()) delete patch[field];
+                }
+                delete patch.links;
+                if (sources.some(old => old.goalIds !== undefined))
+                  patch.goalIds = [...new Set(sources.flatMap(old => old.goalIds ?? []))];
+                const publicationKey = crypto.randomUUID();
+                edits.current.set(publicationKey, patch);
+                return {...entry, ...patch, publicationKey};
+              });
+              return [
+                ...previous.flatMap((entry, index) => {
+                  if (!regenerating.current.has(entry.publicationKey))
+                    return [{...entry, links:[...entry.links, ...(next.attached[index] ?? [])]}];
+                  const links = entry.links.filter(url => !replaced.has(url.trim()));
+                  return links.length ? [{...entry, links}] : [];
+                }),
+                ...generated,
+              ];
+            });
           }
         }
       }
@@ -135,6 +161,7 @@ export function ChangelogDrafts({
     return () => controller.abort();
   }, [week, attempt]);
   function update(key: string, patch: Partial<EntryDraft>) {
+    edits.current.set(key, {...edits.current.get(key), ...patch});
     setEntries((previous) =>
       previous.map((entry) =>
         entry.publicationKey === key ? { ...entry, ...patch } : entry,
@@ -363,7 +390,7 @@ export function ChangelogDrafts({
             })}
           </>
         )}
-        {(!entries.length ||
+        {(!entries.length || entries.some(incomplete) ||
           unassigned.length > 0 ||
           (event.stage === 'result' &&
             (event.status === 'partial' || event.status === 'unavailable'))) &&

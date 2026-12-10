@@ -63,12 +63,17 @@ export function changelogGitHub(
   let pending: Promise<string> | undefined;
   async function issue() {
     const jwt = await signGitHubAppToken(credentials);
-    token = await request<InstallationToken>(
-      '/app/installations/' + credentials.installationId + '/access_tokens',
-      jwt,
-      AbortSignal.timeout(10000),
-      { permissions: { pull_requests: 'read', metadata: 'read' } },
-    );
+    const path = '/app/installations/' + credentials.installationId + '/access_tokens';
+    const permissions = { pull_requests: 'read', metadata: 'read' };
+    try {
+      token = await request<InstallationToken>(path, jwt, AbortSignal.timeout(10000), {
+        permissions: { ...permissions, issues: 'read' },
+      });
+    } catch (error) {
+      // Older installations can still supply PR context while Issues access awaits approval.
+      if (!(error instanceof GitHubRequestError && error.status === 422)) throw error;
+      token = await request<InstallationToken>(path, jwt, AbortSignal.timeout(10000), { permissions });
+    }
     if (!token?.token) throw new Error('GitHub credential unavailable');
     return token.token;
   }
@@ -243,8 +248,7 @@ export function changelogGitHub(
     if (!match) throw new Error('Invalid discovered PR');
     const path = pullPath(match[1]!, match[2]!);
     const auth = await authorize(), signal = AbortSignal.timeout(15000);
-    const pr = await request<{body:string|null; base:{repo:{description:string|null; private:boolean}}}>(path,auth,signal);
-    if (pr.base.repo.private !== false) return {body:'',project:'',issues:[],partial:true};
+    const pr = await request<{body:string|null; base:{repo:{description:string|null}}}>(path,auth,signal);
     const body = pr.body ?? '';
     const numbers = [...new Set(Array.from(body.matchAll(/(?:^|\s)#([1-9]\d*)\b/g), m => m[1]!))];
     for (const ref of body.matchAll(/https:\/\/github\.com\/JesusFilm\/([\w.-]+)\/issues\/([1-9]\d*)\b/gi)) {
