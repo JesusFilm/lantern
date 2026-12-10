@@ -90,7 +90,7 @@ test("member and lead read the same objective hierarchy while requested versions
         "Try clearer messages with two engineers",
       ]);
       await expect(
-        second.getByText("Personal development", { exact: true }),
+        second.getByText("Personal development (optional)", { exact: true }),
       ).toBeVisible();
       await expect(
         second
@@ -98,7 +98,7 @@ test("member and lead read the same objective hierarchy while requested versions
           .getByRole("listitem"),
       ).toContainText("Practise two interviews");
       await expect(
-        third.getByText("Leadership", { exact: true }),
+        third.getByText("Leadership assignment (optional)", { exact: true }),
       ).toBeVisible();
       await expect(
         third.getByText("No goals yet.", { exact: true }),

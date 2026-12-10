@@ -59,29 +59,41 @@ test("Your work keeps the six-month prompt available while the member types", as
   } finally { await f.close(); }
 });
 
-test("members can expand and collapse each type description without changing their objective type in the coach", async () => {
+test("objective type help supports hover and keyboard without selecting a different type", async () => {
   const f = await world(() => ({}));
   try {
     const choices = f.page.getByRole("group", { name: "What type of objective are you drafting?" });
     const unsure = choices.getByRole("radio", { name: "Not sure" });
     await unsure.check();
     for (const [name, description] of [
-      ["Contribution", /improving a product, service or team capability/],
-      ["Personal development", /learning, practice and feedback/],
-      ["Leadership", /facilitating or mentoring/],
+      ["Contribution", "Choose this for an outcome your work will deliver for the mission."],
+      ["Personal development (optional)", "Choose a skill you want to build. How could you use it in your work to help your team, strengthen your organisation or advance its mission?"],
+      ["Leadership assignment (optional)", "Choose this for a leadership development assignment your manager has asked you to take on."],
     ] as const) {
       const info = choices.getByRole("button", { name: "About " + name, exact: true });
-      const help = choices.getByText(description);
-      await expect(info).toHaveAttribute("aria-expanded", "false");
-      await expect(help).toBeHidden();
-      await info.click();
-      await expect(info).toHaveAttribute("aria-expanded", "true");
-      await expect(choices.getByRole("button", { expanded: true })).toHaveCount(1);
+      const help = choices.getByRole("tooltip");
+      await unsure.focus();
+      const before = await unsure.boundingBox();
+      await info.hover();
+      await expect(help).toHaveText(description);
+      await help.hover();
       await expect(help).toBeVisible();
-      await expect(unsure).toBeChecked();
-      await info.press("Enter");
-      await expect(info).toHaveAttribute("aria-expanded", "false");
+      assert.deepEqual(await unsure.boundingBox(), before);
+      await unsure.hover();
       await expect(help).toBeHidden();
+      await info.focus();
+      await info.press("Shift+Tab");
+      await f.page.keyboard.press("Tab");
+      await expect(info).toHaveAccessibleDescription(description);
+      await expect(help).toBeVisible();
+      await info.press("Escape");
+      await expect(help).toBeHidden();
+      await expect(info).toBeFocused();
+      await info.press("Shift+Tab");
+      await f.page.keyboard.press("Tab");
+      await expect(help).toBeVisible();
+      await info.press("Tab");
+      await expect(choices.getByText(description, { exact: true })).toBeHidden();
       await expect(unsure).toBeChecked();
     }
   } finally { await f.close(); }
@@ -121,7 +133,7 @@ test("member can continue editing their own wording when the coach keeps asking 
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByLabel("Objective", { exact: true })).toHaveValue("My edited objective");
     await expect(page.getByRole("radio", { name: "Contribution", exact: true })).toBeChecked();
-    await page.getByRole("radio", { name: "Personal development", exact: true }).check();
+    await page.getByRole("radio", { name: "Personal development (optional)", exact: true }).check();
     await page.getByLabel("Other — none of these apply").check();
     await expect(page.getByText(/No SMART goals yet\. You can save/)).toBeVisible();
     await page.getByRole("button", { name: "Save objective", exact: true }).click();
@@ -420,7 +432,7 @@ test("a concern without a draft still lets the member edit their own words", asy
   const f = await world(() => ({ concern: "Describe how this learning supports your work." }));
   try {
     const { page } = f;
-    await page.getByRole("radio", { name: "Personal development", exact: true }).check();
+    await page.getByRole("radio", { name: "Personal development (optional)", exact: true }).check();
     await page.getByLabel("Your work", { exact: true }).fill("I want to learn Spanish.");
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByLabel("Objective", { exact: true })).toHaveValue("I want to learn Spanish.");
@@ -469,7 +481,7 @@ test("objective feedback shows the coach's three checks and a clear ready state"
     await expect(feedback).toContainText("The main elements are in place");
     await expect(feedback.getByText("Met", { exact: true })).toHaveCount(3);
     await expect(page.locator(".cp-coach-wait")).not.toBeVisible();
-    await page.getByRole("radio", { name: "Leadership", exact: true }).check();
+    await page.getByRole("radio", { name: "Leadership assignment (optional)", exact: true }).check();
     await expect(feedback).toContainText("changed since the coach checked it");
     await page.getByRole("button", { name: "Check this objective", exact: true }).click();
     await expect(feedback).toContainText("Connection to your work");
@@ -684,7 +696,7 @@ test("a missing assessment is not approval and can be checked without rewriting 
   } }) : { objective: "Learn Spanish to support the trainers I work with." });
   try {
     const { page } = f;
-    await page.getByRole("radio", { name: "Personal development", exact: true }).check();
+    await page.getByRole("radio", { name: "Personal development (optional)", exact: true }).check();
     await page.getByLabel("Your work", { exact: true }).fill("Learn Spanish to support my trainers.");
     await page.getByRole("button", { name: "Next", exact: true }).click();
     const feedback = page.getByRole("region", { name: "AI coach feedback" });
@@ -763,8 +775,8 @@ test("Not sure selects and saves the coach's recommended type without a redundan
     await page.getByRole("radio", { name: "Not sure", exact: true }).check();
     await page.getByLabel("Your work", { exact: true }).fill("I want to learn Playwright.");
     await page.getByRole("button", { name: "Next", exact: true }).click();
-    await expect(page.getByRole("radio", { name: "Personal development", exact: true })).toBeChecked();
-    await expect(page.getByRole("button", { name: "Switch to Personal development", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("radio", { name: "Personal development (optional)", exact: true })).toBeChecked();
+    await expect(page.getByRole("button", { name: "Switch to Personal development (optional)", exact: true })).toHaveCount(0);
     await page.getByLabel("Other — none of these apply").check();
     await page.getByRole("button", { name: "Save objective", exact: true }).click();
     await expect(page.getByRole("region", { name: "Add objective", exact: true })).toHaveCount(0);
@@ -789,7 +801,7 @@ test("a recommended type keeps the draft available when returning from Back", as
     await expect(page.getByRole("button", { name: "Return to draft", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Return to draft", exact: true }).click();
     await expect(page.getByLabel("Objective", { exact: true })).toHaveValue("My edited draft.");
-    await page.getByRole("radio", { name: "Leadership", exact: true }).check();
+    await page.getByRole("radio", { name: "Leadership assignment (optional)", exact: true }).check();
     await page.getByLabel("Other — none of these apply").check();
     await page.getByRole("button", { name: "Save objective", exact: true }).click();
     await expect(page.getByRole("region", { name: "Add objective", exact: true })).toHaveCount(0);
@@ -811,7 +823,7 @@ test("a later recommendation selects the type when Not sure is still unresolved"
     await page.getByLabel("Details for the coach", { exact: true }).fill("Through practice");
     await page.getByRole("button", { name: "Update objective", exact: true }).click();
     await expect(page.getByLabel("Objective", { exact: true })).toHaveValue("Grow my testing skills through practice.");
-    await expect(page.getByRole("radio", { name: "Personal development", exact: true })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Personal development (optional)", exact: true })).toBeChecked();
   } finally { await f.close(); }
 });
 
@@ -830,7 +842,7 @@ test("Not sure without a recommendation requires the member to choose a type", a
     await page.getByRole("button", { name: "Save objective", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("Choose an objective type");
     assert.deepEqual((await (await f.request("member", "/api/focuses/" + f.focus.id)).json()).sections, []);
-    await page.getByRole("radio", { name: "Leadership", exact: true }).check();
+    await page.getByRole("radio", { name: "Leadership assignment (optional)", exact: true }).check();
     await page.getByRole("button", { name: "Save objective", exact: true }).click();
     await expect(page.getByRole("region", { name: "Add objective", exact: true })).toHaveCount(0);
     const saved = await (await f.request("member", "/api/focuses/" + f.focus.id)).json();
@@ -844,7 +856,7 @@ test("with Not sure chosen, the alignment check is labelled for the type the coa
   try {
     const { page } = f;
     await page.getByRole("radio", { name: "Not sure", exact: true }).check();
-    await page.getByLabel("Your work", { exact: true }).fill("I want to mentor the two new engineers weekly.");
+    await page.getByLabel("Your work", { exact: true }).fill("My manager asked me to mentor the two new engineers weekly.");
     await page.getByRole("button", { name: "Next", exact: true }).click();
     const feedback = page.getByRole("region", { name: "AI coach feedback" });
     await expect(feedback).toContainText("Connection to your work");
@@ -865,8 +877,8 @@ test("coach questions and options display objective type names members recognize
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Objective type is currently Contribution. Which objective type fits your work?", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Contribution", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Personal development", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Leadership", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Personal development (optional)", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Leadership assignment (optional)", exact: true })).toBeVisible();
     assert.equal(f.calls[0]?.context.kind, "normal");
   } finally { await f.close(); }
 });
@@ -875,7 +887,7 @@ test('personal development feedback labels the members growth rather than a team
  const assessment={purpose:{status:'met',note:'Clear growth.'},people:{status:'met',note:'The member benefits.'},alignment:{status:'met',note:'Testing is part of their work.'}} as const;
  const f=await world(()=>({objective:'Improve my Playwright test automation skills.',recommendedKind:'personal-development',assessment}));
  try{
-  await f.page.getByRole('radio',{name:'Personal development',exact:true}).check();
+  await f.page.getByRole('radio',{name:'Personal development (optional)',exact:true}).check();
   await f.page.getByLabel('Your work',{exact:true}).fill('I want to get better at test automation with Playwright.');
   await f.page.getByRole('button',{name:'Next',exact:true}).click();
   await expect(f.page.getByText('Your growth',{exact:true})).toBeVisible();

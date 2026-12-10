@@ -95,7 +95,7 @@ test(
             page.getByRole("radio", { name: "Contribution", exact: true }),
           ).toBeChecked();
           await page
-            .getByRole("radio", { name: "Leadership", exact: true })
+            .getByRole("radio", { name: "Leadership assignment (optional)", exact: true })
             .check();
           await page
             .getByLabel("Objective", { exact: true })
@@ -105,7 +105,7 @@ test(
             .getByRole("button", { name: /^Save (changes|objective)$/ })
             .click();
           await expect(page.locator(".read-section")).toContainText(
-            "Leadership",
+            "Leadership assignment (optional)",
           );
           await page
             .getByRole("button", { name: "+ Add objective", exact: true })
@@ -115,7 +115,7 @@ test(
           ).toBeChecked();
           await page
             .getByRole("radio", {
-              name: "Personal development",
+              name: "Personal development (optional)",
               exact: true,
             })
             .check();

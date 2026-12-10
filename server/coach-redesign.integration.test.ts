@@ -36,6 +36,10 @@ test("redesigned review uses department context without example leakage and is h
     assert.match(system, /Support local trainers in their own language/);
     assert.doesNotMatch(system, /coach for engineers|video devotional/);
     assert.match(system, /Personal development/);
+    const leadershipDefinition = system.split("\n").find(line => line.startsWith("Leadership assignment (optional) (leadership)"));
+    assert.match(leadershipDefinition ?? "", /manager.*(?:ask|assign|request)/i);
+    assert.match(system, /A Contribution objective is required/);
+    assert.doesNotMatch(system, /critical mission objectives?|leadership development assignments?/i);
     assert.match(system, /Express the useful change you intend to make, who it serves/);
     assert.match(system, /Do not force a numerical target just to make a goal look measurable/);
     assert.doesNotMatch(system, /Test 20 viewers|this viewer task/);
@@ -190,8 +194,9 @@ test("objective checks use only the configured mission and preserve uncertainty 
     const development = await f.request("member", "/api/coach/suggest", "POST", { stage: "review", context: { ...checkpoint, entry: "objective", kind: "personal-development" } });
     assert.equal((await development.json()).assessment.alignment.status, "met");
     // With Not sure chosen, a recommended development or leadership type is judged against the work, not the mission.
-    reply = { objective: "Grow my mentoring skills", recommendedKind: "leadership", assessment: (reply as { assessment: unknown }).assessment };
-    const unsure = await f.request("member", "/api/coach/suggest", "POST", { stage: "objective", context: { ...checkpoint, entry: "objective", kind: undefined } });
+    const assignment = "My manager asked me to mentor new engineers through their first code reviews.";
+    reply = { objective: assignment, recommendedKind: "leadership", assessment: (reply as { assessment: unknown }).assessment };
+    const unsure = await f.request("member", "/api/coach/suggest", "POST", { stage: "objective", context: { ...checkpoint, entry: "objective", objective: assignment, kind: undefined } });
     assert.equal((await unsure.json()).assessment.alignment.status, "met");
     reply = { ...(reply as object), recommendedKind: "normal" };
     const unsureContribution = await f.request("member", "/api/coach/suggest", "POST", { stage: "objective", context: { ...checkpoint, entry: "objective", kind: undefined } });
@@ -558,6 +563,59 @@ test("coach questions use member-facing objective type names without changing or
   } finally { await f.close(); }
 });
 
+test("leadership type labels in questions preserve ordinary leadership language and member wording", async () => {
+  let question = "";
+  let recommend = true;
+  const work = "Our form asks: Is Leadership the right objective type?";
+  const coach: CoachProvider = { async suggest(_system, _context, validate) {
+    return validate({ question, concern: work, ...(recommend && { recommendedKind: "leadership" }) });
+  } };
+  const f = await coachingFixture(coach, resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on" }, "local"));
+  try {
+    const ask = async (wording: string) => {
+      question = wording;
+      const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "clarify", context: { ...checkpoint, work, answers: [] } });
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    for (const name of ["Leadership", "Leadership assignment", "Leadership development assignment", "Leadership assignment (optional)"]) {
+      const reply = await ask(`Your objective type is ${name}. After talking to leadership, what will you do?`);
+      assert.equal(reply.question, "Your objective type is Leadership assignment (optional). After talking to leadership, what will you do?");
+      assert.equal(reply.concern, work);
+      assert.equal(reply.recommendedKind, "leadership");
+    }
+    assert.equal((await ask("Your selected objective type is Leadership (optional) because your manager assigned the work. Does that fit?")).question,
+      "Your selected objective type is Leadership assignment (optional) because your manager assigned the work. Does that fit?");
+    assert.equal((await ask("The objective type was Leadership before you changed it.")).question,
+      "The objective type was Leadership assignment (optional) before you changed it.");
+    assert.equal((await ask("How will you give leadership objective feedback?")).question,
+      "How will you give leadership objective feedback?");
+    assert.equal((await ask("I suggest leadership training because you want more practice.")).question,
+      "I suggest leadership training because you want more practice.");
+    assert.equal((await ask("I recommend Leadership because your manager assigned the workshop. Does that objective type fit?")).question,
+      "I recommend Leadership assignment (optional) because your manager assigned the workshop. Does that objective type fit?");
+    assert.equal((await ask("Should your objective type be Leadership?")).question, "Should your objective type be Leadership assignment (optional)?");
+    assert.equal((await ask("You selected Leadership")).question, "You selected Leadership assignment (optional)");
+    assert.equal((await ask("During normal hours, would you ask colleagues or leadership?")).question,
+      "During normal hours, would you ask colleagues or leadership?");
+    assert.equal((await ask("Kind is Leadership. Would Leadership be a better objective type?")).question,
+      "Objective type is Leadership assignment (optional). Would Leadership assignment (optional) be a better objective type?");
+    assert.equal((await ask("Which objective type fits, Critical mission objective or Leadership?")).question,
+      "Which objective type fits, Contribution or Leadership assignment (optional)?");
+    assert.equal((await ask("Is Leadership the right objective type?")).question,
+      "Is Leadership assignment (optional) the right objective type?");
+    assert.equal((await ask("Is this a Leadership objective?")).question, "Is this a Leadership assignment (optional) objective?");
+    for (const wording of ["If you choose leadership and communication as your two skills, where will you practise?", "Why did you choose leadership as the audience for your workshop?"]) {
+      assert.equal((await ask(wording)).question, wording);
+    }
+    assert.equal((await ask("Would you change the objective type from Contribution to Leadership?")).question,
+      "Would you change the objective type from Contribution to Leadership assignment (optional)?");
+    recommend = false;
+    assert.equal((await ask("I recommend Leadership because your manager assigned the workshop.")).question,
+      "I recommend Leadership assignment (optional) because your manager assigned the workshop.");
+  } finally { await f.close(); }
+});
+
 test("coach feedback and checks do not expose type identifiers", async () => {
   const coach: CoachProvider = { async suggest(_system, _context, validate) {
     return validate({
@@ -601,7 +659,7 @@ test("type-selection options use the same names shown in the editor", async () =
   try {
     const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "clarify", context: { ...checkpoint, answers: [], kind: "normal" } });
     assert.equal(response.status, 200);
-    assert.deepEqual((await response.json()).options, ["Contribution", "Personal development", "Leadership"]);
+    assert.deepEqual((await response.json()).options, ["Contribution", "Personal development (optional)", "Leadership assignment (optional)"]);
   } finally { await f.close(); }
 });
 
@@ -665,7 +723,7 @@ test("internal type choices are labelled even when the question omits objective 
   try {
     const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "clarify", context: { ...checkpoint, answers: [], kind: "normal" } });
     assert.equal(response.status, 200);
-    assert.deepEqual((await response.json()).options, ["Contribution", "Personal development", "Leadership"]);
+    assert.deepEqual((await response.json()).options, ["Contribution", "Personal development (optional)", "Leadership assignment (optional)"]);
   } finally { await f.close(); }
 });
 
@@ -715,15 +773,25 @@ test("rephrased coach drafts and actions preserve identifiers supplied by the me
 });
 
 test("mixed internal and displayed objective choices use member-facing labels", async () => {
+  let options: string[] = [];
   const coach: CoachProvider = { async suggest(_system, _context, validate) {
-    return validate({ question: "You chose normal. Which one fits?", options: ["normal", "Personal development", "Leadership"] });
+    return validate({ question: "You chose normal. Which one fits?", options });
   } };
   const f = await coachingFixture(coach, resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on" }, "local"));
   try {
-    const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "clarify", context: { ...checkpoint, answers: [], kind: "normal" } });
-    const result = await response.json();
-    assert.equal(result.question, "You chose Contribution. Which one fits?");
-    assert.deepEqual(result.options, ["Contribution", "Personal development", "Leadership"]);
+    for (options of [
+      ["normal", "Personal development", "Leadership"],
+      ["normal", "Personal development (optional)", "Leadership assignment (optional)"],
+      ["Contribution", "personal-development", "Leadership (optional)"],
+      ["Critical mission objective", "personal_development", "Leadership assignment"],
+      ["Contribution", "Personal development (optional)", "Leadership development assignment"],
+    ]) {
+      const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "clarify", context: { ...checkpoint, answers: [], kind: "normal" } });
+      assert.equal(response.status, 200);
+      const result = await response.json();
+      assert.equal(result.question, "You chose Contribution. Which one fits?");
+      assert.deepEqual(result.options, ["Contribution", "Personal development (optional)", "Leadership assignment (optional)"]);
+    }
   } finally { await f.close(); }
 });
 
@@ -796,7 +864,7 @@ test("the coach translates a selected type in conversational recommendations", a
     const response = await f.request("member", "/api/coach/suggest", "POST", { stage: "clarify", context: { ...checkpoint, answers: [], kind: "normal" } });
     const result = await response.json();
     assert.equal(result.question, "You chose Contribution and I suggest Personal development. Which type fits?");
-    assert.deepEqual(result.options, ["Contribution", "Leadership"]);
+    assert.deepEqual(result.options, ["Contribution", "Leadership assignment (optional)"]);
   } finally { await f.close(); }
 });
 

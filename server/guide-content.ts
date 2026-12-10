@@ -1,4 +1,5 @@
 import type { GuideContent } from '../shared/guide.js';
+import { objectiveTypeWorkshop, objectiveTypes } from '../shared/objective-types.js';
 import { syntheticMission } from './synthetic-direction.js';
 
 // Curated release content, not department-editable data. Add department context only when supplied and agreed.
@@ -29,6 +30,15 @@ export const guideContent: GuideContent = {
         ],
         example: { label: 'From activity to contribution', text: '“Build a screen” becomes “Help viewers of one video devotional find a meaningful next step by building and releasing a clearer next-step screen.” This supports continued engagement with heart language media.' },
         prompt: 'Finish this thought: I contribute by helping … to … through …',
+      },
+      {
+        id: 'objective-types', title: objectiveTypeWorkshop.title,
+        paragraphs: [
+          objectiveTypeWorkshop.introduction,
+          ...objectiveTypeWorkshop.examples.map(({ kind, example, question }) =>
+            `${objectiveTypes[kind].label} · “${example}” At review · ${question}`),
+          objectiveTypeWorkshop.closing,
+        ],
       },
       {
         id: 'internal', title: 'Internal contributions count',
@@ -132,7 +142,7 @@ export const guideContent: GuideContent = {
         id: 'development', title: 'Use the same approach for growth',
         paragraphs: [
           'A personal development plan is optional and encouraged. Describe a capability or behaviour you want to grow, with SMART goals showing its professional application. A personal interest can fit when you explain how it supports your work.',
-          'Leadership development assignments are a separate optional part beneath personal development. A coach gives an assignment; agree specific goals and outcomes for it. You do not need to include either development section just to complete a focus.',
+          'Leadership development assignments are a separate optional part beneath personal development. Your manager asks you to take on the assignment. Agree specific goals and outcomes for it. You do not need to include either development section just to complete a focus.',
           'An internal contribution could be facilitating a useful show-and-tell; a related development goal could be demonstrating better facilitation, supported by participant feedback. Evidence of learning can be meaningful without a numerical score.',
           'Include any development in the saved version requested for review before confirmation. The same locked baseline and two-cycle rhythm apply. A career lead may review and confirm their own requested focus; discussion with their senior or manager is optional.',
         ],
@@ -155,7 +165,7 @@ export const guideContent: GuideContent = {
         example: { label: 'Illustrative contribution to the mission', text: 'Engineering helps make heart language media usable and reliable. This engineer contributes by helping viewers continue engaging after the devotional. The work supports the organizational mission without claiming that a usability test measures its ultimate impact.' },
       },
       {
-        id: 'objective', title: 'Critical mission objective',
+        id: 'objective', title: objectiveTypes.normal.label,
         paragraphs: ['Help viewers of one video devotional find a meaningful next step by building and releasing a clearer next-step screen, using AI to help write code.'],
         example: { label: 'What a good result looks like', text: 'Viewers can identify the intended next step; the screen meets the agreed accessibility and reliability checks; remaining difficulties are understood and discussed with Product.' },
       },
@@ -180,7 +190,7 @@ export const guideContent: GuideContent = {
         ],
       },
       {
-        id: 'personal-development', title: 'Personal development · optional',
+        id: 'personal-development', title: objectiveTypes['personal-development'].label,
         paragraphs: ['Grow the capability to lead technical design and critically review AI-assisted code for this release. This optional development objective is distinct from the viewer outcome, while using the same work as a place to practise.'],
         bullets: [
           'By Month 2: compare two build options and recommend one to Product, explaining the tradeoffs and why it suits the agreed needs.',
@@ -188,10 +198,10 @@ export const guideContent: GuideContent = {
         ],
       },
       {
-        id: 'leadership-development', title: 'Leadership development assignment · optional',
+        id: 'leadership-development', title: objectiveTypes.leadership.label,
         paragraphs: [
-          'A separate coach-given assignment beneath personal development could be to facilitate a design discussion that helps engineers understand and contribute to the recommendation. This extends the reference for illustration; it is not a required assignment.',
-          'Before an agreed design discussion date, prepare the options and questions, facilitate participation, and document the decision and unresolved concerns. Ask the coach for feedback and agree one facilitation improvement to practise next. The evidence is the discussion outcome and demonstrated capability, not an imposed numerical score.',
+          'Your manager could ask you to facilitate a design discussion that helps engineers understand and contribute to the recommendation. This extends the reference for illustration; it is not a required assignment.',
+          'Before an agreed design discussion date, prepare the options and questions, facilitate participation, and document the decision and unresolved concerns. Ask your manager for feedback and agree one facilitation improvement to practise next. The evidence is the discussion outcome and demonstrated capability, not an imposed numerical score.',
         ],
       },
       {

@@ -1,3 +1,4 @@
+import type { GuideContent } from "../shared/guide.js";
 import { fixtureEnd } from "./fixture-dates.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -60,6 +61,35 @@ test(
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
 
+      await t.test("Guide compares one workshop across objective types", async () => {
+        await page.goto(origin + "/?page=guide");
+        await page.getByRole("button", { name: "Objectives", exact: true }).click();
+        const example = page.getByRole("region", { name: "Choose an objective type" });
+        await expect(example.getByText("Contribution", { exact: true })).toBeVisible();
+        await expect(example.getByText("Personal development (optional)", { exact: true })).toBeVisible();
+        await expect(example.getByText("Leadership assignment (optional)", { exact: true })).toBeVisible();
+        await expect(example.getByText("“I’ll practise inviting quieter teammates into the workshop discussion so we hear their concerns before we agree on the launch plan.”", { exact: true })).toBeVisible();
+        for (const question of ["Did the team agree on a plan it can use?", "Whose concerns did you bring into the discussion, and what would you do differently next time?", "How did the coaching help your teammate lead the workshop?"]) {
+          await expect(example.getByText(question, { exact: true })).toBeVisible();
+        }
+        await expect(example.getByText("You can have a complete focus with contribution objectives alone.")).toBeVisible();
+      });
+
+      await t.test("Guide API pairs each workshop objective with its review question", async () => {
+        const response = await page.request.get(origin + "/api/guide");
+        assert.equal(response.status(), 200);
+        const guide: GuideContent = await response.json();
+        const workshop = guide.objectives.steps.find(step => step.title === "Choose an objective type");
+        assert.ok(workshop, "the Objectives walkthrough includes the workshop");
+        assert.deepEqual(workshop.paragraphs, [
+          "The same workshop can serve three purposes. When planning your focus with your career lead, ask what you want to review afterward.",
+          "Contribution · “I’ll facilitate a workshop so the team can agree on a launch plan.” At review · Did the team agree on a plan it can use?",
+          "Personal development (optional) · “I’ll practise inviting quieter teammates into the workshop discussion so we hear their concerns before we agree on the launch plan.” At review · Whose concerns did you bring into the discussion, and what would you do differently next time?",
+          "Leadership assignment (optional) · “My manager asked me to coach a teammate to lead the next workshop.” At review · How did the coaching help your teammate lead the workshop?",
+          "You can have a complete focus with contribution objectives alone.",
+        ]);
+      });
+
       await t.test("served guide requires review and does not promise confirmed amendments", async () => {
         const response = await page.request.get(origin + "/api/guide");
         assert.equal(response.status(), 200);
@@ -106,12 +136,12 @@ test(
           ).toHaveAttribute("aria-pressed", "true");
           await expect(
             page.getByText(
-              "Saved drafts, including Personal development and Leadership objectives, are visible to you and your career lead so you can discuss work in progress.",
+              "Saved drafts, including personal development objectives and leadership assignments, are visible to you and your career lead so you can discuss work in progress.",
               { exact: false },
             ),
           ).toBeVisible();
           await expect(page.getByText("Personal development means your own growth, not private goals. It can extend beyond immediate work tasks, but happens in work time and should support your career. Your career lead provides input and agrees these goals with you.", { exact: true })).toBeVisible();
-          await expect(page.getByText("Request review sends the whole focus, including Personal development and Leadership objectives, for agreement and confirmation.", { exact: true })).toBeVisible();
+          await expect(page.getByText("Request review sends the whole focus, including personal development objectives and leadership assignments, for agreement and confirmation.", { exact: true })).toBeVisible();
           await expect(
             page.getByText("the focus can’t be edited or unlocked.", {
               exact: false,
@@ -337,10 +367,10 @@ test(
             page.getByRole("radio", { name: "Contribution", exact: true }),
           ).toBeChecked();
           await page
-            .getByRole("radio", { name: "Personal development", exact: true })
+            .getByRole("radio", { name: "Personal development (optional)", exact: true })
             .check();
           await page
-            .getByRole("radio", { name: "Leadership", exact: true })
+            .getByRole("radio", { name: "Leadership assignment (optional)", exact: true })
             .check();
           await page
             .getByRole("radio", { name: "Contribution", exact: true })

@@ -6,7 +6,7 @@ import { createServer } from "vite";
 import { coachingFixture, draft } from "./coach-test-support.js";
 import { resolveFeatureConfig } from "./features.js";
 
-async function browserFixture(coach?: Parameters<typeof coachingFixture>[0], features?: Parameters<typeof coachingFixture>[1]) {
+async function browserFixture(coach?: Parameters<typeof coachingFixture>[0], features?: Parameters<typeof coachingFixture>[1], hasTouch = false) {
   const f = await coachingFixture(coach, features, {now: () => new Date("2026-11-01T12:00:00Z")}),
     vite = await createServer({
       server: { middlewareMode: true, hmr: false, ws: false },
@@ -14,7 +14,7 @@ async function browserFixture(coach?: Parameters<typeof coachingFixture>[0], fea
     });
   f.app.use(vite.middlewares);
   const browser = await chromium.launch(),
-    context = await browser.newContext();
+    context = await browser.newContext({ hasTouch });
   await context.addCookies([
     { name: "lantern-session", value: "member", url: f.origin },
   ]);
@@ -178,26 +178,39 @@ test("lead can compare two requested versions that differ only in a goal target 
   } finally { await f.close(); }
 });
 
-test("draft and objective help explain development visibility and career lead agreement", async () => {
-  const f = await browserFixture();
+test("touch help opens beside badges and choices without changing the draft", async () => {
+  const f = await browserFixture(undefined, undefined, true);
   try {
+    const page = f.page;
     const saved = await (await f.request("member", "/api/focuses", "POST", draft)).json();
-    await f.page.goto(f.origin + "/?focus=" + saved.id);
-    await f.page.getByRole("button", { name: "Edit objective", exact: true }).click();
-    await expect(f.page.getByText("Your career lead can see all saved objectives, including Personal development and Leadership. Request review sends the whole focus for agreement and confirmation.", { exact: true })).toBeVisible();
-    for (const viewport of [{ width: 1440, height: 900 }, { width: 320, height: 740 }]) {
-      await f.page.setViewportSize(viewport);
-      const personal = f.page.getByRole("button", { name: "About Personal development", exact: true });
-      await personal.focus();
-      await f.page.keyboard.press("Enter");
-      await expect(f.page.getByText("Your own growth through learning, practice and feedback, not private goals. It can extend beyond immediate work tasks, but happens in work time and should support your career. Your career lead sees and agrees these goals as part of the whole focus.", { exact: true })).toBeVisible();
-      await personal.click();
-      const leadership = f.page.getByRole("button", { name: "About Leadership", exact: true });
-      await leadership.click();
-      await expect(f.page.getByText("Develop leadership through a practical assignment. Use this for helping others succeed, such as facilitating or mentoring. Your career lead sees and agrees these goals as part of the whole focus.", { exact: true })).toBeVisible();
-      assert.ok(await f.page.evaluate("document.documentElement.scrollWidth <= innerWidth"));
-      await leadership.click();
-    }
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto(f.origin + "/?focus=" + saved.id);
+    const badgeHelp = page.getByRole("button", { name: "About Contribution", exact: true });
+    await badgeHelp.tap();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toHaveText("Choose this for an outcome your work will deliver for the mission.");
+    await tip.tap();
+    await expect(tip).toBeVisible();
+    await badgeHelp.hover();
+    await page.mouse.move(0, 0);
+    await expect(tip).toBeVisible();
+    await badgeHelp.tap();
+    await expect(tip).toBeHidden();
+    await page.getByRole("button", { name: "Edit objective", exact: true }).tap();
+    await expect(page.getByText(/Your career lead can see all saved objectives/)).toBeVisible();
+    const info = page.getByRole("button", { name: "About Leadership assignment (optional)", exact: true });
+    const label = await page.getByText("Leadership assignment (optional)", { exact: true }).boundingBox();
+    const trigger = await info.boundingBox();
+    assert.ok(label && trigger && trigger.x >= label.x + label.width && trigger.y < label.y + label.height);
+    await info.tap();
+    await expect(tip).toHaveText("Choose this for a leadership development assignment your manager has asked you to take on.");
+    await page.getByRole("button", { name: "About Contribution", exact: true }).hover();
+    await expect(tip).toHaveText("Choose this for a leadership development assignment your manager has asked you to take on.");
+    const bounds = await tip.boundingBox();
+    assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320 && bounds.y >= 0 && bounds.y + bounds.height <= 740);
+    await page.getByRole("heading", { name: "Edit objective", exact: true }).tap();
+    await expect(tip).toBeHidden();
+    await expect(page.getByRole("radio", { name: "Contribution", exact: true })).toBeChecked();
     assert.deepEqual(await (await f.request("member", "/api/focuses/" + saved.id)).json(), saved);
   } finally { await f.close(); }
 });
@@ -227,7 +240,7 @@ for (const choice of ["Other — none of these apply", "Build confidence"]) {
       await expect(f.page.getByRole("dialog")).toBeHidden();
       const objective = f.page.getByLabel("Objective", { exact: true });
       await objective.fill("Help engineers diagnose build failures confidently");
-      await f.page.getByRole("radio", { name: "Leadership", exact: true }).check();
+      await f.page.getByRole("radio", { name: "Leadership assignment (optional)", exact: true }).check();
       await f.page.getByRole("button", { name: "Next", exact: true }).click();
       await expect(f.page.getByRole("alert")).toHaveText("Select an initiative or Other before saving this objective.");
       await expect(objective).toHaveValue("Help engineers diagnose build failures confidently");
@@ -247,7 +260,7 @@ for (const choice of ["Other — none of these apply", "Build confidence"]) {
       await f.page.getByRole("button", { name: "Next", exact: true }).click();
       await f.page.getByRole("button", { name: "Next", exact: true }).click();
       await expect(objective).toHaveValue("Help engineers diagnose build failures confidently");
-      await expect(f.page.getByRole("radio", { name: "Leadership", exact: true })).toBeChecked();
+      await expect(f.page.getByRole("radio", { name: "Leadership assignment (optional)", exact: true })).toBeChecked();
       await f.page.getByRole("button", { name: "Next", exact: true }).click();
       await f.page.getByRole("button", { name: "Write myself", exact: true }).click();
       await f.page.getByRole("button", { name: "Add SMART goal", exact: true }).click();
@@ -426,7 +439,7 @@ test("manual objective authoring saves its goals once and preserves the rest of 
       .getByLabel("Objective", { exact: true })
       .fill("Build confidence in interviews");
     await f.page
-      .getByRole("radio", { name: "Personal development", exact: true })
+      .getByRole("radio", { name: "Personal development (optional)", exact: true })
       .check();
     await f.page
       .getByRole("button", { name: "Add SMART goal", exact: true })
@@ -619,7 +632,7 @@ test("switching between manual and guided keeps existing wording, goals, type an
       .getByRole("button", { name: "Write myself", exact: true })
       .click();
     await expect(
-      f.page.getByRole("radio", { name: "Leadership", exact: true }),
+      f.page.getByRole("radio", { name: "Leadership assignment (optional)", exact: true }),
     ).toBeChecked();
     await expect(
       f.page.getByRole("checkbox", {

@@ -109,7 +109,7 @@ test("guided author picks an objective in one click and saves only reviewed word
     await page.getByLabel("Objective",{exact:true}).fill("Understand the approval delay");
     await expect(page.getByLabel("Objective",{exact:true})).toHaveValue("Understand the approval delay");
     await expect(page.getByLabel("Make handoffs clear")).toBeChecked();
-    await expect(page.getByRole("radio",{name:"Leadership",exact:true})).toBeChecked();
+    await expect(page.getByRole("radio",{name:"Leadership assignment (optional)",exact:true})).toBeChecked();
     await expect(page.getByRole("button",{name:"Change idea",exact:true})).toBeVisible();
     await page.getByRole("button",{name:"Save objective"}).click();
     await expect(page.getByRole("button",{name:"Edit objective",exact:true})).toBeVisible();
