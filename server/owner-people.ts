@@ -1,3 +1,4 @@
+import { findLinkedAccount } from './delegated-account.js';
 import type { PoolClient } from 'pg';
 import { approvedEmails, normalizeEmail } from './admission.js';
 import { DepartmentError, isObject, isId } from './department-lifecycle.js';
@@ -110,10 +111,13 @@ export async function peopleOperation(
   }
   if (action === 'agentAccess.grantFocusRead' || action === 'agentAccess.revokeFocusRead') {
     if (!isId(args.id)) throw invalid();
-    if (!(await db.query('SELECT 1 FROM users WHERE id=$1', [args.id])).rowCount)
-      throw new DepartmentError(404, 'account_not_found', 'Account not found.');
+    const { rows: [target] } = await db.query<{subject:string}>('SELECT google_sub AS subject FROM users WHERE id=$1', [args.id]);
+    if (!target) throw new DepartmentError(404, 'account_not_found', 'Account not found.');
     const active = action === 'agentAccess.grantFocusRead';
     if (active) {
+      const subject = target.subject.startsWith('jesusfilm:') && target.subject.slice('jesusfilm:'.length);
+      if (!subject || (await findLinkedAccount(db, subject))?.id !== args.id)
+        throw new DepartmentError(409, 'account_unlinked', 'A uniquely linked Lantern account is required.');
       await db.query(`INSERT INTO focus_read_grants(account_id, granted_by) VALUES ($1,$2)
         ON CONFLICT (account_id) WHERE revoked_at IS NULL DO NOTHING`, [args.id, actorId]);
     } else {

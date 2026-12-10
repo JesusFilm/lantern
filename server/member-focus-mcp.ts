@@ -4,7 +4,7 @@ import { DepartmentError, isId, isObject } from './department-lifecycle.js';
 import { featureEnabled, type FeatureConfig } from './features.js';
 import { listOwnedFocuses, readOwnedFocus } from './focus.js';
 import { AccessError, membership } from './membership.js';
-import { findLinkedAccount } from './owner-administration.js';
+import { findLinkedAccount, type LinkedAccount } from './delegated-account.js';
 
 export const memberFocusScope = 'lantern:focus:read';
 export const focusTools = [
@@ -24,8 +24,7 @@ export const focusTools = [
 
 export type FocusAction = (typeof focusTools)[number]['name'];
 
-async function focusAuthority(db: Pool | PoolClient, subject: string, features: FeatureConfig) {
-  const account = await findLinkedAccount(db, subject);
+async function focusAuthority(db: Pool | PoolClient, account: LinkedAccount | null, features: FeatureConfig) {
   if (!account || account.suspended || !featureEnabled(features, 'member-focus-mcp', account.email)
     || !(await isAdmitted(db, account))) return;
   const department = await membership(db, account.id);
@@ -34,14 +33,14 @@ async function focusAuthority(db: Pool | PoolClient, subject: string, features: 
   if (grant.rowCount) return { userId: account.id, departmentId: department.id };
 }
 
-export async function memberFocusAccess(db: Pool, subject: string, features: FeatureConfig) {
-  if (!await focusAuthority(db, subject, features)) return;
+export async function memberFocusAccess(db: Pool, subject: string, account: LinkedAccount | null, features: FeatureConfig) {
+  if (!await focusAuthority(db, account, features)) return;
   return async (action: FocusAction, args: unknown) => {
     const client = await db.connect();
     try {
       // Read current authority and the selected document in the same database snapshot.
       await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-      const current = await focusAuthority(client, subject, features);
+      const current = await focusAuthority(client, await findLinkedAccount(client, subject), features);
       if (!current) throw new DepartmentError(403, 'focus_access_required', 'Focus read access is required.');
       if (!isObject(args)) throw new DepartmentError(400, 'invalid_input', 'Supply focus tool arguments.');
       let result;

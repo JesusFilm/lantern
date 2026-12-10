@@ -8,7 +8,8 @@ import {
   isObject,
   type DepartmentAction,
 } from './department-lifecycle.js';
-import type { Pool, PoolClient } from 'pg';
+import { findLinkedAccount, type LinkedAccount } from './delegated-account.js';
+import type { Pool } from 'pg';
 import { featureEnabled, type FeatureConfig } from './features.js';
 
 import { isPeopleAction, peopleOperation, peopleTools, type PeopleAction } from './owner-people.js';
@@ -18,24 +19,8 @@ export interface OwnerPrincipal {
   run(action: OwnerAction, args: unknown, inputFailure?: DepartmentError): Promise<Record<string,unknown>>;
 }
 
-export async function findLinkedAccount(db: Pool | PoolClient, subject: string) {
-  const {
-    rows: [account],
-  } = await db.query<{ email: string; id: string; suspended: boolean }>(
-    `SELECT linked.id, lower(btrim(linked.email)) AS email, linked.suspended_at IS NOT NULL AS suspended FROM users linked
-     WHERE linked.google_sub=$1
-       AND NOT EXISTS (
-         SELECT 1 FROM users other
-         WHERE other.id<>linked.id AND lower(btrim(other.email))=lower(btrim(linked.email))
-       )
-       AND NOT EXISTS (
-         SELECT 1 FROM auth_identity_candidates candidate
-         WHERE candidate.subject<>linked.google_sub AND candidate.email=lower(btrim(linked.email))
-           AND candidate.verified_at>now()-interval '1 day'
-       )`,
-    ['jesusfilm:' + subject],
-  );
-  return account;
+export function ownerAccountEnabled(account: LinkedAccount | null, ownerEmails: ReadonlySet<string>, features: FeatureConfig) {
+  return !!account && !account.suspended && ownerEmails.has(account.email) && featureEnabled(features, 'owner-api', account.email);
 }
 
 /** Resolve a verified JFP One subject to owner authority through its linked Lantern account. */
@@ -49,8 +34,9 @@ export async function linkedOwner(
   hasScope: boolean,
   deniedAction: string,
   routeTarget: string | null,
+  resolvedAccount?: LinkedAccount | null,
 ): Promise<OwnerPrincipal> {
-  const account = await findLinkedAccount(db, subject);
+  const account = resolvedAccount === undefined ? await findLinkedAccount(db, subject) : resolvedAccount;
   function refusal(account: Awaited<ReturnType<typeof findLinkedAccount>>, expectedId?: string) {
     if (!hasScope)
       return new DepartmentError(

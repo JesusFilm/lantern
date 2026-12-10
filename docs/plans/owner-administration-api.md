@@ -25,7 +25,7 @@ Production activation is tracked in
 
 ## People and access
 
-The [owner access contract](../api/owner-people.md) covers the implemented sign-in approval, lookup, career-lead and suspension operations and their manual staging journey. Ordinary enrollment and member browsing remain available in the career lead’s UI. Per-person agent capability grants remain foundation work.
+The [owner access contract](../api/owner-people.md) covers the implemented sign-in approval, lookup, career-lead and suspension operations and their manual staging journey. Ordinary enrollment and member browsing remain available in the career lead’s UI. The [own-focus read grant](../api/member-focus-reads.md) is the first account capability. Broader grants remain foundation work.
 
 ## Remaining work
 

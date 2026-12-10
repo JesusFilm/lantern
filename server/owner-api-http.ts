@@ -6,9 +6,10 @@ import { logFailure } from './request-logging.js';
 import { json, Router, type NextFunction, type Request, type Response } from 'express';
 import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose';
 import type { Pool } from 'pg';
-import { featureEnabled, type FeatureConfig } from './features.js';
+import type { FeatureConfig } from './features.js';
 import { jesusFilmIssuer } from './jesusfilm.js';
-import { findLinkedAccount, linkedOwner } from './owner-administration.js';
+import { findLinkedAccount, type LinkedAccount } from './delegated-account.js';
+import { linkedOwner, ownerAccountEnabled } from './owner-administration.js';
 import { handleMcp, type McpAccess } from './owner-mcp-http.js';
 import { AccessError } from './membership.js';
 
@@ -86,7 +87,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     return { subject: payload.sub, scopes: typeof payload.scope === 'string' ? payload.scope.split(' ') : [], clientId: payload.client_id ?? payload.azp };
   };
   const requireOwner = async (req: Request, res: Response, adapter: 'rest' | 'mcp', peopleAction?:PeopleAction,
-    credential?: Awaited<ReturnType<typeof verify>>) => {
+    credential?: Awaited<ReturnType<typeof verify>>, account?: LinkedAccount | null) => {
     const token = credential ?? await verify(req, res, scope);
     const hasScope = token.scopes.includes(scope);
     if (!hasScope) res.set('WWW-Authenticate', challenge(scope) + ', error="insufficient_scope"');
@@ -111,6 +112,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       hasScope,
       action,
       isId(id) ? id : null,
+      account,
     );
     return owner;
   };
@@ -130,6 +132,8 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       path,
       async (req: Request, res: Response, next: NextFunction) => {
         res.locals.owner = await requireOwner(req, res, 'rest', action);
+        if (action.startsWith('agentAccess.') && !res.locals.owner.focusGrantsEnabled)
+          throw new DepartmentError(404, 'not_found', 'Not found.');
         next();
       },
       json({ limit: '16kb' }),
@@ -197,20 +201,16 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   router.post(mcpPath, async (req: Request, res: McpResponse, next: NextFunction) => {
     const token = await verify(req, res, memberEnabled ? memberFocusScope : scope);
     const access: McpAccess = {};
+    const account = await findLinkedAccount(db, token.subject);
     if (memberEnabled && token.scopes.includes(memberFocusScope)) {
-      access.readFocus = await memberFocusAccess(db, token.subject, features);
+      access.readFocus = await memberFocusAccess(db, token.subject, account, features);
     }
-    if (ownerEnabled && token.scopes.includes(scope)) {
+    if (ownerEnabled && (!memberEnabled || token.scopes.includes(scope))) {
       // A dual-scope token may belong to a member who was never an owner.
-      const account = access.readFocus && await findLinkedAccount(db, token.subject);
-      if (!access.readFocus || (account && config.ownerEmails.has(account.email) && featureEnabled(features, 'owner-api', account.email)))
-        access.owner = await requireOwner(req, res, 'mcp', undefined, token);
+      if (!access.readFocus || ownerAccountEnabled(account, config.ownerEmails, features))
+        access.owner = await requireOwner(req, res, 'mcp', undefined, token, account);
     }
     if (!access.owner && !access.readFocus) {
-      if (ownerEnabled && !token.scopes.includes(memberFocusScope)) {
-        // Preserve owner-only challenges and denial receipts.
-        await requireOwner(req, res, 'mcp', undefined, token);
-      }
       if (!token.scopes.includes(memberFocusScope)) {
         res.set('WWW-Authenticate', challenge(memberFocusScope) + ', error="insufficient_scope"');
         throw new DepartmentError(403, 'insufficient_scope', 'The focus read scope is required.');
