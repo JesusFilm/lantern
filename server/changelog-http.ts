@@ -66,16 +66,18 @@ export function changelogRoutes(
   });
   router.post('/api/changelog/drafts', async (req, res) => {
     const user = await actor(req);
-    if (!req.body || Object.keys(req.body).some(key => !['week','timeZone','reviewed'].includes(key)) || typeof req.body.timeZone !== 'string')
+    if (!req.body || Object.keys(req.body).some(key => !['week','timeZone','reviewed','regenerating'].includes(key)) || typeof req.body.timeZone !== 'string')
       throw new AccessError(400,'Supply a week and time zone.');
     const reviewed = req.body.reviewed ?? [];
+    const regenerating = req.body.regenerating === undefined ? [] : req.body.regenerating;
+    if (!Array.isArray(regenerating) || regenerating.some(url => typeof url !== 'string')) throw new AccessError(400,'Supply regenerating PR URLs.');
     if (!Array.isArray(reviewed) || reviewed.some(group => !Array.isArray(group) || group.some(url => typeof url !== 'string'))) throw new AccessError(400,'Supply reviewed PR URLs.');
     validateTimeZone(req.body.timeZone);
     const week = weekOf(req.body.week);
     res.set({'Content-Type':'application/x-ndjson','Cache-Control':'private, no-store'});
     try {
       await draftWeek(db,user,week,req.body.timeZone,observedDiscovery(req),context,write,
-        event => { res.write(JSON.stringify(event)+'\n'); }, () => !res.destroyed, reviewed, () => logRequest(req, 'server.exception', 'changelog.write'));
+        event => { res.write(JSON.stringify(event)+'\n'); }, () => !res.destroyed, reviewed, () => logRequest(req, 'server.exception', 'changelog.write'), regenerating);
     } catch (err) {
       if (!res.headersSent) throw err;
       if (!res.destroyed) logFailure(req, err);
