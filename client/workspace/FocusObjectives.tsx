@@ -1,3 +1,4 @@
+import { ObjectiveChooser } from "./ObjectiveChooser.js";
 import { useEffect, useRef, useState } from "react";
 import type { PositionFocus } from "../../shared/focus.js";
 import type { EditTarget } from "./useDraftFocusWorkflow.js";
@@ -54,27 +55,8 @@ export function FocusObjectives({
       {...swipe}
     >
       {compact && count > 1 && (
-        <div className="objective-chooser">
-          <label htmlFor="read-objectives">
-            Read objectives{" "}
-            {!all && <span aria-hidden="true">· swipe to move</span>}
-          </label>
-          <select
-            id="read-objectives"
-            value={all ? "all" : active}
-            onChange={(event) => {
-              if (event.target.value === "all") setAll(true);
-              else move(Number(event.target.value));
-            }}
-          >
-            {focus.sections.map((section, i) => (
-              <option key={i} value={i}>
-                Objective {i + 1} of {count} · {section.objective.slice(0, 70)}
-              </option>
-            ))}
-            <option value="all">Full document · all {count} objectives</option>
-          </select>
-        </div>
+        <ObjectiveChooser label="Read objectives" sections={focus.sections} value={all ? "all" : active}
+          onChange={next => next === "all" ? setAll(true) : move(next)} />
       )}
       {focus.sections.length ? (
         focus.sections.map((_, i) => (

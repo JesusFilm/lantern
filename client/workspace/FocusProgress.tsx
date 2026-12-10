@@ -1,3 +1,4 @@
+import { ObjectiveChooser } from "./ObjectiveChooser.js";
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import type {PositionFocus} from '../../shared/focus.js';
 import type {ProgressRecord,ProgressStatus,ProgressTarget} from '../../shared/progress.js';
@@ -44,7 +45,8 @@ function ProgressActivity({focus,data,row}:{focus:PositionFocus;data:ProgressRec
  const swipe=useSwipeNavigation(compact&&!all&&count>1,()=>move(active-1),()=>move(active+1));
  return <div className={"progress-activity focus-objectives"+(compact&&count>1&&!all?" is-paged":"")} {...swipe}>
   {!data.notes.some(item=>item.body)&&!data.statuses.some(item=>item.status)&&<p className="muted">Track progress and add notes to each objective or SMART goal.</p>}
-  {compact&&count>1&&<div className="objective-chooser"><label htmlFor="read-progress-objectives">Read progress objectives {!all&&<span aria-hidden="true">· swipe to move</span>}</label><select id="read-progress-objectives" value={all?'all':active} onChange={event=>event.target.value==='all'?setAll(true):move(Number(event.target.value))}>{focus.sections.map((section,i)=><option key={i} value={i}>Objective {i+1} of {count} · {section.objective.slice(0,70)}</option>)}<option value="all">Full document · all {count} objectives</option></select></div>}
+  {compact&&count>1&&<ObjectiveChooser label="Read progress objectives" sections={focus.sections} value={all ? "all" : active}
+          onChange={next => next === "all" ? setAll(true) : move(next)} />}
   {focus.sections.map((section,i)=><section className="read-section progress-panel" aria-label={`Objective ${i+1}`} key={i} hidden={compact&&!all&&i!==active}><header className="progress-heading"><span className="muted">Objective {i+1}</span><h2 tabIndex={-1} ref={i===active?heading:undefined}>{section.objective}</h2></header>{row(i,null)}{section.goals.map((_,j)=>row(i,j))}</section>)}
   {compact&&count>1&&!all&&<div className="objective-pager" role="navigation" aria-label="Objective navigation"><button aria-label="Previous objective" disabled={active===0} onClick={()=>move(active-1)}>← Previous</button><span role="status">{active+1} / {count}</span><button aria-label="Next objective" disabled={active===count-1} onClick={()=>move(active+1)}>Next →</button></div>}
  </div>;
