@@ -313,6 +313,7 @@ test('owner endpoints refuse invalid tokens and accounts without exposing depart
     { label: 'missing expiry', claims: { exp: undefined } },
     { label: 'missing scope', claims: { scope: undefined }, status: 403 },
     { label: 'similar scope', claims: { scope: 'openid lantern:admin:read' }, status: 403 },
+    { label: 'member scope on owner-only endpoint', claims: { scope: 'lantern:focus:read' }, status: 403 },
     { label: 'wrong environment', claims: { 'https://jesusfilm.org/claims/environment': 'local' } },
     { label: 'wrong app', claims: { 'https://jesusfilm.org/claims/app': 'admin-mcp' } },
     { label: 'missing app', claims: { 'https://jesusfilm.org/claims/app': undefined } },
