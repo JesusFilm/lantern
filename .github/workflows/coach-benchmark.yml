@@ -48,7 +48,7 @@ jobs:
         run: echo "No coaching files changed; the benchmarks were not needed." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v7
         if: steps.scope.outputs.guided == 'true' || steps.scope.outputs.weekly == 'true'
-        with: { node-version: '26.13.1', cache: npm }
+        with: { node-version: '26.15.0', cache: npm }
       - id: install
         if: steps.scope.outputs.guided == 'true' || steps.scope.outputs.weekly == 'true'
         run: npm ci
