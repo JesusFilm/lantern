@@ -66,30 +66,33 @@ Use two disposable staging departments whose names begin with `MCP QA `, a desig
 
 Product enrollment preserves a former membership and refuses rejoining or transfer. This walkthrough simulates the already-approved access policy when a member’s current department changes. The staging operator needs the private IDs of the designated member and both disposable departments, the member’s exact synthetic sign-in email and a staging admin connection. Record the starting role, department, grant state and an old focus ID. Confirm both departments are active and the member is an ordinary member in A.
 
-1. With the configured staging operator connection, run `npm run access:ops -- remove-member USER_UUID`. Retry the previously successful member read **before** continuing. Expect HTTP 403 and no focus data.
-2. In `psql` connected to the verified staging target as `lantern_stage_admin`, set `member_id`, `member_email`, `from_id` and `to_id` with `\set` from the private fixture record. Run the transaction below to activate the synthetic member in B. It requires one ended, ordinary membership in A, two distinct active fixture departments, and the exact target identity. A mismatch rolls back.
-3. Run the B reads and revocation in steps 6–7 above. For cleanup, end the B membership with the same operator command. Swap the two department IDs and rerun the transaction to restore A. Verify the original focus is visible in A’s browser and B’s focus stays in B. Restore the starting grant state and record cleanup. On interruption, inspect the account and grant first and resume from the observed state.
+1. Connect `psql` to the verified staging target as `lantern_stage_admin`. Set `member_id`, `member_email`, `from_id` (A) and `to_id` (B) with `\set` from the private fixture record. Run the transaction with `\set phase end`. The member stays in A with membership ended. Retry the previously successful member read now. Expect HTTP 403 and no focus data.
+2. Run the same transaction with `\set phase activate`. It activates the ended member in B. Perform the B reads and revocation in steps 6–7. Each write checks the staging role, synthetic account, both fixture departments and expected membership state under the membership lock. A mismatch rolls back.
+3. For cleanup, swap the two department IDs. Repeat `end` in B followed by `activate` in A. Verify the original focus is visible in A’s browser and B’s focus stays in B. Restore the starting grant state and record cleanup. On interruption, inspect the account and grant before resuming.
 
 ```sql
 \set ON_ERROR_STOP on
 BEGIN;
 SELECT pg_advisory_xact_lock(603106);
-WITH moved AS (
+WITH changed AS (
   UPDATE lantern.memberships m
-     SET department_id = dst.id, deleted_at = NULL
+     SET department_id = CASE WHEN :'phase' = 'activate' THEN dst.id ELSE src.id END,
+         deleted_at = CASE WHEN :'phase' = 'end' THEN now() ELSE NULL END
     FROM lantern.departments src, lantern.departments dst, lantern.users u
    WHERE current_user = 'lantern_stage_admin'
      AND m.user_id = :'member_id'::uuid AND u.id = m.user_id
      AND lower(btrim(u.email)) = lower(btrim(:'member_email'))
-     AND u.suspended_at IS NULL AND m.role = 'member' AND m.deleted_at IS NOT NULL
+     AND u.suspended_at IS NULL AND m.role = 'member'
+     AND ((:'phase' = 'end' AND m.deleted_at IS NULL)
+       OR (:'phase' = 'activate' AND m.deleted_at IS NOT NULL))
      AND src.id = :'from_id'::uuid AND src.id = m.department_id
      AND dst.id = :'to_id'::uuid AND dst.id <> src.id
      AND src.name LIKE 'MCP QA %' AND dst.name LIKE 'MCP QA %'
      AND src.deleted_at IS NULL AND dst.deleted_at IS NULL
   RETURNING 1
 )
-SELECT count(*) = 1 AS fixture_moved FROM moved \gset
-\if :fixture_moved
+SELECT count(*) = 1 AS fixture_changed FROM changed \gset
+\if :fixture_changed
   COMMIT;
 \else
   ROLLBACK;

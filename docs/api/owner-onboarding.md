@@ -141,11 +141,13 @@ entry after logout, run `codex mcp remove lantern-production`.
 
 ### Claude Code
 
-Add the HTTP server to your personal Claude Code configuration once.
+Pin the owner OAuth scope when adding the HTTP server. This works with both owner and member tools enabled. The configuration scope `user` saves the entry privately for this user. The OAuth setting `oauth.scopes` selects the owner permission. [Claude Code OAuth scope configuration](https://code.claude.com/docs/en/mcp#restrict-oauth-scopes)
 
 ```sh
-claude mcp add --transport http --scope user lantern-production https://ds-lantern.jesusfilm.org/mcp
+claude mcp add-json --scope user lantern-production '{"type":"http","url":"https://ds-lantern.jesusfilm.org/mcp","oauth":{"scopes":"lantern:admin"}}'
 ```
+
+For an existing unscoped entry, run `claude mcp logout lantern-production`, then `claude mcp remove --scope user lantern-production` and repeat the add command above. For staging use a distinct server name and the canonical staging URL. A member entry pins `lantern:focus:read` instead. [Member setup and role checks](member-focus-reads.md#register-and-consent-on-staging)
 
 Connect or reconnect with the following command. Open the authorization link
 in the linked owner’s browser profile and approve **Administer Lantern**.

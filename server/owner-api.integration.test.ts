@@ -1712,15 +1712,35 @@ test('a focus read grant follows the account and only opens its work in the curr
     [legacy, accountId, departmentId, peerId]);
     assert.deepEqual(await submission(legacy), { status: 'confirmed', version: 2, latestRequestedVersion: null, submitted: false });
   });
-  assert.equal((await readJson<ToolResult<unknown>>(await call('focuses.get',{id:peer}))).result.isError,true);
+  async function expectFocusNotFound(id: string) {
+    const response = await call('focuses.get', { id });
+    assert.equal(response.status, 200);
+    const requestRef = response.headers.get('X-Lantern-Request-Ref');
+    assert.ok(requestRef);
+    const detail = { code: 'focus_not_found', error: 'Position focus not found.', requestRef };
+    const { result } = await readJson<{ result: {
+      isError: boolean; structuredContent: unknown; content: { type: string; text: string }[];
+    } }>(response);
+    assert.equal(result.isError, true);
+    assert.deepEqual(result.structuredContent, detail);
+    assert.deepEqual(result.content.map(item => ({ ...item, text: JSON.parse(item.text) })), [{ type: 'text', text: detail }]);
+  }
+  await expectFocusNotFound(peer);
   assert.ok((await readJson<{error:unknown}>(await call('agentAccess.grantFocusRead',{id:peerId}))).error);
   await f.db.admin.query('UPDATE memberships SET deleted_at=now() WHERE user_id=$1',[accountId]);
   assert.equal((await call('focuses.list')).status,403);
   await f.db.admin.query('UPDATE memberships SET department_id=$2,deleted_at=NULL WHERE user_id=$1',[accountId,nextDept]);
   assert.deepEqual(await list(),[]);
-  assert.equal((await readJson<ToolResult<unknown>>(await call('focuses.get',{id:first}))).result.isError,true);
+  await expectFocusNotFound(first);
+  await expectFocusNotFound(second);
   const moved = await focus(accountId,nextDept,2028);
   assert.deepEqual((await list()).map((row: {id:string})=>row.id),[moved]);
+  const opened = await readJson<ToolResult<FocusSummary & { sections: { goals: string[] }[] }>>(
+    await call('focuses.get', { id: moved }),
+  );
+  assert.equal(opened.result.structuredContent.id, moved);
+  assert.equal(opened.result.structuredContent.start, '2028-01-01');
+  assert.deepEqual(opened.result.structuredContent.sections[0]?.goals, ['Publish guide']);
   assert.equal((await f.request(grantPath,{method:'DELETE',headers:owner})).status,200);
   assert.equal((await call('focuses.get',{id:moved})).status,403);
 });
@@ -1755,6 +1775,48 @@ test('a member connecting without a Lantern scope is challenged for own-focus co
   const denied = await f.request('/mcp', mcpRequest(rpc('initialize'), headers));
   assert.equal(denied.status,403);
   assert.ok(denied.headers.get('www-authenticate')?.includes('scope="lantern:focus:read"'));
+});
+
+test('member focus preview hides MCP before parsing and keeps grant and owner checks independent', async t => {
+  for (const ownerState of ['off', 'on']) {
+    await t.test('owner-api=' + ownerState, async t => {
+      const f = await fixture('stage', {
+        LANTERN_FEATURES: `member-focus-mcp=preview,owner-api=${ownerState}`,
+        LANTERN_PREVIEW_EMAILS: 'other@example.test',
+        LANTERN_ADMIN_API_OWNER_EMAILS: 'owner@example.test',
+      });
+      t.after(f.close);
+      for (const person of ['member', 'other', 'owner'] as const) await f.signIn(person);
+      await f.db.admin.query(`INSERT INTO memberships(user_id,department_id,role)
+        SELECT id,$1,'member' FROM users WHERE google_sub IN ('jesusfilm:member','jesusfilm:other')`, [departmentId]);
+      await f.db.runtime.query(`INSERT INTO focus_read_grants(account_id,granted_by)
+        SELECT member.id,owner.id FROM users member CROSS JOIN users owner
+        WHERE member.google_sub='jesusfilm:member' AND owner.google_sub='jesusfilm:owner'`);
+
+      const excluded = bearer(await f.sign({ sub: 'member', scope: focusScope }));
+      const initialize = mcpRequest(rpc('initialize'), excluded);
+      for (const body of [initialize.body, '{']) {
+        const hidden = await f.request('/mcp', { ...initialize, body });
+        assert.equal(hidden.status, 404);
+        assert.equal((await readJson<{ error: string }>(hidden)).error, 'Not found.');
+      }
+      const eligible = bearer(await f.sign({ sub: 'other', scope: focusScope }));
+      const ungranted = await f.request('/mcp', mcpRequest(rpc('initialize'), eligible));
+      assert.equal(ungranted.status, 403);
+      assert.equal((await readJson<{ code: string }>(ungranted)).code, 'focus_access_required');
+
+      if (ownerState === 'on') {
+        const owner = bearer(await f.sign({ sub: 'owner', scope: 'lantern:admin ' + focusScope }));
+        const listing = await f.request('/mcp', mcpRequest(rpc('tools/list'), owner));
+        assert.equal(listing.status, 200);
+        const { result } = await readJson<{ result: { tools: { name: string }[] } }>(listing);
+        assert.ok(result.tools.some(tool => tool.name === 'departments.list'));
+        assert.ok(!result.tools.some(tool => tool.name.startsWith('focuses.')));
+        const response = await f.request('/mcp', mcpRequest(rpc('tools/call', { name: 'departments.list' }), owner));
+        assert.deepEqual((await readJson<ToolResult<unknown>>(response)).result.structuredContent, { departments });
+      }
+    });
+  }
 });
 
 test('focus grants require a linked target and an owner in the feature preview', async t => {

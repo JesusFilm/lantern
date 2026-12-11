@@ -6,7 +6,7 @@ import { logFailure } from './request-logging.js';
 import { json, Router, type NextFunction, type Request, type Response } from 'express';
 import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose';
 import type { Pool } from 'pg';
-import type { FeatureConfig } from './features.js';
+import { requireFeature, type FeatureConfig } from './features.js';
 import { jesusFilmIssuer } from './jesusfilm.js';
 import { findLinkedAccount, type LinkedAccount } from './delegated-account.js';
 import { linkedOwner, ownerAccountEnabled } from './owner-administration.js';
@@ -217,6 +217,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
         res.set('WWW-Authenticate', challenge(memberFocusScope) + ', error="insufficient_scope"');
         throw new DepartmentError(403, 'insufficient_scope', 'The focus read scope is required.');
       }
+      if (account) requireFeature(features, 'member-focus-mcp', account.email);
       throw new DepartmentError(403, 'focus_access_required', 'Focus read access is required.');
     }
     res.locals.access = access;
