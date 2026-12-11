@@ -73,10 +73,7 @@ Schema 9 adds coaching checkpoints and review records. Follow [coaching provider
 ## Owner API slice 1
 
 [#255](https://github.com/JesusFilm/lantern/issues/255) can use normal automatic
-delivery if PR CI proves isolation. With the production flag off and owner
-configuration absent, the app must start. On the canonical host the new REST,
-MCP and discovery endpoints must return 404 before verification or JFP One
-contact. The production alias redirect still runs first. Check browser sign-in,
+delivery if PR CI proves isolation. With both MCP flags off and owner configuration absent, the app must start. On the canonical host the owner REST, MCP and discovery endpoints must return 404 before verification or JFP One contact. For owner-only rollback while member reads are active, use the [flag-specific probe results](../api/owner-onboarding.md#production-activation-on-a-mac). The production alias redirect still runs first. Check browser sign-in,
 origin validation, internal routes and team API
 credentials. If authentication on a live route changes, apply the usual
 auth/OAuth/admission-policy release hold. The normal delivery gates still apply,
