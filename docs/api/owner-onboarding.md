@@ -85,8 +85,8 @@ production-capable revision. Run these anonymous checks on the Mac and compare t
 ```sh
 lantern_origin='https://ds-lantern.jesusfilm.org'
 curl -q -sS --max-time 20 -o /dev/null -w 'GET departments  %{http_code}\n' "$lantern_origin/api/v1/departments"
-curl -q -sS --max-time 20 -o /dev/null -w 'POST MCP  %{http_code}\n' -X POST "$lantern_origin/mcp"
-curl -q -sS --max-time 20 -o /dev/null -w 'GET discovery  %{http_code}\n' "$lantern_origin/.well-known/oauth-protected-resource"
+curl -q -sS --max-time 20 -o /dev/null -w 'POST MCP  %{http_code}  %header{www-authenticate}\n' -X POST "$lantern_origin/mcp"
+curl -q -sS --max-time 20 -w '\nGET discovery  %{http_code}\n' "$lantern_origin/.well-known/oauth-protected-resource"
 ```
 
 Confirm the Forge registration for the exact production resource, the
