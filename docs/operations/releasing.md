@@ -33,6 +33,10 @@ Once a date has been saved, roll back only to a revision that preserves `goalTar
 
 Use the manual schema-change release and the [staging agent journey and rollback restrictions](../api/owner-people.md#manual-staging-acceptance). Complete application replacement before suspending accounts. Keep suspension-aware enforcement in service for as long as any account is suspended.
 
+## Member focus reads (schema 28)
+
+Follow the [member MCP release and staging walkthrough](../api/member-focus-reads.md#release). Deploy the Forge consent registration first. Staging enables member focus reads by default once schema 28 and the new application are serving. Preserve the restricted production setting during release.
+
 ## Manual release and schema changes
 
 1. Review compatibility with the application still serving: migrations run **before** app replacement. Check expected schema settings in both workflows when adding a migration. Destructive changes may need a compatibility release first and a production backup; for installations still before schema 6, use the [legacy domain-removal procedure](remove-hosted-domain.md). Staging cannot prove a production backfill is safe.
@@ -69,10 +73,7 @@ Schema 9 adds coaching checkpoints and review records. Follow [coaching provider
 ## Owner API slice 1
 
 [#255](https://github.com/JesusFilm/lantern/issues/255) can use normal automatic
-delivery if PR CI proves isolation. With the production flag off and owner
-configuration absent, the app must start. On the canonical host the new REST,
-MCP and discovery endpoints must return 404 before verification or JFP One
-contact. The production alias redirect still runs first. Check browser sign-in,
+delivery if PR CI proves isolation. With both MCP flags off and owner configuration absent, the app must start. On the canonical host the owner REST, MCP and discovery endpoints must return 404 before verification or JFP One contact. For owner-only rollback while member reads are active, use the [flag-specific probe results](../api/owner-onboarding.md#production-activation-on-a-mac). The production alias redirect still runs first. Check browser sign-in,
 origin validation, internal routes and team API
 credentials. If authentication on a live route changes, apply the usual
 auth/OAuth/admission-policy release hold. The normal delivery gates still apply,

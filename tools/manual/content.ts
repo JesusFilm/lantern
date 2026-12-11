@@ -1010,6 +1010,16 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "checklist",
+        title: "Open my focus through MCP",
+        lead: "Use synthetic accounts. The member-focus-mcp flag defaults on in staging and off in production. Sign in as the member and consent to Read my position focuses.",
+        items: [
+          { title: "Grant and choose", text: "An owner grants focus read access. List two similarly titled focuses and choose the intended period and status." },
+          { title: "Open and identify", text: "Open the focus and select a numbered goal. Check the focus ID, saved version and submission state. A peer’s focus stays unavailable." },
+          { title: "Move and revoke", text: "End membership and retry. After a transfer, the same grant reads only the member’s work in the new department. Revoke it and repeat the read with the same token." },
+        ],
+      },
+      {
+        kind: "checklist",
         title: "Owner department lifecycle",
         lead: "Use the owner runbook in docs/api/department-lifecycle.md. Run both REST and MCP on staging before the production owner repeats the journey.",
         items: [

@@ -8,33 +8,19 @@ import {
   isObject,
   type DepartmentAction,
 } from './department-lifecycle.js';
-import type { Pool, PoolClient } from 'pg';
+import { findLinkedAccount, type LinkedAccount } from './delegated-account.js';
+import type { Pool } from 'pg';
 import { featureEnabled, type FeatureConfig } from './features.js';
 
-import { isPeopleAction, peopleOperation, peopleTools, type PeopleAction } from './owner-people.js';
+import { isPeopleAction, ownerActionVisible, peopleOperation, peopleTools, type PeopleAction } from './owner-people.js';
 type OwnerAction = DepartmentAction | PeopleAction;
 export interface OwnerPrincipal {
+  focusGrantsEnabled: boolean;
   run(action: OwnerAction, args: unknown, inputFailure?: DepartmentError): Promise<Record<string,unknown>>;
 }
 
-async function findLinkedAccount(db: Pool | PoolClient, subject: string) {
-  const {
-    rows: [account],
-  } = await db.query<{ email: string; id: string; suspended: boolean }>(
-    `SELECT linked.id, lower(btrim(linked.email)) AS email, linked.suspended_at IS NOT NULL AS suspended FROM users linked
-     WHERE linked.google_sub=$1
-       AND NOT EXISTS (
-         SELECT 1 FROM users other
-         WHERE other.id<>linked.id AND lower(btrim(other.email))=lower(btrim(linked.email))
-       )
-       AND NOT EXISTS (
-         SELECT 1 FROM auth_identity_candidates candidate
-         WHERE candidate.subject<>linked.google_sub AND candidate.email=lower(btrim(linked.email))
-           AND candidate.verified_at>now()-interval '1 day'
-       )`,
-    ['jesusfilm:' + subject],
-  );
-  return account;
+export function ownerAccountEnabled(account: LinkedAccount | null, ownerEmails: ReadonlySet<string>, features: FeatureConfig) {
+  return !!account && !account.suspended && ownerEmails.has(account.email) && featureEnabled(features, 'owner-api', account.email);
 }
 
 /** Resolve a verified JFP One subject to owner authority through its linked Lantern account. */
@@ -48,8 +34,9 @@ export async function linkedOwner(
   hasScope: boolean,
   deniedAction: string,
   routeTarget: string | null,
+  resolvedAccount?: LinkedAccount | null,
 ): Promise<OwnerPrincipal> {
-  const account = await findLinkedAccount(db, subject);
+  const account = resolvedAccount === undefined ? await findLinkedAccount(db, subject) : resolvedAccount;
   function refusal(account: Awaited<ReturnType<typeof findLinkedAccount>>, expectedId?: string) {
     if (!hasScope)
       return new DepartmentError(
@@ -69,6 +56,7 @@ export async function linkedOwner(
   }
   if (!account) throw new Error('Owner identity unavailable.');
   return {
+    focusGrantsEnabled: featureEnabled(features, 'member-focus-mcp', account.email),
     async run(action, args, inputFailure) {
       const client = await db.connect();
       const supportedFields: readonly string[] = isPeopleAction(action)
@@ -98,7 +86,9 @@ export async function linkedOwner(
         const current = await findLinkedAccount(client, subject);
         const denied = refusal(current, account.id);
         if (denied) throw denied;
-        const result = isPeopleAction(action) ? await peopleOperation(client, action, args, ownerEmails) : await departmentOperation(client, account.id, action, args);
+        if (!ownerActionVisible(action, featureEnabled(features, 'member-focus-mcp', current?.email)))
+          throw new DepartmentError(404, 'not_found', 'Not found.');
+        const result = isPeopleAction(action) ? await peopleOperation(client, action, args, ownerEmails, account.id) : await departmentOperation(client, account.id, action, args);
         const receiptTarget = 'id' in result && isId(result.id) ? result.id : target;
         await recordReceipt(client, request, account.id, action, receiptTarget, 'success',related);
         await client.query('COMMIT');

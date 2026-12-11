@@ -5,7 +5,7 @@ With `owner-api` enabled, a linked owner can manage departments, approve sign-in
 emails, look up accounts, manage career leads, and suspend or reinstate accounts.
 See the [department lifecycle and audit check](department-lifecycle.md#verify-on-staging-and-production)
 for schema 26 and the [owner-access tools and staging walkthrough](owner-people.md)
-for schema 27.
+for schema 27. Schema 28 adds [member focus-read grants](member-focus-reads.md#grant-access).
 The production environment owner coordinates activation and verification in
 [#270](https://github.com/JesusFilm/lantern/issues/270).
 
@@ -75,13 +75,18 @@ or reconnect an existing entry. The commands below cover Codex CLI 0.164.0
 and Claude Code 2.1.332 on macOS.
 
 For the initial rollout, keep `owner-api` off or unset while deploying the
-production-capable revision. Run these checks on the Mac. Each must return 404.
+production-capable revision. Run these anonymous checks on the Mac and compare the results with the effective member flag.
+
+| `member-focus-mcp` while `owner-api` is off | GET departments | POST MCP | GET discovery |
+| --- | --- | --- | --- |
+| Off or unset in production | 404 | 404 | 404 |
+| Preview or on | 404 | 401 with a member read-scope challenge | 200 advertising only `lantern:focus:read` |
 
 ```sh
 lantern_origin='https://ds-lantern.jesusfilm.org'
 curl -q -sS --max-time 20 -o /dev/null -w 'GET departments  %{http_code}\n' "$lantern_origin/api/v1/departments"
-curl -q -sS --max-time 20 -o /dev/null -w 'POST MCP  %{http_code}\n' -X POST "$lantern_origin/mcp"
-curl -q -sS --max-time 20 -o /dev/null -w 'GET discovery  %{http_code}\n' "$lantern_origin/.well-known/oauth-protected-resource"
+curl -q -sS --max-time 20 -o /dev/null -w 'POST MCP  %{http_code}  %header{www-authenticate}\n' -X POST "$lantern_origin/mcp"
+curl -q -sS --max-time 20 -w '\nGET discovery  %{http_code}\n' "$lantern_origin/.well-known/oauth-protected-resource"
 ```
 
 Confirm the Forge registration for the exact production resource, the
@@ -107,7 +112,7 @@ with `Lantern owner access is required.` and no department data. If the CLI
 reports only the status, record the denial reason as unconfirmed. For
 `insufficient_scope`, reconnect with `lantern:admin` and repeat the check.
 If any department data appears, immediately set
-`owner-api=off` and repeat the three 404 checks after redeployment. After
+`owner-api=off` and repeat the three probes after redeployment. Use the expected results above for the effective member flag. After
 the expected denial, log out and repeat with the owner in a separate browser
 profile. [Two-account checklist and cleanup in #270](https://github.com/JesusFilm/lantern/issues/270)
 
@@ -141,11 +146,13 @@ entry after logout, run `codex mcp remove lantern-production`.
 
 ### Claude Code
 
-Add the HTTP server to your personal Claude Code configuration once.
+Pin the owner OAuth scope when adding the HTTP server. This works with both owner and member tools enabled. The configuration scope `user` saves the entry privately for this user. The OAuth setting `oauth.scopes` selects the owner permission. [Claude Code OAuth scope configuration](https://code.claude.com/docs/en/mcp#restrict-oauth-scopes)
 
 ```sh
-claude mcp add --transport http --scope user lantern-production https://ds-lantern.jesusfilm.org/mcp
+claude mcp add-json --scope user lantern-production '{"type":"http","url":"https://ds-lantern.jesusfilm.org/mcp","oauth":{"scopes":"lantern:admin"}}'
 ```
+
+For an existing unscoped entry, run `claude mcp logout lantern-production`, then `claude mcp remove --scope user lantern-production` and repeat the add command above. For staging use a distinct server name and the canonical staging URL. A member entry pins `lantern:focus:read` instead. [Member setup and role checks](member-focus-reads.md#register-and-consent-on-staging)
 
 Connect or reconnect with the following command. Open the authorization link
 in the linked owner’s browser profile and approve **Administer Lantern**.
@@ -174,7 +181,7 @@ claude mcp remove --scope user lantern-production
 
 | Symptom | What to check |
 | --- | --- |
-| `404` from MCP, REST or discovery | Confirm the deployed revision, canonical origin and that the environment owner enabled `owner-api`. A preview restricts access to accounts also in `LANTERN_PREVIEW_EMAILS`. |
+| `404` from MCP, REST or discovery | Check the deployed revision and canonical origin. Owner REST requires `owner-api`. Shared MCP and discovery are available when either MCP feature is enabled. A linked account outside a feature’s preview receives 404 for that feature. |
 | `401` with a `WWW-Authenticate` challenge | Sign in again. Verify JFP One is serving the Forge registration and that the OAuth request targets the exact Lantern MCP URL for this environment. |
 | Consent never opens or JFP One refuses the request | Check the Forge deployment and dynamic client registration. Confirm the CLI is running on the Mac and the intended browser profile is handling authorization. |
 | `403` for insufficient scope | Reconnect and consent to `lantern:admin`. |

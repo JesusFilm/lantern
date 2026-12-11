@@ -55,15 +55,16 @@ export function resolveRuntime(env: NodeJS.ProcessEnv = process.env) {
     catch { throw new Error('LANTERN_FLAG_OWNER_EMAIL must be one valid email address.'); }
   }
   let ownerApi: OwnerApiConfig | undefined;
-  if (env.LANTERN_ENV !== undefined && !hostingOnly && features.states.get('owner-api') !== 'off') {
-    const setting = env.LANTERN_ADMIN_API_OWNER_EMAILS?.trim();
+  const ownerEnabled = features.states.get('owner-api') !== 'off';
+  if (env.LANTERN_ENV !== undefined && !hostingOnly && (ownerEnabled || features.states.get('member-focus-mcp') !== 'off')) {
+    const setting = ownerEnabled && env.LANTERN_ADMIN_API_OWNER_EMAILS?.trim();
     try {
       ownerApi = {
         environment: environment === 'stage' ? 'staging' : environment,
         ownerEmails: new Set(setting ? setting.split(',').map(normalizeEmail) : []),
       };
     } catch { throw new Error('LANTERN_ADMIN_API_OWNER_EMAILS must list exact email addresses, separated by commas.'); }
-    if (env.LANTERN_OWNER_REQUESTS_PER_MINUTE || env.LANTERN_OWNER_GLOBAL_REQUESTS_PER_MINUTE) {
+    if (ownerEnabled && (env.LANTERN_OWNER_REQUESTS_PER_MINUTE || env.LANTERN_OWNER_GLOBAL_REQUESTS_PER_MINUTE)) {
       const perOwner=Number(env.LANTERN_OWNER_REQUESTS_PER_MINUTE ?? 60);
       const overall=Number(env.LANTERN_OWNER_GLOBAL_REQUESTS_PER_MINUTE ?? 240);
       if (![perOwner,overall].every(n=>Number.isSafeInteger(n) && n>=1 && n<2147483647))

@@ -26,11 +26,17 @@ export async function verifyDatabase(db: Pool, config: DatabaseRoles & {expected
         AND has_table_privilege('owner_rate_limits','SELECT')
         AND has_table_privilege('owner_rate_limits','INSERT')
         AND has_table_privilege('owner_rate_limits','UPDATE')
+        AND has_table_privilege('focus_read_grants','SELECT')
+        AND NOT EXISTS (
+          SELECT FROM pg_attribute WHERE attrelid='focus_read_grants'::regclass AND attnum>0 AND NOT attisdropped
+          AND (has_column_privilege(attrelid,attnum,'INSERT') <> (attname IN ('account_id','granted_by'))
+            OR has_column_privilege(attrelid,attnum,'UPDATE') <> (attname IN ('revoked_by','revoked_at')))
+        )
         AND has_table_privilege('department_creation_keys','SELECT')
         AND has_table_privilege('department_creation_keys','INSERT')
         AND NOT has_any_column_privilege('department_creation_keys','UPDATE')
         AND NOT EXISTS (
-          SELECT FROM unnest(ARRAY['owner_audit','owner_rate_limits','department_creation_keys']) AS t(name)
+          SELECT FROM unnest(ARRAY['owner_audit','owner_rate_limits','department_creation_keys','focus_read_grants']) AS t(name)
           WHERE has_table_privilege(name,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
              OR has_any_column_privilege(name,'REFERENCES')
         )

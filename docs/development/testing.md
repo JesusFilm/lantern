@@ -89,6 +89,8 @@ The local production-mode fixture also checks the production resource and
 environment claim, owner and non-owner results, the tool catalogue and the department lifecycle. The [schema 26 runbook](../api/department-lifecycle.md#verify-on-staging-and-production) requires separate REST and MCP journeys, then read-only audit verification in each environment. The [production checklist](https://github.com/JesusFilm/lantern/issues/270)
 exercises actual consent on the Mac and records deployment and cleanup evidence.
 
+Member focus MCP tests exercise owner grant and revocation, independent member consent, and reads confined to the account and current department. Verify real role-specific consent, the client’s focus choice and department transfer on staging using [Open my focus](../api/member-focus-reads.md#open-my-focus).
+
 When changing a checkpoint or coverage boundary, update this guide alongside its runner/tests. Keep test counts in run results, not as a coverage claim here.
 
 ## Responsive UI review

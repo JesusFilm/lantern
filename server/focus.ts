@@ -18,6 +18,13 @@ import { validateInitiativeAppearance } from "../shared/initiative-appearance.js
 const columns = `id,title,to_char(period_start,'YYYY-MM-DD') AS start,to_char(period_end,'YYYY-MM-DD') AS end,sections,version,updated_at AS "updatedAt",status,confirmed_at AS "confirmedAt",
   (SELECT jsonb_build_object('id',u.id,'name',u.name) FROM users u WHERE u.id=confirmed_by) AS "confirmedBy",
   (SELECT max(r.version) FROM focus_review_requests r WHERE r.focus_id=position_focuses.id) AS "latestRequestedVersion"`;
+export async function listOwnedFocuses(db: Pool | PoolClient, userId: string, departmentId: string): Promise<PositionFocus[]> {
+  const result = await db.query<PositionFocus>(
+    `SELECT ${columns} FROM position_focuses WHERE user_id=$1 AND department_id=$2 ORDER BY period_start DESC,updated_at DESC`,
+    [userId, departmentId],
+  );
+  return result.rows;
+}
 export async function readOwnedFocus(
   db: Pool | PoolClient,
   userId: string,
@@ -148,13 +155,8 @@ export function focusStore(db: Pool, now: () => Date = () => new Date()) {
     });
   }
   return {
-    async list(userId: string, departmentId: string): Promise<PositionFocus[]> {
-      return (
-        await db.query(
-          `SELECT ${columns} FROM position_focuses WHERE user_id=$1 AND department_id=$2 ORDER BY period_start DESC,updated_at DESC`,
-          [userId, departmentId],
-        )
-      ).rows;
+    list(userId: string, departmentId: string) {
+      return listOwnedFocuses(db, userId, departmentId);
     },
     async get(
       userId: string,

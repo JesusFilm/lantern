@@ -50,7 +50,7 @@ _Avoid_: Calling internal routes the API.
 A credential that JFP One issues to an app or agent acting for a signed-in person, valid only for Lantern's API and the scopes the person approved. It proves identity and consent; Lantern decides the person's authority.
 
 **MCP access**:
-Access to selected operations through Lantern's MCP server. Each connection acts for one signed-in person through a JFP One access token. The first operation lists active departments for linked owners in environments where the owner API is enabled. Future member operations also require per-account agent access.
+Access to selected operations through Lantern's MCP server. Each connection acts for one signed-in person through a JFP One access token. The first operation lists active departments for linked owners in environments where the owner API is enabled. Member own-focus reads require a per-account grant and current department membership. The grant carries over when a member changes department.
 
 **Agent access**:
 A planned per-person setting, granted and revoked by an owner, for which of a member's own-work and team actions their agents and apps may take with a JFP One access token. It defaults to none and never exceeds the person's own Lantern authority. Owner administration is authorized by the owner list.

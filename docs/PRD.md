@@ -87,6 +87,8 @@ The configured owner can open a read-only feature flag page after signing in wit
 
 PostgreSQL stores account, membership and focus data. Saves detect concurrent edits. Ending membership removes access while preserving department-scoped history. Local access is explicitly configured and disabled by default.
 
+Members with delegated focus-read access can list and open their own focuses through MCP. An owner grants access to the account. A transfer gives the member access only to their own focuses in the new active department. Revoking the grant denies the next request. [Read contract](api/member-focus-reads.md)
+
 ## Delivery and scope
 
 Staging receives application and schema changes automatically after a PR merges to main. An opt-in authenticated acceptance journey exercises the deployed build with disposable synthetic accounts and ordinary sessions, without a public login bypass. After hosted rehearsal, the owner may enable automatic production promotion of the latest main SHA with successful CI, readiness, authenticated acceptance and cleanup from the same run. Automatic promotion requires matching advertised staging/production schema versions; schema-changing releases remain manual. Manual promotion of a selected full main SHA remains available. Migrations and the application deploy from that same revision. See [Testing](development/testing.md) for coverage and limits, [Releasing](operations/releasing.md) for operator steps, and the README for provisioning and configuration.
