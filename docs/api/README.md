@@ -23,7 +23,7 @@ Lantern moves toward API-first access gradually. In time, everything a person ca
 | An owner's agent | `POST /mcp` | JFP One access token | Opt-in per environment with `owner-api` |
 
 - **JFP One proves identity; Lantern grants authority.** JFP One establishes who is calling, through which client, and which Lantern scopes the person approved. Lantern's approvals, active membership, roles and owner list decide what that person may do. A credential never adds to that authority.
-- **Scopes say what a client asked for.** Lantern's scopes are registered in JFP One, and a person approves them when an agent or app signs in. The first is `lantern:admin` for owner administration ([ADR 0018](../adrs/0018-owner-administration-api.md)); scopes for members' own work and team data are designed in [#252](https://github.com/JesusFilm/lantern/issues/252).
+- **Scopes say what a client asked for.** Lantern's scopes are registered in JFP One, and a person approves them when an agent or app signs in. Owners use `lantern:admin` for administration and members use `lantern:focus:read` for their own focuses. Further capabilities are tracked in [#252](https://github.com/JesusFilm/lantern/issues/252).
 - **Agent access decides what each member's agents may do.** Own-focus reads implement the first capability. Further capabilities are tracked in [#252](https://github.com/JesusFilm/lantern/issues/252). A request for a member's own work or team data made with a JFP One access token needs the token's scope, the person's agent access and the person's own authority over the record. Agent access belongs to the Lantern account: it defaults to none, and an owner grants and revokes it, so two members with the same web role can have different agent access. The first owner read uses the owner list and `lantern:admin`, as [ADR 0018](../adrs/0018-owner-administration-api.md) decides. The same allowlist supplies the grant for all department lifecycle operations in schema 26.
 - **Each credential has its own routes.** Session cookies work on internal routes, where Lantern rejects bearer tokens. Team API tokens work only on the read-only team routes. JFP One access tokens must be issued for Lantern's API and carry the scope an operation requires.
 - **MCP acts for one person.** Every MCP connection signs a person in through JFP One, so the agent works within that person's Lantern authority and approved scopes. Lantern uses a separate consented resource registration in [Forge](https://github.com/JesusFilm/forge/pull/3345).
@@ -31,7 +31,7 @@ Lantern moves toward API-first access gradually. In time, everything a person ca
 
 ## Member focus reads
 
-The [member contract](member-focus-reads.md) covers own-focus consent, account grants, current-department isolation and the acceptance walkthrough. Both MCP tool discovery and calls check authority.
+For Access [#252](https://github.com/JesusFilm/lantern/issues/252) and Find [#332](https://github.com/JesusFilm/lantern/issues/332), follow the [role-specific client setup](member-focus-reads.md#register-and-consent-on-staging), [owner grant and revocation calls](member-focus-reads.md#grant-access), and [Open my focus staging walkthrough](member-focus-reads.md#open-my-focus). Both MCP tool discovery and calls check authority.
 
 ## Owner access administration
 

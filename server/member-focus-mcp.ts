@@ -16,7 +16,9 @@ export const focusTools = [
   },
   {
     name: 'focuses.get',
-    description: 'Open my selected focus. Objective and goal numbers refer only to this focus ID and version. Redisplay choices after a version change.',
+    description: 'Open my selected focus. Objective and goal numbers refer only to this focus ID and version. Redisplay choices after a version change. '
+      + 'The submitted field is true only when this exact version was requested for review. Confirmation advances the version and sets status to confirmed. '
+      + 'The latestRequestedVersion field gives the last version sent for review, or null if there is no recorded request.',
     inputSchema: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } }, required: ['id'], additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
@@ -50,7 +52,7 @@ export async function memberFocusAccess(db: Pool, subject: string, account: Link
         result = { focuses: rows.map(({id,title,start,end,status,version}) => ({id,title,start,end,status,version})) };
       } else {
         if (Object.keys(args).length !== 1 || !isId(args.id)) throw new DepartmentError(400, 'invalid_input', 'Choose a valid focus ID.');
-        const focus = await readOwnedFocus(client, current.userId, current.departmentId, args.id);
+        const focus = await readOwnedFocus(client, current.userId, current.departmentId, args.id.toLowerCase());
         result = {
           ...focus, submitted: focus.latestRequestedVersion === focus.version,
           sections: focus.sections.map((section, index) => ({

@@ -12,7 +12,7 @@ import { findLinkedAccount, type LinkedAccount } from './delegated-account.js';
 import type { Pool } from 'pg';
 import { featureEnabled, type FeatureConfig } from './features.js';
 
-import { isPeopleAction, peopleOperation, peopleTools, type PeopleAction } from './owner-people.js';
+import { isPeopleAction, ownerActionVisible, peopleOperation, peopleTools, type PeopleAction } from './owner-people.js';
 type OwnerAction = DepartmentAction | PeopleAction;
 export interface OwnerPrincipal {
   focusGrantsEnabled: boolean;
@@ -86,7 +86,7 @@ export async function linkedOwner(
         const current = await findLinkedAccount(client, subject);
         const denied = refusal(current, account.id);
         if (denied) throw denied;
-        if (action.startsWith('agentAccess.') && !featureEnabled(features, 'member-focus-mcp', account.email))
+        if (!ownerActionVisible(action, featureEnabled(features, 'member-focus-mcp', current?.email)))
           throw new DepartmentError(404, 'not_found', 'Not found.');
         const result = isPeopleAction(action) ? await peopleOperation(client, action, args, ownerEmails, account.id) : await departmentOperation(client, account.id, action, args);
         const receiptTarget = 'id' in result && isId(result.id) ? result.id : target;

@@ -1,5 +1,5 @@
 import { memberFocusAccess, memberFocusScope } from './member-focus-mcp.js';
-import { peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
+import { ownerActionVisible, peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
 import { randomUUID } from 'node:crypto';
 import { DepartmentError, isId, isObject, type DepartmentAction } from './department-lifecycle.js';
 import { logFailure } from './request-logging.js';
@@ -42,7 +42,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   }
 
   if (!ownerEnabled) router.all([...peoplePaths, departmentsPath, detailPath], (_req, res) => { res.status(404).json({error:'Not found.'}); });
-  if (!memberEnabled) router.all(peopleActions.filter(name => name.startsWith('agentAccess.')).map(name => peopleTools[name].path),
+  if (!memberEnabled) router.all(peopleActions.filter(name => !ownerActionVisible(name, memberEnabled)).map(name => peopleTools[name].path),
     (_req, res) => { res.status(404).json({error:'Not found.'}); });
   const resource = origin + mcpPath;
   const challenge = (requested: string) => `Bearer resource_metadata="${origin + metadataPath}", scope="${requested}"`;
@@ -132,7 +132,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       path,
       async (req: Request, res: Response, next: NextFunction) => {
         res.locals.owner = await requireOwner(req, res, 'rest', action);
-        if (action.startsWith('agentAccess.') && !res.locals.owner.focusGrantsEnabled)
+        if (!ownerActionVisible(action, res.locals.owner.focusGrantsEnabled))
           throw new DepartmentError(404, 'not_found', 'Not found.');
         next();
       },
@@ -199,6 +199,8 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   });
   type McpResponse = Response<unknown, { access: McpAccess }>;
   router.post(mcpPath, async (req: Request, res: McpResponse, next: NextFunction) => {
+    // With both roles enabled, default to member consent. Admin clients explicitly
+    // request lantern:admin from the scopes advertised in resource metadata.
     const token = await verify(req, res, memberEnabled ? memberFocusScope : scope);
     const access: McpAccess = {};
     const account = await findLinkedAccount(db, token.subject);

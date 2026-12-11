@@ -1,5 +1,5 @@
 import { focusTools, type FocusRead } from './member-focus-mcp.js';
-import { peopleActions, peopleTools } from './owner-people.js';
+import { ownerActionVisible, peopleActions, peopleTools } from './owner-people.js';
 import { actions, fields, DepartmentError } from './department-lifecycle.js';
 import type { Request, Response } from 'express';
 import type { OwnerPrincipal } from './owner-administration.js';
@@ -117,7 +117,7 @@ export async function handleMcp(req: Request, res: Response, { owner, readFocus 
       return;
     case 'tools/list':
       res.json({ ...reply, result: { tools: [
-        ...(owner ? tools.filter(tool => owner.focusGrantsEnabled || !tool.name.startsWith('agentAccess.')) : []),
+        ...(owner ? tools.filter(tool => ownerActionVisible(tool.name, owner.focusGrantsEnabled)) : []),
         ...(readFocus ? focusTools : []),
       ] } });
       return;
@@ -129,7 +129,7 @@ export async function handleMcp(req: Request, res: Response, { owner, readFocus 
       }
       const focusTool = readFocus && focusTools.find(tool => tool.name === params.name);
       const action = owner && (actions.find(candidate => params.name === 'departments.' + candidate)
-        ?? peopleActions.find(name => params.name === name && (owner.focusGrantsEnabled || !name.startsWith('agentAccess.'))));
+        ?? peopleActions.find(name => params.name === name && ownerActionVisible(name, owner.focusGrantsEnabled)));
       if (!focusTool && !action) {
         res.json({ ...reply, error: { code: -32602, message: 'Unknown MCP tool.' } });
         return;

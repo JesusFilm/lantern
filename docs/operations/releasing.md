@@ -35,7 +35,7 @@ Use the manual schema-change release and the [staging agent journey and rollback
 
 ## Member focus reads (schema 28)
 
-Follow the [member MCP release and staging walkthrough](../api/member-focus-reads.md#release). Keep the member flag off until the compatible Forge registration and Lantern migration are ready.
+Follow the [member MCP release and staging walkthrough](../api/member-focus-reads.md#release). Deploy the Forge consent registration first. Staging enables member focus reads by default once schema 28 and the new application are serving. Preserve the restricted production setting during release.
 
 ## Manual release and schema changes
 

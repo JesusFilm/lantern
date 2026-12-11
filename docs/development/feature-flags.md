@@ -35,6 +35,8 @@ A flagged feature that needs a schema change must keep the migration compatible 
 
 Set states in the webapp's `LANTERN_FEATURES` variable, for example `focus-notes=preview,team-calendar=on`. A registered feature with no setting is off in production and on in stage and local environments by default. To hide a feature on stage or locally, set it to `off` there.
 
+`member-focus-mcp` defaults on in staging and off in local and production environments. Its [member access contract](../api/member-focus-reads.md) describes consent, grants, preview audiences and current-department checks.
+
 `owner-api` requires explicit opt-in and an explicit `LANTERN_ENV` in every environment. Its owner list
 applies in both `on` and `preview`. The latter also checks the account against
 `LANTERN_PREVIEW_EMAILS` after OAuth, with public OAuth discovery in both enabled
