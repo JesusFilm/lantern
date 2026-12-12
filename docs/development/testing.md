@@ -133,6 +133,10 @@ desktop and phone widths using a fixture identity provider. They do not establis
 real JFP identity continuity or certify a physical phone; follow the
 [identity cutover procedure](../operations/identity-cutover.md) for hosted checks.
 
+## Testing uncertain requests
+
+To test an uncertain write, let the real handler commit and then drop its response in the browser. Run a separate case that blocks the request before it reaches the handler. Check the member's retained edit and read back the saved state through an authorized session in both cases. The [request recovery audit](../research/browser-request-recovery.md#repeating-the-checks) includes repeatable checks for team reads, weekly plans, record creation and progress notes.
+
 ## Progress-save diagnostics
 
 Progress writes carry a random per-attempt operation ID. The server logs `progress-save`
