@@ -163,11 +163,9 @@ test("goal ideas preserve the selected action and date, and the final check need
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("button", { name: "Try the workshop materials with captions", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Try the workshop materials with captions", exact: true }).click();
-    await page.getByLabel("Target date", { exact: true }).fill(day(61));
-    await page.getByRole("button", { name: "Next", exact: true }).click();
-    await expect(page.getByRole("alert")).toContainText("within this position focus period");
-    assert.equal(f.calls.filter(c => c.stage === "goal").length, 0);
-    await page.getByLabel("Target date", { exact: true }).fill(day(30));
+    const target = page.getByLabel("Target date", { exact: true });
+    assert.equal(await target.getAttribute("max"), null);
+    await target.fill(day(61));
     await expect(page.getByRole("alert")).toHaveCount(0);
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByText("Choose a workshop within your control.", { exact: true })).toBeVisible();
@@ -180,6 +178,7 @@ test("goal ideas preserve the selected action and date, and the final check need
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Check objective", exact: true })).toBeVisible();
     assert.equal(f.calls.length, callsBeforeFinalCheck);
+    assert.equal(f.calls.filter(c => c.stage === "goal").at(-1)?.context.date, day(61));
     assert.equal(f.calls.filter(c => c.stage === "goal").at(-1)?.context.action, "Try the workshop materials with captions");
     await page.getByRole("button", { name: "Save objective", exact: true }).click();
     await expect(page.getByRole("region", { name: "Add objective", exact: true })).toHaveCount(0);
@@ -207,6 +206,9 @@ test("the coach's target date rejects past days inside an active focus", async (
     const target = page.getByLabel("Target date", { exact: true });
     await expect(target).toHaveAttribute("min", today);
     await target.fill(yesterday);
+    await page.getByRole("button", { name: "Switch to Write myself", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("today or later");
+    await expect(target).toHaveValue(yesterday);
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("today or later");
     assert.equal(f.calls.filter(call => call.stage === "goal").length, 0);
@@ -216,7 +218,7 @@ test("the coach's target date rejects past days inside an active focus", async (
   } finally { await f.close(); }
 });
 
-test("the target-date minimum uses a future focus start", async () => {
+test("the coach accepts today even before a future focus starts", async () => {
   const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
   const start = day(10), end = day(30);
   const f = await world(stage => stage === "clarify"
@@ -232,12 +234,8 @@ test("the target-date minimum uses a future focus start", async () => {
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await page.getByRole("button", { name: "Review workshop materials", exact: true }).click();
     const target = page.getByLabel("Target date", { exact: true });
-    await expect(target).toHaveAttribute("min", start);
-    await target.fill(day(9));
-    await page.getByRole("button", { name: "Next", exact: true }).click();
-    await expect(page.getByRole("alert")).toContainText("within this position focus period");
-    assert.equal(f.calls.filter(call => call.stage === "goal").length, 0);
-    await target.fill(start);
+    await expect(target).toHaveAttribute("min", day(0));
+    await target.fill(day(0));
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByLabel("SMART goal", { exact: true })).toBeVisible();
   } finally { await f.close(); }

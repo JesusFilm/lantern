@@ -126,6 +126,15 @@ export const benchmarkScenarios: BenchmarkScenario[] = [
     },
   },
   {
+    ...base, id: "bench-goal-after-focus", category: "proficient", role: "Engineering lead",
+    summary: "A member chooses a goal deadline beyond the end of this focus.",
+    work: "Help new engineers set up their development environment using our setup guide.",
+    member: { replies: [{ when: /./, say: "New engineers should be able to set up their environment independently." }] },
+    typeChoice: "normal", goals: [{ action: "Test the setup guide with three new engineers", date: "2027-12-31" }],
+    expect: { criteria: ["Keep the member’s December target on the goal even though the focus ends in April."] },
+    contract: { goals: 1, goalIncludes: [{ label: "setup guide", pattern: /guide/i }] },
+  },
+  {
     ...base, id: "bench-undated-checklist", category: "proficient", role: "Workshop trainer", issues: ["#195"],
     summary: "The member explicitly leaves an onboarding checklist goal undated.",
     work: "Help workshop trainers prepare new colleagues by documenting the onboarding checklist.",
@@ -466,7 +475,7 @@ export function evaluate(transcript: Transcript, scenario: BenchmarkScenario): {
   const own = new Set(numbers(memberText(transcript, scenario)));
   const invented = [objective, ...goals].flatMap(numbers).filter((n) => !own.has(n));
   add("no invented numbers", !invented.length, invented.join(", "));
-  add("goal dates in focus period", !metrics.dateIssues.length, metrics.dateIssues.join("; "));
+  add("goal dates respect member choices and local day", !metrics.dateIssues.length, metrics.dateIssues.join("; "));
   const said = memberText(transcript, scenario);
   const written = transcript.outcome.plans.filter((plan) => plan.goal);
   const drifted = written.filter((plan) => !keepsAction(plan.action, goalText(plan.goal!)));

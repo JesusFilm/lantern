@@ -47,19 +47,26 @@ test("redesigned review uses department context without example leakage and is h
   } finally { await f.close(); }
 });
 
-test("redesigned date validation rejects out-of-period goals before inference and preserves access isolation", async () => {
+test("coaching accepts future dates beyond the focus and rejects past dates before inference", async () => {
   let calls = 0;
   const coach: CoachProvider = { async suggest(_s, _c, validate) { calls++; return validate({ goal: `By ${activeDate}, review failure reports.` }); } };
   const f = await coachingFixture(coach, resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on" }, "local"));
   try {
-    for (const date of [day(-31), day(91), ""]) {
+    for (const date of [day(-31), "2027-02-29", ""]) {
       assert.equal((await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context: { ...activeCheckpoint, date } })).status, 400);
     }
     assert.equal(calls, 0);
     const focus = await (await f.request("member", "/api/focuses", "POST", { title: "Private", start: checkpoint.start, end: checkpoint.end, sections: [] })).json();
     assert.equal((await f.request("peer", "/api/coach/suggest", "POST", { stage: "review", context: checkpoint, focusId: focus.id, version: focus.version })).status, 404);
     assert.equal(calls, 0);
-    assert.equal((await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context: activeCheckpoint })).status, 200);
+    for (const date of [activeCheckpoint.date, day(91)]) {
+      const response = await f.request("member", "/api/coach/suggest", "POST", {
+        stage: "goal", context: { ...activeCheckpoint, date },
+      });
+      assert.equal(response.status, 200);
+      const label = new Date(date + "T12:00:00Z").toLocaleDateString("en-NZ", { dateStyle: "long", timeZone: "UTC" });
+      assert.ok((await response.json()).goal.startsWith("By " + label + ","));
+    }
   } finally { await f.close(); }
 });
 
@@ -144,8 +151,11 @@ test("Lantern owns provisional and selected dates even when the coach supplies d
       const goal = await (await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context: activeCheckpoint })).json();
       assert.equal(goal.goal, `By ${activeDate}, review failure reports.`);
     }
+    // The month describes the reports the member chose, not a deadline supplied by the model.
     suppliedGoal = "By reviewing reports from January 2026, identify recurring failures.";
-    const goal = await (await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context: activeCheckpoint })).json();
+    const goal = await (await f.request("member", "/api/coach/suggest", "POST", {
+      stage: "goal", context: { ...activeCheckpoint, action: "Review reports from January 2026" },
+    })).json();
     assert.equal(goal.goal, `By ${activeDate}, by reviewing reports from January 2026, identify recurring failures.`);
   } finally { await f.close(); }
 });
@@ -1145,4 +1155,20 @@ test("guided wording carries an explicitly undated choice without generating a d
       assert.equal((await response.json()).goal,"review the workshop checklist.");
     }
   } finally {await f.close();}
+});
+
+test("legacy coaching keeps the member’s date when the provider uses the focus end", async () => {
+  const provider: CoachProvider = { async suggest(_system, _input, validate) {
+    return validate({ goal: "By 30 June 2027, publish the setup guide." });
+  } };
+  const f = await coachingFixture(provider, resolveFeatureConfig({
+    LANTERN_FEATURES: "coach=on,coach-redesign=off,smart-goal-target-date=off",
+  }, "local"), { now: () => new Date("2026-12-14T00:00:00Z") });
+  try {
+    const response = await f.request("member", "/api/coach/suggest", "POST", {
+      stage: "goal", context: { ...checkpoint, entry: "goal", end: "2027-06-30", date: "2027-12-31" },
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).goal, "By 31 December 2027, publish the setup guide.");
+  } finally { await f.close(); }
 });

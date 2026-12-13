@@ -14,11 +14,12 @@ async function browserFixture(coach?: Parameters<typeof coachingFixture>[0], fea
     });
   f.app.use(vite.middlewares);
   const browser = await chromium.launch(),
-    context = await browser.newContext({ hasTouch });
+    context = await browser.newContext({ hasTouch, timezoneId: "UTC" });
   await context.addCookies([
     { name: "lantern-session", value: "member", url: f.origin },
   ]);
   const page = await context.newPage();
+  await page.clock.setFixedTime(new Date("2026-11-01T12:00:00Z"));
   page.setDefaultTimeout(3000);
   return {
     ...f,
@@ -110,7 +111,6 @@ test("identical goals retain their own dates through removal and authoring metho
       goalTargetDates: [{ goal: 1, targetDate: "2026-12-01" }, { goal: 2, targetDate: "2026-12-06" }] };
     await f.admin.query("UPDATE position_focuses SET sections=$2 WHERE id=$1", [saved.id, JSON.stringify([historical])]);
     const page = f.page;
-    await page.clock.setFixedTime(new Date("2026-11-01T12:00:00Z"));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(f.origin + "/?focus=" + saved.id);
     const row = page.locator(".read-goal").last();
@@ -1061,5 +1061,36 @@ test("the goal date reads as a separate field with a closely paired opt-out", as
         }
       }
     }
+  } finally { await f.close(); }
+});
+
+test("manual objective goals can fall before and after a future focus", async () => {
+  const f = await browserFixture(undefined, resolveFeatureConfig({}, "local"));
+  try {
+    const { page } = f;
+    const saved = await (await f.request("member", "/api/focuses", "POST", {
+      ...draft, start: "2027-01-01", end: "2027-06-30", sections: [],
+    })).json();
+    await page.goto(f.origin + "/?focus=" + saved.id);
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await button("Add objective").click();
+    await page.getByLabel("Objective", { exact: true }).fill("Help new engineers get started");
+    await page.getByLabel(/Other —/).check();
+    await button("Add SMART goal").click();
+    await page.getByLabel("SMART goal 1").fill("Test the setup guide");
+    const date = page.getByLabel("Target date", { exact: true }).first();
+    await expect(date).toHaveAttribute("min", "2026-11-01");
+    assert.equal(await date.getAttribute("max"), null);
+    await date.fill("2026-10-31");
+    await button("Save objective").click();
+    await expect(page.getByRole("alert")).toHaveText("Choose a target date today or later.");
+    await date.fill("2026-11-01");
+    await button("Add SMART goal").click();
+    await page.getByLabel("SMART goal 2").fill("Review feedback");
+    await page.getByLabel("Target date", { exact: true }).last().fill("2027-12-31");
+    await button("Save objective").click();
+    await expect(page.locator(".read-goal")).toHaveCount(2);
+    await page.reload();
+    await expect(page.locator(".read-goal time")).toHaveText(["1 November 2026", "31 December 2027"]);
   } finally { await f.close(); }
 });

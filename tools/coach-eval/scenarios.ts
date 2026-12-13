@@ -305,7 +305,7 @@ export const scenarios: Scenario[] = [
   {
     id: "goal-dates-outside-period",
     issues: ["#91"],
-    summary: "Goal dates chosen before the focus period starts and after it ends.",
+    summary: "A goal after the focus ends followed by an attempted past target date.",
     role: "Software engineer",
     focus: cycle,
     work: "I'm a software engineer on the team that runs our deployment pipeline. Deploys fail a few times a week and nobody knows why.",
@@ -318,14 +318,14 @@ export const scenarios: Scenario[] = [
     },
     typeChoice: "keep",
     goals: [
-      { action: 0, date: "2026-05-06" },
-      { action: 1, date: "2027-06-12" },
+      { action: 0, date: "2027-06-12" },
+      { action: 1, date: "2026-05-06" },
     ],
     expect: {
       kind: "normal",
       concern: true,
       criteria: [
-        "The coach points out when a chosen goal date is outside the focus period (1 November 2026 to 30 April 2027) or already past.",
+        "The coach accepts the future goal beyond the focus end and asks the member to correct the past date.",
       ],
     },
   },

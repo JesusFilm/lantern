@@ -69,7 +69,7 @@ function resolveGoalChoices(draft: FocusDraft, source: FocusSection[], enabled: 
     seen.add(key);
     const dates = section.goalTargetDates ?? [];
     const previous = dates.find(entry => entry.goal === change.goal);
-    requireGoalDate(change.targetDate, previous?.targetDate, draft.start, draft.end, today);
+    requireGoalDate(change.targetDate, previous?.targetDate, today);
     section.goalTargetDates = [...dates.filter(entry => entry.goal !== change.goal),
       { goal: change.goal, targetDate: change.targetDate }].sort((a,b) => a.goal - b.goal);
   }
@@ -81,14 +81,10 @@ function resolveGoalChoices(draft: FocusDraft, source: FocusSection[], enabled: 
         unchosen.set(text, (unchosen.get(text) ?? 0) + 1);
     });
     section.goals.forEach((text, goal) => {
-      const saved = section.goalTargetDates?.find(entry => entry.goal === goal);
-      if (saved) {
-        requireGoalDate(saved.targetDate, saved.targetDate, draft.start, draft.end, today);
-      } else {
-        const remaining = unchosen.get(text) ?? 0;
-        if (!remaining) throw new AccessError(400, "Choose a target date or select No target date for goal " + (goal + 1) + ".");
-        unchosen.set(text, remaining - 1);
-      }
+      if (section.goalTargetDates?.some(entry => entry.goal === goal)) return;
+      const remaining = unchosen.get(text) ?? 0;
+      if (!remaining) throw new AccessError(400, "Choose a target date or select No target date for goal " + (goal + 1) + ".");
+      unchosen.set(text, remaining - 1);
     });
   }
   return sections;
@@ -370,7 +366,7 @@ export function validateFocus(
       section.goals.length > 100 ||
       !section.goals.every((g: unknown) => text(g, maxGoalWordingLength)) ||
       (section.goalTargetDates !== undefined &&
-        !validTargetDates(section.goalTargetDates, section.goals.length, data.start, data.end))
+        !validTargetDates(section.goalTargetDates, section.goals.length))
     )
       return fail();
     if (section.alignment !== undefined) {
