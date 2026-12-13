@@ -112,3 +112,24 @@ test("both coaching modes keep the selected deadline without adding a second one
     assert.equal(draft(action, action), "By 31 December 2027, compare applications received by 30 June with those received by 31 July.");
   }
 });
+
+test("dated coaching replaces yearless prefixes and rejects new timing inside a goal", () => {
+  for (const redesigned of [false, true]) {
+    for (const entry of ["goal", "goal-refinement"] as const) {
+      const draft = (goal: string, source = "Publish the setup guide.") =>
+        validateSuggestion("goal", { goal }, [], redesigned, {
+          entry, date: "2027-12-31", end: "2027-06-30",
+          ...(entry === "goal" ? { action: source } : { goal: source }),
+        }).goal;
+      for (const period of ["the end of June", "June", "the end of Q2", "Q2"]) {
+        assert.throws(() => draft("Publish the setup guide by " + period + "."));
+        assert.equal(draft("By " + period + ", publish the setup guide."), "By 31 December 2027, publish the setup guide.");
+      }
+      for (const added of ["within two weeks", "by close of business", "before the launch"]) {
+        assert.throws(() => draft("Publish the setup guide " + added + "."));
+      }
+      const source = "Count applications received by the end of June.";
+      assert.equal(draft(source, source), "By 31 December 2027, count applications received by the end of June.");
+    }
+  }
+});

@@ -124,7 +124,8 @@ const day = "\\d{1,2}(?:st|nd|rd|th)?";
 // Lantern adds the selected date itself, so a model's own deadline phrase is removed first:
 // exact dates, and month, quarter or year phrases such as "By the end of March 2027" or "By mid-2027".
 const part = "(?:(?:the )?(?:end|start|beginning|middle) of |mid-?|early |late )";
-const period = `(?:${part}?(?:${month}|Q[1-4]),? |${part})\\d{4}`;
+const monthOrQuarter = `${part}?(?:${month}|Q[1-4])`;
+const period = `(?:${monthOrQuarter},? |${part})\\d{4}`;
 const deadlineDate = `(?:\\d{4}-\\d{2}-\\d{2}|${day} ${month} \\d{4}|${month} ${day},? \\d{4}|${period})`;
 const modelDeadline = new RegExp(`^By ${deadlineDate},\\s*`, "i");
 const numericDate = "\\d{1,4}[-/.]\\d{1,2}(?:[-/.]\\d{1,4})?";
@@ -132,7 +133,7 @@ const weekday = "(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
 const unit = "(?:day|week|month|quarter|year)";
 const relativeDate = `(?:today|tomorrow|yesterday|tonight|(?:(?:this|next|last) )?${weekday}|(?:this|next|last) ${unit}|(?:the )?(?:start|end) of (?:the |this |next )?${unit})`;
 const refinementDate = `(?:${deadlineDate}|${day} ${month}|${month} ${day}|${numericDate}|${relativeDate})`;
-const refinementPrefix = new RegExp(`^By ${refinementDate},\\s*`, "i");
+const refinementPrefix = new RegExp(`^By (?:${refinementDate}|${monthOrQuarter}),\\s*`, "i");
 const calendarReference = new RegExp(`\\b${refinementDate}\\b`, "gi");
 
 // "By" alone also describes grouping and method. Only compare expressions
@@ -140,10 +141,9 @@ const calendarReference = new RegExp(`\\b${refinementDate}\\b`, "gi");
 const eventCutoff = /\b(?:by (?:close of (?:business|play)|(?:the )?(?:end|start|close|beginning) of)|(?:before|prior to|ahead of|in time for|by the time|when|once|until) (?:the |our |this |next )?[a-z-]+)\b/gi;
 const timeAnchor = new RegExp(`\\b(?:${month}|${weekday}|minutes?|hours?|days?|weeks?|fortnights?|months?|quarters?|years?|sprints?|weekends?|midnight|noon|EOD|EOB|COB|ASAP|deadline|spring|summer|autumn|winter|Q[1-4])\\b`, "gi");
 const timeWindow = /\b(?:within|in|over|before|after|by|during|for) (?:[a-z\d-]+ ){0,5}(?:minutes?|hours?|days?|weeks?|fortnights?|months?|quarters?|years?|sprints?)\b/gi;
-function calendarReferences(wording: string, structured: boolean): string[] {
+function calendarReferences(wording: string): string[] {
   const text = wording.toLowerCase();
   const dates = [...text.matchAll(calendarReference)].map(match => match[0]);
-  if (!structured) return dates;
   return [...dates, ...(text.match(timeWindow) ?? []), ...(text.match(timeAnchor) ?? []), ...(text.match(eventCutoff) ?? [])];
 }
 
@@ -159,15 +159,15 @@ export function datedGoal(text: string, selected: string, refiningFrom?: string)
   return 'By ' + label + ', ' + (modelDeadline.test(text.trim()) || refiningFrom !== undefined && refinementPrefix.test(text.trim()) ? action : lowerCaseOrdinaryOpening(action));
 }
 
-function goalAction(text: string, refiningFrom?: string, structured = false) {
+function goalAction(text: string, refiningFrom?: string) {
   const original = text.trim();
-  const prefix = structured || refiningFrom !== undefined ? refinementPrefix : modelDeadline;
+  const prefix = refiningFrom !== undefined ? refinementPrefix : modelDeadline;
   const action = original.replace(prefix, "");
   if (refiningFrom !== undefined) {
     // Dates within the action can define its scope. Decline a changed date rather than editing the member's meaning.
     const source = refiningFrom.trim().replace(prefix, "").toLowerCase();
-    const before = calendarReferences(source, structured);
-    const after = calendarReferences(action, structured);
+    const before = calendarReferences(source);
+    const after = calendarReferences(action);
     if (before.length !== after.length || before.some((value, index) => value !== after[index])) return undefined;
   }
   return action.trim() || undefined;
@@ -369,12 +369,12 @@ export function validateSuggestion(
   const result = redesigned ? memberFacingCoachText(value as ModelSuggestion, context) : value as ModelSuggestion;
   // A review assesses supplied wording; it never rewrites it.
   if (redesigned && stage === "review") delete result.objective;
+  const source = context?.entry === "goal-refinement" ? context.goal ?? "" : context?.action ?? "";
   if (context?.targetDate !== undefined && result.goal) {
-    const action = goalAction(result.goal, context.entry === "goal-refinement" ? context.goal : context.action ?? "", true);
+    const action = goalAction(result.goal, source);
     if (!action) return fail();
     result.goal = action;
   } else if ((redesigned || stage === "goal") && context && result.goal && date(context.date)) {
-    const source = context.entry === "goal-refinement" ? context.goal ?? "" : context.action ?? "";
     const dated = datedGoal(result.goal, context.date, source);
     if (!dated) return fail();
     result.goal = dated;
