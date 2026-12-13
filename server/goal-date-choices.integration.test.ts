@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coachingFixture, draft } from "./coach-test-support.js";
+import { checkpoint, coachingFixture, draft } from "./coach-test-support.js";
 import { resolveFeatureConfig } from "./features.js";
 
 test("an explicit opt-out can be added, dated, and frozen in the reviewed version", async () => {
@@ -131,5 +131,30 @@ test("goal dates follow the member's local day independently of the focus period
     const saved = await (await f.request("member", path)).json();
     assert.equal(saved.end, update.end);
     assert.deepEqual(saved.sections[0].goalTargetDates, dates);
+  } finally { await f.close(); }
+});
+
+test("a coached save can add a future deadline after the draft period has ended", async () => {
+  let now = new Date("2026-12-11T12:00:00Z");
+  const f = await coachingFixture(undefined, resolveFeatureConfig({}, "local"), { now: () => now });
+  try {
+    const period = { title: draft.title, start: "2026-07-01", end: "2026-12-31" };
+    const created = await f.request("member", "/api/focuses", "POST", { ...period, sections: [] });
+    assert.equal(created.status, 201);
+    const { id, version } = await created.json();
+    now = new Date("2027-01-02T00:00:00Z");
+    const goal = "Review release reports with the team";
+    const save = (targetDate: string) => f.request("member", "/api/coach/save", "POST", {
+      id, version,
+      draft: { ...period, sections: [{ ...draft.sections[0], goals: [goal] }], timeZone: "UTC",
+        goalDateChanges: [{ section: 0, goal: 0, targetDate }] },
+      checkpoint: { ...checkpoint, ...period, goal, date: targetDate, targetDate },
+    });
+    assert.equal((await save("2027-01-01")).status, 400);
+    assert.equal((await save("2028-02-29")).status, 200);
+    const record = await (await f.request("member", "/api/coach/focuses/" + id)).json();
+    assert.equal(record.focus.end, period.end);
+    assert.deepEqual(record.focus.sections[0].goalTargetDates, [{ goal: 0, targetDate: "2028-02-29" }]);
+    assert.equal(record.checkpoint.targetDate, "2028-02-29");
   } finally { await f.close(); }
 });
