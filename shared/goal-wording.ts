@@ -12,7 +12,13 @@ export function lowerCaseOrdinaryOpening(action: string): string {
 
 /** Older coached goals store their deadline in the "By 1 February 2027," prefix. */
 export function legacyGoalDate(text: string | undefined) {
-  const deadline = /^By (\d{1,2} [A-Za-z]+ \d{4}),/i.exec(text ?? "")?.[1];
-  const parsed = deadline ? Date.parse(deadline + " 12:00 UTC") : NaN;
-  return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : undefined;
+  const parts = /^By (\d{1,2}) ([A-Za-z]+) (\d{4}),/i.exec(text ?? "");
+  if (!parts) return undefined;
+  const [, day, month, year] = parts;
+  const parsed = new Date(day + " " + month + " " + year + " 12:00 UTC");
+  // Date parsing can roll a non-leap 29 February into March or accept a partial month.
+  if (parsed.getUTCDate() !== Number(day) || parsed.getUTCFullYear() !== Number(year)) return undefined;
+  const name = parsed.toLocaleString("en-NZ", { month: "long", timeZone: "UTC" }).toLowerCase();
+  if (month!.toLowerCase() !== name && month!.toLowerCase() !== name.slice(0, 3)) return undefined;
+  return parsed.toISOString().slice(0, 10);
 }

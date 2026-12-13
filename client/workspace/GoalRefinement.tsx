@@ -24,7 +24,8 @@ export function GoalRefinement({context, focusId, version, savedDate, structured
   const [notice, setNotice] = useState("");
   const [date, setDate] = useState(context.date);
   const today = localToday();
-  const dateError = goalDateError(context.targetDate === null ? null : date, savedDate, today);
+  const undated = structured ? context.targetDate === null : savedDate === null;
+  const dateError = goalDateError(undated ? null : date, savedDate, today);
   const request = useRef<AbortController | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => () => request.current?.abort(), []);

@@ -338,7 +338,7 @@ export function ObjectiveEditor({
     // It is never silently excluded from Save objective.
     if (next === "manual" && (stage === "action" || stage === "goal" || pendingReply.current?.origin === "action")) {
       // The legacy editor embeds the deadline in the wording on this transition.
-      if (!datedGoals && plan.date && plan.date < localToday()) {
+      if (!datedGoals && goalDateError(plan.date, undefined, localToday(), false)) {
         setError("Choose a target date today or later.");
         return;
       }
@@ -564,7 +564,7 @@ export function ObjectiveEditor({
       if (datedGoals && !plan.noTarget && goalDateError(plan.date, undefined, localToday())) {
         setDateAttempt("plan"); document.getElementById("goal-date")?.focus(); return;
       }
-      if (!datedGoals && (!plan.date || plan.date < localToday())) {
+      if (!datedGoals && goalDateError(plan.date, undefined, localToday())) {
         setError("Choose a target date today or later."); return;
       }
       const signature = planSignature;
@@ -675,8 +675,11 @@ export function ObjectiveEditor({
     else if (
       stage === "action" &&
       (!plan.action || window.confirm("Discard this unfinished goal?"))
-    )
+    ) {
+      setPlan({ actions: plan.actions, action: "", date: initialGoalDate(), text: "" });
+      setDateAttempt(undefined);
       setStage("goals");
+    }
   }
   const pendingAlignment = {
     other: edit.alignment.other,
@@ -777,7 +780,8 @@ export function ObjectiveEditor({
     const saved = goalTargetDate(source, row.sourceGoal);
     const savedDate = !datedGoals && saved === undefined && row.sourceGoal !== undefined
       ? legacyGoalDate(source?.goals[row.sourceGoal]) : saved;
-    const date = datedGoals ? rowChoice(row) ?? "" : saved ?? legacyGoalDate(row.text) ?? note?.date ?? "";
+    const date = datedGoals || saved !== undefined
+      ? rowChoice(row) ?? "" : legacyGoalDate(row.text) ?? note?.date ?? "";
     return <GoalRefinement key={JSON.stringify([index,row.text,date,note?.feedback])}
       focusId={edit.source.id} version={edit.source.version} savedDate={savedDate} structured={datedGoals} feedback={note?.feedback}
       context={{...context(),entry:"goal-refinement",action:row.text,goal:row.text,date,sectionIndex:edit.section,goalIndex:row.sourceGoal,...(datedGoals && {targetDate:rowChoice(row)}),concern:note?.feedback ?? "",

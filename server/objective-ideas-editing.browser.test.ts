@@ -14,7 +14,8 @@ async function authoring(t: TestContext, coach: CoachProvider, touchWidth?: numb
   const features = resolveFeatureConfig({
     LANTERN_FEATURES: "objective-ideas=on,coach=on,coach-redesign=on,smart-goal-target-date=on,weekly-goal-privacy=on",
   }, "local");
-  const f = await coachingFixture(coach, features, { now: () => fixtureNow });
+  const states = new Map(features.states);
+  const f = await coachingFixture(coach, { ...features, states }, { now: () => fixtureNow });
   t.after(() => f.close());
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "spa" });
   t.after(() => vite.close());
@@ -26,7 +27,7 @@ async function authoring(t: TestContext, coach: CoachProvider, touchWidth?: numb
   await page.clock.setFixedTime(fixtureNow);
   await page.context().addCookies([{ name: "lantern-session", value: "member", url: f.origin }]);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  return { ...f, page, button };
+  return { ...f, page, button, states };
 }
 
 async function pickGuidedIdea(f: Awaited<ReturnType<typeof authoring>>) {
@@ -324,4 +325,53 @@ test("a guided goal after the focus end keeps its date through refinement, revie
   await expect(f.page.getByText(proposal, { exact: true })).toBeVisible();
   const saved = await (await f.request("member", "/api/focuses/" + id)).json();
   assert.deepEqual(saved.sections[0].goalTargetDates, [{ goal: 0, targetDate }]);
+});
+
+test("refinement preserves saved opt-outs after target date editing is hidden", async t => {
+  const f = await authoring(t, { async suggest(_system, _payload, validate) {
+    return validate({ goal: "By 30 June 2027, record reviewer feedback." });
+  } });
+  const created = await f.request("member", "/api/focuses", "POST", {
+    ...draft, sections: [{ kind: "normal", objective: idea, goals: ["Test the guide"], alignment: { other: true, initiatives: [] } }],
+    goalDateChanges: [{ section: 0, goal: 0, targetDate: null }],
+  });
+  assert.equal(created.status, 201);
+  const { id } = await created.json();
+  f.states.set("smart-goal-target-date", "off");
+  await editSavedGoals(f, id);
+  await f.button("Refine this goal with AI").click();
+  await expect(f.page.getByLabel("Target date for this goal")).toHaveCount(0);
+  await f.button("Use this wording").click();
+  await f.button("Review draft").click();
+  await f.button("Save draft").click();
+  await expect(f.button("Edit objective")).toBeVisible();
+  const saved = await (await f.request("member", "/api/focuses/" + id)).json();
+  assert.deepEqual(saved.sections[0].goals, ["record reviewer feedback."]);
+  assert.deepEqual(saved.sections[0].goalTargetDates, [{ goal: 0, targetDate: null }]);
+});
+
+test("discarding a suggested goal clears both its deadline and its opt-out", async t => {
+  const actions = ["Test the guide", "Interview a new reviewer"];
+  const f = await authoring(t, { async suggest(_system, payload, validate) {
+    const { goals } = JSON.parse(payload);
+    if (goals) return validate({
+      directions: [{ wording: idea, why: "You planned reviewer training.", sources: [goals[0].id] }],
+    });
+    return validate({ actions });
+  } });
+  await pickGuidedIdea(f);
+  await f.page.getByLabel("Other — none of these apply").check();
+  await f.button("Next").click();
+  await f.button(actions[0]!).click();
+  const date = f.page.getByLabel("Target date", { exact: true });
+  const optOut = f.page.getByLabel("No target date", { exact: true });
+  for (const next of [actions[1]!, actions[0]!]) {
+    if (next === actions[1]) await date.fill("2028-03-01");
+    else await optOut.check();
+    f.page.once("dialog", dialog => dialog.accept());
+    await f.button("Back").click();
+    await f.button(next).click();
+    await expect(optOut).not.toBeChecked();
+    await expect(date).toHaveValue("");
+  }
 });

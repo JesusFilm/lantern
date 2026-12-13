@@ -1153,3 +1153,19 @@ test("guided wording carries an explicitly undated choice without generating a d
     }
   } finally {await f.close();}
 });
+
+test("legacy coaching keeps the member’s date when the provider uses the focus end", async () => {
+  const provider: CoachProvider = { async suggest(_system, _input, validate) {
+    return validate({ goal: "By 30 June 2027, publish the setup guide." });
+  } };
+  const f = await coachingFixture(provider, resolveFeatureConfig({
+    LANTERN_FEATURES: "coach=on,coach-redesign=off,smart-goal-target-date=off",
+  }, "local"), { now: () => new Date("2026-12-14T00:00:00Z") });
+  try {
+    const response = await f.request("member", "/api/coach/suggest", "POST", {
+      stage: "goal", context: { ...checkpoint, entry: "goal", end: "2027-06-30", date: "2027-12-31" },
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).goal, "By 31 December 2027, publish the setup guide.");
+  } finally { await f.close(); }
+});

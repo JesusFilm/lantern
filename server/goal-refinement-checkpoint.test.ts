@@ -51,3 +51,19 @@ test("refining legacy wording keeps its saved elapsed deadline but cannot introd
     await f.close();
   }
 });
+
+test("refinement cannot convert an impossible saved leap day into a different past deadline", async () => {
+  const provider: CoachProvider = { async suggest(_system, _input, validate) {
+    return validate({ goal: "Review the incident report." });
+  } };
+  const f = await coachingFixture(provider, resolveFeatureConfig({}, "local"), { now: () => new Date("2026-11-01T12:00:00Z") });
+  try {
+    const goal = "By 29 February 2026, review the incident report.";
+    const focus = await historicalFocus(f, { ...draft, sections: [{ ...draft.sections[0]!, goals: [goal] }] });
+    const response = await f.request("member", "/api/coach/suggest", "POST", {
+      stage: "goal", focusId: focus.id, version: focus.version,
+      context: { ...checkpoint, entry: "goal-refinement", goal, sectionIndex: 0, goalIndex: 0, date: "2026-03-01" },
+    });
+    assert.equal(response.status, 400);
+  } finally { await f.close(); }
+});

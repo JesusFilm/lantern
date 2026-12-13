@@ -373,7 +373,7 @@ export function validateSuggestion(
     const action = goalAction(result.goal, context.entry === "goal-refinement" ? context.goal : context.action ?? "", true);
     if (!action) return fail();
     result.goal = action;
-  } else if (redesigned && context && result.goal && date(context.date)) {
+  } else if ((redesigned || stage === "goal") && context && result.goal && date(context.date)) {
     const dated = datedGoal(result.goal, context.date, context.entry === "goal-refinement" ? context.goal ?? "" : undefined);
     if (!dated) return fail();
     result.goal = dated;

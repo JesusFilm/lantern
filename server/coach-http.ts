@@ -238,8 +238,13 @@ export function coachRoutes(
       if (context.entry === "goal-refinement" && context.sectionIndex !== undefined && context.goalIndex !== undefined) {
         const section = current.sections[context.sectionIndex];
         savedDate = goalTargetDate(section, context.goalIndex);
-        if (context.targetDate === undefined && savedDate === undefined)
+        // When date editing is hidden, retain the saved choice separately from the wording.
+        if (!goalDates(user) && savedDate !== undefined) {
+          context.targetDate = savedDate;
+          context.date = savedDate ?? "";
+        } else if (context.targetDate === undefined && savedDate === undefined) {
           savedDate = legacyGoalDate(section?.goals[context.goalIndex]);
+        }
       }
     }
     if (stage === "goal" && context.targetDate !== null) {
