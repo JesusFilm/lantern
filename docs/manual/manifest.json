@@ -3,7 +3,7 @@
   "editionDate": "2026-12-14",
   "deck": "e06d6f9b7fbbcfddfeeb8061a74f78cdb768c275d7892d7994c0e7598ab6186b",
   "sources": {
-    "fingerprint": "65ffa7b7273f4b8c5afc01f852295d1338daeb0169b5b162a2526e1d7ba51648",
+    "fingerprint": "d62efd0a3dc712d177ff2b2db2f364fb46c041f381b193b522cd97c480487d67",
     "files": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -122,7 +122,7 @@
       "server/changelog-pr.ts": "ed243f5e2d5212543d2ecc5a4bc84cf7193b44e349c25527b9a7ce8f8378cae0",
       "server/changelog.ts": "a4cdc3a6e0da0e72ff71e5d5a00826db57f0c830f62df66b3fc6eb5780cd46d6",
       "server/coach-admission.ts": "f880f250e084e171be6ef0fc630e8badd730120ef984627aefa694b08464af55",
-      "server/coach-contract.ts": "e4ebfaaa7152247ad146c3bb541f108d03289da1d92a438254b3065299f573c4",
+      "server/coach-contract.ts": "f0929d11dc758bdb684673d917c4902e9bb6482eb0bb61a07651a3b0dc347d84",
       "server/coach-guidance.ts": "8c7dfbf72ec56ed4df5a8eb5bafd15313f22178b9af6c60e4540d6e8be257b0f",
       "server/coach-http.ts": "8b81aa1cca7c9802df171650727dadb5e19ce6fb4ef3a3b069386a5c0e34400b",
       "server/coach-prompt.ts": "64225dd43ee2152825d847fd551e2faeffe62efea5700c4cd2482e8769afad42",
@@ -216,7 +216,7 @@
       "shared/features.ts": "414d0047075e72205879c2aaca0d17d215352de028dccb0fde53dc28b564b630",
       "shared/focus.ts": "eb0c3306fd9ca840f72981018a86f0a3ea7bab78b765bb65a831e2215bf0cb0c",
       "shared/github.ts": "43d520ba75f41a197e183a6dafa734a1395850dd41fcaa6167d525c91a779278",
-      "shared/goal-wording.ts": "04e618be36e1a1396ea32940c07a5bfb569fdfd9cc288df560c6920702bbfb4f",
+      "shared/goal-wording.ts": "069fd1fa467ac6d68d8e2b6d4fbff514103117e6da9e2b7b8d19142313451c48",
       "shared/guide.ts": "f318797c597182228c75ede81dced146a9047fcc924eea9f7e92ca83ea404549",
       "shared/health.ts": "9471f749a516335be8b218daf0b66517655a600a79f2bbf9aca6726385cb6e41",
       "shared/initiative-appearance.ts": "8c98cc22edff22e9215dc5f60aee17456a658f5778a4d5a3aa05c395c16c0d26",
@@ -394,7 +394,7 @@
   },
   "pdf": "38b9afe9da047342b213f03d9619b77361181f9d782b9a6b92c5b41cbd7bd7f1",
   "verification": {
-    "generatedAt": "2026-12-13T21:31:22.551Z",
+    "generatedAt": "2026-12-13T21:38:15.564Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "0c4871377dc5a4439a0ad1c2c367a4146b1e1c2291d34f9ca31abc525d449271",
@@ -514,7 +514,7 @@
       "server/changelog-pr.ts": "ed243f5e2d5212543d2ecc5a4bc84cf7193b44e349c25527b9a7ce8f8378cae0",
       "server/changelog.ts": "a4cdc3a6e0da0e72ff71e5d5a00826db57f0c830f62df66b3fc6eb5780cd46d6",
       "server/coach-admission.ts": "f880f250e084e171be6ef0fc630e8badd730120ef984627aefa694b08464af55",
-      "server/coach-contract.ts": "e4ebfaaa7152247ad146c3bb541f108d03289da1d92a438254b3065299f573c4",
+      "server/coach-contract.ts": "f0929d11dc758bdb684673d917c4902e9bb6482eb0bb61a07651a3b0dc347d84",
       "server/coach-guidance.ts": "8c7dfbf72ec56ed4df5a8eb5bafd15313f22178b9af6c60e4540d6e8be257b0f",
       "server/coach-http.ts": "8b81aa1cca7c9802df171650727dadb5e19ce6fb4ef3a3b069386a5c0e34400b",
       "server/coach-prompt.ts": "64225dd43ee2152825d847fd551e2faeffe62efea5700c4cd2482e8769afad42",
@@ -608,7 +608,7 @@
       "shared/features.ts": "414d0047075e72205879c2aaca0d17d215352de028dccb0fde53dc28b564b630",
       "shared/focus.ts": "eb0c3306fd9ca840f72981018a86f0a3ea7bab78b765bb65a831e2215bf0cb0c",
       "shared/github.ts": "43d520ba75f41a197e183a6dafa734a1395850dd41fcaa6167d525c91a779278",
-      "shared/goal-wording.ts": "04e618be36e1a1396ea32940c07a5bfb569fdfd9cc288df560c6920702bbfb4f",
+      "shared/goal-wording.ts": "069fd1fa467ac6d68d8e2b6d4fbff514103117e6da9e2b7b8d19142313451c48",
       "shared/guide.ts": "f318797c597182228c75ede81dced146a9047fcc924eea9f7e92ca83ea404549",
       "shared/health.ts": "9471f749a516335be8b218daf0b66517655a600a79f2bbf9aca6726385cb6e41",
       "shared/initiative-appearance.ts": "8c98cc22edff22e9215dc5f60aee17456a658f5778a4d5a3aa05c395c16c0d26",
