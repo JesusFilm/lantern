@@ -1774,14 +1774,35 @@ test('a member connecting without a Lantern scope can choose Guide or own-focus 
   await f.signIn('member');
   const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
   await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member')", [member.id, departmentId]);
-  await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
   const headers = bearer(await f.sign({sub:'member',scope:'openid'}));
-  const denied = await f.request('/mcp', mcpRequest(rpc('initialize'), headers));
-  assert.equal(denied.status,403);
-  assert.ok(denied.headers.get('www-authenticate')?.includes('scope="lantern:focus:read"'));
-  const body = await readJson<{code: string; error: string}>(denied);
-  assert.equal(body.code, 'insufficient_scope');
-  assert.equal(body.error, 'Request lantern:guide:read for the Guide or lantern:focus:read for your focuses.');
+  const challenge = async (eligible?: string) => {
+    const denied = await f.request('/mcp', mcpRequest(rpc('initialize'), headers));
+    assert.equal(denied.status, 403);
+    const header = denied.headers.get('www-authenticate')!;
+    assert.ok(header.includes('error="insufficient_scope"'));
+    const advertised = /scope="([^"]+)"/.exec(header)?.[1];
+    assert.equal(advertised, eligible);
+    const body = await readJson<{code: string; error: string}>(denied);
+    assert.equal(body.code, 'insufficient_scope');
+    assert.equal(body.error, 'Request lantern:guide:read for the Guide or lantern:focus:read for your focuses.');
+    if (advertised) {
+      const retry = bearer(await f.sign({sub:'member',scope:advertised}));
+      const response = await f.request('/mcp', mcpRequest(rpc('tools/list'), retry));
+      assert.equal(response.status, 200);
+      const { result } = await readJson<ToolResultList>(response);
+      assert.deepEqual(result.tools.map(tool => tool.name),
+        advertised === guideScope ? ['guide.get'] : ['focuses.list','focuses.get']);
+    }
+  };
+  await challenge();
+  await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+  await challenge(guideScope);
+  await f.db.runtime.query('INSERT INTO focus_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+  await challenge();
+  await f.db.runtime.query('UPDATE guide_read_grants SET revoked_at=now(),revoked_by=$1 WHERE account_id=$1', [member.id]);
+  await challenge(focusScope);
+  await revokeEmail(f.db.admin,'member@example.test');
+  await challenge();
 });
 
 test('member focus preview hides MCP before parsing and keeps grant and owner checks independent', async t => {
@@ -2000,7 +2021,10 @@ test('Prepare my draft reads live Guide lessons and only current direction witho
     (SELECT jsonb_agg(n) FROM focus_note_reads n) AS note_reads,
     (SELECT jsonb_agg(c) FROM coach_checkpoints c) AS checkpoints`)).rows;
   const before = await state();
+  const now = Date.now();
+  t.mock.timers.enable({ apis: ['Date'], now });
   const content = await data();
+  t.mock.timers.reset();
   assert.deepEqual(Object.keys(content).sort(), ['departmentDirection', 'lanternGuide']);
   assert.deepEqual(content.departmentDirection, {
     mission: direction.mission,
@@ -2009,7 +2033,7 @@ test('Prepare my draft reads live Guide lessons and only current direction witho
   assert.doesNotMatch(JSON.stringify(content), /My own words|My private draft|Obsolete/);
   assert.deepEqual(await state(), before);
   assert.equal(f.coachCalls(), 0);
-  await compareGuideInBrowser(f, Cookie, content.lanternGuide);
+  await compareGuideInBrowser(f, Cookie, content.lanternGuide, now);
 });
 
 interface ToolResultList {
@@ -2018,7 +2042,7 @@ interface ToolResultList {
 
 type GuideResult = Awaited<ReturnType<typeof import('./member-guide.js').readMemberGuide>>;
 
-async function compareGuideInBrowser(f: Awaited<ReturnType<typeof fixture>>, Cookie: string, guide: GuideResult['lanternGuide']) {
+async function compareGuideInBrowser(f: Awaited<ReturnType<typeof fixture>>, Cookie: string, guide: GuideResult['lanternGuide'], now: number) {
   const { chromium, expect } = await import('@playwright/test');
   const { createServer } = await import('vite');
   const vite = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false, ws: false } });
@@ -2026,6 +2050,7 @@ async function compareGuideInBrowser(f: Awaited<ReturnType<typeof fixture>>, Coo
   try {
     await vite.listen();
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    await page.clock.setFixedTime(new Date(now));
     // Serve the real workspace against the same signed-in member and restricted database.
     await page.route('**/api/**', async route => {
       const url = new URL(route.request().url());

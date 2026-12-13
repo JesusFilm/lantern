@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import type { CoachCheckpoint, CoachSuggestion } from "../../shared/coach.js";
+import { goalDateError } from "../../shared/focus.js";
+import { localToday } from "../../shared/focusDate.js";
 import { api } from "./api.js";
 
 interface Props {
   context: CoachCheckpoint;
   focusId: string;
   version: number;
-  earliest: string;
+  savedDate?: string | null;
   structured?: boolean;
   feedback?: string;
   onUse: (wording: string) => void;
 }
 
-export function GoalRefinement({context, focusId, version, earliest, structured, feedback, onUse}: Props) {
+export function GoalRefinement({context, focusId, version, savedDate, structured, feedback, onUse}: Props) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [proposal, setProposal] = useState("");
@@ -21,6 +23,9 @@ export function GoalRefinement({context, focusId, version, earliest, structured,
   const [answer, setAnswer] = useState("");
   const [notice, setNotice] = useState("");
   const [date, setDate] = useState(context.date);
+  const today = localToday();
+  const undated = structured ? context.targetDate === null : savedDate === null;
+  const dateError = goalDateError(undated ? null : date, savedDate, today);
   const request = useRef<AbortController | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => () => request.current?.abort(), []);
@@ -37,8 +42,8 @@ export function GoalRefinement({context, focusId, version, earliest, structured,
   async function refine() {
     setOpen(true);
     if (structured && context.targetDate === undefined) {setNotice("Choose a target date or select No target date before refining."); return;}
-    if (context.targetDate !== null && (!date || date < earliest || date > context.end)) {
-      if (structured) setNotice("Choose a target date today or later, within this position focus period.");
+    if (dateError) {
+      if (structured) setNotice(dateError);
       return;
     }
     const controller = new AbortController();
@@ -70,12 +75,12 @@ export function GoalRefinement({context, focusId, version, earliest, structured,
         </> : notice ? <p role="status">{notice}</p> : question ? <label>{question}
           <textarea value={answer} maxLength={4000} onChange={event => setAnswer(event.target.value)} />
         </label> : structured ? null : <label>Target date for this goal
-          <input type="date" min={earliest} max={context.end} value={date} onChange={event => setDate(event.target.value)} />
+          <input type="date" min={today} value={date} onChange={event => setDate(event.target.value)} />
         </label>}
       </div>
       <div className="goal-coaching-actions">
         {proposal ? <button type="button" className="primary" onClick={() => onUse(proposal)}>Use this wording</button>
-          : !busy && <button type="button" disabled={context.targetDate !== null && (!date || date < earliest || date > context.end) || (!!question && !answer.trim())} onClick={() => void refine()}>{notice ? "Try again" : "Suggest wording"}</button>}
+          : !busy && <button type="button" disabled={!!dateError || (!!question && !answer.trim())} onClick={() => void refine()}>{notice ? "Try again" : "Suggest wording"}</button>}
         <button type="button" className="link" onClick={keep}>Keep original</button>
       </div>
     </>}

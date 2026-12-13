@@ -7,38 +7,41 @@ interface PeopleTool {
   method: 'get' | 'post' | 'put' | 'delete';
   path: string;
   fields: readonly string[];
-  grantsTable?: 'focus_read_grants' | 'guide_read_grants';
+  grant?: {
+    table: 'focus_read_grants' | 'guide_read_grants';
+    operation: 'list' | 'grant' | 'revoke';
+  };
   description: string;
 }
 const leadPath = '/api/v1/departments/:id/career-lead';
 export const peopleTools = {
   'agentAccess.listFocusRead': {
-    grantsTable: 'focus_read_grants',
+    grant: { table: 'focus_read_grants', operation: 'list' },
     method: 'get', path: '/api/v1/agent-access/focus-read', fields: [],
     description: 'List active account grants for reading own position focuses.',
   },
   'agentAccess.grantFocusRead': {
-    grantsTable: 'focus_read_grants',
+    grant: { table: 'focus_read_grants', operation: 'grant' },
     method: 'put', path: '/api/v1/agent-access/focus-read/:id', fields: ['id'],
     description: 'Grant an account permission to read its own focuses through MCP.',
   },
   'agentAccess.revokeFocusRead': {
-    grantsTable: 'focus_read_grants',
+    grant: { table: 'focus_read_grants', operation: 'revoke' },
     method: 'delete', path: '/api/v1/agent-access/focus-read/:id', fields: ['id'],
     description: 'Revoke own-focus MCP access for an account.',
   },
   'agentAccess.listGuideRead': {
-    grantsTable: 'guide_read_grants',
+    grant: { table: 'guide_read_grants', operation: 'list' },
     method: 'get', path: '/api/v1/agent-access/guide-read', fields: [],
     description: 'List active account grants for reading the Guide and current department direction.',
   },
   'agentAccess.grantGuideRead': {
-    grantsTable: 'guide_read_grants',
+    grant: { table: 'guide_read_grants', operation: 'grant' },
     method: 'put', path: '/api/v1/agent-access/guide-read/:id', fields: ['id'],
     description: 'Grant an account permission to read the Guide and current department direction through MCP.',
   },
   'agentAccess.revokeGuideRead': {
-    grantsTable: 'guide_read_grants',
+    grant: { table: 'guide_read_grants', operation: 'revoke' },
     method: 'delete', path: '/api/v1/agent-access/guide-read/:id', fields: ['id'],
     description: 'Revoke Guide and department direction MCP access for an account.',
   },
@@ -127,9 +130,9 @@ export async function peopleOperation(
   )
     throw invalid();
   const tool = peopleTools[action];
-  if ('grantsTable' in tool) {
-    const { grantsTable, method } = tool;
-    if (method === 'get') {
+  if ('grant' in tool) {
+    const { table: grantsTable, operation } = tool.grant;
+    if (operation === 'list') {
       const grants = await db.query(`SELECT account_id AS "accountId", granted_by AS "grantedBy", granted_at AS "grantedAt"
         FROM ${grantsTable} WHERE revoked_at IS NULL ORDER BY account_id`);
       return { grants: grants.rows };
@@ -137,7 +140,7 @@ export async function peopleOperation(
     if (!isId(args.id)) throw invalid();
     const { rows: [target] } = await db.query<{id:string;subject:string}>('SELECT id,google_sub AS subject FROM users WHERE id=$1', [args.id]);
     if (!target) throw new DepartmentError(404, 'account_not_found', 'Account not found.');
-    const active = method === 'put';
+    const active = operation === 'grant';
     if (active) {
       const subject = target.subject.startsWith('jesusfilm:') && target.subject.slice('jesusfilm:'.length);
       if (!subject || (await findLinkedAccount(db, subject))?.id !== target.id)

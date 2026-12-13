@@ -44,7 +44,7 @@ export function memberReadDenied(scope: typeof memberGuideScope | typeof memberF
     : new DepartmentError(403, 'focus_access_required', 'Focus read access is required.');
 }
 
-async function memberAuthority(db: Pool | PoolClient, account: LinkedAccount | null, features: FeatureConfig, scopes: string[]) {
+async function eligibleMember(db: Pool | PoolClient, account: LinkedAccount | null, features: FeatureConfig) {
   if (!account || account.suspended || !featureEnabled(features, 'member-focus-mcp', account.email)
     || !(await isAdmitted(db, account))) return;
   const department = await membership(db, account.id);
@@ -52,11 +52,26 @@ async function memberAuthority(db: Pool | PoolClient, account: LinkedAccount | n
   const { rows: [grants] } = await db.query<{ focus: boolean; guide: boolean }>(`SELECT
     EXISTS (SELECT FROM focus_read_grants WHERE account_id=$1 AND revoked_at IS NULL) AS focus,
     EXISTS (SELECT FROM guide_read_grants WHERE account_id=$1 AND revoked_at IS NULL) AS guide`, [account.id]);
+  if (grants) return { userId: account.id, departmentId: department.id, grants };
+}
+
+// A missing scope is actionable only when there is a single eligible read.
+// Discovery and execution still require the actual scope on a verified token.
+export async function memberScopeHint(db: Pool, account: LinkedAccount | null, features: FeatureConfig) {
+  const member = await eligibleMember(db, account, features);
+  if (!member || member.grants.focus === member.grants.guide) return;
+  return member.grants.guide ? memberGuideScope : memberFocusScope;
+}
+
+async function memberAuthority(db: Pool | PoolClient, account: LinkedAccount | null, features: FeatureConfig, scopes: string[]) {
+  const member = await eligibleMember(db, account, features);
+  if (!member) return;
+  const { userId, departmentId, grants } = member;
   const tools = [
-    ...(grants?.focus && scopes.includes(memberFocusScope) ? focusTools : []),
-    ...(grants?.guide && scopes.includes(memberGuideScope) ? [guideTool] : []),
+    ...(grants.focus && scopes.includes(memberFocusScope) ? focusTools : []),
+    ...(grants.guide && scopes.includes(memberGuideScope) ? [guideTool] : []),
   ];
-  if (tools.length) return { userId: account.id, departmentId: department.id, tools };
+  if (tools.length) return { userId, departmentId, tools };
 }
 
 export async function memberReadAccess(

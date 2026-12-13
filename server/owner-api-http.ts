@@ -1,4 +1,4 @@
-import { memberReadAccess, memberReadDenied, memberFocusScope, memberGuideScope } from './member-focus-mcp.js';
+import { memberReadAccess, memberReadDenied, memberScopeHint, memberFocusScope, memberGuideScope } from './member-focus-mcp.js';
 import { ownerActionVisible, peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
 import { randomUUID } from 'node:crypto';
 import { DepartmentError, isId, isObject, type DepartmentAction } from './department-lifecycle.js';
@@ -45,7 +45,8 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   if (!memberEnabled) router.all(peopleActions.filter(name => !ownerActionVisible(name, memberEnabled)).map(name => peopleTools[name].path),
     (_req, res) => { res.status(404).json({error:'Not found.'}); });
   const resource = origin + mcpPath;
-  const challenge = (requested: string) => `Bearer resource_metadata="${origin + metadataPath}", scope="${requested}"`;
+  const challenge = (requested?: string) =>
+    `Bearer resource_metadata="${origin + metadataPath}"` + (requested ? `, scope="${requested}"` : '');
   const keys = createRemoteJWKSet(new URL(jesusFilmIssuer + '/jwks'), {
     timeoutDuration: 5000,
     [customFetch]: (url, options) => (config.fetch ?? fetch)(url, { ...options, redirect: 'error' }),
@@ -214,7 +215,8 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     }
     if (!access.owner && !access.member) {
       if (!token.scopes.includes(memberFocusScope) && !token.scopes.includes(memberGuideScope)) {
-        res.set('WWW-Authenticate', challenge(memberFocusScope) + ', error="insufficient_scope"');
+        const hint = await memberScopeHint(db, account, features);
+        res.set('WWW-Authenticate', challenge(hint) + ', error="insufficient_scope"');
         throw new DepartmentError(403, 'insufficient_scope', 'Request lantern:guide:read for the Guide or lantern:focus:read for your focuses.');
       }
       if (account) requireFeature(features, 'member-focus-mcp', account.email);

@@ -27,7 +27,9 @@ The `smart-goal-target-date` flag enables dated goal writes. Dates live in the e
 
 Before enabling explicit null choices, the owner verifies the effective production flag setting, including preview accounts. If structured dates are already live, stage a reader/preserver-compatible revision before enabling the new writers, or disable the flag through the deployment. Every serving instance must preserve null choices as well as real dates. Once a null choice exists, the rollback floor is a null-compatible revision.
 
-Once a date has been saved, roll back only to a revision that preserves `goalTargetDates` during editing, review and confirmation. An older writer can erase dates or reject a dated document. To suspend new dated writes, turn the flag off on the compatible revision. Existing dates remain readable.
+Once a date has been saved, roll back only to a revision that preserves `goalTargetDates` during editing, review and confirmation. Once any deadline falls outside its focus period, all writers must also accept dates outside that period. This includes a goal left outside the period by shortening the focus, even if date editing is off.
+
+Replace older instances before allowing out-of-period saves or period edits that would leave deadlines outside the focus. During a mixed-version rollout, route writes to compatible instances only. Older writers may reject subsequent edits. If incompatible records already exist, fix forward or deploy a compatible build. Turning off the flag hides date editing but leaves saved dates in place.
 
 ## Owner access administration (schema 27)
 

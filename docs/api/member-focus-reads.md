@@ -29,7 +29,7 @@ Both member permissions require a uniquely linked, approved, unsuspended member 
 ## Register and consent on staging
 
 1. Use synthetic identities. Confirm the owner can run `approvals.check` with the member’s exact email. If needed, use `approvals.add` for the designated test account. Sign in to [staging Lantern](https://lantern-staging.up.railway.app) through JFP One as each person to link the accounts. Check that the member can open their workspace in the expected department. A career lead enrolls an approved, registered member in the browser. [Owner setup](owner-onboarding.md) · [Account administration](owner-people.md)
-2. Confirm staging `/health` headers show the expected revision and schema. With both flags on, `/.well-known/oauth-protected-resource` should name the staging resource and all three scopes. The anonymous challenge suggests only focus read. Specify the intended scopes explicitly. Public discovery does not establish anyone’s permissions.
+2. Confirm staging `/health` headers show the expected revision and schema. With both flags on, `/.well-known/oauth-protected-resource` should name the staging resource and all three scopes. The anonymous challenge suggests only focus read. For a signed-in client without either member scope, a 403 challenge suggests the sole eligible member permission, if there is one. Specify the intended scopes explicitly. Public discovery does not establish anyone’s permissions.
 3. Keep a matching owner entry. Add only missing entries to `~/.codex/config.toml`. **`lantern-stage-member` is an example name**. Substitute your exact configured name in every command and prompt. For Guide alone, keep only `lantern:guide:read`. For the Find-only walkthrough, keep only `lantern:focus:read`.
 
 ```toml
