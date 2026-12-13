@@ -1885,29 +1885,43 @@ test('member-only MCP runs with inactive owner configuration', async t => {
 });
 
 for (const state of ['off','preview']) {
-  test('Guide grant routes stay hidden and unchanged for an excluded owner with member reads ' + state, async t => {
-    const f = await fixture('stage', {
-      ...ownerSettings, LANTERN_FEATURES: 'owner-api=on,member-focus-mcp=' + state,
-      LANTERN_PREVIEW_EMAILS: 'member@example.test',
+  for (const hidden of ['member-focus-mcp', 'owner-api']) {
+    const ownerState = hidden === 'owner-api' ? state : 'on';
+    const memberState = hidden === 'member-focus-mcp' ? state : 'on';
+    test('Guide grant administration stays hidden with ' + hidden + '=' + state, async t => {
+      const f = await fixture('stage', {
+        ...ownerSettings, LANTERN_FEATURES: 'owner-api=' + ownerState + ',member-focus-mcp=' + memberState,
+        LANTERN_PREVIEW_EMAILS: 'member@example.test',
+      });
+      t.after(f.close);
+      await f.signIn('owner');
+      await f.signIn('member');
+      const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
+      await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member')", [member.id, departmentId]);
+      await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+      const { rows: [owner] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:owner'");
+      const headers = bearer(await f.sign());
+      const path = '/api/v1/agent-access/guide-read';
+      const grants = async () => (await f.db.runtime.query('SELECT * FROM guide_read_grants')).rows;
+      const before = await grants();
+      for (const method of ['GET','DELETE','PUT']) {
+        const url = method === 'GET' ? path : path + '/' + (method === 'DELETE' ? member.id : owner.id);
+        const response = await f.request(url, { method, headers });
+        assert.equal(response.status, 404);
+        assert.equal((await readJson<{error: string}>(response)).error, 'Not found.');
+        assert.deepEqual(await grants(), before);
+      }
+      const adminTools = await f.request('/mcp', mcpRequest(rpc('tools/list'), headers));
+      assert.equal(adminTools.status, ownerState === 'on' ? 200 : ownerState === 'off' ? 403 : 404);
+      assert.doesNotMatch(await adminTools.text(), /agentAccess\./);
+      if (memberState !== 'off') {
+        const reader = bearer(await f.sign({sub:'member', scope:guideScope}));
+        const read = await f.request('/mcp', mcpRequest(rpc('tools/call', {name:'guide.get',arguments:{}}), reader));
+        assert.equal(read.status, 200);
+        assert.ok((await readJson<ToolResult<GuideResult>>(read)).result.structuredContent.lanternGuide);
+      }
     });
-    t.after(f.close);
-    await f.signIn('owner');
-    await f.signIn('member');
-    const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
-    await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
-    const { rows: [owner] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:owner'");
-    const headers = bearer(await f.sign());
-    const path = '/api/v1/agent-access/guide-read';
-    const grants = async () => (await f.db.runtime.query('SELECT * FROM guide_read_grants')).rows;
-    const before = await grants();
-    for (const method of ['GET','DELETE','PUT']) {
-      const url = method === 'GET' ? path : path + '/' + (method === 'DELETE' ? member.id : owner.id);
-      const response = await f.request(url, { method, headers });
-      assert.equal(response.status, 404);
-      assert.equal((await readJson<{error: string}>(response)).error, 'Not found.');
-      assert.deepEqual(await grants(), before);
-    }
-  });
+  }
 
   for (const ownerState of ['on','off']) {
     test('a granted member cannot discover or read the Guide outside rollout (' + state + ', owner API ' + ownerState + ')', async t => {
@@ -1932,6 +1946,31 @@ for (const state of ['off','preview']) {
       }
     });
   }
+}
+
+for (const ownerState of ['on','off']) {
+  test('unresolved member identities receive no preview consent advice with owner API ' + ownerState, async t => {
+    const f = await fixture('stage', {
+      ...ownerSettings, LANTERN_FEATURES: 'owner-api=' + ownerState + ',member-focus-mcp=preview',
+      LANTERN_PREVIEW_EMAILS: 'owner@example.test',
+    });
+    t.after(f.close);
+    await f.signIn('member');
+    const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
+    await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member')", [member.id, departmentId]);
+    await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+    await f.db.admin.query(`INSERT INTO auth_identity_candidates(subject,email,verified_at)
+      VALUES ('jesusfilm:competing','member@example.test',now())`);
+    for (const sub of ['member', 'unknown']) {
+      for (const scope of ['openid', guideScope, focusScope, focusScope + ' ' + guideScope]) {
+        const headers = bearer(await f.sign({sub,scope,email:'owner@example.test',email_verified:true}));
+        const denied = await f.request('/mcp', mcpRequest(rpc('tools/list'), headers));
+        assert.equal(denied.status, 403);
+        assert.equal(denied.headers.get('www-authenticate'), null);
+        assert.equal((await readJson<{error:string}>(denied)).error,'Access denied.');
+      }
+    }
+  });
 }
 
 test('an owner grants and revokes Guide reads independently of focus reads, with receipts', async t => {

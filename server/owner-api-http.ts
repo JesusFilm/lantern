@@ -1,4 +1,4 @@
-import { memberReadAccess, memberReadDenied, memberScopeHint, memberFocusScope, memberGuideScope } from './member-focus-mcp.js';
+import { memberConsent, memberReadAccess, memberReadDenied, memberScopeHint, memberFocusScope, memberGuideScope } from './member-focus-mcp.js';
 import { ownerActionVisible, peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
 import { randomUUID } from 'node:crypto';
 import { DepartmentError, isId, isObject, type DepartmentAction } from './department-lifecycle.js';
@@ -205,10 +205,9 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     const token = await verify(req, res, memberEnabled ? memberFocusScope : scope);
     const access: McpAccess = {};
     const account = await findLinkedAccount(db, token.subject);
-    const focusConsent = token.scopes.includes(memberFocusScope);
-    const guideConsent = token.scopes.includes(memberGuideScope);
-    if (memberEnabled && (focusConsent || guideConsent)) {
-      access.member = await memberReadAccess(db, token.subject, account, features, token.scopes);
+    const consent = memberConsent(token.scopes);
+    if (memberEnabled && (consent.focus || consent.guide)) {
+      access.member = await memberReadAccess(db, token.subject, account, features, consent);
     }
     if (ownerEnabled && (!memberEnabled || token.scopes.includes(scope))) {
       // A dual-scope token may belong to a member who was never an owner.
@@ -216,15 +215,16 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
         access.owner = await requireOwner(req, res, 'mcp', undefined, token, account);
     }
     if (!access.owner && !access.member) {
-      if (account) requireFeature(features, 'member-focus-mcp', account.email);
-      if (!focusConsent && !guideConsent) {
+      if (!account) throw new DepartmentError(403, 'access_denied', 'Access denied.');
+      requireFeature(features, 'member-focus-mcp', account.email);
+      if (!consent.focus && !consent.guide) {
         const hint = await memberScopeHint(db, account, features);
         res.set('WWW-Authenticate', challenge(hint) + ', error="insufficient_scope"');
         throw new DepartmentError(403, 'insufficient_scope', 'Request lantern:guide:read for the Guide or lantern:focus:read for your focuses.');
       }
-      if (guideConsent && focusConsent)
+      if (consent.guide && consent.focus)
         throw new DepartmentError(403, 'member_access_required', 'Member access is required for the requested capability.');
-      throw memberReadDenied(guideConsent ? memberGuideScope : memberFocusScope);
+      throw memberReadDenied(consent.guide ? memberGuideScope : memberFocusScope);
     }
     res.locals.access = access;
     next();

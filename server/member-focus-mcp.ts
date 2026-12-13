@@ -63,27 +63,33 @@ export async function memberScopeHint(db: Pool, account: LinkedAccount | null, f
   return member.grants.guide ? memberGuideScope : memberFocusScope;
 }
 
-async function memberAuthority(db: Pool | PoolClient, account: LinkedAccount | null, features: FeatureConfig, scopes: string[]) {
+export function memberConsent(scopes: readonly string[]) {
+  return { focus: scopes.includes(memberFocusScope), guide: scopes.includes(memberGuideScope) } as const;
+}
+
+type MemberConsent = ReturnType<typeof memberConsent>;
+
+async function memberAuthority(db: Pool | PoolClient, account: LinkedAccount | null, features: FeatureConfig, consent: MemberConsent) {
   const member = await eligibleMember(db, account, features);
   if (!member) return;
   const { userId, departmentId, grants } = member;
   const tools = [
-    ...(grants.focus && scopes.includes(memberFocusScope) ? focusTools : []),
-    ...(grants.guide && scopes.includes(memberGuideScope) ? [guideTool] : []),
+    ...(grants.focus && consent.focus ? focusTools : []),
+    ...(grants.guide && consent.guide ? [guideTool] : []),
   ];
   if (tools.length) return { userId, departmentId, tools };
 }
 
 export async function memberReadAccess(
-  db: Pool, subject: string, account: LinkedAccount | null, features: FeatureConfig, scopes: string[],
+  db: Pool, subject: string, account: LinkedAccount | null, features: FeatureConfig, consent: MemberConsent,
 ) {
-  const access = await memberAuthority(db, account, features, scopes);
+  const access = await memberAuthority(db, account, features, consent);
   if (!access) return;
   async function run(action: MemberAction, args: unknown) {
     const client = await db.connect();
     try {
       await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-      const current = await memberAuthority(client, await findLinkedAccount(client, subject), features, scopes);
+      const current = await memberAuthority(client, await findLinkedAccount(client, subject), features, consent);
       if (!current || current.userId !== account?.id || !current.tools.some(tool => tool.name === action)) {
         throw memberReadDenied(action === 'guide.get' ? memberGuideScope : memberFocusScope);
       }
