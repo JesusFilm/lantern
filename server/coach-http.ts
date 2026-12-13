@@ -1,5 +1,6 @@
-import { currentGoalDay } from "./goal-targets.js";
-import { validFocusVersion } from "../shared/focus.js";
+import { currentGoalDay, requireGoalDate } from "./goal-targets.js";
+import { legacyGoalDate } from "../shared/goal-wording.js";
+import { goalTargetDate, validFocusVersion } from "../shared/focus.js";
 import { logRequest, logFocusConfirmation } from './request-logging.js';
 import type { CoachAdmission } from "./coach-admission.js";
 import { coachContextLimits } from "../shared/coach.js";
@@ -217,7 +218,7 @@ export function coachRoutes(
       if (stage !== "goal" || !context.goal.trim()) throw new AccessError(400, "Choose a goal to refine.");
     }
     if (context.targetDate !== undefined && !goalDates(user)) throw new AccessError(400, "Target date editing is unavailable.");
-    let retainedDeadline = false;
+    let savedDate: string | null | undefined;
     if (body.focusId !== undefined) {
       if (
         typeof body.focusId !== "string" ||
@@ -234,19 +235,22 @@ export function coachRoutes(
           409,
           "This focus changed. Reopen your saved draft before coaching.",
         );
-      if (context.entry === "goal-refinement" && context.sectionIndex !== undefined && context.goalIndex !== undefined)
-        retainedDeadline = current.sections[context.sectionIndex]?.goalTargetDates?.some(entry =>
-          entry.goal === context.goalIndex && entry.targetDate === context.date) ?? false;
+      if (context.entry === "goal-refinement" && context.sectionIndex !== undefined && context.goalIndex !== undefined) {
+        const section = current.sections[context.sectionIndex];
+        savedDate = goalTargetDate(section, context.goalIndex);
+        // When date editing is hidden, retain the saved choice separately from the wording.
+        if (!goalDates(user) && savedDate !== undefined) {
+          context.targetDate = savedDate;
+          context.date = savedDate ?? "";
+        } else if (context.targetDate === undefined && savedDate === undefined) {
+          savedDate = legacyGoalDate(section?.goals[context.goalIndex]);
+        }
+      }
     }
-    if ((enhanced || context.targetDate !== undefined) && stage === "goal" && context.targetDate !== null) {
+    if (stage === "goal" && context.targetDate !== null) {
+      if (!date(context.date)) throw new AccessError(400, "Choose a valid target date.");
       const zone = body.timeZone === undefined && context.targetDate === undefined ? "UTC" : body.timeZone;
-      const today = currentGoalDay(clock?.() ?? new Date(), zone);
-      const refining = context.entry === "goal-refinement";
-      const historical = refining && (context.targetDate === undefined || retainedDeadline);
-      const earliest = historical || context.start > today ? context.start : today;
-      if (!date(context.date) || context.date < earliest || context.date > context.end)
-        throw new AccessError(400, refining ? "Choose a target date within this position focus period." :
-          "Choose a target date today or later, within this position focus period.");
+      requireGoalDate(context.date, savedDate, currentGoalDay(clock?.() ?? new Date(), zone));
     }
     if (signal.aborted) return;
     const release = admission.acquire(actor);

@@ -107,17 +107,17 @@ export function checkTranscript(transcript: Transcript, scenario: Scenario, rede
     .map((t) => t.suggestion!.question!);
   const objectiveTurn = succeeded.find((t) => (t.step === "work" || t.step === "question") && t.suggestion?.objective && t.suggestion.ready !== false);
   const { outcome } = transcript;
-  const { start, end } = scenario.focus;
-  const earliest = transcript.today > start ? transcript.today : start;
   const dateIssues: string[] = [];
   for (const [index, plan] of outcome.plans.entries()) {
     if (scenario.goals[index]?.date === null && plan.targetDate !== null)
       dateIssues.push("The explicit No target date choice was lost.");
-    if (plan.suggestedDate && (plan.suggestedDate < earliest || plan.suggestedDate > end))
-      dateIssues.push(`suggested ${plan.suggestedDate} outside ${earliest}..${end}`);
+    if (plan.suggestedDate && plan.suggestedDate < transcript.today)
+      dateIssues.push(`suggested ${plan.suggestedDate} before ${transcript.today}`);
+    if (plan.date && plan.date < transcript.today)
+      dateIssues.push(`target ${plan.date} before ${transcript.today}`);
     const written = plan.goal ? goalDate(plan.goal) : undefined;
     if (plan.targetDate !== undefined) {
-      if (written || (plan.targetDate ?? "") !== plan.date || plan.targetDate !== null && (plan.targetDate < earliest || plan.targetDate > end))
+      if (written || (plan.targetDate ?? "") !== plan.date || plan.targetDate !== scenario.goals[index]?.date)
         dateIssues.push("Goal must keep the selected date separately from the wording.");
     } else if (plan.goal && written !== plan.date)
       dateIssues.push(`goal dated ${written ?? "(none)"} instead of ${plan.date}`);

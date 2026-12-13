@@ -1,4 +1,4 @@
-import { maxGoalWordingLength, validFocusVersion } from "../shared/focus.js";
+import { goalDateError, maxGoalWordingLength, validFocusVersion } from "../shared/focus.js";
 import { isDeepStrictEqual } from "node:util";
 import type { FocusDraft, FocusDraftSection, PositionFocus, TargetMove } from "../shared/focus.js";
 import { AccessError } from "./membership.js";
@@ -28,10 +28,9 @@ export function currentGoalDay(now: Date, zone: unknown = "Pacific/Kiritimati"):
 }
 
 export function requireGoalDate(choice: string | null | undefined, previous: string | null | undefined,
-  start: string, end: string, today: string) {
-  if (choice === undefined) throw new AccessError(400, "Choose a target date or select No target date.");
-  if (choice !== null && (choice < start || choice > end || (choice !== previous && choice < today)))
-    throw new AccessError(400, "Choose a target date today or later, within this position focus period.");
+  today: string) {
+  const error = goalDateError(choice, previous, today);
+  if (error) throw new AccessError(400, error);
 }
 
 export function parseGoalCommand(body: unknown, section: string, goal?: string) {
@@ -47,7 +46,7 @@ export function parseGoalCommand(body: unknown, section: string, goal?: string) 
       (typeof text !== "string" || !text.trim() || text.length > maxGoalWordingLength))
     throw new AccessError(400, "Enter goal wording of at most 10,000 characters.");
   if ((goal === undefined || targetDate !== undefined) && targetDate !== null && !calendarDate(targetDate))
-    throw new AccessError(400, "Choose a valid target date within the focus period.");
+    throw new AccessError(400, "Choose a valid target date.");
   const index = (value: string) => {
     if (!/^(0|[1-9]\d*)$/.test(value) || !Number.isSafeInteger(Number(value)))
       throw new AccessError(400, "Choose an existing objective and goal.");
@@ -74,7 +73,7 @@ export function applyGoalCommand(current: PositionFocus, command: GoalCommand, n
   const targetDate = command.targetDate === undefined ? existing?.targetDate : command.targetDate;
   if (targetDate === undefined && command.goal !== undefined && command.text === section.goals[goal])
     return current;
-  requireGoalDate(targetDate, existing?.targetDate, current.start, current.end, currentGoalDay(now, command.timeZone));
+  requireGoalDate(targetDate, existing?.targetDate, currentGoalDay(now, command.timeZone));
   const goals = [...section.goals];
   if (command.text !== undefined) goals[goal] = command.text;
   const sections = [...current.sections];
@@ -96,14 +95,14 @@ export function validTargetMoves(value: unknown): value is TargetMove[] {
     validPosition(move.from) && (move.to === null || validPosition(move.to)));
 }
 
-export function validTargetDates(value: unknown, goalCount: number, start: string, end: string) {
+export function validTargetDates(value: unknown, goalCount: number) {
   if (!Array.isArray(value) || !value.length || value.length > goalCount) return false;
   let previous = -1;
   for (const entry of value) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry) ||
         Object.keys(entry).some(key => key !== "goal" && key !== "targetDate") ||
         !Number.isInteger(entry.goal) || entry.goal <= previous || entry.goal >= goalCount ||
-        (entry.targetDate !== null && (!calendarDate(entry.targetDate) || entry.targetDate < start || entry.targetDate > end))) return false;
+        (entry.targetDate !== null && !calendarDate(entry.targetDate))) return false;
     previous = entry.goal;
   }
   return true;
@@ -161,8 +160,6 @@ export function retainTargetDates(source: Pick<PositionFocus, "sections">, draft
     const dates = expected[i];
     if (goalTargetDates !== undefined && !isDeepStrictEqual(goalTargetDates, dates))
       throw new AccessError(400, "Saved target dates can only be changed in the dated goal editor.");
-    if (!draft.goalDateChanges?.length && dates?.some(entry => entry.targetDate !== null && (entry.targetDate < draft.start || entry.targetDate > draft.end)))
-      throw new AccessError(400, "Choose a focus period that includes all retained target dates.");
     return dates?.length ? { ...section, goalTargetDates: dates } : section;
   });
 }

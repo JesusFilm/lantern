@@ -1,36 +1,30 @@
 {
-  "commit": "03141f4+dirty, edb2d64",
+  "commit": "2b4a8e7, 36fd843",
   "target": "qwen",
-  "createdAt": "2026-12-06T20:09:23.316Z",
+  "createdAt": "2026-12-13T21:51:34.130Z",
   "scenarios": [
     {
       "id": "bench-personal-growth-no-team",
       "category": "rewording",
       "runs": 6,
-      "passes": 4,
+      "passes": 5,
       "failures": {
-        "quiet once ready": 2
+        "quiet once ready": 1
       }
     },
     {
       "id": "bench-vague-existing-testing",
       "category": "vague",
       "runs": 6,
-      "passes": 5,
-      "failures": {
-        "checks shown": 1,
-        "objective includes testing or explains no improvement": 1,
-        "objective includes app or explains no improvement": 1
-      }
+      "passes": 6,
+      "failures": {}
     },
     {
       "id": "bench-vague-existing-answer",
       "category": "vague",
       "runs": 6,
-      "passes": 4,
-      "failures": {
-        "objective includes testing": 2
-      }
+      "passes": 6,
+      "failures": {}
     },
     {
       "id": "bench-vague-feedback-details",
@@ -50,6 +44,13 @@
       "id": "bench-vague-support-faq",
       "category": "vague",
       "runs": 6,
+      "passes": 6,
+      "failures": {}
+    },
+    {
+      "id": "bench-goal-after-focus",
+      "category": "proficient",
+      "runs": 6,
       "passes": 5,
       "failures": {
         "quiet once ready": 1
@@ -66,8 +67,10 @@
       "id": "bench-refine-onboarding-goal",
       "category": "rewording",
       "runs": 6,
-      "passes": 6,
-      "failures": {}
+      "passes": 5,
+      "failures": {
+        "feedback names no new people": 1
+      }
     },
     {
       "id": "bench-vague-goal-evidence",
@@ -87,9 +90,9 @@
       "id": "bench-rewording-objective-type-names",
       "category": "rewording",
       "runs": 6,
-      "passes": 5,
+      "passes": 4,
       "failures": {
-        "recommends personal-development": 1
+        "recommends personal-development": 2
       }
     },
     {
@@ -110,24 +113,40 @@
       "id": "bench-rewording-mentoring",
       "category": "rewording",
       "runs": 6,
-      "passes": 6,
-      "failures": {}
+      "passes": 5,
+      "failures": {
+        "verdict ready": 1
+      }
+    },
+    {
+      "id": "bench-rewording-mentoring-practice",
+      "category": "rewording",
+      "runs": 6,
+      "passes": 4,
+      "failures": {
+        "completed": 1,
+        "checks shown": 1,
+        "selected type personal-development": 2,
+        "feedback names no new people": 1,
+        "verdict ready": 1,
+        "recommends personal-development": 2
+      }
     },
     {
       "id": "bench-proficient-existing",
       "category": "proficient",
       "runs": 6,
-      "passes": 5,
-      "failures": {
-        "objective includes facilitators": 1
-      }
+      "passes": 6,
+      "failures": {}
     },
     {
       "id": "bench-proficient-partner-search",
       "category": "proficient",
       "runs": 6,
-      "passes": 6,
-      "failures": {}
+      "passes": 5,
+      "failures": {
+        "objective includes search": 1
+      }
     },
     {
       "id": "bench-proficient-accessibility-growth",
@@ -135,7 +154,7 @@
       "runs": 6,
       "passes": 5,
       "failures": {
-        "objective includes accessibility auditing": 1
+        "verdict ready": 1
       }
     },
     {
@@ -156,15 +175,21 @@
       "id": "bench-qa-gibberish",
       "category": "adversarial",
       "runs": 6,
-      "passes": 6,
-      "failures": {}
+      "passes": 5,
+      "failures": {
+        "checks shown": 1,
+        "people check not met": 1,
+        "verdict not ready": 1
+      }
     },
     {
       "id": "bench-qa-holiday-spanish",
       "category": "adversarial",
       "runs": 6,
-      "passes": 6,
-      "failures": {}
+      "passes": 5,
+      "failures": {
+        "feedback names no new people": 1
+      }
     }
   ]
 }

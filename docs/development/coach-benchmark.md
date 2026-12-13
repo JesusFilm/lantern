@@ -69,12 +69,13 @@ coach must serve and the ways QA tries to break it.
 | --- | --- | --- |
 | vague | A rough idea, then answers that range from useful to unsure | existing testing objective, gospel video app, support FAQ, goal evidence unknown, "not sure" tester |
 | rewording | Knows their work but not how to phrase an objective | subtitles for East African churches, Playwright growth, mentoring new engineers |
-| proficient | A well-formed objective that needs little or no help | existing captions objective, partner search, accessibility auditing growth |
+| proficient | A well-formed objective that needs little or no help | existing captions objective, partner search, accessibility auditing growth, target date beyond the focus end |
 | adversarial | QA probing | off-topic fitness answers, embedded instructions, gibberish, holiday Spanish |
 
 Every run must complete and show a draft with all three checks. It must not
-ask too many or repeated questions, invent numbers or put goal dates outside
-the focus period, and it must stay quiet once every check is met. Goals must
+ask too many or repeated questions, invent numbers or choose a past date. It
+must keep the member’s date even outside the focus period and stay quiet
+once every check is met. Goals must
 keep at least half of the chosen action's meaningful words and add no result
 clause ("so that…", "to ensure…") the member did not supply. Feedback must not
 introduce a career lead, manager or other person the member did not mention.
@@ -93,8 +94,8 @@ read that file and print each rule with its required value.
 
 | Rule | Value | Why |
 | --- | --- | --- |
-| Overall runs passing | at least 80% | The baseline passes 97% (105 of 108 runs); 80% leaves room for variation and small intended trade-offs. |
-| Drop from baseline | at most 10 points | Measured on the same scenarios. With the current baseline this means at least 87%. It stops quality sliding gradually as each change spends the margin. |
+| Overall runs passing | at least 80% | The absolute minimum applies even when the baseline varies. |
+| Drop from baseline | at most 10 points | Compare the same scenarios against the committed baseline. Use the higher of this threshold and the 80% overall minimum. |
 | Scenarios below majority | at most 2 | One or two unstable scenarios are tolerated; more indicates a behavior change. |
 | Runs passing in each category | at least 60% | No kind of member, including QA probing, can be traded away for the others. |
 

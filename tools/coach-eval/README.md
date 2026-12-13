@@ -50,8 +50,8 @@ Members answer from scripted replies keyed to the question asked, and answer
 coach feedback when they have something relevant to add.
 
 Every run must complete, show a draft with its three checks, ask few questions,
-avoid repeated questions and invented numbers, keep goal dates in the focus
-period and stay quiet once every check is met. Goals must keep the chosen action
+avoid repeated questions and invented numbers, keep the member’s choice of today or
+any later date and stay quiet once every check is met. Goals must keep the chosen action
 and add no result the member did not supply, and feedback must not introduce
 people the member did not mention. Each scenario adds a contract
 written before running: wording the visible objective must or must not contain,
@@ -102,7 +102,7 @@ are deliberately not package scripts, so the QA manual's source fingerprint is u
 The CLI now replays `coach-redesign`: type first, at most one initial follow-up before returning the member’s own wording for editing, an automatic assessment when the objective reply omits one, optional answers to objective feedback in scenarios that opt in, goal-level questions, immediate goal ideas and date validation. The final check does not call a model. The legacy replay remains available in
 `runCurrentFlow` with `redesigned: false` for baseline regression tests.
 Saved baseline runs remain unchanged. An intentionally uncooperative scripted
-member or an out-of-period date can end incomplete with a useful warning;
-report that separately from model unavailability. The original strict pass score
+member or an attempt to choose a past date can end the flow with a warning.
+Report that separately from model unavailability. The original strict pass score
 still counts incomplete sessions as failures. Qwen is the selected model; paid
 models are needed only for judging these reruns.

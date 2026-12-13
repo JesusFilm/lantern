@@ -1,5 +1,5 @@
 import { coachContextLimits, type CoachCheckpoint, type CoachSuggestion } from "../../shared/coach.js";
-import type { ObjectiveKind } from "../../shared/focus.js";
+import { provisionalGoalDate, type ObjectiveKind } from "../../shared/focus.js";
 import { validateCheckpoint } from "../../server/coach-contract.js";
 import type { Scenario } from "./scenarios.js";
 import type {
@@ -29,7 +29,6 @@ export async function runCurrentFlow(
   const turns: Turn[] = [];
   const focus = { ...scenario.focus, version: 3 };
   const today = options.today ?? focus.start;
-  const earliest = today > focus.start ? today : focus.start;
   let kindResolved = scenario.typeChoice !== "recommended" || !!scenario.existing;
   const edit = {
     text: scenario.existing?.objective ?? "",
@@ -251,7 +250,7 @@ export async function runCurrentFlow(
     plan = {
       actions: suggested.actions ?? [],
       action: "",
-      date: redesigned && suggested.suggestedDate && (suggested.suggestedDate < earliest || suggested.suggestedDate > focus.end) ? focus.end : suggested.suggestedDate ?? focus.end,
+      date: provisionalGoalDate(suggested.suggestedDate, focus.end, today),
       text: "",
     };
     const action =
@@ -276,9 +275,9 @@ export async function runCurrentFlow(
       record.concerns.push("Choose a target date or select No target date.");
       return { turns, outcome: outcome("target date choice needed") };
     }
-    if (redesigned && !(options.structuredDates && targetDate === null) && (date < earliest || date > focus.end)) {
-      record.concerns.push("Choose a target date today or later, within this position focus period.");
-      return { turns, outcome: outcome("target date outside focus period; member correction needed") };
+    if (!(options.structuredDates && targetDate === null) && date < today) {
+      record.concerns.push("Choose a target date today or later.");
+      return { turns, outcome: outcome("past target date; member correction needed") };
     }
     const chosen = options.structuredDates ? {targetDate} : {};
     const written = await ask("goal", "goal", { ...context(), ...chosen, entry: "goal", question: "", answer: "" });
