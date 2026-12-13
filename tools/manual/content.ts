@@ -296,7 +296,7 @@ export const chapters: Chapter[] = [
         },ready:p=>p.getByText("Only you can see this goal link."),mode:{kind:"viewport"},caption:"The author reads a restricted goal from the changelog"}]},
       {kind:"feature",title:"Team API access",roles:["Member","Career lead"],summary:"Issue a read-only integration token for your department. Flag: team-api; hidden in production until released.",
         tryIt:["Open **Account → Team API access**.","Name and create a token; copy its one-time value privately.","Use it from the integration backend, then revoke it."],
-        check:["Reload hides the full token; its name remains listed.","Revocation, expiry and ended membership stop access.","The token cannot edit data or read another department."],
+        check:["Reload hides the full token; its name remains listed.","Revocation, expiry and ended membership stop access.","The token cannot edit data or read another department.","Slack reads require an operator-selected public channel."],
         shots:[{id:"team-api-access",persona:"member",path:"/?page=account",ready:(p)=>p.getByRole("region",{name:"Team API access",exact:true}),mode:{kind:"element",target:"role=region[name=\"Team API access\"]"},caption:"Read-only integration tokens"}]},
       {kind:"feature",title:"Private weekly goal guidance",roles:["Member","Career lead"],
       summary:"Flags: slack-updates; weekly-goal-guidance adds the UI. Pilot only; UI hidden in production until released.",

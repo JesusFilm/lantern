@@ -14,7 +14,10 @@ import {prepareDigest,type DigestSelector} from './slack-digest.js';
 
 export interface SlackUser {id:string;email:string;workspaceId:string}
 export interface SlackMessage {channel:string;text:string;blocks?:Array<Record<string,unknown>>}
+export interface SlackHistory {messages:{user:string;ts:string;text:string}[];hasMore:boolean}
+export interface SlackTeamFeed {departmentId:string;channelId:string;channelName:string}
 export interface SlackClient {
+ readChannelHistory?(channelId:string,oldest:string,latest:string):Promise<SlackHistory>;
  lookupUserByEmail(email:string):Promise<SlackUser|null>;
  lookupUserById?(slackId:string):Promise<SlackUser|null>;
  postMessage(message:SlackMessage):Promise<{channel:string;ts:string}>;
@@ -22,7 +25,7 @@ export interface SlackClient {
  updateView?(viewId:string,view:Record<string,unknown>,hash?:string):Promise<void>;
  openView(triggerId:string,view:Record<string,unknown>):Promise<void>;
 }
-export interface SlackConnection {workspaceId:string;appId:string;client:SlackClient;signingSecret?:string;digest?:DigestSelector;goalCoaching?:GoalCoaching}
+export interface SlackConnection {workspaceId:string;appId:string;client:SlackClient;signingSecret?:string;digest?:DigestSelector;goalCoaching?:GoalCoaching;teamFeeds?:SlackTeamFeed[]}
 interface Member {id:string;email:string;departmentId:string}
 
 // Claim under the membership lock, then carry only the department lock across

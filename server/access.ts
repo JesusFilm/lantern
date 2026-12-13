@@ -157,7 +157,7 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   router.use(weeklyRoutes(db, requireUser, coachAdmission, features, config.now, () => config.slack?.goalCoaching?.memberIds, config.coach));
   router.use(teamWeeklyRoutes(db, requireUser));
   router.use(teamPointsRoutes(db, requireUser, features, '/api/team-points', config.now));
-  router.use(teamAPIRoutes(db, requireUser, features, config.githubAvatars, config.localUserId, config.now));
+  router.use(teamAPIRoutes(db, requireUser, features, config.githubAvatars, config.localUserId, config.now, config.slack));
   router.use(githubAvatarRoutes(db, requireUser, config.githubAvatars));
   router.use(githubRoutes(db, requireUser, config.origin, config.github));
   router.patch('/api/account', async (req, res) => {

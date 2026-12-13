@@ -13,10 +13,10 @@ function record(value:unknown):value is Record<string,unknown> {
 /** Fixed Slack origin; redirects and remote error details never cross this seam. */
 export function createSlackClient(options:{token:string;workspaceId:string;fetch?:typeof fetch}):SlackClient {
  const request=options.fetch??fetch;
- async function call(method:string,body:Record<string,unknown>,form=false) {
+ async function call(method:string,body:Record<string,unknown>,form=false,timeoutMs=15000) {
   try {
    const response=await request('https://slack.com/api/'+method,{
-    method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),
     headers:{Authorization:'Bearer '+options.token,'Content-Type':form?'application/x-www-form-urlencoded':'application/json'},
     body:form?new URLSearchParams(body as Record<string,string>):JSON.stringify(body),
    });
@@ -51,6 +51,23 @@ export function createSlackClient(options:{token:string;workspaceId:string;fetch
   return {id:user.id,email:user.profile.email,workspaceId:options.workspaceId};
  }
  return {
+  async readChannelHistory(channelId,oldest,latest) {
+   if(!/^C[A-Z0-9]+$/.test(channelId)||![oldest,latest].every(value=>/^\d+(?:\.\d+)?$/.test(value)))throw new AccessError(400,'Invalid Slack history request.');
+   // Leave time for Lantern to respond within the TV controller's eight-second deadline.
+   const value=await call('conversations.history',{channel:channelId,oldest,latest,limit:'100',inclusive:'true'},true,6000);
+   requireSuccess(value);
+   if(!Array.isArray(value.messages)||value.messages.length>100)throw new AccessError(503,'Slack returned invalid messages.');
+   const messages=[];
+   for(const message of value.messages){
+    if(!record(message))throw new AccessError(503,'Slack returned invalid messages.');
+    if(message.bot_id||message.bot_profile||message.subtype&&!['file_share','thread_broadcast'].includes(String(message.subtype)))continue;
+    if(typeof message.user!=='string'||!/^[UW][A-Z0-9]+$/.test(message.user))continue;
+    if(typeof message.ts!=='string'||!/^\d{10}\.\d{6}$/.test(message.ts)||typeof message.text!=='string'||message.text.length>40000)
+     throw new AccessError(503,'Slack returned invalid messages.');
+    if(message.text.trim())messages.push({user:message.user,ts:message.ts,text:message.text});
+   }
+   return {messages,hasMore:value.has_more===true};
+  },
   async lookupUserByEmail(email) {
    return verifiedUser(await call('users.lookupByEmail',{email},true));
   },
