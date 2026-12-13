@@ -91,7 +91,6 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     credential?: Awaited<ReturnType<typeof verify>>, account?: LinkedAccount | null) => {
     const token = credential ?? await verify(req, res, scope);
     const hasScope = token.scopes.includes(scope);
-    if (!hasScope) res.set('WWW-Authenticate', challenge(scope) + ', error="insufficient_scope"');
     const id = req.params.id;
     let action = 'authenticate';
     if (adapter === 'rest') {
@@ -99,7 +98,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       action = peopleAction ?? resourceAction[req.method] ?? 'request';
     }
     const clientId = token.clientId;
-    const owner = await linkedOwner(
+    return linkedOwner(
       db,
       config.ownerEmails,
       token.subject,
@@ -114,8 +113,11 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       action,
       isId(id) ? id : null,
       account,
-    );
-    return owner;
+    ).catch((error: unknown) => {
+      if (error instanceof DepartmentError && error.code === 'insufficient_scope')
+        res.set('WWW-Authenticate', challenge(scope) + ', error="insufficient_scope"');
+      throw error;
+    });
   };
 
   const invalidBody = (action?: PeopleAction) => async (
@@ -133,8 +135,6 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       path,
       async (req: Request, res: Response, next: NextFunction) => {
         res.locals.owner = await requireOwner(req, res, 'rest', action);
-        if (!ownerActionVisible(action, res.locals.owner.memberGrantsEnabled))
-          throw new DepartmentError(404, 'not_found', 'Not found.');
         next();
       },
       json({ limit: '16kb' }),

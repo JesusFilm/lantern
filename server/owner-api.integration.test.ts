@@ -1884,6 +1884,14 @@ test('member-only MCP runs with inactive owner configuration', async t => {
   assert.equal((await f.request('/.well-known/oauth-protected-resource')).status,200);
 });
 
+async function grantedGuideMember(f: Awaited<ReturnType<typeof fixture>>) {
+  await f.signIn('member');
+  const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
+  await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member')", [member.id, departmentId]);
+  await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+  return member;
+}
+
 for (const state of ['off','preview']) {
   for (const hidden of ['member-focus-mcp', 'owner-api']) {
     const ownerState = hidden === 'owner-api' ? state : 'on';
@@ -1895,21 +1903,22 @@ for (const state of ['off','preview']) {
       });
       t.after(f.close);
       await f.signIn('owner');
-      await f.signIn('member');
-      const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
-      await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member')", [member.id, departmentId]);
-      await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+      const member = await grantedGuideMember(f);
       const { rows: [owner] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:owner'");
       const headers = bearer(await f.sign());
       const path = '/api/v1/agent-access/guide-read';
       const grants = async () => (await f.db.runtime.query('SELECT * FROM guide_read_grants')).rows;
       const before = await grants();
-      for (const method of ['GET','DELETE','PUT']) {
-        const url = method === 'GET' ? path : path + '/' + (method === 'DELETE' ? member.id : owner.id);
-        const response = await f.request(url, { method, headers });
-        assert.equal(response.status, 404);
-        assert.equal((await readJson<{error: string}>(response)).error, 'Not found.');
-        assert.deepEqual(await grants(), before);
+      for (const scope of ['lantern:admin', 'openid', guideScope, focusScope]) {
+        const credential = bearer(await f.sign({scope, email:'member@example.test', email_verified:true}));
+        for (const method of ['GET','DELETE','PUT']) {
+          const url = method === 'GET' ? path : path + '/' + (method === 'DELETE' ? member.id : owner.id);
+          const response = await f.request(url, { method, headers: credential });
+          assert.equal(response.status, 404, method + ' with ' + scope);
+          assert.equal(response.headers.get('www-authenticate'), null);
+          assert.equal((await readJson<{error: string}>(response)).error, 'Not found.');
+          assert.deepEqual(await grants(), before);
+        }
       }
       const adminTools = await f.request('/mcp', mcpRequest(rpc('tools/list'), headers));
       assert.equal(adminTools.status, ownerState === 'on' ? 200 : ownerState === 'off' ? 403 : 404);
@@ -1930,10 +1939,7 @@ for (const state of ['off','preview']) {
         LANTERN_PREVIEW_EMAILS: 'owner@example.test',
       });
       t.after(f.close);
-      await f.signIn('member');
-      const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
-      await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member')", [member.id, departmentId]);
-      await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+      await grantedGuideMember(f);
       for (const scope of [guideScope, 'openid', focusScope + ' ' + guideScope]) {
         const headers = bearer(await f.sign({sub:'member', scope}));
         for (const request of [rpc('tools/list'), rpc('tools/call', { name: 'guide.get', arguments: {} })]) {
@@ -1955,10 +1961,7 @@ for (const ownerState of ['on','off']) {
       LANTERN_PREVIEW_EMAILS: 'owner@example.test',
     });
     t.after(f.close);
-    await f.signIn('member');
-    const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
-    await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member')", [member.id, departmentId]);
-    await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+    await grantedGuideMember(f);
     await f.db.admin.query(`INSERT INTO auth_identity_candidates(subject,email,verified_at)
       VALUES ('jesusfilm:competing','member@example.test',now())`);
     for (const sub of ['member', 'unknown']) {
@@ -1988,6 +1991,9 @@ test('an owner grants and revokes Guide reads independently of focus reads, with
     assert.equal(response.status, 200);
     return (await readJson<{ grants: { accountId: string }[] }>(response)).grants.map(g => g.accountId);
   };
+  const consent = await f.request(path, {headers: bearer(await f.sign({scope: guideScope}))});
+  assert.equal(consent.status, 403);
+  assert.match(consent.headers.get('www-authenticate') ?? '', /scope="lantern:admin", error="insufficient_scope"/);
   assert.deepEqual(await list(path), []);
   const id = member.id;
   const change = async (name: string, active: boolean) => {
