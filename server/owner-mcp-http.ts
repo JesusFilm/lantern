@@ -1,4 +1,4 @@
-import { focusTools, type FocusRead } from './member-focus-mcp.js';
+import type { MemberAccess } from './member-focus-mcp.js';
 import { ownerActionVisible, peopleActions, peopleTools } from './owner-people.js';
 import { actions, fields, DepartmentError } from './department-lifecycle.js';
 import type { Request, Response } from 'express';
@@ -70,10 +70,10 @@ function object(value: unknown): value is Record<string, unknown> {
 
 export interface McpAccess {
   owner?: OwnerPrincipal;
-  readFocus?: FocusRead;
+  member?: MemberAccess;
 }
 
-export async function handleMcp(req: Request, res: Response, { owner, readFocus }: McpAccess) {
+export async function handleMcp(req: Request, res: Response, { owner, member }: McpAccess) {
   const version = req.get('MCP-Protocol-Version');
   if (version !== undefined && !protocolVersions.some((supported) => supported === version)) {
     res.status(400).json({ error: 'Unsupported MCP protocol version.' });
@@ -118,7 +118,7 @@ export async function handleMcp(req: Request, res: Response, { owner, readFocus 
     case 'tools/list':
       res.json({ ...reply, result: { tools: [
         ...(owner ? tools.filter(tool => ownerActionVisible(tool.name, owner.focusGrantsEnabled)) : []),
-        ...(readFocus ? focusTools : []),
+        ...(member?.tools ?? []),
       ] } });
       return;
     case 'tools/call': {
@@ -127,17 +127,17 @@ export async function handleMcp(req: Request, res: Response, { owner, readFocus 
         res.json({ ...reply, error: { code: -32602, message: 'Unknown MCP tool.' } });
         return;
       }
-      const focusTool = readFocus && focusTools.find(tool => tool.name === params.name);
+      const memberTool = member?.tools.find(tool => tool.name === params.name);
       const action = owner && (actions.find(candidate => params.name === 'departments.' + candidate)
         ?? peopleActions.find(name => params.name === name && ownerActionVisible(name, owner.focusGrantsEnabled)));
-      if (!focusTool && !action) {
+      if (!memberTool && !action) {
         res.json({ ...reply, error: { code: -32602, message: 'Unknown MCP tool.' } });
         return;
       }
       const requestRef = res.get('X-Lantern-Request-Ref');
       const args = params.arguments === undefined ? {} : params.arguments;
       try {
-        const result = focusTool && readFocus ? await readFocus(focusTool.name, args) : await owner!.run(action!, args);
+        const result = memberTool && member ? await member.run(memberTool.name, args) : await owner!.run(action!, args);
         res.json({
           ...reply,
           result: {

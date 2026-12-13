@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { blankTitleMessage, pastEndDateMessage } from "../../shared/focus.js";
-import { localToday } from "./focusDate.js";
+import { localToday } from "../../shared/focusDate.js";
 
 export interface FocusMetadataValues { title: string; start: string; end: string }
 

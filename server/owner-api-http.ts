@@ -1,4 +1,4 @@
-import { memberFocusAccess, memberFocusScope } from './member-focus-mcp.js';
+import { memberFocusAccess, memberFocusScope, memberGuideScope } from './member-focus-mcp.js';
 import { ownerActionVisible, peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
 import { randomUUID } from 'node:crypto';
 import { DepartmentError, isId, isObject, type DepartmentAction } from './department-lifecycle.js';
@@ -187,7 +187,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     res.status(204).end();
   });
   router.get(metadataPath, (_req, res) => {
-    res.json({ resource, authorization_servers: [jesusFilmIssuer], scopes_supported: [...(memberEnabled ? [memberFocusScope] : []), ...(ownerEnabled ? [scope] : [])], bearer_methods_supported: ['header'] });
+    res.json({ resource, authorization_servers: [jesusFilmIssuer], scopes_supported: [...(memberEnabled ? [memberFocusScope, memberGuideScope] : []), ...(ownerEnabled ? [scope] : [])], bearer_methods_supported: ['header'] });
   });
   router.all(mcpPath, (req, _res, next) => {
     // MCP is independent of cookies and accepts requests from native clients
@@ -204,20 +204,22 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     const token = await verify(req, res, memberEnabled ? memberFocusScope : scope);
     const access: McpAccess = {};
     const account = await findLinkedAccount(db, token.subject);
-    if (memberEnabled && token.scopes.includes(memberFocusScope)) {
-      access.readFocus = await memberFocusAccess(db, token.subject, account, features);
+    if (memberEnabled && (token.scopes.includes(memberFocusScope) || token.scopes.includes(memberGuideScope))) {
+      access.member = await memberFocusAccess(db, token.subject, account, features, token.scopes);
     }
     if (ownerEnabled && (!memberEnabled || token.scopes.includes(scope))) {
       // A dual-scope token may belong to a member who was never an owner.
-      if (!access.readFocus || ownerAccountEnabled(account, config.ownerEmails, features))
+      if (!access.member || ownerAccountEnabled(account, config.ownerEmails, features))
         access.owner = await requireOwner(req, res, 'mcp', undefined, token, account);
     }
-    if (!access.owner && !access.readFocus) {
-      if (!token.scopes.includes(memberFocusScope)) {
+    if (!access.owner && !access.member) {
+      if (!token.scopes.includes(memberFocusScope) && !token.scopes.includes(memberGuideScope)) {
         res.set('WWW-Authenticate', challenge(memberFocusScope) + ', error="insufficient_scope"');
         throw new DepartmentError(403, 'insufficient_scope', 'The focus read scope is required.');
       }
       if (account) requireFeature(features, 'member-focus-mcp', account.email);
+      if (token.scopes.includes(memberGuideScope) && !token.scopes.includes(memberFocusScope))
+        throw new DepartmentError(403, 'guide_access_required', 'Guide read access is required.');
       throw new DepartmentError(403, 'focus_access_required', 'Focus read access is required.');
     }
     res.locals.access = access;

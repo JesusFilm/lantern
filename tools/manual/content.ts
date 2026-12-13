@@ -1020,6 +1020,17 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "checklist",
+        title: "Prepare my draft through MCP",
+        lead: "Use synthetic accounts. The member-focus-mcp flag defaults on in staging and off in production. Follow docs/api/member-focus-reads.md for setup.",
+        items: [
+          { title: "Check the connection", text: "Check the staging URL and member login. Consent to Read the Lantern Guide and department direction. Focus consent alone cannot open the Guide." },
+          { title: "Grant Guide access", text: "An owner uses agentAccess.grantGuideRead for the member account. Owners and career leads need their own grant too." },
+          { title: "Compare with Lantern", text: "Call guide.get with no arguments. Compare all three objective types, SMART lessons, mission and active initiative descriptions. A missing mission stays unknown." },
+          { title: "Draft in your own words", text: "Keep examples and department text separate from your draft. Check the saved focus and review stay unchanged. Revoke Guide access and retry the same login." },
+        ],
+      },
+      {
+        kind: "checklist",
         title: "Owner department lifecycle",
         lead: "Use the owner runbook in docs/api/department-lifecycle.md. Run both REST and MCP on staging before the production owner repeats the journey.",
         items: [

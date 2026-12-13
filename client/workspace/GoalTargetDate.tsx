@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { formatFocusDate, localToday } from "./focusDate.js";
+import { formatFocusDate, localToday } from "../../shared/focusDate.js";
 import "./goal-target-date.css";
 
 export function goalDateError(value: string | null | undefined, saved: string | null | undefined,

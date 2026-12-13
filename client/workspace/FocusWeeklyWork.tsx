@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import type {FocusWeeklyWork as LinkedWork,GoalStatus,SavedFocusWorkTarget} from '../../shared/weekly.js';
 import {goalStatusLabels} from '../../shared/weekly.js';
 import {api} from './api.js';
-import {formatFocusDate} from './focusDate.js';
+import {formatFocusDate} from '../../shared/focusDate.js';
 
 export function FocusWeeklyWork({focusId,onSuggest}:{focusId:string;onSuggest?:(target:SavedFocusWorkTarget,status:GoalStatus)=>void}) {
  const [data,setData]=useState<LinkedWork>(),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);

@@ -6,7 +6,7 @@ import { objectiveTypes } from "../../shared/objective-types.js";
 import { FocusDocument } from "../workspace/FocusDocument.js";
 import { FocusWeeklyWork } from "../workspace/FocusWeeklyWork.js";
 import { FocusProgress } from "../workspace/FocusProgress.js";
-import { formatFocusDate } from "../workspace/focusDate.js";
+import { formatFocusDate } from "../../shared/focusDate.js";
 import { api } from "../workspace/api.js";
 import { hasReviewableContribution } from "../workspace/reviewEligibility.js";
 import { useReviewActivity } from "../workspace/useReviewActivity.js";

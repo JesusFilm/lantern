@@ -1,11 +1,13 @@
 # Set up Lantern owner API and MCP access
 
+Start with `codex mcp list` and check the existing URL with `codex mcp get <name>`. Check the entry’s `scopes` separately in `~/.codex/config.toml`. The configured owner names used here are `lantern-staging` and `lantern-production`. Reuse them when the URL, owner scope and account match. Names are local. Check the selected connection in a new chat with `/mcp`.
+
 Use the same JFP One account for Lantern browser sign-in and agent consent.
 With `owner-api` enabled, a linked owner can manage departments, approve sign-in
 emails, look up accounts, manage career leads, and suspend or reinstate accounts.
 See the [department lifecycle and audit check](department-lifecycle.md#verify-on-staging-and-production)
 for schema 26 and the [owner-access tools and staging walkthrough](owner-people.md)
-for schema 27. Schema 28 adds [member focus-read grants](member-focus-reads.md#grant-access).
+for schema 27. Schema 28 adds own-focus grants and schema 29 adds independent Guide grants. For your own member work, consent on a member entry and explicitly grant your own linked account access, even as a career lead. Use `accounts.find` and compare its account ID with `agentAccess.listFocusRead` and `agentAccess.listGuideRead`. [Grant or diagnose access](member-focus-reads.md#grant-access) · [Prepare my draft](member-focus-reads.md#prepare-my-draft)
 The production environment owner coordinates activation and verification in
 [#270](https://github.com/JesusFilm/lantern/issues/270).
 
@@ -37,7 +39,7 @@ The production environment owner coordinates activation and verification in
 
 ## Sign in with Codex on a Mac
 
-Run Codex and open the authorization link on the Mac. Add the server to your
+Run Codex and open the authorization link on the Mac. If missing, add the server to your
 local Codex configuration (`~/.codex/config.toml`).
 
 ```toml
@@ -80,7 +82,7 @@ production-capable revision. Run these anonymous checks on the Mac and compare t
 | `member-focus-mcp` while `owner-api` is off | GET departments | POST MCP | GET discovery |
 | --- | --- | --- | --- |
 | Off or unset in production | 404 | 404 | 404 |
-| Preview or on | 404 | 401 with a member read-scope challenge | 200 advertising only `lantern:focus:read` |
+| Preview or on | 404 | 401 with a member read-scope challenge | 200 advertising `lantern:focus:read` and `lantern:guide:read` |
 
 ```sh
 lantern_origin='https://ds-lantern.jesusfilm.org'
@@ -152,7 +154,7 @@ Pin the owner OAuth scope when adding the HTTP server. This works with both owne
 claude mcp add-json --scope user lantern-production '{"type":"http","url":"https://ds-lantern.jesusfilm.org/mcp","oauth":{"scopes":"lantern:admin"}}'
 ```
 
-For an existing unscoped entry, run `claude mcp logout lantern-production`, then `claude mcp remove --scope user lantern-production` and repeat the add command above. For staging use a distinct server name and the canonical staging URL. A member entry pins `lantern:focus:read` instead. [Member setup and role checks](member-focus-reads.md#register-and-consent-on-staging)
+For an existing unscoped entry, run `claude mcp logout lantern-production`, then `claude mcp remove --scope user lantern-production` and repeat the add command above. For staging use a distinct server name and the canonical staging URL. Member entries request `lantern:focus:read` for Find or `lantern:guide:read` for Guide. [Member setup and role checks](member-focus-reads.md#register-and-consent-on-staging)
 
 Connect or reconnect with the following command. Open the authorization link
 in the linked owner’s browser profile and approve **Administer Lantern**.

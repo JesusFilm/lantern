@@ -23,6 +23,18 @@ export const peopleTools = {
     method: 'delete', path: '/api/v1/agent-access/focus-read/:id', fields: ['id'],
     description: 'Revoke own-focus MCP access for an account.',
   },
+  'agentAccess.listGuideRead': {
+    method: 'get', path: '/api/v1/agent-access/guide-read', fields: [],
+    description: 'List active account grants for reading the Guide and current department direction.',
+  },
+  'agentAccess.grantGuideRead': {
+    method: 'put', path: '/api/v1/agent-access/guide-read/:id', fields: ['id'],
+    description: 'Grant an account permission to read the Guide and current department direction through MCP.',
+  },
+  'agentAccess.revokeGuideRead': {
+    method: 'delete', path: '/api/v1/agent-access/guide-read/:id', fields: ['id'],
+    description: 'Revoke Guide and department direction MCP access for an account.',
+  },
   'accounts.suspend': {
     method: 'put',
     path: '/api/v1/accounts/:id/suspension',
@@ -107,24 +119,27 @@ export async function peopleOperation(
     !allowed.every((k) => Object.hasOwn(args, k))
   )
     throw invalid();
-  if (action === 'agentAccess.listFocusRead') {
+  const grantsTable = action === 'agentAccess.listGuideRead' || action === 'agentAccess.grantGuideRead'
+    || action === 'agentAccess.revokeGuideRead' ? 'guide_read_grants' : 'focus_read_grants';
+  if (action === 'agentAccess.listFocusRead' || action === 'agentAccess.listGuideRead') {
     const grants = await db.query(`SELECT account_id AS "accountId", granted_by AS "grantedBy", granted_at AS "grantedAt"
-      FROM focus_read_grants WHERE revoked_at IS NULL ORDER BY account_id`);
+      FROM ${grantsTable} WHERE revoked_at IS NULL ORDER BY account_id`);
     return { grants: grants.rows };
   }
-  if (action === 'agentAccess.grantFocusRead' || action === 'agentAccess.revokeFocusRead') {
+  if (action === 'agentAccess.grantFocusRead' || action === 'agentAccess.revokeFocusRead'
+    || action === 'agentAccess.grantGuideRead' || action === 'agentAccess.revokeGuideRead') {
     if (!isId(args.id)) throw invalid();
     const { rows: [target] } = await db.query<{id:string;subject:string}>('SELECT id,google_sub AS subject FROM users WHERE id=$1', [args.id]);
     if (!target) throw new DepartmentError(404, 'account_not_found', 'Account not found.');
-    const active = action === 'agentAccess.grantFocusRead';
+    const active = action === 'agentAccess.grantFocusRead' || action === 'agentAccess.grantGuideRead';
     if (active) {
       const subject = target.subject.startsWith('jesusfilm:') && target.subject.slice('jesusfilm:'.length);
       if (!subject || (await findLinkedAccount(db, subject))?.id !== target.id)
         throw new DepartmentError(409, 'account_unlinked', 'A uniquely linked Lantern account is required.');
-      await db.query(`INSERT INTO focus_read_grants(account_id, granted_by) VALUES ($1,$2)
+      await db.query(`INSERT INTO ${grantsTable}(account_id, granted_by) VALUES ($1,$2)
         ON CONFLICT (account_id) WHERE revoked_at IS NULL DO NOTHING`, [args.id, actorId]);
     } else {
-      await db.query(`UPDATE focus_read_grants SET revoked_at=now(), revoked_by=$2
+      await db.query(`UPDATE ${grantsTable} SET revoked_at=now(), revoked_by=$2
         WHERE account_id=$1 AND revoked_at IS NULL`, [args.id, actorId]);
     }
     return { id: target.id, active };

@@ -175,6 +175,8 @@ test('runtime verification rejects missing lifecycle privileges and excess acces
   for (const [table, required, forbidden] of [
     ['focus_read_grants', ['INSERT (account_id)', 'INSERT (granted_by)', 'UPDATE (revoked_at)', 'UPDATE (revoked_by)'],
       ['UPDATE (account_id)', 'UPDATE (granted_by)', 'INSERT (revoked_by)', 'DELETE', 'TRUNCATE']],
+    ['guide_read_grants', ['INSERT (account_id)', 'INSERT (granted_by)', 'UPDATE (revoked_at)', 'UPDATE (revoked_by)'],
+      ['UPDATE (account_id)', 'UPDATE (granted_by)', 'INSERT (revoked_by)', 'DELETE', 'TRUNCATE']],
     ['owner_rate_limits', ['SELECT', 'INSERT', 'UPDATE'], ['DELETE', 'TRUNCATE']],
     ['department_creation_keys', ['SELECT', 'INSERT'], ['UPDATE (name_hash)', 'DELETE', 'TRUNCATE']],
     ['owner_audit', ['INSERT'], ['SELECT (actor_id)', 'UPDATE (outcome)', 'DELETE', 'TRUNCATE']],
