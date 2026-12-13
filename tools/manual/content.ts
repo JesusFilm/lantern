@@ -367,9 +367,9 @@ export const chapters: Chapter[] = [
         title: "Reading a focus",
         roles: ["Member"],
         summary: "After the first objective, the draft shows its goals, Add objective and Review & discussion. Prior discussions stay available after the last objective is removed.",
-        tryIt: ["Open a draft focus.", "Use ① **Edit title & dates** to change the period.", "Use ② **+ Add objective**, or the actions on each objective and goal."],
+        tryIt: ["Open a draft focus.", "Use ① **Edit title & dates** to end the focus before a goal is due.", "Use ② **+ Add objective**, or the actions on each objective and goal."],
         check: [
-          "Contribution, Personal development and Leadership assignment labels match what was saved.",
+          "The new period saves and the goal keeps its date. Objective type labels match what was saved.",
           "Initiative badges show the configured icon and color.",
           "Remove names the objective or goal in a dialog with a red Remove button; Cancel keeps it.",
         ],

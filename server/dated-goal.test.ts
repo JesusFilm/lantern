@@ -99,3 +99,16 @@ test("grouping by an attribute and rephrasing after a cutoff preserve the member
     assert.equal(result.goal, goal);
   }
 });
+
+test("both coaching modes keep the selected deadline without adding a second one", () => {
+  for (const redesigned of [false, true]) {
+    const draft = (goal: string, action = "Publish the setup guide.") =>
+      validateSuggestion("goal", { goal }, [], redesigned, {
+        entry: "goal", date: "2027-12-31", end: "2027-06-30", action,
+      }).goal;
+    assert.throws(() => draft("Publish the setup guide by 30 June 2027."));
+    assert.equal(draft("By 30 June, publish the setup guide."), "By 31 December 2027, publish the setup guide.");
+    const action = "Compare applications received by 30 June with those received by 31 July.";
+    assert.equal(draft(action, action), "By 31 December 2027, compare applications received by 30 June with those received by 31 July.");
+  }
+});

@@ -374,7 +374,8 @@ export function validateSuggestion(
     if (!action) return fail();
     result.goal = action;
   } else if ((redesigned || stage === "goal") && context && result.goal && date(context.date)) {
-    const dated = datedGoal(result.goal, context.date, context.entry === "goal-refinement" ? context.goal ?? "" : undefined);
+    const source = context.entry === "goal-refinement" ? context.goal ?? "" : context.action ?? "";
+    const dated = datedGoal(result.goal, context.date, source);
     if (!dated) return fail();
     result.goal = dated;
   }

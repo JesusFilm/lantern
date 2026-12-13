@@ -151,8 +151,11 @@ test("Lantern owns provisional and selected dates even when the coach supplies d
       const goal = await (await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context: activeCheckpoint })).json();
       assert.equal(goal.goal, `By ${activeDate}, review failure reports.`);
     }
+    // The month describes the reports the member chose, not a deadline supplied by the model.
     suppliedGoal = "By reviewing reports from January 2026, identify recurring failures.";
-    const goal = await (await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context: activeCheckpoint })).json();
+    const goal = await (await f.request("member", "/api/coach/suggest", "POST", {
+      stage: "goal", context: { ...activeCheckpoint, action: "Review reports from January 2026" },
+    })).json();
     assert.equal(goal.goal, `By ${activeDate}, by reviewing reports from January 2026, identify recurring failures.`);
   } finally { await f.close(); }
 });
