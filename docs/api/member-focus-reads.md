@@ -6,7 +6,7 @@ Run `codex mcp list` in Terminal. In a Codex chat, `/mcp` lists the connections 
 
 - **Ordinary member** — one entry per environment can serve both Find and Guide if the same person consented to both scopes and holds both grants. Reuse a working entry with the right URL, account and scopes. A focus-only login still works for Find. It cannot read the Guide.
 - **Owner or career lead using their own work** — use the member setup too. An owner can use the owner entry to grant their **own linked account** each member permission. Being a lead, being on the owner list and approving **Administer Lantern** each leave member grants unchanged.
-- **Switching people** — entries store a login. A prompt naming someone, a second terminal or changing the browser profile alone cannot switch it. Keep separate entries to stay connected simultaneously. Otherwise log out of just the member entry with `codex mcp logout <name>`, then log in again. Open the authorization link in the intended person’s browser profile. Verify the account on the consent page.
+- **Switching people** — entries store a login. A prompt naming someone, a second terminal or changing the browser profile alone cannot switch it. Keep separate entries to stay connected simultaneously. Otherwise log out of just the member entry with `codex mcp logout <name>`, then log in again. Open the authorization link in an isolated browser profile and verify the intended email during JFP One sign-in. The consent page shows the resource and permissions without the signed-in email.
 
 ## Environment and roles
 
@@ -64,10 +64,12 @@ A grant returns `active: true`. Repeating it keeps a single active grant with it
 | No server named … | Copy the name from `codex mcp list`. Add the entry first if absent. |
 | Login rejected or HTTP 401 | Verify URL, environment, browser identity and requested scopes. Renew the login for that entry. |
 | Owner tools only | Check whether this entry requested only `lantern:admin`. Use the member entry. |
-| HTTP 403 on a member login or one tool missing | Confirm consent, then have the owner compare the **signed-in account ID** from `accounts.find` with the relevant grant list. If absent, grant that capability and relist. If present, check approval, suspension, unique link and active membership. A multi-scope login may still connect through its remaining permission. |
+| HTTP 403 on a member login or one tool missing | Confirm the email used during sign-in and the requested permissions. Have the owner look up that exact email with `accounts.find` and compare its **account ID** with the relevant grant list. If absent, grant that capability and relist. If present, check approval, suspension, unique link and active membership. A multi-scope login may still connect through its remaining permission. |
 | HTTP 404 or grant tools absent | Verify deployment, feature states and preview audience for the affected account. Use a fresh chat after changes. An undiscovered tool can also report “Unknown MCP tool” on an otherwise authorized connection. |
 
 ## Prepare my draft
+
+The browser and MCP use the Auckland team calendar for illustrative goal dates. Personal dates are unchanged.
 
 Use synthetic staging data. Keep the starting grants and direction privately. Use the disposable A and B departments and transfer procedure below for the isolation checks. Start with an ordinary member in A and a saved draft with a review request. Have the lead set a distinct mission, active initiative with description and archived initiative in A. Give B different initiatives and an empty mission. Record the member’s saved focus version, wording, submission status, notes and confirmation state in Lantern.
 

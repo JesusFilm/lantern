@@ -1,4 +1,4 @@
-import { memberFocusAccess, memberFocusScope, memberGuideScope } from './member-focus-mcp.js';
+import { memberReadAccess, memberFocusScope, memberGuideScope } from './member-focus-mcp.js';
 import { ownerActionVisible, peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
 import { randomUUID } from 'node:crypto';
 import { DepartmentError, isId, isObject, type DepartmentAction } from './department-lifecycle.js';
@@ -205,7 +205,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     const access: McpAccess = {};
     const account = await findLinkedAccount(db, token.subject);
     if (memberEnabled && (token.scopes.includes(memberFocusScope) || token.scopes.includes(memberGuideScope))) {
-      access.member = await memberFocusAccess(db, token.subject, account, features, token.scopes);
+      access.member = await memberReadAccess(db, token.subject, account, features, token.scopes);
     }
     if (ownerEnabled && (!memberEnabled || token.scopes.includes(scope))) {
       // A dual-scope token may belong to a member who was never an owner.
@@ -218,7 +218,9 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
         throw new DepartmentError(403, 'insufficient_scope', 'The focus read scope is required.');
       }
       if (account) requireFeature(features, 'member-focus-mcp', account.email);
-      if (token.scopes.includes(memberGuideScope) && !token.scopes.includes(memberFocusScope))
+      if (token.scopes.includes(memberGuideScope) && token.scopes.includes(memberFocusScope))
+        throw new DepartmentError(403, 'member_access_required', 'Member access is required for the requested capability.');
+      if (token.scopes.includes(memberGuideScope))
         throw new DepartmentError(403, 'guide_access_required', 'Guide read access is required.');
       throw new DepartmentError(403, 'focus_access_required', 'Focus read access is required.');
     }

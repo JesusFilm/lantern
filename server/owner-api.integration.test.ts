@@ -1857,6 +1857,31 @@ test('member-only MCP runs with inactive owner configuration', async t => {
   assert.equal((await f.request('/.well-known/oauth-protected-resource')).status,200);
 });
 
+for (const state of ['off','preview']) {
+  test('Guide grant routes stay hidden and unchanged for an excluded owner with member reads ' + state, async t => {
+    const f = await fixture('stage', {
+      ...ownerSettings, LANTERN_FEATURES: 'owner-api=on,member-focus-mcp=' + state,
+      LANTERN_PREVIEW_EMAILS: 'member@example.test',
+    });
+    t.after(f.close);
+    await f.signIn('owner');
+    await f.signIn('member');
+    const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
+    await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+    const headers = bearer(await f.sign());
+    const path = '/api/v1/agent-access/guide-read';
+    const grants = async () => (await f.db.runtime.query('SELECT * FROM guide_read_grants')).rows;
+    const before = await grants();
+    for (const method of ['GET','DELETE','PUT']) {
+      const url = method === 'GET' ? path : path + '/' + member.id;
+      const response = await f.request(url, { method, headers });
+      assert.equal(response.status, 404);
+      assert.equal((await readJson<{error: string}>(response)).error, 'Not found.');
+      assert.deepEqual(await grants(), before);
+    }
+  });
+}
+
 test('an owner grants and revokes Guide reads independently of focus reads, with receipts', async t => {
   const f = await fixture('stage', memberSettings);
   t.after(f.close);
@@ -2031,7 +2056,12 @@ test('Guide discovery and calls require both grants and scopes independently, in
   const unavailable = async (response: Response) => {
     assert.deepEqual((await readJson<{error: unknown}>(response)).error, {code: -32602, message: 'Unknown MCP tool.'});
   };
-  assert.equal((await call(guide)).status, 403);
+  for (const [headers, code] of [[focus, 'focus_access_required'], [guide, 'guide_access_required'],
+    [both, 'member_access_required']] as const) {
+    const denied = await call(headers);
+    assert.equal(denied.status, 403);
+    assert.equal((await readJson<{code: string}>(denied)).code, code);
+  }
   const path = '/api/v1/agent-access/guide-read/' + user.id;
   const grant = (name: string) => call(admin, name, {id: user.id});
   await grant('agentAccess.grantFocusRead');

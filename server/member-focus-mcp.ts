@@ -53,7 +53,7 @@ async function memberAuthority(db: Pool | PoolClient, account: LinkedAccount | n
   if (tools.length) return { userId: account.id, departmentId: department.id, tools };
 }
 
-export async function memberFocusAccess(
+export async function memberReadAccess(
   db: Pool, subject: string, account: LinkedAccount | null, features: FeatureConfig, scopes: string[],
 ) {
   const access = await memberAuthority(db, account, features, scopes);
@@ -100,4 +100,4 @@ export async function memberFocusAccess(
   }
   return { tools: access.tools, run };
 }
-export type MemberAccess = NonNullable<Awaited<ReturnType<typeof memberFocusAccess>>>;
+export type MemberAccess = NonNullable<Awaited<ReturnType<typeof memberReadAccess>>>;
