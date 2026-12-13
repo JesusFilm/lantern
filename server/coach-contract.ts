@@ -1,6 +1,6 @@
 import { objectiveTypes } from "../shared/objective-types.js";
 import type { CoachCheckpoint, CoachSuggestion } from "../shared/coach.js";
-import { lowerCaseOrdinaryOpening } from "../shared/goal-wording.js";
+import { goalMonth as month, lowerCaseOrdinaryOpening } from "../shared/goal-wording.js";
 import { AccessError } from "./membership.js";
 export type CoachStage = "clarify" | "objective" | "actions" | "goal" | "review";
 export const date = (value: unknown): value is string =>
@@ -119,7 +119,6 @@ const text = (v: unknown, max = 4000): v is string =>
 const texts = (v: unknown, max = 6) =>
   Array.isArray(v) && v.length <= max && v.every((x) => text(x, 1000));
 // Match dates explicitly: Date.parse also accepts method phrases containing a date.
-const month = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
 const day = "\\d{1,2}(?:st|nd|rd|th)?";
 // Lantern adds the selected date itself, so a model's own deadline phrase is removed first:
 // exact dates, and month, quarter or year phrases such as "By the end of March 2027" or "By mid-2027".
@@ -133,8 +132,10 @@ const weekday = "(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
 const unit = "(?:day|week|month|quarter|year)";
 const relativeDate = `(?:today|tomorrow|yesterday|tonight|(?:(?:this|next|last) )?${weekday}|(?:this|next|last) ${unit}|(?:the )?(?:start|end) of (?:the |this |next )?${unit})`;
 const refinementDate = `(?:${deadlineDate}|${day} ${month}|${month} ${day}|${numericDate}|${relativeDate})`;
-const refinementPrefix = new RegExp(`^By (?:${refinementDate}|${monthOrQuarter}),\\s*`, "i");
-const calendarReference = new RegExp(`\\b${refinementDate}\\b`, "gi");
+const year = "(?:19|[2-9]\\d)\\d{2}";
+const refinementPrefix = new RegExp(`^By (?:${refinementDate}|${monthOrQuarter}|${year}),\\s*`, "i");
+// A four-digit quantity alone is not a deadline.
+const calendarReference = new RegExp(`\\b(?:${refinementDate}|(?:by|in|before|after|during|until|through) ${year})\\b`, "gi");
 
 // "By" alone also describes grouping and method. Only compare expressions
 // that indicate timing, independently of the wording surrounding a cutoff.

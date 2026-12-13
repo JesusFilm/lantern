@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lowerCaseOrdinaryOpening } from "../shared/goal-wording.js";
+import { legacyGoalDate, lowerCaseOrdinaryOpening } from "../shared/goal-wording.js";
 import { datedGoal, validateSuggestion } from "./coach-contract.js";
 
 test("only an ordinary capitalised opening word is lower-cased after the date", () => {
@@ -132,4 +132,27 @@ test("dated coaching replaces yearless prefixes and rejects new timing inside a 
       assert.equal(draft(source, source), "By 31 December 2027, count applications received by the end of June.");
     }
   }
+});
+
+test("a model cannot add a September or bare-year deadline to a goal", () => {
+  for (const redesigned of [false, true]) {
+    for (const targetDate of [undefined, "2027-12-31", null]) {
+      const draft = (goal: string) => validateSuggestion("goal", { goal }, [], redesigned, {
+        entry: "goal", date: targetDate === null ? "" : "2027-12-31", end: "2027-06-30",
+        action: "Publish the setup guide.", ...(targetDate !== undefined && { targetDate }),
+      }).goal;
+      for (const deadline of ["30 Sept 2027", "Sept. 30, 2027", "2028"]) {
+        assert.throws(() => draft("Publish the setup guide by " + deadline + "."));
+        assert.equal(draft("By " + deadline + ", publish the setup guide."),
+          targetDate === undefined ? "By 31 December 2027, publish the setup guide." : "publish the setup guide.");
+      }
+    }
+  }
+});
+
+test("legacy date prefixes accept September abbreviations without accepting partial month names", () => {
+  for (const month of ["Sep", "Sept", "Sept.", "September"]) {
+    assert.equal(legacyGoalDate("By 30 " + month + " 2027, publish the setup guide."), "2027-09-30");
+  }
+  assert.equal(legacyGoalDate("By 30 Septem 2027, publish the setup guide."), undefined);
 });
