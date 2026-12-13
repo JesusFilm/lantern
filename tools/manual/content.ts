@@ -28,11 +28,11 @@ const manualDatedGoal = (page: Page) => page.locator(".read-goal").filter({ hasT
 const saveDatedGoal = async (page: Page) => {
   await click("+ Add SMART goal")(page);
   await page.getByLabel("SMART goal", { exact: true }).fill(datedGoalText);
-  await page.getByLabel("Target date", { exact: true }).fill("2027-06-30");
+  await page.getByLabel("Target date", { exact: true }).fill("2027-12-31");
   await click("Save changes")(page);
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   await page.reload();
-  await manualDatedGoal(page).getByText("Target date · 30 June 2027", { exact: true }).waitFor();
+  await manualDatedGoal(page).getByText("Target date · 31 December 2027", { exact: true }).waitFor();
 };
 const confirmed = (ids: { confirmedFocus: string }) => "/?focus=" + ids.confirmedFocus;
 
@@ -57,7 +57,7 @@ const planGoal = async (page: Page) => {
   await page.getByRole("checkbox", { name: "Other — none of these apply", exact: true }).check();
   await click("Next", "Add SMART goal")(page);
   await page.getByRole("radio", { name: "Publish runbooks for the three most common causes" }).check();
-  await page.getByLabel("Target date", {exact:true}).fill("2027-04-30");
+  await page.getByLabel("Target date", {exact:true}).fill("2027-12-31");
 };
 
 const recoveryIdea = "Help on-call engineers recover a release using the guide";
@@ -70,7 +70,7 @@ const openGoalIdeas = async (page: Page) => {
 const previewRefinement = async (page: Page) => {
   await openGoalIdeas(page);
   await click(recoveryAction)(page);
-  await page.getByLabel("Target date", {exact:true}).fill("2027-04-30");
+  await page.getByLabel("Target date", {exact:true}).fill("2027-12-31");
   await click("Draft goal", "Refine this goal with AI")(page);
 };
 
@@ -423,7 +423,7 @@ export const chapters: Chapter[] = [
         title: "Quick SMART goal edits",
         roles: ["Member"],
         summary: "**smart-goal-target-date** is hidden in production until released. Choose a date or **No target date** when adding or changing a SMART goal in any editor.",
-        tryIt: ["Add a goal from a draft objective. Try saving with the date blank or outside the focus period.", "Choose an in-period date from today onward, save and reload.", "Try adding the same wording with different case, extra spaces and another date."],
+        tryIt: ["Add a goal to a draft. Try saving with a blank date, then with yesterday.", "Try today, then a date after the focus ends. Save and reload.", "Try adding the same wording with different case, extra spaces and another date."],
         check: [
           "An invalid date or repeated wording keeps both entries in the dialog.",
           "Edit the saved goal. Its date is prefilled and can change independently.",
@@ -436,7 +436,7 @@ export const chapters: Chapter[] = [
             await manualDatedGoal(page).getByRole("button", { name: "Edit", exact: true }).click();
           },
           ready: heading("Edit SMART goal", 2), mode: { kind: "element", target: "role=dialog", padding: 12 },
-          caption: "Editing a saved goal at the end of the focus period",
+          caption: "Editing a goal due in December for a focus ending in June",
         }, {
           id: "goal-date-saved", persona: "member", path: draft, mutates: true,
           act: saveDatedGoal, ready: manualDatedGoal,
@@ -498,7 +498,7 @@ export const chapters: Chapter[] = [
         summary: "With **coach-redesign** on and **objective-ideas** off, review your goals in **Check objective**.",
         tryIt: ["Pick an action. Choose a date or **No target date**.", "Choose **Next**, edit the wording, then **Add to objective**.", "Choose **Next** to review."],
         check: [
-          "New dates fit the focus period and start today or later.",
+          "Choose today or any future date, even outside the focus period.",
           "Answer \"not sure\" about evidence: you still get an editable goal.",
           "Check shows the action and date choice together.",
           "No goals warns but permits saving; failure keeps your writing.",
@@ -596,7 +596,7 @@ export const chapters: Chapter[] = [
         check: [
           "Picking an idea takes you straight to step 2 without typing a work description.",
           "Planning a goal and answering a goal question both stay on step 3.",
-          "The chosen date is today or later and within the focus period.",
+          "Today or any later date works, even after the focus ends.",
         ],
         shots: [{ ...ideasShot, id: "objective-ideas-goal-plan",
           act: async (page) => { await openGoalIdeas(page); await click(recoveryAction)(page); },
