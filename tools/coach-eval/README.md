@@ -50,8 +50,8 @@ Members answer from scripted replies keyed to the question asked, and answer
 coach feedback when they have something relevant to add.
 
 Every run must complete, show a draft with its three checks, ask few questions,
-avoid repeated questions and invented numbers, keep goal dates in the focus
-period and stay quiet once every check is met. Goals must keep the chosen action
+avoid repeated questions and invented numbers, keep the member’s choice of today or
+any later date and stay quiet once every check is met. Goals must keep the chosen action
 and add no result the member did not supply, and feedback must not introduce
 people the member did not mention. Each scenario adds a contract
 written before running: wording the visible objective must or must not contain,

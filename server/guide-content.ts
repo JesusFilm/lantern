@@ -132,7 +132,7 @@ export const guideContent: GuideContent = {
       {
         id: 'time-bound', title: 'Time-bound · agree when to learn or act',
         paragraphs: [
-          'Give the goal a timeframe within your position focus period that fits the work and can be agreed with your career lead. Goal dates are distinct from the department’s review cadence.',
+          'Choose today or any future date that fits the work. A SMART goal can be due before your position focus starts or after it ends.',
           'This worked example uses Month 1, Month 3 and Month 6 to show sequencing. These goal milestones are illustrative, not required deadlines; the agreed rhythm is two focus cycles per year.',
         ],
         example: { label: 'The worked goal, brought together', text: 'For one video devotional, test 20 viewers by Month 1 and record who finds the next step. Build and release a clearer screen by Month 3 after accessibility and reliability checks. By Month 6, retest 20 viewers, aiming for at least 16 to find the next step, and document remaining gaps.' },

@@ -47,19 +47,26 @@ test("redesigned review uses department context without example leakage and is h
   } finally { await f.close(); }
 });
 
-test("redesigned date validation rejects out-of-period goals before inference and preserves access isolation", async () => {
+test("coaching accepts future dates beyond the focus and rejects past dates before inference", async () => {
   let calls = 0;
   const coach: CoachProvider = { async suggest(_s, _c, validate) { calls++; return validate({ goal: `By ${activeDate}, review failure reports.` }); } };
   const f = await coachingFixture(coach, resolveFeatureConfig({ LANTERN_FEATURES: "coach=on,coach-redesign=on" }, "local"));
   try {
-    for (const date of [day(-31), day(91), ""]) {
+    for (const date of [day(-31), "2027-02-29", ""]) {
       assert.equal((await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context: { ...activeCheckpoint, date } })).status, 400);
     }
     assert.equal(calls, 0);
     const focus = await (await f.request("member", "/api/focuses", "POST", { title: "Private", start: checkpoint.start, end: checkpoint.end, sections: [] })).json();
     assert.equal((await f.request("peer", "/api/coach/suggest", "POST", { stage: "review", context: checkpoint, focusId: focus.id, version: focus.version })).status, 404);
     assert.equal(calls, 0);
-    assert.equal((await f.request("member", "/api/coach/suggest", "POST", { stage: "goal", context: activeCheckpoint })).status, 200);
+    for (const date of [activeCheckpoint.date, day(91)]) {
+      const response = await f.request("member", "/api/coach/suggest", "POST", {
+        stage: "goal", context: { ...activeCheckpoint, date },
+      });
+      assert.equal(response.status, 200);
+      const label = new Date(date + "T12:00:00Z").toLocaleDateString("en-NZ", { dateStyle: "long", timeZone: "UTC" });
+      assert.ok((await response.json()).goal.startsWith("By " + label + ","));
+    }
   } finally { await f.close(); }
 });
 

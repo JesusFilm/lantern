@@ -96,3 +96,40 @@ test("hiding goal-date editing retains the saved opt-out through a whole-focus e
     assert.equal((await f.request("member", path + "/sections/0/goals/0", "PATCH", {version:2, targetDate:draft.end})).status, 404);
   } finally { await f.close(); }
 });
+
+test("goal dates follow the member's local day independently of the focus period", async () => {
+  let now = new Date("2026-12-10T12:00:00Z"); // 11 December in Auckland
+  const f = await coachingFixture(undefined, resolveFeatureConfig({}, "local"), { now: () => now });
+  try {
+    const timeZone = "Pacific/Auckland";
+    const period = { ...draft, start: "2027-01-01", end: "2027-06-30", timeZone };
+    const create = (targetDate: string) => f.request("member", "/api/focuses", "POST", {
+      ...period, goalDateChanges: [{ section: 0, goal: 0, targetDate }],
+    });
+    assert.equal((await create("2026-12-10")).status, 400);
+    const created = await create("2026-12-11");
+    assert.equal(created.status, 201);
+    const focus = await created.json();
+    const path = "/api/focuses/" + focus.id;
+    const goals = path + "/sections/0/goals";
+    const added = await f.request("member", goals, "POST", {
+      version: 1, text: "Publish the findings", targetDate: "2027-12-31", timeZone,
+    });
+    assert.equal(added.status, 201);
+    const dates = [{ goal: 0, targetDate: "2026-12-11" }, { goal: 1, targetDate: "2027-12-31" }];
+    const { sections } = await added.json();
+    assert.deepEqual(sections[0].goalTargetDates, dates);
+
+    now = new Date("2026-12-12T12:00:00Z");
+    const update = { ...period, version: 2, end: "2027-02-01", sections };
+    assert.equal((await f.request("member", path, "PUT", update)).status, 200);
+    const patch = (targetDate: string) => f.request("member", goals + "/0", "PATCH", {
+      version: 3, text: "Review the deployment logs", targetDate, timeZone,
+    });
+    assert.equal((await patch("2026-12-12")).status, 400);
+    assert.equal((await patch("2026-12-11")).status, 200);
+    const saved = await (await f.request("member", path)).json();
+    assert.equal(saved.end, update.end);
+    assert.deepEqual(saved.sections[0].goalTargetDates, dates);
+  } finally { await f.close(); }
+});

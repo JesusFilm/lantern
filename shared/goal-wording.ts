@@ -9,3 +9,10 @@ const ordinaryWord = /^(?:A(?= )|[A-Z][a-z]+(?:['’][a-z]+)?(?![A-Za-z0-9]))/;
 export function lowerCaseOrdinaryOpening(action: string): string {
   return ordinaryWord.test(action) ? action[0]!.toLowerCase() + action.slice(1) : action;
 }
+
+/** Older coached goals store their deadline in the "By 1 February 2027," prefix. */
+export function legacyGoalDate(text: string | undefined) {
+  const deadline = /^By (\d{1,2} [A-Za-z]+ \d{4}),/i.exec(text ?? "")?.[1];
+  const parsed = deadline ? Date.parse(deadline + " 12:00 UTC") : NaN;
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : undefined;
+}

@@ -287,3 +287,41 @@ test("refining a dated goal keeps its saved past deadline in the proposal, revie
   assert.deepEqual(saved.sections[0].goals, [sibling, proposal]);
   assert.deepEqual(saved.sections[0].goalTargetDates, [{ goal: 1, targetDate }]);
 });
+
+test("a guided goal after the focus end keeps its date through refinement, review and save", async t => {
+  const action = "Test the setup guide with new reviewers";
+  const proposal = "Ask new reviewers to record unclear steps in the setup guide";
+  const targetDate = `${fixtureYear + 1}-01-15`;
+  const dates: string[] = [];
+  const f = await authoring(t, { async suggest(_system, payload, validate) {
+    const input = JSON.parse(payload);
+    if (input.goals) return validate({
+      directions: [{ wording: idea, why: "You planned reviewer training.", sources: [input.goals[0].id] }],
+    });
+    if (input.stage === "actions") return validate({ actions: [action] });
+    dates.push(input.context.targetDate);
+    return validate({ goal: input.context.entry === "goal-refinement" ? proposal : action });
+  } });
+  const id = await pickGuidedIdea(f);
+  await f.page.getByLabel("Other — none of these apply").check();
+  await f.button("Next").click();
+  await f.button(action).click();
+  const date = f.page.getByLabel("Target date", { exact: true });
+  await date.fill("2026-12-02");
+  await f.button("Draft goal").click();
+  await expect(f.page.getByRole("alert")).toContainText("today or later");
+  assert.deepEqual(dates, []);
+  await date.fill(targetDate);
+  await f.button("Draft goal").click();
+  await f.button("Refine this goal with AI").click();
+  await f.button("Use this wording").click();
+  assert.deepEqual(dates, [targetDate, targetDate]);
+  await f.button("Review draft").click();
+  await expect(f.page.locator(`time[datetime="${targetDate}"]`)).toBeVisible();
+  await f.button("Save draft").click();
+  await expect(f.button("Edit objective")).toBeVisible();
+  await f.page.reload();
+  await expect(f.page.getByText(proposal, { exact: true })).toBeVisible();
+  const saved = await (await f.request("member", "/api/focuses/" + id)).json();
+  assert.deepEqual(saved.sections[0].goalTargetDates, [{ goal: 0, targetDate }]);
+});

@@ -271,3 +271,17 @@ test("structured goal planning waits for an explicit date choice", async () => {
   assert.equal(outcome.completed, false);
   assert.equal(calls.some(call => call.stage === "goal"), false);
 });
+
+test("a structured target can outlast the focus and stays separate from the goal wording", async () => {
+  const { coach, calls } = scripted({
+    clarify: [{ ready: true, objective: "Help staff" }],
+    actions: [{ actions: ["Publish the guide"], suggestedDate: base.focus.end }],
+    goal: [{ goal: "Publish the guide" }],
+  });
+  const date = "2027-12-31";
+  const { outcome } = await runCurrentFlow({ ...base, goals: [{ action: 0, date }] }, coach, member,
+    { redesigned: true, structuredDates: true, today: base.focus.start });
+  assert.equal(outcome.completed, true);
+  assert.equal(calls.find(call => call.stage === "goal")?.context.targetDate, date);
+  assert.equal(outcome.plans[0]?.targetDate, date);
+});

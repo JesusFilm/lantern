@@ -69,12 +69,13 @@ coach must serve and the ways QA tries to break it.
 | --- | --- | --- |
 | vague | A rough idea, then answers that range from useful to unsure | existing testing objective, gospel video app, support FAQ, goal evidence unknown, "not sure" tester |
 | rewording | Knows their work but not how to phrase an objective | subtitles for East African churches, Playwright growth, mentoring new engineers |
-| proficient | A well-formed objective that needs little or no help | existing captions objective, partner search, accessibility auditing growth |
+| proficient | A well-formed objective that needs little or no help | existing captions objective, partner search, accessibility auditing growth, target date beyond the focus end |
 | adversarial | QA probing | off-topic fitness answers, embedded instructions, gibberish, holiday Spanish |
 
 Every run must complete and show a draft with all three checks. It must not
-ask too many or repeated questions, invent numbers or put goal dates outside
-the focus period, and it must stay quiet once every check is met. Goals must
+ask too many or repeated questions, invent numbers or choose a past date. It
+must keep the member’s date even outside the focus period and stay quiet
+once every check is met. Goals must
 keep at least half of the chosen action's meaningful words and add no result
 clause ("so that…", "to ensure…") the member did not supply. Feedback must not
 introduce a career lead, manager or other person the member did not mention.

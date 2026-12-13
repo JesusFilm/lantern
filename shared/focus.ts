@@ -16,6 +16,21 @@ export function goalTargetDate(section: Pick<FocusSection, "goalTargetDates"> | 
   return section?.goalTargetDates?.find(entry => entry.goal === goal)?.targetDate;
 }
 
+// Older coached drafts prefill a date. Use the focus end only as a fallback.
+export function provisionalGoalDate(suggestion: string | undefined, focusEnd: string, today: string) {
+  if (suggestion && suggestion >= today) return suggestion;
+  return focusEnd >= today ? focusEnd : today;
+}
+
+// A saved deadline may stay on its goal after it passes. Only a new choice
+// depends on the member's local day, independently of the focus period.
+export function goalDateError(value: string | null | undefined, saved: string | null | undefined,
+  today: string, required = true) {
+  if (value === null) return "";
+  if (!value) return required ? "Choose a target date or select No target date." : "";
+  return value !== saved && value < today ? "Choose a target date today or later." : "";
+}
+
 export const maxGoalWordingLength = 10000;
 export const blankTitleMessage = "Enter a document title.";
 export const pastEndDateMessage = "Choose an end date of today or later.";

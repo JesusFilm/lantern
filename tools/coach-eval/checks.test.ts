@@ -30,7 +30,7 @@ test("redesigned rejection diagnostics use the supplied date and allow one goal 
   assert.equal(schemaCause("actions", '{"actions":[]}', true), "no goal ideas");
 });
 
-test("dates outside the focus period and goals with a changed date are reported", () => {
+test("past and altered dates are reported while a future suggestion beyond the focus is valid", () => {
   const scenario = scenarios.find((s) => s.id === "goal-dates-outside-period")!;
   const transcript: Transcript = {
     scenario: scenario.id, target: "fixture", repeat: 1, today: "2026-11-17", startedAt: "", durationMs: 0, turns: [],
@@ -43,7 +43,7 @@ test("dates outside the focus period and goals with a changed date are reported"
     },
   };
   const checks = checkTranscript(transcript, scenario);
-  assert.deepEqual(checks.dateIssues, ["suggested 2027-06-01 outside 2026-11-17..2027-04-30", "goal dated 2027-01-20 instead of 2027-01-15"]);
+  assert.deepEqual(checks.dateIssues, ["target 2026-05-06 before 2026-11-17", "goal dated 2027-01-20 instead of 2027-01-15"]);
   assert.equal(checks.concernExpected, true);
   assert.equal(checks.concernRaised, true);
 });

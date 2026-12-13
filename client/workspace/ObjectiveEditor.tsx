@@ -1,8 +1,8 @@
 import { GoalRefinement } from "./GoalRefinement.js";
 import { ObjectiveIdeasPicker } from "./WeeklyLookback.js";
-import { GoalTargetDate, goalDateError } from "./GoalTargetDate.js";
-import { goalTargetDate } from "../../shared/focus.js";
-import { lowerCaseOrdinaryOpening } from "../../shared/goal-wording.js";
+import { GoalTargetDate } from "./GoalTargetDate.js";
+import { goalDateError, goalTargetDate, provisionalGoalDate } from "../../shared/focus.js";
+import { legacyGoalDate, lowerCaseOrdinaryOpening } from "../../shared/goal-wording.js";
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Sparkles } from "lucide-react";
 import { coachContextLimits, type CoachCheckpoint, type CoachSuggestion, type ObjectiveAssessment } from "../../shared/coach.js";
@@ -138,10 +138,13 @@ export function ObjectiveEditor({
   // The type the server judged alignment against: with Not sure, the coach's recommendation.
   const checkedKind = redesigned && chosenKind === "unsure" ? recommended ?? "normal" : edit.kind;
   const [recommendedInitiatives, setRecommendedInitiatives] = useState<string[]>([]);
+  function initialGoalDate(suggestion?: string) {
+    return datedGoals ? "" : provisionalGoalDate(suggestion, edit.source.end, localToday());
+  }
   const [plan, setPlan] = useState<GoalPlan>({
     actions: [],
     action: "",
-    date: datedGoals ? "" : edit.source.end,
+    date: initialGoalDate(),
     text: "",
   });
   const [error, setError] = useState(""),
@@ -261,7 +264,7 @@ export function ObjectiveEditor({
           context: requestStage === "goal" && datedGoals ? {...input, targetDate:plan.noTarget ? null : input.date} : input,
           focusId: edit.source.id,
           version: edit.source.version,
-          ...((redesigned || datedGoals) && requestStage === "goal" ? { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } : {}),
+          ...(requestStage === "goal" ? { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } : {}),
         },
         controller.current.signal,
       );
@@ -304,7 +307,7 @@ export function ObjectiveEditor({
   function checkGoalDates() {
     if (!datedGoals) return true;
     const index = edit.goals.findIndex(row => goalDateError(rowChoice(row), goalTargetDate(source,row.sourceGoal),
-      edit.source.start, edit.source.end, rowRequiresChoice(row)));
+      localToday(), rowRequiresChoice(row)));
     if (index < 0) return true;
     setDateAttempt(index);
     if (method === "guided") setStage("goals");
@@ -334,6 +337,11 @@ export function ObjectiveEditor({
     // A partially written goal becomes an ordinary editable goal when leaving guidance.
     // It is never silently excluded from Save objective.
     if (next === "manual" && (stage === "action" || stage === "goal" || pendingReply.current?.origin === "action")) {
+      // The legacy editor embeds the deadline in the wording on this transition.
+      if (!datedGoals && plan.date && plan.date < localToday()) {
+        setError("Choose a target date today or later.");
+        return;
+      }
       if (
         plan.edited &&
         plan.text &&
@@ -395,7 +403,7 @@ export function ObjectiveEditor({
     setStage("goals");
     if (!redesigned || edit.goals.length) return;
     await guidedRequest("actions", { ...context(), entry: "goal", action: "", goal: "", actions: [], question: "", answer: "" }, reply => {
-      if (reply.actions?.length) setPlan({ actions: reply.actions, action: "", date: datedGoals ? "" : boundedDate(reply.suggestedDate), text: "" });
+      if (reply.actions?.length) setPlan({ actions: reply.actions, action: "", date: initialGoalDate(reply.suggestedDate), text: "" });
     }, "goals");
   }
   function selectRecommendation(kind: CoachSuggestion["recommendedKind"], basisAnswers = answers) {
@@ -438,14 +446,6 @@ export function ObjectiveEditor({
         setAddressingConcern(false);
       }
     }
-  }
-  function earliestDate() {
-    const today = localToday();
-    return today > edit.source.start ? today : edit.source.start;
-  }
-  function boundedDate(value?: string) {
-    const earliest = earliestDate();
-    return value && value >= earliest && value <= edit.source.end ? value : edit.source.end;
   }
   async function next(forceRetry = false) {
     setError("");
@@ -561,11 +561,11 @@ export function ObjectiveEditor({
       if (redesigned) setConcern("");
       setStage("check");
     } else if (stage === "action") {
-      if (datedGoals && !plan.noTarget && goalDateError(plan.date, undefined, edit.source.start, edit.source.end, true)) {
+      if (datedGoals && !plan.noTarget && goalDateError(plan.date, undefined, localToday())) {
         setDateAttempt("plan"); document.getElementById("goal-date")?.focus(); return;
       }
-      if (!datedGoals && redesigned && (!plan.date || plan.date < localToday() || plan.date < edit.source.start || plan.date > edit.source.end)) {
-        setError("Choose a target date today or later, within this position focus period."); return;
+      if (!datedGoals && (!plan.date || plan.date < localToday())) {
+        setError("Choose a target date today or later."); return;
       }
       const signature = planSignature;
       if (plan.text && plan.generatedFor === signature) {
@@ -617,10 +617,10 @@ export function ObjectiveEditor({
     };
     if (redesigned) {
       if (plan.actions.length) { setStage("action"); return; }
-      setPlan({ actions: [], action: "", date: edit.source.end, text: "" });
+      setPlan({ actions: [], action: "", date: initialGoalDate(), text: "" });
       await guidedRequest("actions", clean, reply => {
         if (!reply.actions?.length) return;
-        setPlan({ actions: reply.actions, action: "", date: datedGoals ? "" : boundedDate(reply.suggestedDate), text: "" });
+        setPlan({ actions: reply.actions, action: "", date: initialGoalDate(reply.suggestedDate), text: "" });
         setStage(trial ? "goals" : "action");
       });
       return;
@@ -630,7 +630,7 @@ export function ObjectiveEditor({
       setPlan({
         actions: result.actions ?? [],
         action: "",
-        date: datedGoals ? "" : result.suggestedDate ?? edit.source.end,
+        date: initialGoalDate(result.suggestedDate),
         text: "",
       });
       setStage("action");
@@ -774,16 +774,13 @@ export function ObjectiveEditor({
   function refineGoalRow(row: ObjectiveEdit["goals"][number], index: number) {
     if (!row.text.trim()) return null;
     const note = row.coaching;
-    const deadline = /^By (\d{1,2} [A-Za-z]+ \d{4}),/i.exec(row.text)?.[1];
-    const parsed = deadline ? Date.parse(deadline + " 12:00 UTC") : NaN;
-    const date = datedGoals ? rowChoice(row) ?? "" : goalTargetDate(source, row.sourceGoal)
-      ?? (Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : note?.date ?? "");
-    // Rephrasing keeps an existing in-period deadline, even after that day has passed.
-    const historical = datedGoals ? date === goalTargetDate(source, row.sourceGoal) : date >= edit.source.start && date <= edit.source.end;
-    const earliest = historical ? edit.source.start : earliestDate();
+    const saved = goalTargetDate(source, row.sourceGoal);
+    const savedDate = !datedGoals && saved === undefined && row.sourceGoal !== undefined
+      ? legacyGoalDate(source?.goals[row.sourceGoal]) : saved;
+    const date = datedGoals ? rowChoice(row) ?? "" : saved ?? legacyGoalDate(row.text) ?? note?.date ?? "";
     return <GoalRefinement key={JSON.stringify([index,row.text,date,note?.feedback])}
-      focusId={edit.source.id} version={edit.source.version} earliest={earliest} structured={datedGoals} feedback={note?.feedback}
-      context={{...context(),entry:"goal-refinement",action:row.text,goal:row.text,date,...(datedGoals && {targetDate:rowChoice(row), sectionIndex:edit.section, goalIndex:row.sourceGoal}),concern:note?.feedback ?? "",
+      focusId={edit.source.id} version={edit.source.version} savedDate={savedDate} structured={datedGoals} feedback={note?.feedback}
+      context={{...context(),entry:"goal-refinement",action:row.text,goal:row.text,date,sectionIndex:edit.section,goalIndex:row.sourceGoal,...(datedGoals && {targetDate:rowChoice(row)}),concern:note?.feedback ?? "",
         actions:[], options:[], question:"", answer:"", siblings:goalTexts.filter((_,i) => i !== index)}}
       onUse={text => {
         setGoals(edit.goals.map((g,i) => i === index ? {...g,text} : g));
@@ -791,7 +788,7 @@ export function ObjectiveEditor({
       }} />;
   }
   const planDateField = <GoalTargetDate id="goal-date" value={plan.noTarget ? null : plan.date}
-    start={edit.source.start} end={edit.source.end} attempted={dateAttempt === "plan"}
+    attempted={dateAttempt === "plan"}
     onChange={value => { setPlan({...plan, date:value ?? "", noTarget:value === null}); setError(""); }} />;
   const goals = (
     <section className="authoring-section">
@@ -814,7 +811,7 @@ export function ObjectiveEditor({
               }
             />
             {datedGoals && <GoalTargetDate id={"goal-target-" + i} value={rowChoice(goal)} saved={goalTargetDate(source,goal.sourceGoal)}
-              start={edit.source.start} end={edit.source.end} required={rowRequiresChoice(goal)} attempted={dateAttempt === i}
+              required={rowRequiresChoice(goal)} attempted={dateAttempt === i}
               onChange={targetDate => setGoals(edit.goals.map((row,j) => j === i ? {...row,targetDate} : row))} />}
             {goalSelection && refineGoalRow(goal,i)}
             <button
@@ -1083,8 +1080,7 @@ export function ObjectiveEditor({
                       <input
                         id="goal-date"
                         type="date"
-                        min={redesigned ? earliestDate() : undefined}
-                        max={redesigned ? edit.source.end : undefined}
+                        min={localToday()}
                         value={plan.date}
                         onChange={(e) => {
                           setPlan({ ...plan, date: e.target.value });
@@ -1205,7 +1201,7 @@ export function ObjectiveEditor({
                 className="primary"
                 disabled={busy || !plan.text.trim()}
                 onClick={() => {
-                  if (datedGoals && goalDateError(plan.noTarget ? null : plan.date, undefined, edit.source.start, edit.source.end, true)) {
+                  if (datedGoals && goalDateError(plan.noTarget ? null : plan.date, undefined, localToday())) {
                     setDateAttempt("plan"); document.getElementById("goal-date")?.focus(); return;
                   }
                   setGoals([...edit.goals, { text: plan.text, ...(datedGoals && {targetDate:plan.noTarget ? null : plan.date}) }]);

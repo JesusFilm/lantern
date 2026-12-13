@@ -707,7 +707,6 @@ test("mixed focus replacements retain dates by source position and update coachi
     assert.equal(title.status, 200);
     assert.deepEqual((await title.json()).sections, before.focus.sections);
     const unchanged = await record();
-    assert.equal((await put(4, { ...plain, end: `${fixtureYear}-12-30` })).status, 400);
     const edited = { ...plain, sections: [{ ...plain.sections[0], goals: ["Same wording", "Edited"] }] };
     const coachReplace = (replacement: object) => save({ id: created.focus.id, version: 4, draft: replacement, checkpoint: created.checkpoint });
     assert.equal((await coachReplace(edited)).status, 409);
@@ -724,7 +723,9 @@ test("mixed focus replacements retain dates by source position and update coachi
     assert.deepEqual(moved.focus.sections[0].goalTargetDates, [
       { goal: 0, targetDate: draft.end }, { goal: 1, targetDate: draft.start },
     ]);
-    assert.equal((await put(5, { ...edited, sections: moved.focus.sections })).status, 200);
+    const shortened = await put(5, { ...edited, end: `${fixtureYear}-12-30`, sections: moved.focus.sections });
+    assert.equal(shortened.status, 200);
+    assert.deepEqual((await shortened.json()).sections, moved.focus.sections);
     const forged = [{ ...moved.focus.sections[0], goalTargetDates: [{ goal: 0, targetDate: draft.start }] }];
     assert.equal((await put(6, { ...edited, sections: forged })).status, 400);
     assert.equal((await save({ draft: { ...edited, sections: forged }, checkpoint })).status, 400);
@@ -748,7 +749,7 @@ test("mixed focus replacements retain dates by source position and update coachi
   } finally { await f.close(); }
 });
 
-test("dated commands enforce ownership, version, period and confirmed status", async () => {
+test("dated commands enforce ownership, version, local day and confirmed status", async () => {
   const f = await coachingFixture(undefined, resolveFeatureConfig({LANTERN_FEATURES:"smart-goal-target-date=on,coach-redesign=off"}, "local"), { now: () => new Date("2026-10-01T12:00:00Z") });
   try {
     const create = async () => historicalFocus(f);
@@ -764,7 +765,7 @@ test("dated commands enforce ownership, version, period and confirmed status", a
     }, body: JSON.stringify(input) })).status, 403);
     for (const body of [{ ...input, start: draft.start }, { ...input, departmentId: f.ids.member },
       { ...input, version: 0 }, { ...input, text: " " }, { ...input, text: "a".repeat(10001) },
-      { ...input, targetDate: "2026-09-30" }, { ...input, targetDate: `${fixtureYear + 1}-01-01` },
+      { ...input, targetDate: "2026-09-30" },
       { ...input, targetDate: "2027-02-29" }, { ...input, targetDate: draft.start + "\n" }])
       assert.equal((await write(body)).status, 400);
     for (const section of ["1", "-1", "0.1", "none"])
@@ -782,11 +783,12 @@ test("dated commands enforce ownership, version, period and confirmed status", a
     const review = (version: number) => f.request("member", recordPath + "/request", "POST", { version });
     const confirm = (version: number) => f.request("lead", recordPath + "/confirm", "POST", { version });
     assert.equal((await review(3)).status, 200);
-    const changed = await patch({ version: 3, targetDate: draft.end });
+    const afterFocus = `${fixtureYear + 1}-01-01`;
+    const changed = await patch({ version: 3, targetDate: afterFocus });
     assert.equal(changed.status, 200);
     const record = await (await f.request("lead", recordPath)).json();
     assert.equal(record.requests[0].document.sections[0].goalTargetDates[0].targetDate, draft.start);
-    assert.equal(record.focus.sections[0].goalTargetDates[0].targetDate, draft.end);
+    assert.equal(record.focus.sections[0].goalTargetDates[0].targetDate, afterFocus);
     assert.deepEqual(record.focus.sections[0].goals, [checkpoint.goal, "By another day"]);
     assert.equal((await confirm(4)).status, 409);
     assert.equal((await review(4)).status, 200);

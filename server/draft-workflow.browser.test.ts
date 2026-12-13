@@ -106,7 +106,7 @@ test(
         return (await response.json()) as PositionFocus;
       }
 
-      await t.test("plain SMART goal shortcut requires an in-period date and retains both inputs", async () => {
+      await t.test("plain SMART goal shortcut accepts dates past the focus end and retains invalid inputs", async () => {
         const source = await createFocus("Deployment reliability");
         const page = await context.newPage();
         const wording = "log recent deploy failures to identify common causes";
@@ -122,14 +122,13 @@ test(
           await expect(text).toHaveValue(wording);
           await expect(date).toHaveValue("");
           await expect(page.getByRole("alert")).toHaveText("Choose a target date or select No target date.");
-          for (const invalid of ["2025-12-31", `${fixtureYear + 1}-01-01`]) {
-            await date.fill(invalid);
-            await save.click();
-            await expect(date).toHaveValue(invalid);
-            await expect(page.getByRole("alert")).toContainText("between");
-            await expect(text).toHaveValue(wording);
-            assert.deepEqual(await (await context.request.get(path)).json(), source);
-          }
+          assert.equal(await date.getAttribute("max"), null);
+          await date.fill("2025-12-31");
+          await save.click();
+          await expect(date).toHaveValue("2025-12-31");
+          await expect(page.getByRole("alert")).toHaveText("Choose a target date today or later.");
+          await expect(text).toHaveValue(wording);
+          assert.deepEqual(await (await context.request.get(path)).json(), source);
           await date.fill(source.start);
           await expect(page.getByRole("alert")).toHaveCount(0);
           const duplicate = "DEPLOYMENT   reliability goal";
@@ -145,14 +144,15 @@ test(
           await expect(row).toContainText("Target date · 1 January 2026");
           await row.getByRole("button", { name: "Edit" }).click();
           await expect(date).toHaveValue(source.start);
-          await date.fill(source.end);
+          const afterFocus = `${fixtureYear + 1}-01-01`;
+          await date.fill(afterFocus);
           await save.click();
-          await expect(row).toContainText(`Target date · 31 December ${fixtureYear}`);
+          await expect(row).toContainText(`Target date · 1 January ${fixtureYear + 1}`);
           await page.reload();
-          await expect(row).toContainText(`Target date · 31 December ${fixtureYear}`);
+          await expect(row).toContainText(`Target date · 1 January ${fixtureYear + 1}`);
           const stored = await (await context.request.get(path)).json();
           assert.equal(stored.version, source.version + 2);
-          assert.deepEqual(stored.sections[0].goalTargetDates, [{goal:0,targetDate:null}, { goal: 1, targetDate: source.end }]);
+          assert.deepEqual(stored.sections[0].goalTargetDates, [{goal:0,targetDate:null}, { goal: 1, targetDate: afterFocus }]);
 
           await row.getByRole("button", { name: "Edit" }).click();
           await text.fill("Pending wording after a concurrent change");
