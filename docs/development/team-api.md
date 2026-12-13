@@ -142,3 +142,61 @@ Drafts earn no points and never appear in either bearer API. With
 shape and shows the latest explicitly published update. Legacy published records
 remain readable without retroactive awards. Poll both endpoints from the TV
 controller backend; neither endpoint requires a client-supplied department.
+
+## Read configured Slack channel messages
+
+`GET /api/v1/team-slack-messages` takes the same team bearer token and no query
+parameters. It is unavailable (404) until an operator explicitly maps the token's
+department to a public Slack channel. It extends the existing `team-api` feature;
+it adds no Lantern screen or bot delivery workflow. Empty `SLACK_TEAM_FEEDS`
+disables it independently of reminder and digest delivery.
+
+The response follows [`TeamSlackMessages`](../../shared/team-slack.ts):
+
+```json
+{
+  "channel": {"id": "CEXAMPLE", "name": "team-chat"},
+  "since": "2026-11-22T11:00:00.000Z",
+  "hasMore": false,
+  "messages": [{
+    "id": "CEXAMPLE:1795482000.000001",
+    "memberId": "member-uuid",
+    "text": "Working on the team release",
+    "at": "2026-11-24T01:00:00.000Z"
+  }]
+}
+```
+
+Lantern reads at most the newest 100 top-level messages from Monday midnight
+in Pacific/Auckland through now. `hasMore` reports Slack's remaining history;
+there is no pagination or thread/attachment retrieval. Bot and system messages
+are excluded. Slack mentions and links become plain text; consumers must render
+text safely. `memberId` comes only from current, approved same-department Slack
+mappings and is null for everyone else; no raw Slack user IDs or profiles are
+returned. Mapping reads remain live even while history is cached.
+
+The existing bot needs `channels:history` and membership in the mapped channel.
+After reviewing the updated checked-in manifest, add that single scope in Slack,
+reinstall/re-authorize the existing app, and invite it to the channel if needed.
+Do not add private-channel or direct-message history scopes. Keep credentials in
+Lantern; no bot token belongs in the controller or browser.
+
+Set the web service's `SLACK_TEAM_FEEDS` to a JSON array of explicit mappings:
+
+```json
+[{"departmentId":"811ac607-0e2b-43fc-88f2-8c651f3c1356","channelId":"CEXAMPLE","channelName":"team-chat"}]
+```
+
+Use actual verified department/channel IDs privately. Duplicate departments,
+non-C-prefixed channel IDs, extra fields and invalid names prevent startup. There are
+at most 20 mappings. This configuration is independent of the digest channel.
+
+Snapshots live only in server memory for 60 seconds; concurrent consumers share
+one upstream read. Rate-limit rejection honors Slack's Retry-After delay.
+Responses are `no-store`. Errors return 503 with safe text; missing scopes and
+missing channel membership require operator correction. The TV should replace
+its snapshot every 90 seconds (reflecting edits and deletions) and clear Slack
+text on errors, especially 401/403/404, rather than retain a stale channel copy.
+Revocation and membership checks still run on every request. Verify an ordinary
+team token succeeds, another department is denied, and no raw credentials or
+Slack identities appear in the response before enabling the TV consumer.

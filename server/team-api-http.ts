@@ -7,8 +7,11 @@ import {teamPointsRoutes} from './team-points-http.js';
 import {teamWeeklyRoutes} from './team-weekly-http.js';
 import {githubAvatarRoutes} from './github-avatar-http.js';
 import type {AvatarOptions} from './github-avatars.js';
+import type {SlackConnection} from './slack-bot.js';
+import {teamSlackFeed} from './team-slack-feed.js';
+import {SlackRateLimitError} from './slack-client.js';
 
-export function teamAPIRoutes(db:Pool,requireUser:(req:Request)=>Promise<{id:string;email:string}>,features:FeatureConfig,avatars?:AvatarOptions,localUserId?:string,now?:()=>Date){
+export function teamAPIRoutes(db:Pool,requireUser:(req:Request)=>Promise<{id:string;email:string}>,features:FeatureConfig,avatars?:AvatarOptions,localUserId?:string,now:()=>Date=()=>new Date(),slack?:SlackConnection){
  const router=Router(),tokens=teamAPITokenStore(db,localUserId);
  async function manager(req:Request){
   const user=await requireUser(req);requireFeature(features,'team-api',user.email);return user;
@@ -31,6 +34,16 @@ export function teamAPIRoutes(db:Pool,requireUser:(req:Request)=>Promise<{id:str
   const user=await tokens.authenticate(match[1]!);requireFeature(features,'team-api',user.email);return user;
  }
  router.use(teamWeeklyRoutes(db,bearer,'/api/v1/team-updates',false));
+ const slackMessages=teamSlackFeed(db,slack,now);
+ router.get('/api/v1/team-slack-messages',async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  const actor=await bearer(req);
+  if(Object.keys(req.query).length)throw new AccessError(400,'This feed does not accept query parameters.');
+  try{res.json(await slackMessages(actor));}catch(error){
+   if(error instanceof SlackRateLimitError)res.set('Retry-After',String(error.retryAfterSeconds));
+   throw error;
+  }
+ });
  router.use(teamPointsRoutes(db,bearer,features,'/api/v1/team-points',now));
  router.use(githubAvatarRoutes(db,bearer,avatars,'/api/v1/github-avatars/:username'));
  router.use('/api/v1',(error:unknown,_req:Request,res:Response,next:NextFunction)=>{
