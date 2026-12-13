@@ -15,7 +15,7 @@ import { featureEnabled, type FeatureConfig } from './features.js';
 import { isPeopleAction, ownerActionVisible, peopleOperation, peopleTools, type PeopleAction } from './owner-people.js';
 type OwnerAction = DepartmentAction | PeopleAction;
 export interface OwnerPrincipal {
-  focusGrantsEnabled: boolean;
+  memberGrantsEnabled: boolean;
   run(action: OwnerAction, args: unknown, inputFailure?: DepartmentError): Promise<Record<string,unknown>>;
 }
 
@@ -56,7 +56,7 @@ export async function linkedOwner(
   }
   if (!account) throw new Error('Owner identity unavailable.');
   return {
-    focusGrantsEnabled: featureEnabled(features, 'member-focus-mcp', account.email),
+    memberGrantsEnabled: featureEnabled(features, 'member-focus-mcp', account.email),
     async run(action, args, inputFailure) {
       const client = await db.connect();
       const supportedFields: readonly string[] = isPeopleAction(action)

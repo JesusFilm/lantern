@@ -133,7 +133,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       path,
       async (req: Request, res: Response, next: NextFunction) => {
         res.locals.owner = await requireOwner(req, res, 'rest', action);
-        if (!ownerActionVisible(action, res.locals.owner.focusGrantsEnabled))
+        if (!ownerActionVisible(action, res.locals.owner.memberGrantsEnabled))
           throw new DepartmentError(404, 'not_found', 'Not found.');
         next();
       },
@@ -205,7 +205,9 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     const token = await verify(req, res, memberEnabled ? memberFocusScope : scope);
     const access: McpAccess = {};
     const account = await findLinkedAccount(db, token.subject);
-    if (memberEnabled && (token.scopes.includes(memberFocusScope) || token.scopes.includes(memberGuideScope))) {
+    const focusConsent = token.scopes.includes(memberFocusScope);
+    const guideConsent = token.scopes.includes(memberGuideScope);
+    if (memberEnabled && (focusConsent || guideConsent)) {
       access.member = await memberReadAccess(db, token.subject, account, features, token.scopes);
     }
     if (ownerEnabled && (!memberEnabled || token.scopes.includes(scope))) {
@@ -214,15 +216,15 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
         access.owner = await requireOwner(req, res, 'mcp', undefined, token, account);
     }
     if (!access.owner && !access.member) {
-      if (!token.scopes.includes(memberFocusScope) && !token.scopes.includes(memberGuideScope)) {
+      if (account) requireFeature(features, 'member-focus-mcp', account.email);
+      if (!focusConsent && !guideConsent) {
         const hint = await memberScopeHint(db, account, features);
         res.set('WWW-Authenticate', challenge(hint) + ', error="insufficient_scope"');
         throw new DepartmentError(403, 'insufficient_scope', 'Request lantern:guide:read for the Guide or lantern:focus:read for your focuses.');
       }
-      if (account) requireFeature(features, 'member-focus-mcp', account.email);
-      if (token.scopes.includes(memberGuideScope) && token.scopes.includes(memberFocusScope))
+      if (guideConsent && focusConsent)
         throw new DepartmentError(403, 'member_access_required', 'Member access is required for the requested capability.');
-      throw memberReadDenied(token.scopes.includes(memberGuideScope) ? memberGuideScope : memberFocusScope);
+      throw memberReadDenied(guideConsent ? memberGuideScope : memberFocusScope);
     }
     res.locals.access = access;
     next();

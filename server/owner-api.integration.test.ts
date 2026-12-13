@@ -933,7 +933,7 @@ test('grant mutations recheck preview eligibility after resolving the owner', as
   const owner = await linkedOwner(f.db.runtime, new Set(['owner@example.test', 'other@example.test']), 'owner',
     { ref, adapter: 'rest', client: null }, { perOwner: 60, overall: 240 },
     resolveFeatureConfig(settings, 'stage'), true, 'agentAccess.grantFocusRead', member.id);
-  assert.equal(owner.focusGrantsEnabled, true);
+  assert.equal(owner.memberGrantsEnabled, true);
   await f.db.admin.query("UPDATE users SET email='other@example.test' WHERE google_sub='jesusfilm:owner'");
   await assert.rejects(owner.run('agentAccess.grantFocusRead', { id: member.id }), { code: 'not_found' });
   assert.equal((await f.db.admin.query('SELECT 1 FROM focus_read_grants')).rowCount, 0);
@@ -1920,12 +1920,15 @@ for (const state of ['off','preview']) {
       const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
       await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member')", [member.id, departmentId]);
       await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
-      const headers = bearer(await f.sign({sub:'member',scope:guideScope}));
-      for (const request of [rpc('tools/list'), rpc('tools/call', { name: 'guide.get', arguments: {} })]) {
-        const denied = await f.request('/mcp', mcpRequest(request, headers));
-        // With only the owner API enabled, the endpoint requires owner consent.
-        assert.equal(denied.status, state === 'off' && ownerState === 'on' ? 403 : 404);
-        assert.doesNotMatch(await denied.text(), /guide\.get|lanternGuide|departmentDirection/);
+      for (const scope of [guideScope, 'openid', focusScope + ' ' + guideScope]) {
+        const headers = bearer(await f.sign({sub:'member', scope}));
+        for (const request of [rpc('tools/list'), rpc('tools/call', { name: 'guide.get', arguments: {} })]) {
+          const denied = await f.request('/mcp', mcpRequest(request, headers));
+          // With only the owner API enabled, the endpoint requires owner consent.
+          assert.equal(denied.status, state === 'off' && ownerState === 'on' ? 403 : 404);
+          assert.doesNotMatch(denied.headers.get('www-authenticate') ?? '', /lantern:(guide|focus):read/);
+          assert.doesNotMatch(await denied.text(), /guide\.get|lanternGuide|departmentDirection|lantern:(guide|focus):read/);
+        }
       }
     });
   }

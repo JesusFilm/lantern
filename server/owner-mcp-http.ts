@@ -117,7 +117,7 @@ export async function handleMcp(req: Request, res: Response, { owner, member }: 
       return;
     case 'tools/list':
       res.json({ ...reply, result: { tools: [
-        ...(owner ? tools.filter(tool => ownerActionVisible(tool.name, owner.focusGrantsEnabled)) : []),
+        ...(owner ? tools.filter(tool => ownerActionVisible(tool.name, owner.memberGrantsEnabled)) : []),
         ...(member?.tools ?? []),
       ] } });
       return;
@@ -129,7 +129,7 @@ export async function handleMcp(req: Request, res: Response, { owner, member }: 
       }
       const memberTool = member?.tools.find(tool => tool.name === params.name);
       const action = owner && (actions.find(candidate => params.name === 'departments.' + candidate)
-        ?? peopleActions.find(name => params.name === name && ownerActionVisible(name, owner.focusGrantsEnabled)));
+        ?? peopleActions.find(name => params.name === name && ownerActionVisible(name, owner.memberGrantsEnabled)));
       if (!memberTool && !action) {
         res.json({ ...reply, error: { code: -32602, message: 'Unknown MCP tool.' } });
         return;

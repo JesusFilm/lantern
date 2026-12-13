@@ -111,8 +111,8 @@ export const peopleActions = Object.keys(peopleTools) as PeopleAction[];
 export function isPeopleAction(action: string): action is PeopleAction {
   return Object.hasOwn(peopleTools, action);
 }
-export function ownerActionVisible(name: string, focusGrantsEnabled: boolean) {
-  return focusGrantsEnabled || !name.startsWith('agentAccess.');
+export function ownerActionVisible(name: string, memberGrantsEnabled: boolean) {
+  return memberGrantsEnabled || !name.startsWith('agentAccess.');
 }
 const invalid = () => new DepartmentError(400, 'invalid_input', 'Invalid account administration arguments.');
 export async function peopleOperation(
