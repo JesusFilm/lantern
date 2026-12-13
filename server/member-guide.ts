@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { lessons } from '../shared/guide-lessons.js';
+import { lessons, startHere } from '../shared/guide-lessons.js';
 import { objectiveTypes, objectiveTypeWorkshop } from '../shared/objective-types.js';
 import { readDirection } from './direction.js';
 
@@ -8,7 +8,7 @@ export async function readMemberGuide(db: PoolClient, userId: string) {
   const writing = lessons();
   return {
     lanternGuide: {
-      objectiveTypes, objectiveTypeWorkshop,
+      startHere, objectiveTypes, objectiveTypeWorkshop,
       objectives: writing.Objectives,
       smartGoals: writing['SMART goals'],
     },

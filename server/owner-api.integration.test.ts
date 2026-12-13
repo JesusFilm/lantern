@@ -1768,14 +1768,20 @@ test('member MCP discovery works independently of the owner API and requires cur
   assert.equal((await f.request('/mcp', mcpRequest(rpc('tools/list'), member))).status,403);
 });
 
-test('a member connecting without a Lantern scope is challenged for own-focus consent', async t => {
+test('a member connecting without a Lantern scope can choose Guide or own-focus consent', async t => {
   const f = await fixture('stage', memberSettings);
   t.after(f.close);
   await f.signIn('member');
+  const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
+  await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member')", [member.id, departmentId]);
+  await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
   const headers = bearer(await f.sign({sub:'member',scope:'openid'}));
   const denied = await f.request('/mcp', mcpRequest(rpc('initialize'), headers));
   assert.equal(denied.status,403);
   assert.ok(denied.headers.get('www-authenticate')?.includes('scope="lantern:focus:read"'));
+  const body = await readJson<{code: string; error: string}>(denied);
+  assert.equal(body.code, 'insufficient_scope');
+  assert.equal(body.error, 'Request lantern:guide:read for the Guide or lantern:focus:read for your focuses.');
 });
 
 test('member focus preview hides MCP before parsing and keeps grant and owner checks independent', async t => {
@@ -1868,18 +1874,40 @@ for (const state of ['off','preview']) {
     await f.signIn('member');
     const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
     await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+    const { rows: [owner] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:owner'");
     const headers = bearer(await f.sign());
     const path = '/api/v1/agent-access/guide-read';
     const grants = async () => (await f.db.runtime.query('SELECT * FROM guide_read_grants')).rows;
     const before = await grants();
     for (const method of ['GET','DELETE','PUT']) {
-      const url = method === 'GET' ? path : path + '/' + member.id;
+      const url = method === 'GET' ? path : path + '/' + (method === 'DELETE' ? member.id : owner.id);
       const response = await f.request(url, { method, headers });
       assert.equal(response.status, 404);
       assert.equal((await readJson<{error: string}>(response)).error, 'Not found.');
       assert.deepEqual(await grants(), before);
     }
   });
+
+  for (const ownerState of ['on','off']) {
+    test('a granted member cannot discover or read the Guide outside rollout (' + state + ', owner API ' + ownerState + ')', async t => {
+      const f = await fixture('stage', {
+        ...ownerSettings, LANTERN_FEATURES: 'owner-api=' + ownerState + ',member-focus-mcp=' + state,
+        LANTERN_PREVIEW_EMAILS: 'owner@example.test',
+      });
+      t.after(f.close);
+      await f.signIn('member');
+      const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
+      await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member')", [member.id, departmentId]);
+      await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+      const headers = bearer(await f.sign({sub:'member',scope:guideScope}));
+      for (const request of [rpc('tools/list'), rpc('tools/call', { name: 'guide.get', arguments: {} })]) {
+        const denied = await f.request('/mcp', mcpRequest(request, headers));
+        // With only the owner API enabled, the endpoint requires owner consent.
+        assert.equal(denied.status, state === 'off' && ownerState === 'on' ? 403 : 404);
+        assert.doesNotMatch(await denied.text(), /guide\.get|lanternGuide|departmentDirection/);
+      }
+    });
+  }
 }
 
 test('an owner grants and revokes Guide reads independently of focus reads, with receipts', async t => {
@@ -2005,6 +2033,11 @@ async function compareGuideInBrowser(f: Awaited<ReturnType<typeof fixture>>, Coo
       await route.fulfill({ status: response.status, contentType: 'application/json', body: await response.text() });
     });
     await page.goto(vite.resolvedUrls!.local[0]! + '?page=guide');
+    await expect(page.locator('.start-guide')).toBeVisible();
+    assert.ok(guide.startHere);
+    assert.deepEqual(Object.keys(guide.startHere).sort(), ['draftVisibility', 'gettingStarted', 'initiatives', 'personalDevelopment']);
+    for (const instruction of Object.values(guide.startHere))
+      await expect(page.locator('.start-guide').getByText(instruction, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Objectives', exact: true }).click();
     assert.deepEqual(Object.values(guide.objectiveTypes).map(item => item.label),
       ['Contribution', 'Personal development (optional)', 'Leadership assignment (optional)']);

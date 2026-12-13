@@ -173,7 +173,7 @@ Drafting uses the primary Qwen endpoint only. Weekly goal selections are supplie
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| GDE-1 | Read the Guide | R | Member | UI, MCP | Workspace lessons, `GET /api/guide` | — | `guide.get` | MCP shares the live workspace’s objective types and SMART lessons. Separate Guide grant and `lantern:guide:read` required for GDE-1 and DEP-10. |
+| GDE-1 | Read the Guide | R | Member | UI, MCP | Workspace lessons, `GET /api/guide` | — | `guide.get` | MCP shares the live workspace’s Start here writing advice, objective types and SMART lessons. Separate Guide grant and `lantern:guide:read` required for GDE-1 and DEP-10. |
 | CFG-1 | Read feature flag states | R | Owner with active membership | UI | `GET /ops/feature-flags` | — | — | |
 | CFG-2 | Change flags, the owner email or provider settings | U | Operator | Config | `LANTERN_FEATURES`, `LANTERN_FLAG_OWNER_EMAIL` and other Railway variables | — | n/a | Deployment configuration. |
 | OBS-1 | Report a first-party browser exception | C | Signed-in participant | UI | `POST /api/diagnostics/browser-error` | — | n/a | Bodyless, same-origin, rate-limited diagnostic signal when application logging is enabled. See [ADR 0025](../adrs/0025-application-logging.md). |

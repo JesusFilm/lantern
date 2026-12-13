@@ -1,4 +1,4 @@
-import { memberReadAccess, memberFocusScope, memberGuideScope } from './member-focus-mcp.js';
+import { memberReadAccess, memberReadDenied, memberFocusScope, memberGuideScope } from './member-focus-mcp.js';
 import { ownerActionVisible, peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
 import { randomUUID } from 'node:crypto';
 import { DepartmentError, isId, isObject, type DepartmentAction } from './department-lifecycle.js';
@@ -215,14 +215,12 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     if (!access.owner && !access.member) {
       if (!token.scopes.includes(memberFocusScope) && !token.scopes.includes(memberGuideScope)) {
         res.set('WWW-Authenticate', challenge(memberFocusScope) + ', error="insufficient_scope"');
-        throw new DepartmentError(403, 'insufficient_scope', 'The focus read scope is required.');
+        throw new DepartmentError(403, 'insufficient_scope', 'Request lantern:guide:read for the Guide or lantern:focus:read for your focuses.');
       }
       if (account) requireFeature(features, 'member-focus-mcp', account.email);
       if (token.scopes.includes(memberGuideScope) && token.scopes.includes(memberFocusScope))
         throw new DepartmentError(403, 'member_access_required', 'Member access is required for the requested capability.');
-      if (token.scopes.includes(memberGuideScope))
-        throw new DepartmentError(403, 'guide_access_required', 'Guide read access is required.');
-      throw new DepartmentError(403, 'focus_access_required', 'Focus read access is required.');
+      throw memberReadDenied(token.scopes.includes(memberGuideScope) ? memberGuideScope : memberFocusScope);
     }
     res.locals.access = access;
     next();

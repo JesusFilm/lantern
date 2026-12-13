@@ -38,6 +38,12 @@ const guideTool = {
 
 type MemberAction = (typeof focusTools)[number]['name'] | typeof guideTool.name;
 
+export function memberReadDenied(scope: typeof memberGuideScope | typeof memberFocusScope) {
+  return scope === memberGuideScope
+    ? new DepartmentError(403, 'guide_access_required', 'Guide read access is required.')
+    : new DepartmentError(403, 'focus_access_required', 'Focus read access is required.');
+}
+
 async function memberAuthority(db: Pool | PoolClient, account: LinkedAccount | null, features: FeatureConfig, scopes: string[]) {
   if (!account || account.suspended || !featureEnabled(features, 'member-focus-mcp', account.email)
     || !(await isAdmitted(db, account))) return;
@@ -64,8 +70,7 @@ export async function memberReadAccess(
       await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
       const current = await memberAuthority(client, await findLinkedAccount(client, subject), features, scopes);
       if (!current || current.userId !== account?.id || !current.tools.some(tool => tool.name === action)) {
-        if (action === 'guide.get') throw new DepartmentError(403, 'guide_access_required', 'Guide read access is required.');
-        throw new DepartmentError(403, 'focus_access_required', 'Focus read access is required.');
+        throw memberReadDenied(action === 'guide.get' ? memberGuideScope : memberFocusScope);
       }
       if (!isObject(args)) throw new DepartmentError(400, 'invalid_input', 'Supply member tool arguments.');
       let result;

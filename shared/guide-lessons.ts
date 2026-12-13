@@ -1,5 +1,12 @@
 import { exampleGoalDates } from "./focusDate.js";
 
+export const startHere = {
+  gettingStarted: "Start with one objective and one or two goals. Personal and leadership development are optional.",
+  initiatives: "When editing an objective, choose all the initiatives it supports, or Other if none fit.",
+  draftVisibility: "Saved drafts, including personal development objectives and leadership assignments, are visible to you and your career lead so you can discuss work in progress.",
+  personalDevelopment: "Personal development means your own growth, not private goals. It can extend beyond immediate work tasks, but happens in work time and should support your career. Your career lead provides input and agrees these goals with you.",
+} as const;
+
 export interface GuideLesson {
   label: string;
   title: string;

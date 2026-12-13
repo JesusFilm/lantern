@@ -7,7 +7,7 @@ import { useSwipeNavigation } from "./useSwipeNavigation.js";
 import { usePhoneLayout } from "./usePhoneLayout.js";
 import { useAfterDelay } from "./useAfterDelay.js";
 import { objectiveTypeWorkshop, objectiveTypes } from "../../shared/objective-types.js";
-import { lessons } from "../../shared/guide-lessons.js";
+import { lessons, startHere } from "../../shared/guide-lessons.js";
 import { FocusExample } from "./FocusExample.js";
 import { FocusProcess } from "./FocusProcess.js";
 function ObjectiveTypeGuide() {
@@ -173,16 +173,16 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
             <>
               <section className="lesson-card start-guide">
                 <h2 ref={heading} tabIndex={-1}>A draft, a conversation, an agreed focus.</h2>
-                <p className="lesson-intro">Start with one objective and one or two goals. Personal and leadership development are optional.</p>
+                <p className="lesson-intro">{startHere.gettingStarted}</p>
                 <FocusProcess />
                 <section className="start-guide-alignment">
                   <h3>Choose initiatives</h3>
-                  <p>When editing an objective, choose all the initiatives it supports, or Other if none fit.</p>
+                  <p>{startHere.initiatives}</p>
                 </section>
                 <section className="explanation">
                   <h3>Good to know</h3>
-                  <p>Saved drafts, including personal development objectives and leadership assignments, are visible to you and your career lead so you can discuss work in progress.</p>
-                  <p>Personal development means your own growth, not private goals. It can extend beyond immediate work tasks, but happens in work time and should support your career. Your career lead provides input and agrees these goals with you.</p>
+                  <p>{startHere.draftVisibility}</p>
+                  <p>{startHere.personalDevelopment}</p>
                   <p>Request review sends the whole focus, including personal development objectives and leadership assignments, for agreement and confirmation.</p>
                   <p>Request review of the latest saved version before confirmation. If you save more changes, send them for review again.</p>
                   <p>Career leads request review of their own focus too. Review it again or discuss it with your senior or manager; you can confirm it yourself without another reviewer or a note.</p>
