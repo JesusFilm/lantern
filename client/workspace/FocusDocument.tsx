@@ -4,7 +4,7 @@ import type { EditTarget } from "./useDraftFocusWorkflow.js";
 import { FocusStatus } from "./FocusProgress.js";
 import { AlignmentSummary } from "./InitiativeChoices.js";
 import { ObjectiveType } from "./ObjectiveType.js";
-import { formatFocusDate } from "./focusDate.js";
+import { formatFocusDate } from "../../shared/focusDate.js";
 
 export const GoalDateVisibility = createContext(false);
 

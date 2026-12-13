@@ -1,5 +1,8 @@
 # Owner access administration
 
+For member agent permissions, use the [separate focus and Guide grants](member-focus-reads.md#grant-access). An owner reading as a member needs explicit grants for their own account too.
+
+
 A linked owner uses the environment's existing `owner-api` gate and JFP One `lantern:admin` credential. REST and MCP call the same operations. Each authenticated operation consumes the shared owner limit and returns a request reference. A successful mutation commits with its audit receipt. Handover receipts include the department and both account IDs. An email approval has an opaque receipt target even before account registration. As with department creation, the runtime can execute narrowly scoped database functions. The linked-owner check runs in the application before invoking them. The runtime needs no direct approval or role-management table grants.
 
 ## Operations

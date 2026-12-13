@@ -1,6 +1,6 @@
 import { goalTargetDate } from "../../shared/focus.js";
 import { GoalTargetDate } from "./GoalTargetDate.js";
-import { formatFocusDate } from "./focusDate.js";
+import { formatFocusDate } from "../../shared/focusDate.js";
 import { useEffect, useRef, useState } from "react";
 import type { CoachRecord } from "../../shared/coach.js";
 import type { SessionView } from "../../shared/access.js";

@@ -1,4 +1,4 @@
-import { memberFocusAccess, memberFocusScope } from './member-focus-mcp.js';
+import { memberConsent, memberReadAccess, memberReadDenied, memberScopeHint, memberFocusScope, memberGuideScope } from './member-focus-mcp.js';
 import { ownerActionVisible, peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
 import { randomUUID } from 'node:crypto';
 import { DepartmentError, isId, isObject, type DepartmentAction } from './department-lifecycle.js';
@@ -45,7 +45,8 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   if (!memberEnabled) router.all(peopleActions.filter(name => !ownerActionVisible(name, memberEnabled)).map(name => peopleTools[name].path),
     (_req, res) => { res.status(404).json({error:'Not found.'}); });
   const resource = origin + mcpPath;
-  const challenge = (requested: string) => `Bearer resource_metadata="${origin + metadataPath}", scope="${requested}"`;
+  const challenge = (requested?: string) =>
+    `Bearer resource_metadata="${origin + metadataPath}"` + (requested ? `, scope="${requested}"` : '');
   const keys = createRemoteJWKSet(new URL(jesusFilmIssuer + '/jwks'), {
     timeoutDuration: 5000,
     [customFetch]: (url, options) => (config.fetch ?? fetch)(url, { ...options, redirect: 'error' }),
@@ -90,7 +91,6 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     credential?: Awaited<ReturnType<typeof verify>>, account?: LinkedAccount | null) => {
     const token = credential ?? await verify(req, res, scope);
     const hasScope = token.scopes.includes(scope);
-    if (!hasScope) res.set('WWW-Authenticate', challenge(scope) + ', error="insufficient_scope"');
     const id = req.params.id;
     let action = 'authenticate';
     if (adapter === 'rest') {
@@ -98,7 +98,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       action = peopleAction ?? resourceAction[req.method] ?? 'request';
     }
     const clientId = token.clientId;
-    const owner = await linkedOwner(
+    return linkedOwner(
       db,
       config.ownerEmails,
       token.subject,
@@ -113,8 +113,11 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       action,
       isId(id) ? id : null,
       account,
-    );
-    return owner;
+    ).catch((error: unknown) => {
+      if (error instanceof DepartmentError && error.code === 'insufficient_scope')
+        res.set('WWW-Authenticate', challenge(scope) + ', error="insufficient_scope"');
+      throw error;
+    });
   };
 
   const invalidBody = (action?: PeopleAction) => async (
@@ -132,8 +135,6 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       path,
       async (req: Request, res: Response, next: NextFunction) => {
         res.locals.owner = await requireOwner(req, res, 'rest', action);
-        if (!ownerActionVisible(action, res.locals.owner.focusGrantsEnabled))
-          throw new DepartmentError(404, 'not_found', 'Not found.');
         next();
       },
       json({ limit: '16kb' }),
@@ -187,7 +188,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     res.status(204).end();
   });
   router.get(metadataPath, (_req, res) => {
-    res.json({ resource, authorization_servers: [jesusFilmIssuer], scopes_supported: [...(memberEnabled ? [memberFocusScope] : []), ...(ownerEnabled ? [scope] : [])], bearer_methods_supported: ['header'] });
+    res.json({ resource, authorization_servers: [jesusFilmIssuer], scopes_supported: [...(memberEnabled ? [memberFocusScope, memberGuideScope] : []), ...(ownerEnabled ? [scope] : [])], bearer_methods_supported: ['header'] });
   });
   router.all(mcpPath, (req, _res, next) => {
     // MCP is independent of cookies and accepts requests from native clients
@@ -204,21 +205,26 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     const token = await verify(req, res, memberEnabled ? memberFocusScope : scope);
     const access: McpAccess = {};
     const account = await findLinkedAccount(db, token.subject);
-    if (memberEnabled && token.scopes.includes(memberFocusScope)) {
-      access.readFocus = await memberFocusAccess(db, token.subject, account, features);
+    const consent = memberConsent(token.scopes);
+    if (memberEnabled && (consent.focus || consent.guide)) {
+      access.member = await memberReadAccess(db, token.subject, account, features, consent);
     }
     if (ownerEnabled && (!memberEnabled || token.scopes.includes(scope))) {
       // A dual-scope token may belong to a member who was never an owner.
-      if (!access.readFocus || ownerAccountEnabled(account, config.ownerEmails, features))
+      if (!access.member || ownerAccountEnabled(account, config.ownerEmails, features))
         access.owner = await requireOwner(req, res, 'mcp', undefined, token, account);
     }
-    if (!access.owner && !access.readFocus) {
-      if (!token.scopes.includes(memberFocusScope)) {
-        res.set('WWW-Authenticate', challenge(memberFocusScope) + ', error="insufficient_scope"');
-        throw new DepartmentError(403, 'insufficient_scope', 'The focus read scope is required.');
+    if (!access.owner && !access.member) {
+      if (!account) throw new DepartmentError(403, 'access_denied', 'Access denied.');
+      requireFeature(features, 'member-focus-mcp', account.email);
+      if (!consent.focus && !consent.guide) {
+        const hint = await memberScopeHint(db, account, features);
+        res.set('WWW-Authenticate', challenge(hint) + ', error="insufficient_scope"');
+        throw new DepartmentError(403, 'insufficient_scope', 'Request lantern:guide:read for the Guide or lantern:focus:read for your focuses.');
       }
-      if (account) requireFeature(features, 'member-focus-mcp', account.email);
-      throw new DepartmentError(403, 'focus_access_required', 'Focus read access is required.');
+      if (consent.guide && consent.focus)
+        throw new DepartmentError(403, 'member_access_required', 'Member access is required for the requested capability.');
+      throw memberReadDenied(consent.guide ? memberGuideScope : memberFocusScope);
     }
     res.locals.access = access;
     next();

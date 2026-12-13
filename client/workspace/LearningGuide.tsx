@@ -7,7 +7,7 @@ import { useSwipeNavigation } from "./useSwipeNavigation.js";
 import { usePhoneLayout } from "./usePhoneLayout.js";
 import { useAfterDelay } from "./useAfterDelay.js";
 import { objectiveTypeWorkshop, objectiveTypes } from "../../shared/objective-types.js";
-import { lessons } from "./lessons.js";
+import { lessons, startHere } from "../../shared/guide-lessons.js";
 import { FocusExample } from "./FocusExample.js";
 import { FocusProcess } from "./FocusProcess.js";
 function ObjectiveTypeGuide() {
@@ -84,35 +84,7 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
   const initiatives = direction?.initiatives.filter(item => !item.archived) ?? [];
   const initiative = initiatives[step];
   const steps = topic === "Objectives" || topic === "SMART goals" ? lessons()[topic] : [],
-    x = steps[step];
-  const weak =
-    topic === "Objectives"
-      ? [
-          "Activity without an outcome",
-          "Audience and outcome unclear",
-          "Too many unrelated outcomes",
-        ][step]
-      : [
-          "Action is vague",
-          "Success cannot be checked",
-          "Scope exceeds likely capacity",
-          "Does not support this objective",
-          "No completion date",
-        ][step];
-  const strong =
-    topic === "Objectives"
-      ? [
-          "A useful outcome for people",
-          "A defined audience and benefit",
-          "One focused outcome",
-        ][step]
-      : [
-          "A concrete action and deliverable",
-          "An observable success measure",
-          "A manageable pilot with support",
-          "Directly supports the objective",
-          "A clear completion date",
-        ][step];
+    lesson = steps[step];
   const swipe = useSwipeNavigation(compact && topic !== "Strategic initiatives" && topic !== "Procedures", () => {
     if (step > 0) advance(step - 1);
     else if (topic !== "Start here") {
@@ -162,19 +134,19 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
                   {initiatives.map((item, i) => <button key={item.id} aria-current={step === i ? "step" : undefined}
                     onClick={() => advance(i)}><InitiativeIdentity name={item.name} appearance={item.appearance} /></button>)}
                 </div>}
-                {topic === t && x && !compact && (
+                {topic === t && lesson && !compact && (
                   <div
                     className="lesson-steps"
                     aria-label={"Steps within " + topic}
                   >
                     {steps.map((v, i) => (
                       <button
-                        key={v[0]}
+                        key={v.label}
                         aria-current={step === i ? "step" : undefined}
                         onClick={() => advance(i)}
                       >
-                        <span>{topic === "Objectives" ? i + 1 : v[0]}</span>
-                        {topic === "Objectives" ? v[0] : v[1]}
+                        <span>{topic === "Objectives" ? i + 1 : v.label}</span>
+                        {topic === "Objectives" ? v.label : v.title}
                       </button>
                     ))}
                   </div>
@@ -183,10 +155,10 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
             ))}
           </div>
         </div>
-        {compact && x && <label className="lesson-chooser">
+        {compact && lesson && <label className="lesson-chooser">
           <span>Lesson<span className="gesture-hint" aria-hidden="true">Swipe to move</span></span>
           <select aria-label="Lesson" value={step} onChange={event => advance(Number(event.target.value))}>
-            {steps.map((lesson, i) => <option key={lesson[0]} value={i}>{i + 1} / {steps.length} · {topic === "Objectives" ? lesson[0] : lesson[1]}</option>)}
+            {steps.map((lesson, i) => <option key={lesson.label} value={i}>{i + 1} / {steps.length} · {topic === "Objectives" ? lesson.label : lesson.title}</option>)}
           </select>
         </label>}
         <div className="lesson-body" {...swipe}>
@@ -201,16 +173,16 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
             <>
               <section className="lesson-card start-guide">
                 <h2 ref={heading} tabIndex={-1}>A draft, a conversation, an agreed focus.</h2>
-                <p className="lesson-intro">Start with one objective and one or two goals. Personal and leadership development are optional.</p>
+                <p className="lesson-intro">{startHere.gettingStarted}</p>
                 <FocusProcess />
                 <section className="start-guide-alignment">
                   <h3>Choose initiatives</h3>
-                  <p>When editing an objective, choose all the initiatives it supports, or Other if none fit.</p>
+                  <p>{startHere.initiatives}</p>
                 </section>
                 <section className="explanation">
                   <h3>Good to know</h3>
-                  <p>Saved drafts, including personal development objectives and leadership assignments, are visible to you and your career lead so you can discuss work in progress.</p>
-                  <p>Personal development means your own growth, not private goals. It can extend beyond immediate work tasks, but happens in work time and should support your career. Your career lead provides input and agrees these goals with you.</p>
+                  <p>{startHere.draftVisibility}</p>
+                  <p>{startHere.personalDevelopment}</p>
                   <p>Request review sends the whole focus, including personal development objectives and leadership assignments, for agreement and confirmation.</p>
                   <p>Request review of the latest saved version before confirmation. If you save more changes, send them for review again.</p>
                   <p>Career leads request review of their own focus too. Review it again or discuss it with your senior or manager; you can confirm it yourself without another reviewer or a note.</p>
@@ -223,13 +195,13 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
                 <button className="primary" onClick={() => choose("Objectives")}>Explore objectives →</button>
               </div>
             </>
-          ) : x ? (
+          ) : lesson ? (
             <>
               <section className="lesson-card">
                 <h2 ref={heading} tabIndex={-1}>
-                  {x[1]}
+                  {lesson.title}
                 </h2>
-                <p className="lesson-intro">{x[2]}</p>
+                <p className="lesson-intro">{lesson.guidance}</p>
                 <div className="comparison-heading">Compare the examples</div>
                 {compact && <div className="example-switch" aria-label="Compare examples">
                   <button aria-pressed={example === "weak"} onClick={() => compare("weak")}>Needs work</button>
@@ -243,8 +215,8 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
                       </span>
                       <h3>Needs work</h3>
                     </div>
-                    <p>{x[4]}</p>
-                    <div className="example-reason">{weak}</div>
+                    <p>{lesson.weakExample}</p>
+                    <div className="example-reason">{lesson.weakReason}</div>
                   </div>
                   <div ref={strongExample} className="strong-example" hidden={compact && example !== "strong"}>
                     <div className="example-title">
@@ -253,13 +225,13 @@ export function LearningGuide({ onFocuses, onStartDraft }: {
                       </span>
                       <h3>Stronger example</h3>
                     </div>
-                    <p>{x[5]}</p>
-                    <div className="example-reason">{strong}</div>
+                    <p>{lesson.strongExample}</p>
+                    <div className="example-reason">{lesson.strongReason}</div>
                   </div>
                 </div>
                 <section className="explanation">
                   <h3>✦ Why it works</h3>
-                  <p>{x[6]}</p>
+                  <p>{lesson.explanation}</p>
                 </section>
               </section>
               {topic === "Objectives" && step === 0 && <ObjectiveTypeGuide />}

@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { goalDateError } from "../../shared/focus.js";
-import { localToday } from "./focusDate.js";
+import { localToday } from "../../shared/focusDate.js";
 import "./goal-target-date.css";
 
 export function GoalTargetDate({ value, saved, required = true, attempted = false, id, onChange }: {

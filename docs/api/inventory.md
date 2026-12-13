@@ -1,11 +1,11 @@
 # Operation inventory
 
-Every create, read, update and delete operation Lantern performs on its data, how each is reached today, and whether it has or should get an API or MCP path. This is the record of where API-first stands; the [API and MCP guide](README.md) explains the direction and [when to update this file](README.md#changing-this-area). Updated for the owner department lifecycle.
+Every create, read, update and delete operation Lantern performs on its data, how each is reached today, and whether it has or should get an API or MCP path. This is the record of where API-first stands; the [API and MCP guide](README.md) explains the direction and [when to update this file](README.md#changing-this-area). See [member permissions and staging checks](member-focus-reads.md).
 
 ## Priorities
 
 1. **Owner administration**: The [owner access contract](owner-people.md) covers approvals, career leads and account suspension. Ordinary enrollment stays with the career lead. The [foundation design](https://github.com/JesusFilm/lantern/issues/252) tracks remaining API-wide decisions.
-2. **Members' own work and team updates through MCP**: AGT-1 to AGT-3 cover own-focus read grants and FOC-1 and FOC-2 use them. Draft writes and weekly work remain wanted.
+2. **Members' own work and team updates through MCP**: AGT-1 to AGT-3 cover separate own-focus (FOC-1, FOC-2) and Guide (GDE-1, DEP-10) grants. Draft writes and weekly work remain wanted.
 
 Other operations wait for a need. The owner sets this order; record changes here.
 
@@ -34,13 +34,13 @@ Other operations wait for a need. The owner sets this order; record changes here
 
 ## Agent access
 
-Agent access is the per-person setting described in the [API and MCP guide](README.md#ways-in). Schema 28 implements own-focus read grants. Broader capabilities are part of [#252](https://github.com/JesusFilm/lantern/issues/252).
+Agent access is the per-person setting described in the [API and MCP guide](README.md#ways-in). Schema 28 implements own-focus read grants. Schema 29 adds independent Guide and department direction grants. Broader capabilities are part of [#252](https://github.com/JesusFilm/lantern/issues/252).
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AGT-1 | List people's agent access | R | Owner | API, MCP | `GET /api/v1/agent-access/focus-read` | v1 | `agentAccess.listFocusRead` | Own-focus reads only. |
-| AGT-2 | Grant agent access to a person | C | Owner | API, MCP | `PUT /api/v1/agent-access/focus-read/:id` | v1 | `agentAccess.grantFocusRead` | Own-focus reads only. Records who granted it and when. |
-| AGT-3 | Revoke a person's agent access | U | Owner | API, MCP | `DELETE /api/v1/agent-access/focus-read/:id` | v1 | `agentAccess.revokeFocusRead` | Applies from the next request, even while the agent's token is still valid; keeps history. |
+| AGT-1 | List people's agent access | R | Owner | API, MCP | `GET /api/v1/agent-access/focus-read`, `GET /api/v1/agent-access/guide-read` | v1 | `agentAccess.listFocusRead`, `agentAccess.listGuideRead` | One capability per call. |
+| AGT-2 | Grant agent access to a person | C | Owner | API, MCP | `PUT /api/v1/agent-access/focus-read/:id`, `PUT /api/v1/agent-access/guide-read/:id` | v1 | `agentAccess.grantFocusRead`, `agentAccess.grantGuideRead` | One capability per call. Records who granted it and when. |
+| AGT-3 | Revoke a person's agent access | U | Owner | API, MCP | `DELETE /api/v1/agent-access/focus-read/:id`, `DELETE /api/v1/agent-access/guide-read/:id` | v1 | `agentAccess.revokeFocusRead`, `agentAccess.revokeGuideRead` | Applies from the next request, even while the agent's token is still valid; keeps history. |
 | AGT-4 | Read own agent access | R | Signed-in person | Not built | — | — | candidate | Lets a person, or their agent, see what it may do. |
 
 ## Sign-in approval
@@ -64,7 +64,7 @@ Agent access is the per-person setting described in the [API and MCP guide](READ
 | DEP-7 | Read, assign or replace the career lead | R C U | Linked owner | API and MCP | GET, PUT `/api/v1/departments/{id}/career-lead`, POST to its `/replacement` | v1 | `careerLeads.get`, `careerLeads.assign`, `careerLeads.replace` | Revision and expected outgoing lead protect a handover. |
 | DEP-8 | Demote the career lead | U | Linked owner | API and MCP | DELETE `/api/v1/departments/{id}/career-lead` | v1 | `careerLeads.demote` | Retains ordinary membership. |
 | DEP-9 | End a membership | U | Operator | CLI | `remove-member USER_UUID` | wanted | wanted | Sets `deleted_at` and keeps history; refuses the career lead. Owner administration outside the first increment. |
-| DEP-10 | Read department direction: mission, artwork and initiatives | R | Member | UI | `GET /api/department/direction` | — | candidate | Context for members' agents giving guidance. |
+| DEP-10 | Read department direction: mission, artwork and initiatives | R | Member | UI, MCP | `GET /api/department/direction` | — | `guide.get` | MCP returns mission (null if empty) and active initiatives with descriptions. Artwork stays in the UI. |
 | DEP-11 | Change department direction | U | Career lead | UI | `PUT /api/department/direction` | — | — | |
 | DEP-12 | Seed initiatives or update their descriptions | C U | Operator | SQL | `tools/database/seed-initiative-appearance.sql`, `tools/database/update-initiative-descriptions.sql` | — | — | Manual scripts described in the README. |
 | DEP-13 | Verify owner lifecycle receipts and department purge | R | Trusted database operator, Jaco in production | Operator script | `node tools/database/verify-owner-audit.mjs <private-manifest.json>` | n/a | n/a | Reads receipts and departments in a read-only transaction. [Verification procedure](department-lifecycle.md#verify-on-staging-and-production) |
@@ -174,7 +174,7 @@ Drafting uses the primary Qwen endpoint only. Weekly goal selections are supplie
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| GDE-1 | Read the Guide | R | Member | UI | `GET /api/guide` | — | candidate | Static content; context for members' agents giving guidance. |
+| GDE-1 | Read the Guide | R | Member | UI, MCP | Workspace lessons, `GET /api/guide` | — | `guide.get` | MCP shares the live workspace’s Start here writing advice, objective types and SMART lessons. Separate Guide grant and `lantern:guide:read` required for GDE-1 and DEP-10. |
 | CFG-1 | Read feature flag states | R | Owner with active membership | UI | `GET /ops/feature-flags` | — | — | |
 | CFG-2 | Change flags, the owner email or provider settings | U | Operator | Config | `LANTERN_FEATURES`, `LANTERN_FLAG_OWNER_EMAIL` and other Railway variables | — | n/a | Deployment configuration. |
 | OBS-1 | Report a first-party browser exception | C | Signed-in participant | UI | `POST /api/diagnostics/browser-error` | — | n/a | Bodyless, same-origin, rate-limited diagnostic signal when application logging is enabled. See [ADR 0025](../adrs/0025-application-logging.md). |

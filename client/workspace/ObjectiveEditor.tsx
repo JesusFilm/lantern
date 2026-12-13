@@ -14,7 +14,7 @@ import { CoachPreparing, type CoachStage } from "../coach/CoachPreparing.js";
 import { api } from "./api.js";
 import { FocusObjective } from "./FocusDocument.js";
 import { Dialog } from "./Dialog.js";
-import { localToday } from "./focusDate.js";
+import { localToday } from "../../shared/focusDate.js";
 
 const objectiveWorkHint = "What difference could the work you take on over the next six months make for the people you’d like to help?";
 

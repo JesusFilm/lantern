@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import type { ObjectiveAlignment } from "../../shared/focus.js";
 import { AlignmentSummary } from "./InitiativeChoices.js";
-import { exampleGoalDates } from "./focusDate.js";
+import { exampleGoalDates } from "../../shared/focusDate.js";
 
 // Illustrative alignment, independent of a member's live department settings.
 const exampleAlignment: Record<"simple" | "engineering", ObjectiveAlignment> = {

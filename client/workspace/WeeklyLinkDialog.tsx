@@ -5,7 +5,7 @@ import type { PositionFocus } from '../../shared/focus.js';
 import type { GitHubConnectionStatus, GitHubRepositoryChoice, GitHubWorkItem, GitHubWorkKind, GitHubWorkResults } from '../../shared/github.js';
 import type { ExternalWorkKind, WeeklyGoalLinkDraft } from '../../shared/weekly.js';
 import { api } from './api.js';
-import { formatFocusDate } from './focusDate.js';
+import { formatFocusDate } from '../../shared/focusDate.js';
 import { Dialog } from './Dialog.js';
 
 export function WeeklyLinkDialog({ initial, targetEnabled = false, focuses, focusError, retryFocuses, onLink, onClose }: {

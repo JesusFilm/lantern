@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import type { CoachCheckpoint, CoachSuggestion } from "../../shared/coach.js";
 import { goalDateError } from "../../shared/focus.js";
-import { localToday } from "./focusDate.js";
+import { localToday } from "../../shared/focusDate.js";
 import { api } from "./api.js";
 
 interface Props {

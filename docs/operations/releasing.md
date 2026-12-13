@@ -35,9 +35,12 @@ Replace older instances before allowing out-of-period saves or period edits that
 
 Use the manual schema-change release and the [staging agent journey and rollback restrictions](../api/owner-people.md#manual-staging-acceptance). Complete application replacement before suspending accounts. Keep suspension-aware enforcement in service for as long as any account is suspended.
 
-## Member focus reads (schema 28)
+## Member focus reads and Guide (schema 29)
 
-Follow the [member MCP release and staging walkthrough](../api/member-focus-reads.md#release). Deploy the Forge consent registration first. Staging enables member focus reads by default once schema 28 and the new application are serving. Preserve the restricted production setting during release.
+1. Release [Forge Auth #3671](https://github.com/JesusFilm/forge/pull/3671) through main and verify the Auth deployment first. Confirm owner authorization and independent inspection of the final schema expectation in CI. Confirm the production owner has kept `member-focus-mcp` off. Both member reads and both grant tool sets use this flag.
+2. Hold automatic promotion before merging Lantern for this OAuth change. Check for pending admissions as described below. Staging defaults to on. Migration 29 adds an empty `guide_read_grants` table and partial unique index with the same narrow runtime privileges as focus grants. There is no backfill. The schema 28 application keeps using its own table during replacement. Retain the new table if rolling back.
+3. Verify staging readiness shows schema 29 and acceptance and cleanup pass. Complete real JFP One staging sign-in before manual promotion. The automated journey uses supplied sessions and cannot establish this. Track the owner’s separate [Guide consent and access walkthrough](../api/member-focus-reads.md#prepare-my-draft) with synthetic accounts and record any remaining manual steps.
+4. Use the manual release below for that SHA. Verify production evidence and schema 29, keep the member flag off and restore the authorized automatic promotion setting. Jaco owns activation and subsequent testing.
 
 ## Manual release and schema changes
 

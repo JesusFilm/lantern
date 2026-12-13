@@ -4,7 +4,7 @@ import { objectiveTypes } from "../../shared/objective-types.js";
 import type { ObjectiveIdeas, HistoryDirection } from "../../shared/weekly-lookback.js";
 import type { ObjectiveKind } from "../../shared/focus.js";
 import { api } from "./api.js";
-import { formatFocusDate } from "./focusDate.js";
+import { formatFocusDate } from "../../shared/focusDate.js";
 import { lockPageScroll } from "./scrollLock.js";
 import { useInlineHelp } from "./usePhoneLayout.js";
 import "./weekly-lookback.css";
