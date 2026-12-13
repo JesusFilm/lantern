@@ -3,6 +3,27 @@ import {test} from 'node:test';
 import {createServer} from 'node:http';
 import {createSlackClient} from './slack-client.js';
 
+test('channel history is bounded, read-only and excludes bot/system messages',async()=>{
+ let output:unknown={ok:true,has_more:true,messages:[
+  {user:'UMEMBER',ts:'1795482000.000001',text:'Hello &amp; welcome'},
+  {user:'UMEMBER',ts:'1795482001.000001',text:'A file',subtype:'file_share'},
+  {user:'UBOT',bot_id:'BBOT',ts:'1795482002.000001',text:'Automation'},
+  {user:'UMEMBER',subtype:'channel_join',ts:'1795482003.000001',text:'Joined'},
+ ]};
+ const client=createSlackClient({token:'fixture-token',workspaceId:'TWORK',fetch:async(url,init)=>{
+  assert.equal(String(url),'https://slack.com/api/conversations.history');assert.equal(init?.redirect,'error');
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(String(init?.body))),{channel:'CTEAM',oldest:'1795480000',latest:'1795490000',limit:'100',inclusive:'true'});
+  return Response.json(output);
+ }});
+ assert.ok(client.readChannelHistory);
+ assert.deepEqual(await client.readChannelHistory('CTEAM','1795480000','1795490000'),{
+  messages:[{user:'UMEMBER',ts:'1795482000.000001',text:'Hello &amp; welcome'},{user:'UMEMBER',ts:'1795482001.000001',text:'A file'}],hasMore:true,
+ });
+ for(const bad of [{ok:false,error:'missing_scope',detail:'fixture-token'},{ok:true,messages:[{user:'UMEMBER',ts:'bad',text:'x'}]},{ok:true,messages:Array(101).fill({})}]){
+  output=bad;await assert.rejects(client.readChannelHistory('CTEAM','1795480000','1795490000'),error=>{assert.doesNotMatch(String(error),/fixture-token|missing_scope/);return true;});
+ }
+});
+
 test('Slack transport uses bounded authenticated requests and accepts only active human accounts in its workspace',async()=>{
  const calls:Array<{path:string;authorization:string|undefined;body:unknown}>=[];
  let output:unknown={ok:true,user:{id:'UMEMBER',team_id:'TWORK',deleted:false,is_bot:false,profile:{email:'member@example.test'}}};
