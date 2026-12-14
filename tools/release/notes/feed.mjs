@@ -5,7 +5,7 @@ import { draftNotes, validText } from './draft.mjs';
 const releaseDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland', dateStyle: 'short' });
 /** @typedef {{sha: string, run: number, attempt: number, at: string}} Deployment */
 /** @typedef {{prs: number[], text: string, deployment: Deployment}} Note */
-/** @typedef {{base: string|null, publishable: boolean, skipped: number[]} & ReturnType<typeof project>} Publication */
+/** @typedef {{base: string|null, publishable: boolean, automatic: boolean} & Awaited<ReturnType<typeof preview>>} Publication */
 const pullUrl = number => home + '/pull/' + number;
 
 function feedItem({ prs, deployment, text }) {

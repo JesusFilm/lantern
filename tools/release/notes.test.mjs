@@ -240,6 +240,12 @@ test('the feed lives on its own branch, rejects stale pushes, and never changes 
   assert.equal(store.read().feed.title, 'Next');
   assert.equal(git('branch', '--show-current'), 'main');
   assert.equal(git('ls-tree', '--name-only', state.head), 'feed.json');
+  git('tag', 'lightweight', state.head);
+  git('-c', 'user.name=test', '-c', 'user.email=test@example.org', 'tag', '-a', 'annotated', '-m', 'Recovery', state.head);
+  git('push', '--quiet', 'origin', '--tags');
+  assert.equal(store.tag('lightweight'), state.head);
+  assert.equal(store.tag('annotated'), state.head);
+  assert.equal(store.tag('missing'), '');
   assert.equal(git('ls-remote', 'origin', 'refs/heads/main'), '');
 });
 

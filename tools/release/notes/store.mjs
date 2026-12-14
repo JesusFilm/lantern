@@ -11,7 +11,13 @@ export function feedStore(cwd = process.cwd()) {
       cwd, input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 60_000, maxBuffer: 16 << 20,
     }).trim();
   }
-  const remote = ref => run('git', ['ls-remote', '--refs', 'origin', ref]).split('\t')[0];
+  function remote(ref) {
+    // Annotated and signed tags advertise their target commit as ref^{}.
+    const peeled = ref + '^{}';
+    const lines = run('git', ['ls-remote', 'origin', ref, peeled]).split('\n');
+    const refs = new Map(lines.map(line => line.split('\t').reverse()));
+    return refs.get(peeled) ?? refs.get(ref) ?? '';
+  }
   return {
     read() {
       const head = remote(branch);
