@@ -89,16 +89,16 @@ const context = {
 const change = (number, body = '') => ({ ...pull(number, a), body, deployment: { run: 9, sha: b, at } });
 test('Qwen sees product PRs even with a linked feature-flag issue and an off flag', async () => {
   const changes = [change(1, 'Refs #11\nFix phone overflow\n## QA checks\nprivate-test-note'), change(2),
-    change(3, 'Refs #12\nFlag: `new-tool`\nAdded an objective picker.'), change(4)];
+    change(3, 'Refs #12\nFlag: `new-tool`\nAdded an objective picker.'), { ...change(4), labels: [{ name: 'skip-release' }] }];
   const notes = [{ prs: [1, 2], text: 'Phone menus fit the screen.' }, { prs: [3], text: 'Added an objective picker.' }];
   const result = await draftNotes(changes, { ...context, ask: async (system, json) => {
-    assert.deepEqual(JSON.parse(json).map(x => x.number), [1, 2, 3, 4]);
+    assert.deepEqual(JSON.parse(json).map(x => x.number), [1, 2, 3]);
     assert.match(json, /Phone overflow/);
     assert.match(json, /New tool/);
     assert.match(json, /Picker.tsx/);
     assert.doesNotMatch(json, /private-test-note|new-tool/);
     assert.match(system, /include.*disabled/i);
-    return { notes, skipped: [4] };
+    return { notes };
   }});
   assert.deepEqual(result.notes, notes.map(note => ({ ...note, deployment: changes[0].deployment })));
   assert.deepEqual(result.skipped, [4]);
@@ -106,14 +106,23 @@ test('Qwen sees product PRs even with a linked feature-flag issue and an off fla
 
 test('rejects ungrounded, incomplete, cross-release or unsafe model output without exposing it', async () => {
   const changes = [change(1), { ...change(2), deployment: { run: 10, sha: c, at } }];
-  const valid = { notes: [{ prs: [1], text: 'Menus fit on phones.' }], skipped: [2] };
-  for (const bad of [
-    { skipped: [] }, { skipped: [2, 1] }, { skipped: [37] }, { skipped: [], notes: [{ prs: [1, 2], text: 'Combined.' }] },
+  const first = { prs: [1], text: 'Menus fit on phones.' };
+  const second = { prs: [2], text: 'Goal dates are editable.' };
+  for (const result of [
+    { notes: [first] }, { notes: [first, first, second] }, { notes: [first, { ...second, prs: [37] }] },
+    { notes: [{ prs: [1, 2], text: 'Combined.' }] },
     ...['', 'X'.repeat(101), 'Hello\n## markdown', '<img src=x>', 'Contact @user', 'Click https://example.org',
-      '[Follow](url)', 'Visit 192.168.1.5', '::warning::oops'].map(text => ({ notes: [{ prs: [1], text }] })),
+      '[Follow](url)', 'Visit 192.168.1.5', '::warning::oops'].map(text => ({ notes: [{ ...first, text }, second] })),
   ]) {
-    await assert.rejects(draftNotes(changes, { ...context, ask: async () => ({ ...valid, ...bad }) }), /Invalid release notes/);
+    await assert.rejects(draftNotes(changes, { ...context, ask: async () => result }), /Invalid release notes/);
   }
+});
+
+test('the model cannot opt out of an implemented API, even if hidden', async () => {
+  const hidden = { ...change(325, 'The owner tools are off by default.'), labels: [{ name: 'feature-flag' }] };
+  await assert.rejects(draftNotes([hidden], {
+    ...context, files: () => ['server/owner-mcp-http.ts'], ask: async () => ({ notes: [], skipped: [325] }),
+  }), /Invalid release notes/);
 });
 
 test('retries malformed drafts once and never sends internal changes to Qwen', async () => {
@@ -123,7 +132,7 @@ test('retries malformed drafts once and never sends internal changes to Qwen', a
     ask: async (_, input) => {
       assert.deepEqual(JSON.parse(input).map(pr => pr.number), [2]);
       if (!attempt++) return {};
-      return { notes: [{ prs: [2], text: 'Editing is easier on phones.' }], skipped: [] };
+      return { notes: [{ prs: [2], text: 'Editing is easier on phones.' }] };
     },
   });
   assert.deepEqual(result.skipped, [1]);
@@ -135,15 +144,15 @@ test('QA setup and changes to rollout labels leave note eligibility unchanged', 
   const expected = { prs: [5], text: 'Added a goal date picker.' };
   for (const labels of [[], [{ name: 'feature-flag' }], [{ name: 'flag: released' }]]) {
     const result = await draftNotes([{ ...pr, labels }], {
-      ...context, ask: async () => ({ notes: [expected], skipped: [] }),
+      ...context, ask: async () => ({ notes: [expected] }),
     });
     assert.deepEqual(result.notes, [{ ...expected, deployment: pr.deployment }]);
   }
 });
 
 const source = { ...history, issues: [], pulls: [pull(1, a), pull(2, b), pull(3, c)] };
-const options = { ...context, ask: async () => ({
-  notes: [{ prs: [1], text: 'Menus fit the phone screen.' }], skipped: [2],
+const options = { ...context, files: sha => sha === b ? ['docs/testing.md'] : ['client/main.tsx'], ask: async () => ({
+  notes: [{ prs: [1], text: 'Menus fit the phone screen.' }],
 }) };
 test('bootstrap creates a single archive and a dated JSON feed and an unchanged replay has no releases', async () => {
   const plan = await preview(source, null, options);
@@ -166,7 +175,7 @@ test('isolates an invalid multi-deployment draft without accepting combined resu
   const changes = [change(1), { ...change(2), deployment: { run: 10, sha: c, at } }];
   const { notes } = await draftNotes(changes, { ...context, ask: async (_, input) => {
     const prs = JSON.parse(input).map(p => p.number);
-    return { notes: [{ prs, text: 'Choose an objective.' }], skipped: [] };
+    return { notes: [{ prs, text: 'Choose an objective.' }] };
   }});
   assert.deepEqual(notes.map(n => n.prs), [[1], [2]]);
 });
@@ -176,7 +185,7 @@ test('the implementing PR is noted at deployment and a later flag switch produce
   const pr = { ...pull(3, c), body: 'Flag: `new-tool`\nOff in production.', labels: [{ name: 'feature-flag' }] };
   const next = { ...source, pulls: [pull(1, a), pull(2, b), pr], deliveries: [delivery(11, c, '2026-12-14T04:04:00Z')] };
   const plan = await preview(next, feed, { ...context, ask: async () => ({
-    notes: [{ prs: [3], text: 'Added an objective picker.' }], skipped: [],
+    notes: [{ prs: [3], text: 'Added an objective picker.' }],
   }) });
   assert.deepEqual(plan.releases.map(r => r.tag_name), ['prod-' + c]);
   assert.equal(plan.feed.items[0].date_published, '2026-12-14T04:04:00Z');
@@ -239,7 +248,7 @@ test('before initialization only an explicit full backfill can be published', as
   const current = { head: null, feed: null };
   const latest = await prepare(input, current, 'preview', { ...context, ask: async (_, data) => {
     assert.deepEqual(JSON.parse(data).map(p => p.number), [2]);
-    return { notes: [{ prs: [2], text: 'Mobile menus fit.' }], skipped: [] };
+    return { notes: [{ prs: [2], text: 'Mobile menus fit.' }] };
   }});
   assert.equal(latest.publishable, false);
   await assert.rejects(publish(latest, { read: assert.fail }), /preview only/);
@@ -284,7 +293,7 @@ test('an approved one-line correction also works on a flagged PR', async () => {
 
 test('configuration-only changes and dependency updates are excluded even when they mention a changelog', async () => {
   const result = await draftNotes([change(1, 'Read the dependency changelog.')], {
-    ...context, files: () => ['renovate.json', 'package-lock.json'], ask: assert.fail,
+    ...context, files: () => ['renovate.json', 'Dockerfile', 'package-lock.json', 'server/test.test.ts'], ask: assert.fail,
   });
   assert.deepEqual(result.skipped, [1]);
 });
@@ -295,8 +304,77 @@ test('release headings use the New Zealand calendar date while feed dates remain
   const next = delivery(11, c, timestamp);
   next.run.updated_at = timestamp;
   const plan = await preview({ ...source, deliveries: [next] }, previous, {
-    ...context, ask: async () => ({ notes: [{ prs: [3], text: 'Choose a new title.' }], skipped: [] }),
+    ...context, ask: async () => ({ notes: [{ prs: [3], text: 'Choose a new title.' }] }),
   });
   assert.equal(plan.releases[0].name, 'Lantern · 2026-12-15');
   assert.equal(plan.feed.items[0].date_published, timestamp);
+});
+
+test('a failed automatic publication can recover its own successful preview without accepting other attempts', () => {
+  const run = { ...delivery(9, b).run, path: '.github/workflows/release-notes.yml', run_attempt: 2,
+    head_repository: { full_name: repo }, event: 'workflow_run', conclusion: 'failure' };
+  const job = { run_id: 9, run_attempt: 2, name: 'preview', conclusion: 'success' };
+  assert.equal(approvedArtifact(run, '9-2', [job]), 'lantern-notes-9-2');
+  for (const changed of [{ run_id: 8 }, { run_attempt: 1 }, { name: 'publish' }, { conclusion: 'failure' }]) {
+    assert.throws(() => approvedArtifact(run, '9-2', [{ ...job, ...changed }]), /trusted preview/);
+  }
+});
+
+test('an interrupted archive or release must be reconciled before advancing any feed checkpoint', async () => {
+  const archive = await prepare(source, { head: null, feed: null }, 'backfill', options);
+  const store = {
+    read: () => ({ head: null, feed: null }), latest: () => 'manual-130',
+    list: () => [{ ...archive.releases[0], tag_name: 'prod-history-' + a, target_commitish: a }],
+    tag: () => null, save: assert.fail, create: assert.fail,
+  };
+  await assert.rejects(publish(archive, store), /unfinished/);
+  const current = { head: a, feed: archive.feed };
+  const next = { ...source, deliveries: [delivery(11, c, '2026-12-14T04:04:00Z')] };
+  const skipped = await prepare(next, current, 'preview', { ...options, files: () => ['docs/testing.md'] });
+  store.read = () => current;
+  store.list = () => [...archive.releases, { tag_name: 'prod-' + c }];
+  await assert.rejects(publish(skipped, store), /unfinished/);
+  store.list = () => archive.releases;
+  let saved;
+  await publish(skipped, { ...store, save: feed => { saved = feed; } });
+  assert.equal(saved._lantern.cursor.run, 11);
+});
+
+test('the writer validates the exact release projection and protects earlier feed items before writing', async () => {
+  const archive = await prepare(source, { head: null, feed: null }, 'backfill', options);
+  const current = { head: a, feed: archive.feed };
+  const next = { ...source, deliveries: [delivery(11, c, '2026-12-14T04:04:00Z')] };
+  const plan = await prepare(next, current, 'preview', { ...context, ask: async () => ({
+    notes: [{ prs: [3], text: 'Added an objective picker.' }],
+  }) });
+  const store = { read: () => current, list: assert.fail, tag: assert.fail, save: assert.fail, create: assert.fail };
+  for (const mutate of [
+    p => p.releases[0].target_commitish = b,
+    p => p.feed.items.pop(),
+    p => p.feed.items[1].content_text = 'Edited an older entry.',
+    p => p.releases[0].body = 'Other text',
+    p => p.feed.items[0].url = 'https://example.com',
+    p => p.feed.items[0]._lantern.prs = [1],
+    p => p.feed._lantern.cursor.run = 0,
+    p => p.feed._lantern.cursor.sha = 'bad',
+  ]) {
+    const altered = structuredClone(plan);
+    mutate(altered);
+    await assert.rejects(publish(altered, store), /Invalid publication/);
+  }
+});
+
+test('a fix-forward after rollback requires review, preserves history and credits only new PRs', async () => {
+  const { feed } = await preview(source, null, options);
+  const next = { ...source, deliveries: [delivery(11, a, '2026-12-14T04:03:00Z'), delivery(12, c, '2026-12-14T04:04:00Z')] };
+  const plan = await prepare(next, { head: a, feed }, 'preview', { ...context, ask: async (_, input) => {
+    assert.deepEqual(JSON.parse(input).map(p => p.number), [3]);
+    return { notes: [{ prs: [3], text: 'Added an objective picker.' }] };
+  }});
+  assert.deepEqual(plan.rollbacks, [11]);
+  assert.deepEqual(plan.feed.items.slice(1), feed.items);
+  assert.equal(plan.feed._lantern.cursor.run, 12);
+  assert.match(reviewSummary(plan, '15-1'), /rollback.*11/i);
+  assert.equal(plan.publishable, true);
+  assert.equal(plan.automatic, false);
 });

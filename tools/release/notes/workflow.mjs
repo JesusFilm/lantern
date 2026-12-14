@@ -13,23 +13,30 @@ export async function prepare(source, current, mode, options) {
     previous = { items: [], _lantern: { cursor } };
   }
   const plan = await preview(source, previous, options);
-  return { ...plan, base: current.head, publishable: backfill || Boolean(current.feed) };
+  const automatic = Boolean(current.feed) && !plan.rollbacks.length;
+  return { ...plan, base: current.head, publishable: backfill || Boolean(current.feed), automatic };
 }
 
-export function approvedArtifact(run, approval) {
+export const artifactName = reference => 'lantern-notes-' + reference;
+
+export function approvedArtifact(run, approval, jobs = []) {
+  const recovered = run.event === 'workflow_run' && ['failure', 'cancelled'].includes(run.conclusion) &&
+    jobs.some(job => job.run_id === run.id && job.run_attempt === run.run_attempt &&
+      job.name === 'preview' && job.conclusion === 'success');
   if (run.repository.full_name !== repository || run.head_repository.full_name !== repository ||
       run.path !== '.github/workflows/release-notes.yml' || run.head_branch !== 'main' ||
-      !['workflow_dispatch', 'workflow_run'].includes(run.event) || run.conclusion !== 'success' ||
+      !['workflow_dispatch', 'workflow_run'].includes(run.event) || (!recovered && run.conclusion !== 'success') ||
       run.status !== 'completed' || approval !== run.id + '-' + run.run_attempt) {
     throw Error('Expected a trusted preview run and attempt.');
   }
-  return 'lantern-notes-' + approval;
+  return artifactName(approval);
 }
 
 export function reviewSummary(plan, reference) {
   const links = numbers => numbers.map(n => '[#' + n + '](https://github.com/' + repository + '/pull/' + n + ')').join(', ') || 'none';
   return [
     '# Lantern release notes preview', '',
+    ...(plan.rollbacks.length ? ['Review recovered rollback runs before publication — ' + plan.rollbacks.join(', '), ''] : []),
     ...plan.releases.flatMap(r => ['## ' + r.name, '', r.body, '']),
     'Skipped — ' + links(plan.skipped), '',
     !reference ? 'Local preview only.' : plan.publishable ? 'Preview reference for publication — ' + reference :

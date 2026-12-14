@@ -20,12 +20,18 @@ export function changesSince({ main, deliveries, pulls }, cursor) {
     .map(p => [p.mergeCommit.oid, p]));
   let position = cursor ? main.indexOf(cursor.sha) : -1;
   if (cursor && position < 0) throw new Error('Previous deployment missing from main history.');
-  const changes = [];
+  const changes = [], rollbacks = [];
+  let rolledBack = false;
   for (const deployment of deliveries.map(verify).sort((x, y) => x.at.localeCompare(y.at))) {
     if (cursor && deployment.at <= cursor.at) continue;
     const end = main.indexOf(deployment.sha);
     if (end < 0) throw new Error('Deployment missing from main history.');
-    if (end < position) throw new Error('Production rollback needs review.');
+    // Keep the furthest verified commit so a recovery cannot re-credit old PRs.
+    rolledBack = end < position;
+    if (rolledBack) {
+      rollbacks.push(deployment.run);
+      continue;
+    }
     for (const sha of main.slice(position + 1, end + 1)) {
       const pr = merged.get(sha);
       // The original foundation includes direct commits before the first production run.
@@ -36,5 +42,6 @@ export function changesSince({ main, deliveries, pulls }, cursor) {
     position = end;
     cursor = deployment;
   }
-  return { changes, cursor };
+  if (rolledBack) throw new Error('Production rollback still active. Retry after recovery.');
+  return { changes, cursor, rollbacks };
 }

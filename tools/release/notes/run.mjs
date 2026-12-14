@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 import { github, readHistory } from './github.mjs';
 import { feedStore } from './store.mjs';
-import { approvedArtifact, prepare, reviewSummary } from './workflow.mjs';
+import { approvedArtifact, artifactName, prepare, reviewSummary } from './workflow.mjs';
 import { publish } from './publish.mjs';
 import { repository } from './history.mjs';
 
@@ -30,7 +30,7 @@ async function generate(mode) {
   writeFileSync(join(output, 'feed.json'), JSON.stringify(plan.feed, null, 2) + '\n');
   writeFileSync(join(output, 'preview.md'), summary);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summary);
-  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, 'publishable=' + plan.publishable + '\n');
+  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, 'automatic=' + plan.automatic + '\n');
   console.log('Prepared %d releases and %d feed items.', plan.releases.length, plan.feed.items.length);
 }
 
@@ -39,12 +39,17 @@ async function publishPreview() {
   const automatic = env.GITHUB_EVENT_NAME === 'workflow_run';
   const approval = automatic ? attempt : env.PREVIEW_REFERENCE;
   if (!/^[1-9]\d*-[1-9]\d*$/.test(approval ?? '')) throw Error('Expected a preview run ID and attempt.');
-  const [id] = approval.split('-');
-  const name = automatic ? 'lantern-notes-' + attempt :
-    approvedArtifact((await github('actions/runs/' + id))[0], approval);
+  const [id, number] = approval.split('-');
+  let name = artifactName(attempt);
+  if (!automatic) {
+    const path = 'actions/runs/' + id + '/attempts/' + number;
+    const [run] = await github(path);
+    const jobs = run.conclusion === 'success' ? [] : (await github(path + '/jobs')).flatMap(page => page.jobs);
+    name = approvedArtifact(run, approval, jobs);
+  }
   execFileSync('gh', ['run', 'download', id, '--repo', repository, '--name', name, '--dir', output], { stdio: 'pipe' });
   const plan = JSON.parse(readFileSync(join(output, 'plan.json'), 'utf8'));
-  if (automatic && (!plan.base || env.AUTO_PUBLISH !== 'true')) throw Error('Automatic publishing is disabled.');
+  if (automatic && (!plan.base || !plan.automatic || plan.rollbacks.length || env.AUTO_PUBLISH !== 'true')) throw Error('Automatic publishing is disabled.');
   await publish(plan, store);
   console.log('Release feed is up to date.');
 }

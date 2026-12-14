@@ -36,7 +36,7 @@ jobs:
       pull-requests: read
       issues: read
     outputs:
-      publishable: ${{ steps.notes.outputs.publishable }}
+      automatic: ${{ steps.notes.outputs.automatic }}
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0, persist-credentials: false }
@@ -65,7 +65,7 @@ jobs:
       !cancelled() && github.repository == 'JesusFilm/lantern' && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.mode == 'publish') ||
        (github.event_name == 'workflow_run' && vars.RELEASE_NOTES_AUTO_PUBLISH == 'true' &&
-        needs.preview.result == 'success' && needs.preview.outputs.publishable == 'true'))
+        needs.preview.result == 'success' && needs.preview.outputs.automatic == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
