@@ -223,3 +223,10 @@ test('the check is read-only and packaging replaces stale private output with on
   await check('--package');
   assert.deepEqual(await readdir(output), ['catalogue.json']);
 });
+
+test('a screenshot description cannot consist of raw HTML', async (t) => {
+  const { source, add } = await fixture(t);
+  const dir = await illustrate(add);
+  await writeFile(join(dir, 'index.md'), illustrated.replace('A collapsed sidebar', '<b></b>'));
+  await assert.rejects(buildCatalogue(source), /more-room\/index.md: .*HTML.*alt text/i);
+});

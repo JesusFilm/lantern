@@ -62,3 +62,37 @@ test('an accidental client import cannot put announcements in browser bundles or
     /private announcement/i,
   );
 });
+
+test('Vite cannot inline or emit private screenshots through indirect asset references', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'lantern-assets-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const script = '<script type="module" src="/main.js"></script>';
+  for (const configFile of ['vite.config.ts', 'tools/guide-preview/vite.config.ts']) {
+    const bundle = () =>
+      build({
+        configFile: resolve(configFile),
+        root,
+        logLevel: 'silent',
+        build: { write: false, sourcemap: true, outDir: join(root, 'out') },
+      });
+    for (const source of ['whats-new/example', 'dist/whats-new/example']) {
+      await mkdir(join(root, source), { recursive: true });
+      await writeFile(join(root, source, 'test.webp'), 'private screenshot');
+      const url = './' + source + '/test.webp';
+      for (const [name, html, js, css] of [
+        ['JavaScript URL', script, `console.log(new URL('${url}', import.meta.url))`, ''],
+        ['Normalized asset', script, `console.log(new URL('./${source}/./test.webp', import.meta.url))`, ''],
+        ['HTML image', `<img src="${url}">`, '', ''],
+        ['CSS URL', script, 'import "./style.css"', `body { background: url(${url}?no-inline) }`],
+      ] as const) {
+        await writeFile(join(root, 'index.html'), html);
+        await writeFile(join(root, 'main.js'), js);
+        await writeFile(join(root, 'style.css'), css);
+        await assert.rejects(bundle(), /private announcement/i, configFile + ' ' + name);
+      }
+    }
+    await writeFile(join(root, 'index.html'), script);
+    await writeFile(join(root, 'main.js'), 'console.log("/whats-new/images/example/test.webp")');
+    await bundle();
+  }
+});

@@ -57,7 +57,10 @@ function parseBody(markdown: string) {
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*\.webp$/.test(image.url)) {
         throw new Error('Expected a local WebP screenshot filename: ' + image.url);
       }
-      images.push({ filename: image.url, alt: required(image.alt, 'screenshot alt text') });
+      // Markdown exposes image descriptions as strings, bypassing the HTML node check.
+      const alt = required(image.alt, 'screenshot alt text');
+      if (/<[!?/a-z][^>]*>/i.test(alt)) throw new Error('Remove HTML from screenshot alt text.');
+      images.push({ filename: image.url, alt });
       start = node.position!.end.offset!;
     } else {
       validateMarkdown(node);

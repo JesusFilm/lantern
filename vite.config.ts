@@ -1,3 +1,4 @@
+import { posix } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -8,6 +9,18 @@ export const privateFiles = [
   '**/whats-new/**',
 ];
 
+// Vite can inline URLs from JS, CSS and HTML without loading an asset as a
+// module. Reject these before transformation, while leaving authenticated
+// /whats-new/images/<id>/<filename> response URLs alone.
+function checkAssetReferences(source: string) {
+  for (const [reference] of source.matchAll(/\bwhats-new\/[\w./-]+/g)) {
+    const path = posix.normalize(reference);
+    if (/^whats-new\/(?:catalogue\.json|[^/]+\/[^/]+\.(?:md|webp))$/i.test(path)) {
+      throw new Error('Private announcement assets must be requested through the authenticated feed.');
+    }
+  }
+}
+
 // Asset imports can otherwise reveal a URL even when fs.deny blocks the
 // file itself. These paths belong exclusively to Lantern's server routes.
 export const privateAnnouncements: Plugin = {
@@ -16,6 +29,10 @@ export const privateAnnouncements: Plugin = {
   load(id) {
     if (id.includes('/whats-new/')) this.error('Private announcements cannot be imported by the client.');
   },
+  transform(source) {
+    checkAssetReferences(source);
+  },
+  transformIndexHtml: { order: 'pre', handler: checkAssetReferences },
   configureServer(server) {
     server.middlewares.use((request, response, next) => {
       let path: string;
