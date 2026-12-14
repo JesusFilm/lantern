@@ -4,7 +4,14 @@ import { z } from 'zod';
 import { cancelInput, createInput, updateInput } from './draft-input.js';
 import { prepareChange } from './draft-changes.js';
 import { DepartmentError } from './department-lifecycle.js';
-import { insertOwnedDraft, lockOwnedDraft, readOwnedFocus, saveOwnedDraft, validateFocus } from './focus.js';
+import {
+  insertOwnedDraft,
+  lockOwnedDraft,
+  readOwnedFocus,
+  saveOwnedDraft,
+  validateDraftRevision,
+  validateFocus,
+} from './focus.js';
 
 function parse<T>(schema: z.ZodType<T>, value: unknown) {
   const result = schema.safeParse(value);
@@ -87,6 +94,7 @@ export async function updateDraft(
   if (removals.length) {
     const hash = createHash('sha256').update(JSON.stringify({ change, timeZone })).digest('hex');
     if (!confirmation) {
+      await validateDraftRevision(client, userId, current, draft, now);
       const previewId = randomUUID();
       // Bound pending state to one short-lived preview per draft. Store no wording.
       await client.query(

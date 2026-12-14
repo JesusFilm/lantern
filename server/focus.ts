@@ -152,14 +152,21 @@ export async function lockOwnedDraft(client: PoolClient, userId: string, departm
   return current;
 }
 
+// Check proposed removals before issuing a preview. Recheck on save as direction and dates can change.
+export async function validateDraftRevision(
+  client: PoolClient, userId: string, current: PositionFocus, draft: FocusDraft, now: Date,
+): Promise<FocusSection[]> {
+  if (draft.end !== current.end) requireCurrentEndDate(draft.end, now);
+  validateGoalWording(draft.sections, current.sections);
+  return resolveAlignment(client, userId, draft.sections, current.sections);
+}
+
 export async function saveOwnedDraft(
   client: PoolClient, userId: string, departmentId: string, current: PositionFocus,
   draft: FocusDraft, now: Date,
 ): Promise<PositionFocus> {
   const { id, version } = current;
-  if (draft.end !== current.end) requireCurrentEndDate(draft.end, now);
-  validateGoalWording(draft.sections, current.sections);
-  const sections = await resolveAlignment(client, userId, draft.sections, current.sections);
+  const sections = await validateDraftRevision(client, userId, current, draft, now);
   const result = await client.query(
     `UPDATE position_focuses SET title=$4,period_start=$5,period_end=$6,sections=$7,version=version+1,updated_at=now() WHERE user_id=$1 AND department_id=$2 AND id::text=$3 AND version=$8 AND status='draft' RETURNING ${columns}`,
     [

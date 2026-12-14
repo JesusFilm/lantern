@@ -303,6 +303,24 @@ test('Draft MCP removal is previewed, cancellable and bound to the exact target 
   assert.deepEqual(await get(), done);
 });
 
+test('A full save that cannot pass content checks never replaces a valid removal preview', async (t) => {
+  const f = await draftFixture(t);
+  const { get, initial } = await twoObjectives(f);
+  const update = 'focuses.updateDraft';
+  const valid = edit(initial, { action: 'removeObjective', objectiveNumber: 2 });
+  const preview = await f.client.run<Preview>(update, valid);
+  for (const change of [
+    { start: '2020-01-01', end: '2020-12-31', sections: [{ objectiveNumber: 1 }] },
+    { sections: [{ objectiveNumber: 1, goals: [{ goalNumber: 1 }, { goalNumber: 2, wording: 'First' }] }] },
+    { sections: [{ objectiveNumber: 1, alignment: { other: false, initiatives: [{ id: randomUUID() }] } }] },
+  ]) {
+    await f.client.error(update, edit(initial, { action: 'replace', ...change }), 'invalid_input');
+    assert.deepEqual(await get(), initial);
+  }
+  const saved = await f.client.run(update, confirm(valid, preview));
+  assert.deepEqual(saved.sections, [initial.sections[0]]);
+});
+
 test('Draft MCP full save previews every omitted source and commits all or nothing after a storage failure', async (t) => {
   const f = await draftFixture(t);
   const { client, db } = f;

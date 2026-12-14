@@ -37,6 +37,8 @@ export async function linkedOwner(
   resolvedAccount?: LinkedAccount | null,
 ): Promise<OwnerPrincipal> {
   const account = resolvedAccount === undefined ? await findLinkedAccount(db, subject) : resolvedAccount;
+  const grantReportingEnabled = (owner: LinkedAccount | null) =>
+    !!owner && featureEnabled(features, 'member-focus-mcp', owner.email);
   const visible = (owner: LinkedAccount | null, action: string) =>
     !!owner && ownerActionVisible(action, flag => featureEnabled(features, flag, owner.email));
   function refusal(account: LinkedAccount | null, action: string, expectedId?: string) {
@@ -90,7 +92,7 @@ export async function linkedOwner(
         const denied = refusal(current, action, account.id);
         if (denied) throw denied;
         const result = isPeopleAction(action)
-          ? await peopleOperation(client, action, args, ownerEmails, account.id, visible(current, 'accounts.list'))
+          ? await peopleOperation(client, action, args, ownerEmails, account.id, grantReportingEnabled(current))
           : await departmentOperation(client, account.id, action, args);
         const receiptTarget = 'id' in result && isId(result.id) ? result.id : target;
         await recordReceipt(client, request, account.id, action, receiptTarget, 'success',related);

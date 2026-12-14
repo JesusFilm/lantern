@@ -42,6 +42,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   }
 
   if (!ownerEnabled) router.all([...peoplePaths, departmentsPath, detailPath], (_req, res) => { res.status(404).json({error:'Not found.'}); });
+  // Hide disabled routes before authentication. linkedOwner checks preview eligibility for the verified account.
   const available = (flag: string) => (features.states.get(flag) ?? 'off') !== 'off';
   const draftEnabled = memberEnabled && available('member-draft-mcp');
   const hiddenPaths = peopleActions.filter(name => !ownerActionVisible(name, available)).map(name => peopleTools[name].path);
