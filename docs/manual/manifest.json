@@ -3,7 +3,7 @@
   "editionDate": "2026-12-15",
   "deck": "68295c3c13a99602dc8f38a305fcf3d7b6ef908613b8a8d6847012de819e3322",
   "sources": {
-    "fingerprint": "79be417466b94a2668d70d179c8007a1344c00bb7d2464defe97462e2fe4a2d3",
+    "fingerprint": "4e9399c351a5b3a4906b1974578c96491255bb5f05790589451b895d33d50a08",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -257,7 +257,7 @@
       "tools/manual/release.sh": "041fd0bc639b3a8fa2f5089c408687ff183b00c06440395d0efab1f1bb0cb498",
       "tools/manual/render.ts": "29d7077b41b5f35e8b8756d8e450c9b72875d946f4699ef60100e251cf83591c",
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",
-      "tools/manual/whats-new-scenes.ts": "882c8a31adf967e484a0134aed2fae74031919e3df63015a791be58493a5d2bb",
+      "tools/manual/whats-new-scenes.ts": "19a7d9ba96dd760a91175c0dc011510080b9fdd2aca7d5107e792105b4b4cb3b",
       "tools/manual/whats-new.ts": "9fedd2ca0545fea2d12d936ef0337dcc9b3162de8547c415b4996131096c1a64",
       "tools/manual/world.ts": "d93b390be3896e37faeb29dc1ac0468155b521817295c687ab77d31d8ba70bd1",
       "tsconfig.check.json": "5c080ff4ae82ce52555df24e76dd529e474651ffbedbd5859ac4c352f21a219d",
@@ -411,7 +411,7 @@
   },
   "pdf": "406dd07b8e5639cdd2c0cee9bc84a745dc389ee7125295988bb3b898d1c91532",
   "verification": {
-    "generatedAt": "2026-12-14T23:19:49.264Z",
+    "generatedAt": "2026-12-14T23:26:30.174Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
@@ -666,7 +666,7 @@
       "tools/manual/release.sh": "041fd0bc639b3a8fa2f5089c408687ff183b00c06440395d0efab1f1bb0cb498",
       "tools/manual/render.ts": "29d7077b41b5f35e8b8756d8e450c9b72875d946f4699ef60100e251cf83591c",
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",
-      "tools/manual/whats-new-scenes.ts": "882c8a31adf967e484a0134aed2fae74031919e3df63015a791be58493a5d2bb",
+      "tools/manual/whats-new-scenes.ts": "19a7d9ba96dd760a91175c0dc011510080b9fdd2aca7d5107e792105b4b4cb3b",
       "tools/manual/whats-new.ts": "9fedd2ca0545fea2d12d936ef0337dcc9b3162de8547c415b4996131096c1a64",
       "tools/manual/world.ts": "d93b390be3896e37faeb29dc1ac0468155b521817295c687ab77d31d8ba70bd1",
       "tsconfig.check.json": "5c080ff4ae82ce52555df24e76dd529e474651ffbedbd5859ac4c352f21a219d",

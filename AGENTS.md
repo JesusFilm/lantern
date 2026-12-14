@@ -12,6 +12,10 @@ Before posting GitHub issue or PR comments, review the entire comment, including
 
 Link tracked issues in PR descriptions with `Refs #123`, not GitHub's automatic closing keywords. Include a `## QA checks` section with concrete checks and flag names when known. QA owns issue verification; engineers handle closure under the [QA handoff](docs/development/qa-issue-workflow.md#engineering-closure). Release and production promotion do not wait for QA's issue verification. The manual checks required by [Releasing](docs/operations/releasing.md), including real staging sign-in for auth, OAuth and admission-policy changes, still apply.
 
+## What’s New
+
+For a new capability, meaningful improvement or noteworthy fix, consider whether and when members would benefit from an announcement. Skip internal refactors, routine maintenance and minor wording corrections. Follow the [What’s New guide](docs/development/whats-new.md) to write `whats-new/<id>/index.md` with a stable slug, chosen date, benefit and steps. An announcement may be a separate PR. For visual changes, run `npm run whats-new:capture -- <id>` with fictional data. Review copy and images for public exposure and clarity, supply descriptive alt text and commit reviewed WebPs beside the entry. Preserve historical images. Run `npm run whats-new:check` and report results. Keep the QA manual current separately.
+
 ## Read for the task
 
 Load the relevant guide when its task applies; follow its source links only for implementation details.
