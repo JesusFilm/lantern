@@ -2,6 +2,8 @@ export const repository = 'JesusFilm/lantern';
 export const home = 'https://github.com/' + repository;
 
 function verify({ run, artifact, evidence }) {
+  const attempt = run.run_attempt ?? 1;
+  const name = 'production-evidence-' + evidence?.sha;
   if (run.repository.full_name !== repository || run.path !== '.github/workflows/promote.yml' ||
       run.head_branch !== 'main' || !['workflow_run', 'workflow_dispatch'].includes(run.event) ||
       run.status !== 'completed' || run.conclusion !== 'success' ||
@@ -9,10 +11,10 @@ function verify({ run, artifact, evidence }) {
       !(artifact.created_at >= run.run_started_at && artifact.created_at <= run.updated_at) ||
       !evidence || String(evidence.runId) !== String(run.id) || evidence.target !== 'production' ||
       evidence.readiness !== 'passed' || !evidence.deployment || !/^[0-9a-f]{40}$/.test(evidence.sha) ||
-      artifact.name !== 'production-evidence-' + evidence.sha) {
+      (artifact.name !== name && artifact.name !== name + '-attempt-' + attempt)) {
     throw new Error('Invalid production evidence for run ' + run.id);
   }
-  return { run: run.id, sha: evidence.sha, at: artifact.created_at };
+  return { run: run.id, attempt, sha: evidence.sha, at: artifact.created_at };
 }
 
 export function changesSince({ main, deliveries, pulls }, cursor) {

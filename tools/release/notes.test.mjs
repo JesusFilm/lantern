@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -36,7 +36,7 @@ const history = {
 test('backfill credits both merged PRs at first verified deployment, ignoring controller SHA and redeploys', () => {
   const { changes, cursor } = changesSince(history);
   assert.deepEqual(changes.map(({ number, deployment }) => [number, deployment]), [
-    [1, { run: 9, sha: b, at }], [2, { run: 9, sha: b, at }],
+    [1, { run: 9, attempt: 1, sha: b, at }], [2, { run: 9, attempt: 1, sha: b, at }],
   ]);
   assert.equal(cursor.run, 10);
   assert.deepEqual(changesSince(history, cursor).changes, []);
@@ -357,6 +357,9 @@ test('the writer validates the exact release projection and protects earlier fee
     p => p.feed.items[0]._lantern.prs = [1],
     p => p.feed._lantern.cursor.run = 0,
     p => p.feed._lantern.cursor.sha = 'bad',
+    p => p.feed._lantern.cursor.sha = a,
+    p => { p.feed.items.shift(); p.releases = []; },
+    p => { p.feed.items.shift(); p.releases = []; p.skipped = [3]; },
   ]) {
     const altered = structuredClone(plan);
     mutate(altered);
@@ -377,4 +380,114 @@ test('a fix-forward after rollback requires review, preserves history and credit
   assert.match(reviewSummary(plan, '15-1'), /rollback.*11/i);
   assert.equal(plan.publishable, true);
   assert.equal(plan.automatic, false);
+});
+
+test('reruns of the credited deployment can roll back and recover later changes', async () => {
+  const original = delivery(9, a);
+  const advanced = delivery(10, b, '2026-12-14T04:01:00Z');
+  advanced.run.updated_at = '2026-12-14T04:01:30Z';
+  const rollback = delivery(9, a, '2026-12-14T04:02:00Z');
+  const recovery = delivery(10, b, '2026-12-14T04:03:00Z');
+  for (const next of [rollback, recovery]) {
+    next.run.run_attempt = 2;
+    next.run.run_started_at = next.artifact.created_at;
+    next.artifact.name += '-attempt-2';
+  }
+  const failed = { ...rollback.run, run_attempt: 3, conclusion: 'failure', run_started_at: '2026-12-14T04:04:00Z' };
+  const first = { ...source, deliveries: [original] };
+  const { feed } = await preview(first, null, options);
+  const cursor = feed._lantern.cursor;
+  const read = async (latest, artifacts) => {
+    const api = async path => {
+      if (path.startsWith('actions/workflows/')) return [{ workflow_runs: latest }];
+      if (path.startsWith('actions/artifacts')) return [{ artifacts: artifacts.map(x => x.artifact) }];
+      if (path.endsWith('/9/attempts/1')) return [{ ...original.run, run_attempt: 1 }];
+      if (path.endsWith('/9/attempts/2')) return [rollback.run];
+      if (path.endsWith('/10/attempts/1')) return [{ ...advanced.run, run_attempt: 1 }];
+      return [[]];
+    };
+    const data = await readHistory({ api, main: source.main, cursor,
+      download: async artifact => artifacts.find(x => x.artifact === artifact).evidence });
+    return { ...data, pulls: source.pulls };
+  };
+  const active = await read([rollback.run, advanced.run], [advanced, rollback]);
+  assert.throws(() => changesSince(active, cursor), /rollback/);
+  const recovered = await read([failed, recovery.run], [advanced, rollback, recovery]);
+  const plan = await prepare(recovered, { head: a, feed }, 'preview', options);
+  assert.deepEqual(plan.rollbacks, [9]);
+  assert.equal(plan.automatic, false);
+  assert.equal(plan.feed._lantern.cursor.attempt, 2);
+  assert.deepEqual(plan.skipped, [2]);
+  await assert.rejects(read([failed, recovery.run], [advanced, recovery]), /evidence/);
+});
+
+test('a rerun of the checkpoint itself can restore production after a rollback', async () => {
+  const { feed } = await preview(source, null, options);
+  const older = delivery(11, a, '2026-12-14T04:03:00Z');
+  const restored = delivery(10, b, '2026-12-14T04:04:00Z');
+  restored.run.run_attempt = 2;
+  restored.run.run_started_at = restored.artifact.created_at;
+  const api = async path => {
+    if (path.startsWith('actions/workflows/')) return [{ workflow_runs: [older.run, restored.run] }];
+    if (path.startsWith('actions/artifacts')) return [{ artifacts: [older.artifact, restored.artifact] }];
+    if (path.endsWith('/10/attempts/1')) return [{ ...history.deliveries[1].run, run_attempt: 1 }];
+    return [[]];
+  };
+  const data = await readHistory({ api, main: source.main, cursor: feed._lantern.cursor,
+    download: async artifact => artifact === older.artifact ? older.evidence : restored.evidence });
+  const plan = await prepare(data, { head: a, feed }, 'preview', options);
+  assert.deepEqual(plan.rollbacks, [11]);
+  assert.equal(plan.automatic, false);
+  assert.deepEqual(plan.releases, []);
+});
+
+test('test fixtures alone have no product note', async () => {
+  const result = await draftNotes([change(1)], {
+    ...context, files: () => ['server/fixture-dates.ts', 'server/fixtures/issue-93-calendar.py'], ask: assert.fail,
+  });
+  assert.deepEqual(result.skipped, [1]);
+});
+
+test('a documentation PR with only a changed source comment is skipped, but a code change is included', async t => {
+  const { changedFiles } = await import('./notes/github.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'lantern-diff-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.org', ...args],
+    { cwd: dir, encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  mkdirSync(join(dir, 'server'));
+  const commit = (description, value) => {
+    writeFileSync(join(dir, 'guide.md'), description);
+    writeFileSync(join(dir, 'server/job.ts'), '// ' + description + '\nexport const days = ' + value + ';\n');
+    git('add', '.');
+    git('commit', '-qm', description);
+    return git('rev-parse', 'HEAD');
+  };
+  commit('Daily job', 30);
+  const comment = commit('Scheduled job', 30);
+  const code = commit('Retention change', 60);
+  const result = await draftNotes([{ ...change(1), mergeCommit: { oid: comment } }, { ...change(2), mergeCommit: { oid: code } }], {
+    ...context, files: sha => changedFiles(sha, dir), ask: async () => ({ notes: [{ prs: [2], text: 'Extended history.' }] }),
+  });
+  assert.deepEqual(result.skipped, [1]);
+  assert.equal(result.notes.length, 1);
+});
+
+test('one interrupted artifact download is retried, and a second interruption stops the batch', async () => {
+  const { run, artifact, evidence } = delivery(9, b);
+  const api = async path => {
+    if (path.startsWith('actions/workflows/')) return [{ workflow_runs: [run] }];
+    if (path.startsWith('actions/artifacts')) return [{ artifacts: [artifact] }];
+    return [[]];
+  };
+  for (const failures of [1, 2]) {
+    let attempts = 0;
+    const read = readHistory({ main: source.main, api, download: async () => {
+      if (++attempts <= failures) throw Object.assign(Error('private details'), { code: 1 });
+      return evidence;
+    } });
+    if (failures === 1) assert.equal((await read).deliveries[0].evidence, evidence);
+    else await assert.rejects(read, /download production evidence for run 9/);
+    assert.equal(attempts, 2);
+  }
 });

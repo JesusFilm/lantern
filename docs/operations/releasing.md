@@ -55,7 +55,7 @@ Use the manual schema-change release and the [staging agent journey and rollback
    ```
 
 4. Follow the new run through configuration, migrations, deployment and readiness. Wait for its completed success; a submitted deployment is not completion.
-5. Download `production-evidence-<sha>` and check `sha`, `readiness: passed`, deployment ID and schema version against live `/health` headers `X-Lantern-Revision`, `X-Lantern-Deployment` and `X-Lantern-Schema`. The workflow controller's head SHA can differ from the selected app SHA. Report the selected SHA and run link.
+5. Download `production-evidence-<sha>` (reruns append `-attempt-<number>`) and check `sha`, `readiness: passed`, deployment ID and schema version against live `/health` headers `X-Lantern-Revision`, `X-Lantern-Deployment` and `X-Lantern-Schema`. The workflow controller's head SHA can differ from the selected app SHA. Report the selected SHA and run link.
 
 Automatic admission blocks differing advertised schemas. A successful manual schema release brings production to the new version, allowing subsequent qualifying merges to promote automatically if the switch remains enabled. Health advertises the application's expected schema, not the full migration ledger; a failed manual migration needs operator recovery before automatic delivery resumes.
 
@@ -66,7 +66,7 @@ Automatic admission blocks differing advertised schemas. A successful manual sch
 | Staging readiness | `stage-readiness-<sha>-<run-id>-<attempt>` contains `release-evidence.json`, preserved before acceptance. |
 | Staging acceptance | `stage-acceptance-<sha>-<run-id>-<attempt>` contains matching SHA/deployment/schema/run/attempt, twelve checkpoint names, the enabled/disabled coaching mode and `acceptance: passed`, `cleanup: passed`. |
 | Failed staging run | Actions summary separates journey checkpoint/outcome and cleanup outcome, including unknown/not reached; no passing artifact is manufactured. |
-| Production | `production-evidence-<sha>` binds readiness to the deployment; automatic evidence also records source staging run/attempt and `releaseMode`. |
+| Production | `production-evidence-<sha>` binds readiness to the deployment. Reruns append `-attempt-<number>` to retain earlier evidence. Automatic evidence also records the source staging run, attempt and `releaseMode`. |
 
 For staging failure, inspect the failed step and safe checkpoint, distinguish product/infrastructure/cleanup failure, and fix the cause before rerunning. Fixture cleanup must keep its ownership boundary; investigate unexpected relationships through authorized access rather than broadening deletion. No cookies, traces, raw errors or personnel data belong in diagnostics.
 

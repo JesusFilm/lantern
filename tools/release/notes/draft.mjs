@@ -26,6 +26,7 @@ export async function draftNotes(changes, { files, issues, ask }) {
   for (const pr of changes) {
     const paths = files(pr.mergeCommit.oid).filter(path =>
       /^(?:client\/|server\/|shared\/|public\/|index\.html$)/.test(path) &&
+      !path.startsWith('server/fixtures/') && path !== 'server/fixture-dates.ts' &&
       !/(?:\.md|(?:\.test|-test-support)\.[cm]?[jt]sx?)$/.test(path));
     if (!paths.length || labeled(pr, 'skip-release')) {
       skipped.push(pr.number);

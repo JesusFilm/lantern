@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { github, readHistory } from './github.mjs';
+import { changedFiles, github, readHistory } from './github.mjs';
 import { feedStore } from './store.mjs';
 import { approvedArtifact, artifactName, prepare, reviewSummary } from './workflow.mjs';
 import { publish } from './publish.mjs';
@@ -21,7 +21,7 @@ async function generate(mode) {
   const main = git('rev-list', '--first-parent', '--reverse', 'HEAD').split('\n');
   const source = await readHistory({ main, cursor: current.feed?._lantern.cursor, recent: !current.feed && mode === 'preview' });
   const plan = await prepare(source, current, mode, {
-    files: sha => git('diff', '--name-only', sha + '^', sha, '--').split('\n'),
+    files: changedFiles,
     ask: qwen(),
   });
   const summary = reviewSummary(plan, env.GITHUB_RUN_ID ? attempt : undefined);

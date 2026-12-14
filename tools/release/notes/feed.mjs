@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { draftNotes, validText } from './draft.mjs';
 
 const releaseDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland', dateStyle: 'short' });
-/** @typedef {{sha: string, run: number, at: string}} Deployment */
+/** @typedef {{sha: string, run: number, attempt: number, at: string}} Deployment */
 /** @typedef {{prs: number[], text: string, deployment: Deployment}} Note */
 /** @typedef {{base: string|null, publishable: boolean, skipped: number[]} & ReturnType<typeof project>} Publication */
 const pullUrl = number => home + '/pull/' + number;
@@ -12,7 +12,7 @@ function feedItem({ prs, deployment, text }) {
   const id = pullUrl(prs[0]);
   return {
     id, url: id, content_text: text, date_published: deployment.at,
-    _lantern: { prs, sha: deployment.sha, evidence_url: home + '/actions/runs/' + deployment.run },
+    _lantern: { prs, sha: deployment.sha, attempt: deployment.attempt, evidence_url: home + '/actions/runs/' + deployment.run },
   };
 }
 
@@ -32,7 +32,12 @@ export async function preview(source, previous, options) {
   const { cursor, changes, rollbacks } = changesSince(source, previous?._lantern.cursor);
   if (!cursor) throw Error('No verified production deployment.');
   const { notes, skipped } = await draftNotes(changes, { ...options, issues: source.issues });
-  return { ...project(previous, cursor, notes.reverse()), skipped, rollbacks };
+  // Preserve the verified source inventory separately from the model output.
+  // The writer can then check coverage without re-running Qwen or reading newer PRs.
+  const excluded = new Set(skipped);
+  const included = changes.filter(pr => !excluded.has(pr.number)).map(pr => [pr.number, pr.deployment]);
+  const inventory = structuredClone({ cursor, rollbacks, skipped, included: Object.fromEntries(included) });
+  return { ...project(previous, cursor, notes.reverse()), skipped, rollbacks, inventory };
 }
 
 /** @param {Deployment} cursor @param {Note[]} notes */
@@ -56,14 +61,14 @@ function project(previous, cursor, notes) {
 }
 
 const positiveId = n => Number.isSafeInteger(n) && n > 0;
-function validDeployment({ sha, run, at }) {
-  return typeof sha === 'string' && /^[a-f0-9]{40}$/.test(sha) && positiveId(run) &&
+function validDeployment({ sha, run, attempt, at }) {
+  return typeof sha === 'string' && /^[a-f0-9]{40}$/.test(sha) && positiveId(run) && positiveId(attempt) &&
     typeof at === 'string' && Number.isFinite(Date.parse(at)) && at.endsWith('Z');
 }
 
 // Only the new notes may extend the stored history. Rebuild every URL, tag and
 // release payload instead of trusting the artifact's write parameters.
-export function validatePublication({ feed, releases }, previous) {
+export function validatePublication({ feed, releases, inventory, skipped, rollbacks }, previous) {
   try {
     const cursor = feed._lantern.cursor;
     const prior = previous?._lantern.cursor;
@@ -71,19 +76,21 @@ export function validatePublication({ feed, releases }, previous) {
     const added = feed.items.length - (previous?.items.length ?? 0);
     if (added < 0) return false;
     const seen = new Set(previous?.items.flatMap(i => i._lantern.prs));
-    const notes = [];
+    const notes = [], included = {};
     for (const item of feed.items.slice(0, added)) {
-      const { prs, sha, evidence_url } = item._lantern;
-      const deployment = { sha, at: item.date_published, run: Number(evidence_url.split('/').at(-1)) };
+      const { prs, sha, attempt, evidence_url } = item._lantern;
+      const deployment = { sha, attempt, at: item.date_published, run: Number(evidence_url.split('/').at(-1)) };
       if (!validText(item.content_text) || !Array.isArray(prs) || !prs.length || !validDeployment(deployment) ||
           deployment.at > cursor.at || (prior && deployment.at <= prior.at)) return false;
       for (const n of prs) {
         if (!positiveId(n) || seen.has(n)) return false;
         seen.add(n);
+        included[n] = deployment;
       }
       notes.push({ prs, text: item.content_text, deployment });
     }
-    return isDeepStrictEqual({ feed, releases }, project(previous, cursor, notes));
+    return isDeepStrictEqual(inventory, { cursor, rollbacks, skipped, included }) &&
+      isDeepStrictEqual({ feed, releases }, project(previous, cursor, notes));
   } catch {
     return false;
   }
