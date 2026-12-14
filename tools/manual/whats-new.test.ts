@@ -19,7 +19,6 @@ title: More room to write
 date: 2026-12-15
 type: improvement
 summary: Collapse the sidebar to make room for a focus.
-flag: sidebar-collapse
 ---
 
 Choose **Collapse sidebar** above your profile.
