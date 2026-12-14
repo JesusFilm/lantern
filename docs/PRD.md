@@ -4,6 +4,8 @@ Lantern helps team members prepare a position focus and agree it with their care
 
 ## Business rules
 
+[What’s New in Lantern](rules/whats-new.md) is a proposed specification for authenticated, illustrated product announcements.
+
 The [review, confirmation and cycle rules](rules/review-and-confirmation.md) define current intent, exceptions and open decisions for that area. Other areas remain described below until migrated.
 
 ## Product behavior

@@ -2,12 +2,14 @@
 
 Draft implementation plan · 15 December 2026 · For owner review
 
+The [product specification](../rules/whats-new.md) defines expected behaviour. [Parent issue #384](https://github.com/JesusFilm/lantern/issues/384) tracks delivery.
+
 A member following a link to `/whats-new` can see what they can try in Lantern, recognise it from a screenshot and go straight to the feature. The same announcement travels with the implementing PR and appears in an authenticated JSON feed. Turning on a feature needs no follow-up publishing PR.
 
 ## Boundaries
 
 - Lantern only. No sidebar link, badges, notifications, publishing UI, external credentials or cross-product reader. Keep the existing departmental Changelog and its history intact.
-- Keep [GitHub product release notes](../operations/release-notes.md) and the workflow-owned `release-feed` branch independent. They describe verified deployments, including hidden changes. What’s New describes availability. Never copy private announcements or images to that branch or a GitHub release.
+- Keep [GitHub product release notes](../operations/release-notes.md) and the workflow-owned `release-feed` branch independent. They describe verified deployments, including hidden changes. What’s New describes availability. Keep announcements out of that feed. The repository itself is public, so commit only public-safe copy and synthetic imagery.
 - Start with one illustrated announcement for the page itself. Use fictional entries in tests. Leave historical backfill out of the pilot.
 - Register `whats-new` under the [feature flag process](../development/feature-flags.md). It gates the page, feed and all images. An entry can further restrict visibility using its own flag. Use the existing server-resolved account, active department membership and preview rules. All eligible departments read the same product announcements.
 
@@ -83,7 +85,7 @@ Add this under “Read for the task” when the tooling lands, linking the new g
 >
 > Follow the What’s New guide. Write the benefit and how to try it in `whats-new/<id>/index.md`. Keep the ID stable, use the authored date and include the feature flag when applicable. Leave release timing to Lantern. Remove the flag reference when retiring the flag.
 >
-> For visual changes, run `npm run whats-new:capture -- <id>` on demand with fictional data. Inspect each image for clarity and sensitive details, add descriptive alt text and commit the WebP files beside the entry. Preserve earlier screenshots unless deliberately correcting that entry. Run `npm run whats-new:check` and report the checks in the PR. Keep the QA manual current separately.
+> For visual changes, run `npm run whats-new:capture -- <id>` on demand with fictional data. Check that copy and images are safe for the public repository, inspect each image for clarity, add descriptive alt text and commit the WebP files beside the entry. Preserve earlier screenshots unless deliberately correcting that entry. Run `npm run whats-new:check` and report the checks in the PR. Keep the QA manual current separately.
 
 ## Release checklist
 
