@@ -2,7 +2,9 @@
 
 Date: 2026-12-15
 
-Status: Proposed for owner review in [#366](https://github.com/JesusFilm/lantern/issues/366). Extends [account grants](0028-member-focus-read-access.md) and [draft editing](0029-member-draft-access.md). The [review rules](../rules/review-and-confirmation.md) apply unchanged.
+Status: Proposed for owner review in [#366](https://github.com/JesusFilm/lantern/issues/366). Extends [account grants](0028-member-focus-read-access.md) and [draft editing](0029-member-draft-access.md).
+
+The existing rules apply unchanged. See [RC-01](../rules/review-and-confirmation.md#rc-01-confirmation-needs-a-request-for-the-current-saved-version), [RC-02](../rules/review-and-confirmation.md#rc-02-saving-after-a-request-needs-a-new-request), [RC-03](../rules/review-and-confirmation.md#rc-03-review-and-confirmation-need-a-contribution-objective-with-a-goal) and [RC-04](../rules/review-and-confirmation.md#rc-04-saving-requesting-and-confirming-are-separate-actions) for version selection and eligibility, [RC-06](../rules/review-and-confirmation.md#rc-06-career-leads-review-and-confirm-their-own-focus) for self-review, [RC-11](../rules/review-and-confirmation.md#rc-11-review-notes-belong-to-the-review) for notes and [RC-16](../rules/review-and-confirmation.md#rc-16-development-objectives-are-shared-and-agreed-with-the-whole-focus) for the contents of the snapshot.
 
 ## Authority
 
