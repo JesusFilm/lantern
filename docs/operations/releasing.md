@@ -51,6 +51,13 @@ Use the manual schema-change release and the [staging agent journey and rollback
 3. Verify staging revision, schema 30, acceptance and cleanup. Complete real JFP One staging sign-in before manual promotion. Use synthetic accounts for [Prepare my draft](../api/member-focus-reads.md#prepare-my-draft) with both member flags enabled and `owner-api` for grant administration. Record the owner’s outstanding tests separately.
 4. Follow the manual release procedure for that SHA and verify production evidence, schema 30 and unchanged read behavior. Restore automatic promotion only as authorized. Activation and hosted grant changes remain the owner’s decision.
 
+## Review requests (schema 31)
+
+1. Obtain explicit owner approval for both changes and independent inspection of the exact final heads, including the protected CI schema and readiness checks. Release [Forge Auth #3725](https://github.com/JesusFilm/forge/pull/3725) first. Verify the revision, health and scope seed. Older dynamic registrations retain their scope lists. Use [fresh registration and consent](../api/mcp-access.md#add-send-to-an-existing-login).
+2. Hold automatic production promotion before merging Lantern for this OAuth and schema change. Check pending runs as described below. Keep `member-send-mcp` off in production. Preserve existing read and edit settings. The additive migration creates an empty `review_request_grants` table with one active grant per account. The schema 30 application ignores it.
+3. Check staging revision, schema 31, acceptance and cleanup. Complete real JFP One staging sign-in and the synthetic [Send walkthrough](../api/member-focus-reads.md#send-for-review) with the intended lead. Automated sessions cannot verify consent. Confirm independent read-only behavior, retries, version selection and revocation before promotion.
+4. Use the manual procedure below for that main SHA. Verify production evidence, schema 31 and existing tools. Restore automatic promotion only as authorized. The owner controls preview and grants. For withdrawal revoke the individual grant while enabled or disable `member-send-mcp` for everyone. Refresh discovery and check reads and Draft. Retain the new table, requests and notes on rollback. Disabling the tool cannot undo a send or prevent browser confirmation.
+
 ## Manual release and schema changes
 
 1. Review compatibility with the application still serving: migrations run **before** app replacement. Check expected schema settings in both workflows when adding a migration. Destructive changes may need a compatibility release first and a production backup; for installations still before schema 6, use the [legacy domain-removal procedure](remove-hosted-domain.md). Staging cannot prove a production backfill is safe.

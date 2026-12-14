@@ -1,4 +1,4 @@
-import { memberConsent, memberAccess, memberReadDenied, memberScopeHint, memberFocusScope, memberGuideScope, memberWriteScope } from './member-focus-mcp.js';
+import { memberConsent, memberAccess, memberReadDenied, memberScopeHint, memberFocusScope, memberGuideScope, memberWriteScope, memberSendScope } from './member-focus-mcp.js';
 import { ownerActionVisible, peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
 import { randomUUID } from 'node:crypto';
 import { DepartmentError, isId, isObject, type DepartmentAction } from './department-lifecycle.js';
@@ -44,6 +44,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   if (!ownerEnabled) router.all([...peoplePaths, departmentsPath, detailPath], (_req, res) => { res.status(404).json({error:'Not found.'}); });
   // Hide disabled routes before authentication. linkedOwner checks preview eligibility for the verified account.
   const available = (flag: string) => (features.states.get(flag) ?? 'off') !== 'off';
+  const sendEnabled = memberEnabled && available('member-send-mcp');
   const draftEnabled = memberEnabled && available('member-draft-mcp');
   const hiddenPaths = peopleActions.filter(name => !ownerActionVisible(name, available)).map(name => peopleTools[name].path);
   if (hiddenPaths.length) router.all(hiddenPaths,
@@ -192,7 +193,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     res.status(204).end();
   });
   router.get(metadataPath, (_req, res) => {
-    res.json({ resource, authorization_servers: [jesusFilmIssuer], scopes_supported: [...(memberEnabled ? [memberFocusScope, memberGuideScope] : []), ...(draftEnabled ? [memberWriteScope] : []), ...(ownerEnabled ? [scope] : [])], bearer_methods_supported: ['header'] });
+    res.json({ resource, authorization_servers: [jesusFilmIssuer], scopes_supported: [...(memberEnabled ? [memberFocusScope, memberGuideScope] : []), ...(draftEnabled ? [memberWriteScope] : []), ...(sendEnabled ? [memberSendScope] : []), ...(ownerEnabled ? [scope] : [])], bearer_methods_supported: ['header'] });
   });
   router.all(mcpPath, (req, _res, next) => {
     // MCP is independent of cookies and accepts requests from native clients

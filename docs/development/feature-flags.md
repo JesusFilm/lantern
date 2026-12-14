@@ -47,6 +47,8 @@ The application refuses to start when either variable is malformed, names a stat
 
 `member-draft-mcp` adds own-draft writes and their owner grant operations. It requires `member-focus-mcp` and follows the same defaults. Check preview for the author and the grant administrator separately. Hiding writes preserves the existing read tools, account grant reports and grant history.
 
+`member-send-mcp` adds `focuses.requestReview` and the owner’s review request grant operations. Like Draft it requires `member-focus-mcp` and defaults on only in staging. It works independently of Draft and coaching. Verify both the sender and grant administrator in preview. Hiding Send preserves existing requests, notes, account reports and other tools. [Setup and checks](../api/mcp-access.md#add-send-to-an-existing-login)
+
 ## Inspect the current state
 
 The environment owner may set `LANTERN_FLAG_OWNER_EMAIL` to one exact approved account email in the webapp's environment. After signing in with that account and an active department membership, open `/ops/feature-flags` on that environment. The page lists registered names and their resolved `off`, `preview` or `on` state. It never lists preview email addresses and does not change settings. A signed-out visitor, another account, or a former member cannot view it. When the variable is unset the page is unavailable to everyone. An invalid value prevents startup. In explicitly enabled loopback-only local access, the synthetic local account has no sign-in or admission check; its email and active membership must still match the owner setting.

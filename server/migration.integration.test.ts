@@ -53,7 +53,7 @@ test('schema 22 and Slack schema 23 installations upgrade to changelog schema 24
   await assert.rejects(assertSchemaReady(db));
   await Promise.all([migrate(db),migrate(db)]);
   await assertSchemaReady(db);
-  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25},{version:26},{version:27},{version:28},{version:29},{version:30}]);
+  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25},{version:26},{version:27},{version:28},{version:29},{version:30},{version:31}]);
   await db.query('SELECT change_type,goal_refs FROM changelog_entries LIMIT 0');
   await db.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
  } finally {await db.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}
@@ -330,4 +330,20 @@ test('schema 30 preserves focus and Guide grants without enabling draft writes',
   assert.deepEqual((await f.runtime.query('SELECT account_id FROM focus_read_grants WHERE revoked_at IS NULL')).rows, [{account_id:id}]);
   assert.deepEqual((await f.runtime.query('SELECT account_id FROM guide_read_grants WHERE revoked_at IS NULL')).rows, [{account_id:id}]);
   assert.deepEqual((await f.runtime.query('SELECT account_id FROM focus_write_grants')).rows, []);
+});
+
+test('schema 31 preserves draft grants without delegating review requests', async t => {
+  const f = await privilegeFixture();
+  t.after(f.close);
+  await migrate(f.migration, f.roles);
+  await f.migration.query('DROP TABLE IF EXISTS review_request_grants; DELETE FROM schema_migrations WHERE version=31');
+  const id = randomUUID();
+  await f.admin.query("INSERT INTO users(id,google_sub,name,email) VALUES($1,'jesusfilm:writer','Writer','writer@example.test')", [id]);
+  await f.runtime.query('INSERT INTO focus_write_grants(account_id,granted_by) VALUES($1,$1)', [id]);
+  await assert.rejects(assertSchemaReady(f.runtime), /migration is missing/);
+  await migrate(f.migration, f.roles);
+  await migrate(f.migration, f.roles);
+  await assertSchemaReady(f.runtime);
+  assert.deepEqual((await f.runtime.query('SELECT account_id FROM focus_write_grants WHERE revoked_at IS NULL')).rows, [{account_id:id}]);
+  assert.deepEqual((await f.runtime.query('SELECT account_id FROM review_request_grants')).rows, []);
 });

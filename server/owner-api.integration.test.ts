@@ -280,7 +280,7 @@ test('flag-off requests on the canonical host return 404 before JWKS, origin che
       check.after(f.close);
       const health = await f.request('/health');
       assert.equal(health.status, 200);
-      assert.equal(health.headers.get('x-lantern-schema'), '30');
+      assert.equal(health.headers.get('x-lantern-schema'), '31');
       const claim = environment === 'production' ? 'production' : 'staging';
       for (const headers of [{}, bearer(await f.sign({ 'https://jesusfilm.org/claims/environment': claim }))]) {
         const attempts = [
@@ -1028,7 +1028,7 @@ test('department lifecycle charges a rejected REST document before the next owne
 });
 
 interface PeopleView {
-  agentAccess?: { focusRead: boolean; guideRead: boolean; focusWrite: boolean };
+  agentAccess?: { focusRead: boolean; guideRead: boolean; focusWrite: boolean; reviewRequest: boolean };
   departmentId: string | null;
   departmentArchived: boolean | null;
   id: string;
@@ -1399,20 +1399,20 @@ test('accounts.find reports independent active grants and reflects revocation on
   const find = () => call('accounts.find', { email: ' Member@Example.test ' });
   assert.equal((await call('accounts.find', { email: 'other@example.test' })).code, 'account_not_found');
   const account = await find();
-  assert.deepEqual(account.agentAccess, { focusRead: false, guideRead: false, focusWrite: false });
+  assert.deepEqual(account.agentAccess, { focusRead: false, guideRead: false, focusWrite: false, reviewRequest: false });
   const { id } = account;
   await call('agentAccess.grantFocusRead', { id });
-  assert.deepEqual((await find()).agentAccess, { focusRead: true, guideRead: false, focusWrite: false });
+  assert.deepEqual((await find()).agentAccess, { focusRead: true, guideRead: false, focusWrite: false, reviewRequest: false });
   await call('agentAccess.grantGuideRead', { id });
   const response = await f.request('/api/v1/accounts?email=member%40example.test', { headers });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ...account, agentAccess: { focusRead: true, guideRead: true, focusWrite: false } });
+  assert.deepEqual(await response.json(), { ...account, agentAccess: { focusRead: true, guideRead: true, focusWrite: false, reviewRequest: false } });
   await call('agentAccess.revokeFocusRead', { id });
-  assert.deepEqual((await find()).agentAccess, { focusRead: false, guideRead: true, focusWrite: false });
+  assert.deepEqual((await find()).agentAccess, { focusRead: false, guideRead: true, focusWrite: false, reviewRequest: false });
   await call('accounts.suspend', { id, revision: account.revision });
   const suspended = await find();
   assert.equal(suspended.suspended, true);
-  assert.deepEqual(suspended.agentAccess, { focusRead: false, guideRead: true, focusWrite: false });
+  assert.deepEqual(suspended.agentAccess, { focusRead: false, guideRead: true, focusWrite: false, reviewRequest: false });
 });
 
 const accountListPath = '/api/v1/agent-access/accounts';
@@ -1436,12 +1436,12 @@ test('accounts.list returns registered accounts with their own grants in email o
     {
       id: member.id, name: 'member', email: 'member@example.test', approved: true, suspended: false, revision: 1,
       departmentId, departmentArchived: false, former: false, role: 'career-lead',
-      agentAccess: { focusRead: true, guideRead: true, focusWrite: false },
+      agentAccess: { focusRead: true, guideRead: true, focusWrite: false, reviewRequest: false },
     },
     {
       id: owner.id, name: 'owner', email: 'owner@example.test', approved: true, suspended: false, revision: 1,
       departmentId: null, departmentArchived: null, former: false, role: null,
-      agentAccess: { focusRead: false, guideRead: false, focusWrite: false },
+      agentAccess: { focusRead: false, guideRead: false, focusWrite: false, reviewRequest: false },
     },
   ] };
   // The approved but unregistered other@example.test has no account to audit.
@@ -1482,7 +1482,7 @@ test('staging advertises member focus consent by default while production requir
     const metadata = await f.request('/.well-known/oauth-protected-resource');
     if (environment === 'stage') {
       assert.equal(metadata.status, 200);
-      assert.deepEqual((await readJson<{scopes_supported: string[]}>(metadata)).scopes_supported, [focusScope, guideScope, writeScope]);
+      assert.deepEqual((await readJson<{scopes_supported: string[]}>(metadata)).scopes_supported, [focusScope, guideScope, writeScope, sendScope]);
       assert.equal((await f.request('/api/v1/departments')).status, 404);
     } else {
       assert.equal(metadata.status, 404);
@@ -1506,7 +1506,7 @@ test('anonymous MCP challenges for member consent while an explicitly scoped adm
   assert.equal(metadata.status, 200);
   assert.deepEqual(await metadata.json(), {
     resource: f.appOrigin + '/mcp', authorization_servers: [issuer],
-    scopes_supported: [focusScope, guideScope, writeScope, 'lantern:admin'], bearer_methods_supported: ['header'],
+    scopes_supported: [focusScope, guideScope, writeScope, sendScope, 'lantern:admin'], bearer_methods_supported: ['header'],
   });
   assert.equal(f.jwksRequests(), 0);
 
@@ -1715,7 +1715,7 @@ test('member MCP discovery works independently of the owner API and requires cur
   await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES($1,$2,'member')", [account.id, departmentId]);
   await f.db.runtime.query('INSERT INTO focus_read_grants(account_id,granted_by) VALUES ($1,$1)', [account.id]);
   const metadata = await readJson<{scopes_supported:string[]}>(await f.request('/.well-known/oauth-protected-resource'));
-  assert.deepEqual(metadata.scopes_supported, [focusScope, guideScope, writeScope]);
+  assert.deepEqual(metadata.scopes_supported, [focusScope, guideScope, writeScope, sendScope]);
   const initialize = rpc('initialize');
   const anonymous = await f.request('/mcp', mcpRequest(initialize));
   assert.equal(anonymous.status, 401);
@@ -2201,51 +2201,63 @@ test('Guide rejects selectors and rechecks active department, membership and sus
 });
 
 const writeScope = 'lantern:focus:write';
-test('Draft MCP grants are opt-in, revocable and visible independently in both owner reports', async t => {
-  const f = await fixture('stage', memberSettings);
-  t.after(f.close);
-  await f.signIn('owner');
-  await f.signIn('member');
-  const headers = bearer(await f.sign());
-  const call = peopleCaller(f, headers);
-  const find = () => call('accounts.find', { email: 'member@example.test' });
-  const { id } = await find();
-  await call('agentAccess.grantFocusRead', { id });
-  await call('agentAccess.grantGuideRead', { id });
-  const verify = async (focusWrite: boolean) => {
-    const account = await find();
-    assert.deepEqual(account.agentAccess, { focusRead: true, guideRead: true, focusWrite });
-    const list = await readJson<{ accounts: PeopleView[] }>(await f.request(accountListPath, {headers}));
-    assert.deepEqual(list.accounts.find(a => a.id === id), account);
-    const result = await readJson<ToolResult<{ grants: { accountId: string }[] }>>(await f.request('/mcp',
-      mcpRequest(rpc('tools/call', { name: 'agentAccess.listFocusWrite' }), headers)));
-    assert.deepEqual(result.result.structuredContent.grants.map(g => g.accountId), focusWrite ? [id] : []);
-  };
-  await verify(false);
-  await call('agentAccess.grantFocusWrite', { id });
-  await call('agentAccess.grantFocusWrite', { id });
-  await verify(true);
-  const response = await f.request('/api/v1/agent-access/focus-write/' + id, { method: 'DELETE', headers });
-  assert.equal(response.status, 200);
-  await verify(false);
-  const receipts = await f.db.admin.query("SELECT action FROM owner_audit WHERE action LIKE '%FocusWrite' AND outcome='success' ORDER BY action");
-  assert.deepEqual(receipts.rows.map(row => row.action), [
-    'agentAccess.grantFocusWrite','agentAccess.grantFocusWrite','agentAccess.listFocusWrite',
-    'agentAccess.listFocusWrite','agentAccess.listFocusWrite','agentAccess.revokeFocusWrite',
-  ]);
-});
+const sendScope = 'lantern:review:request';
+for (const [name, flag, scope, path, field, suffix] of [
+  ['Draft', 'member-draft-mcp', writeScope, 'focus-write', 'focusWrite', 'FocusWrite'],
+  ['Send', 'member-send-mcp', sendScope, 'review-request', 'reviewRequest', 'ReviewRequest'],
+] as const) {
+  const grant = 'agentAccess.grant' + suffix;
+  const list = 'agentAccess.list' + suffix;
+  const revoke = 'agentAccess.revoke' + suffix;
+  const endpoint = '/api/v1/agent-access/' + path;
 
-test('Draft MCP rollout hides write registration and grant operations, retaining read administration', async t => {
-  for (const state of ['off','preview']) {
-    const f = await fixture('stage', { ...memberSettings, LANTERN_FEATURES: memberSettings.LANTERN_FEATURES + ',member-draft-mcp=' + state,
-      LANTERN_PREVIEW_EMAILS:'other@example.test' });
+  test(name + ' MCP grants are opt-in, revocable and visible independently in both owner reports', async t => {
+    const f = await fixture('stage', memberSettings);
     t.after(f.close);
     await f.signIn('owner');
+    await f.signIn('member');
     const headers = bearer(await f.sign());
-    const tools = await readJson<ToolResultList>(await f.request('/mcp', mcpRequest(rpc('tools/list'), headers)));
-    assert.ok(tools.result.tools.some(tool => tool.name === 'agentAccess.listFocusRead'));
-    assert.ok(!tools.result.tools.some(tool => tool.name.endsWith('FocusWrite')));
-    assert.equal((await f.request('/api/v1/agent-access/focus-write', {headers})).status,404);
-    if (state === 'off') assert.doesNotMatch(await (await f.request('/.well-known/oauth-protected-resource')).text(), /focus:write/);
-  }
-});
+    const call = peopleCaller(f, headers);
+    const find = () => call('accounts.find', { email: 'member@example.test' });
+    const { id } = await find();
+    await call('agentAccess.grantFocusRead', { id });
+    await call('agentAccess.grantGuideRead', { id });
+    const verify = async (active: boolean) => {
+      const account = await find();
+      assert.deepEqual(account.agentAccess, {
+        focusRead: true, guideRead: true, focusWrite: false, reviewRequest: false, [field]: active,
+      });
+      const accounts = await readJson<{ accounts: PeopleView[] }>(await f.request(accountListPath, {headers}));
+      assert.deepEqual(accounts.accounts.find(a => a.id === id), account);
+      const result = await readJson<ToolResult<{ grants: { accountId: string }[] }>>(await f.request('/mcp',
+        mcpRequest(rpc('tools/call', { name: list }), headers)));
+      assert.deepEqual(result.result.structuredContent.grants.map(g => g.accountId), active ? [id] : []);
+    };
+    await verify(false);
+    await call(grant, { id });
+    await call(grant, { id });
+    await verify(true);
+    const response = await f.request(endpoint + '/' + id, { method: 'DELETE', headers });
+    assert.equal(response.status, 200);
+    await verify(false);
+    const receipts = await f.db.admin.query(
+      "SELECT action FROM owner_audit WHERE action LIKE $1 AND outcome='success' ORDER BY action", ['%' + suffix]);
+    assert.deepEqual(receipts.rows.map(row => row.action), [grant, grant, list, list, list, revoke]);
+  });
+
+  test(name + ' MCP rollout hides registration and grant operations, retaining read administration', async t => {
+    for (const state of ['off','preview']) {
+      const f = await fixture('stage', { ...memberSettings, LANTERN_FEATURES: memberSettings.LANTERN_FEATURES + ',' + flag + '=' + state,
+        LANTERN_PREVIEW_EMAILS:'other@example.test' });
+      t.after(f.close);
+      await f.signIn('owner');
+      const headers = bearer(await f.sign());
+      const tools = await readJson<ToolResultList>(await f.request('/mcp', mcpRequest(rpc('tools/list'), headers)));
+      assert.ok(tools.result.tools.some(tool => tool.name === 'agentAccess.listFocusRead'));
+      assert.ok(!tools.result.tools.some(tool => tool.name.endsWith(suffix)));
+      assert.equal((await f.request(endpoint, {headers})).status,404);
+      const metadata = await readJson<{ scopes_supported: string[] }>(await f.request('/.well-known/oauth-protected-resource'));
+      assert.equal(metadata.scopes_supported.includes(scope), state === 'preview');
+    }
+  });
+}
