@@ -134,6 +134,10 @@ actions on the owner's behalf without an additional confirmation for each write.
   eligible registered accounts as ordinary members. Listing members and adding
   ordinary members through owner MCP are planned. [Operation inventory](api/inventory.md#departments-and-membership)
 - An account search returns name, email, account ID and membership status.
+  Owners with grant administration enabled can also see active focus and Guide
+  grants in that lookup or list every registered account with its grants.
+  Accounts without grants and suspended accounts remain visible for auditing.
+  These grants are independent of a particular client's OAuth consent.
   Assignments target a specific registered account. When an email matches multiple
   Lantern accounts, do not silently choose or link them; resolve the ambiguity.
   Existing account linking and sign-in behavior do not change.

@@ -42,6 +42,7 @@ Agent access is the per-person setting described in the [API and MCP guide](READ
 | AGT-2 | Grant agent access to a person | C | Owner | API, MCP | `PUT /api/v1/agent-access/focus-read/:id`, `PUT /api/v1/agent-access/guide-read/:id` | v1 | `agentAccess.grantFocusRead`, `agentAccess.grantGuideRead` | One capability per call. Records who granted it and when. |
 | AGT-3 | Revoke a person's agent access | U | Owner | API, MCP | `DELETE /api/v1/agent-access/focus-read/:id`, `DELETE /api/v1/agent-access/guide-read/:id` | v1 | `agentAccess.revokeFocusRead`, `agentAccess.revokeGuideRead` | Applies from the next request, even while the agent's token is still valid; keeps history. |
 | AGT-4 | Read own agent access | R | Signed-in person | Not built | — | — | candidate | Lets a person, or their agent, see what it may do. |
+| AGT-5 | List registered accounts with their grants | R | Linked owner | API, MCP | `GET /api/v1/agent-access/accounts` | v1 | `accounts.list` | Includes accounts with no grants. Requires grant administration. [Audit agent access](owner-people.md#audit-agent-access) |
 
 ## Sign-in approval
 
@@ -59,7 +60,7 @@ Agent access is the per-person setting described in the [API and MCP guide](READ
 | DEP-2 | List departments or get one by ID | R | Linked owner | API and MCP | `GET /api/v1/departments`, `GET /api/v1/departments/{id}` | v1 | `departments.list`, `departments.get` | List defaults to active. Get returns status and revision. |
 | DEP-3 | Rename, archive, restore or permanently delete a department | U D | Linked owner | API and MCP | `PATCH` or `DELETE /api/v1/departments/{id}` | v1 | `departments.rename`, `departments.archive`, `departments.restore`, `departments.delete` | Revision required. Archive before purge. [Contract](department-lifecycle.md) |
 | DEP-4 | List a department's members | R | Career lead, own department | UI | `GET /api/department` | planned | planned | Planned for owners across departments; career leads keep the UI. |
-| DEP-5 | Find a registered account | R | Linked owner, career lead | API, MCP, UI | GET `/api/v1/accounts?email=…` | v1 | `accounts.find` | Owner lookup includes membership, approval and suspension state. Career leads use the existing browser directory. |
+| DEP-5 | Find a registered account | R | Linked owner, career lead | API, MCP, UI | GET `/api/v1/accounts?email=…` | v1 | `accounts.find` | Owner lookup includes membership, approval, suspension and, when grant administration is enabled, `agentAccess`. Career leads use the existing browser directory. |
 | DEP-6 | Add a registered account as a member | C | Career lead, own department | UI | `POST /api/department/members` | planned | planned | Planned for owners across departments; career leads keep the UI. |
 | DEP-7 | Read, assign or replace the career lead | R C U | Linked owner | API and MCP | GET, PUT `/api/v1/departments/{id}/career-lead`, POST to its `/replacement` | v1 | `careerLeads.get`, `careerLeads.assign`, `careerLeads.replace` | Revision and expected outgoing lead protect a handover. |
 | DEP-8 | Demote the career lead | U | Linked owner | API and MCP | DELETE `/api/v1/departments/{id}/career-lead` | v1 | `careerLeads.demote` | Retains ordinary membership. |

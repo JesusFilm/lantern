@@ -1,7 +1,6 @@
 # Owner access administration
 
-For member agent permissions, use the [separate focus and Guide grants](member-focus-reads.md#grant-access). An owner reading as a member needs explicit grants for their own account too.
-
+For member agent permissions, use the [owner authorization steps](mcp-access.md#owner-authorization). An owner reading as a member needs explicit grants for their own account too.
 
 A linked owner uses the environment's existing `owner-api` gate and JFP One `lantern:admin` credential. REST and MCP call the same operations. Each authenticated operation consumes the shared owner limit and returns a request reference. A successful mutation commits with its audit receipt. Handover receipts include the department and both account IDs. An email approval has an opaque receipt target even before account registration. As with department creation, the runtime can execute narrowly scoped database functions. The linked-owner check runs in the application before invoking them. The runtime needs no direct approval or role-management table grants.
 
@@ -12,7 +11,8 @@ A linked owner uses the environment's existing `owner-api` gate and JFP One `lan
 | `approvals.check` | GET `/api/v1/approved-emails/check?email=…` | Exact email. Returns normalized email, approved boolean and approval ID or null. |
 | `approvals.list` | GET `/api/v1/approved-emails` | Sorted approved emails. |
 | `approvals.add` | POST `/api/v1/approved-emails` | Email. Repeats return the same approval. First sign-in creates the account. |
-| `accounts.find` | GET `/api/v1/accounts?email=…` | Exact email. Returns registered ID, membership (including whether the department is archived), approval, suspension and access revision. Missing or ambiguous identities return an error. |
+| `accounts.find` | GET `/api/v1/accounts?email=…` | Exact email. Returns the account ID, name, email, membership, approval, suspension, access revision and, when enabled, `agentAccess`. Missing or ambiguous identities return an error. |
+| `accounts.list` | GET `/api/v1/agent-access/accounts` | No arguments. Returns `{ "accounts": [...] }` with the same account fields and grants, ordered by normalized email then account ID. Requires grant administration. |
 | `careerLeads.get` | GET `/api/v1/departments/{id}/career-lead` | Active or archived department ID. Returns the retained lead or null and department revision. |
 | `careerLeads.assign` | PUT to the same resource | Supply revision and incoming accountId. Requires a vacancy. |
 | `careerLeads.replace` | POST to the same resource plus `/replacement` | Supply revision, expectedLeadId and incoming accountId. Both role changes commit together. |
@@ -23,9 +23,19 @@ For MCP, supply the resource ID as `id`. REST uses the URL ID and a JSON body fo
 
 Suspension preserves membership, approval and work. Demote or replace any current lead first. An archived department retains its lead. Read and demote that lead while the department stays archived. Appointment and replacement require an active department. Remove an environment-configured API owner from the owner list before suspending them. A suspended account also fails the owner check if subsequently added to the configuration. An authenticated suspended browser session sees the notice only. Reinstatement requires fresh browser sign-in. Previously issued team API tokens are retired on suspension and must be replaced deliberately. Ordinary department enrollment remains in the career-lead UI.
 
+## Audit agent access
+
+Use the [audit prompts](mcp-access.md#audit-grants) for a single email or the whole environment. The [grant table](mcp-access.md#owner-authorization) includes separate grant, revoke and list operations for each permission.
+
+Both reads show active Lantern grants when `owner-api` and `member-focus-mcp` are enabled for the owner. For example, an account with only Guide access has `"agentAccess": {"focusRead": false, "guideRead": true}`. If the owner lacks access to grant administration, `accounts.find` omits the field and `accounts.list` is unavailable. A missing field means the grants are unknown.
+
+The list covers all registered accounts in this environment, including suspended and unenrolled people. An approved email alone has no row before first sign-in. Use the account ID to distinguish records. Resolve any ambiguous email through the [identity recovery procedure](../operations/identity-cutover.md) before taking action.
+
+Revoking a grant changes the next read. Suspension or a change in membership can prevent use of an active grant. Check client consent separately.
+
 ## Manual staging acceptance
 
-Run after staging reports the selected release and schema 27. Use [owner onboarding](owner-onboarding.md) for the staging client and consent. Prepare a linked staging owner, a linked non-owner and two approved-for-testing synthetic identities A and B with no department memberships. Use a fresh unapproved email for A on the first run. Existing synthetic accounts can exercise repeat approval and reinstatement on subsequent runs. Record the before-registration scenario as skipped if a fresh identity is unavailable. Keep all identities, tokens and private evidence out of public issue comments.
+Run after staging reports the selected release and schema 27 or later. Use [MCP access](mcp-access.md) for the staging client and consent. Prepare a linked staging owner, a linked non-owner and two approved-for-testing synthetic identities A and B with no department memberships. Use a fresh unapproved email for A on the first run. Existing synthetic accounts can exercise repeat approval and reinstatement on subsequent runs. Record the before-registration scenario as skipped if a fresh identity is unavailable. Keep all identities, tokens and private evidence out of public issue comments.
 
 Give the agent this prompt:
 

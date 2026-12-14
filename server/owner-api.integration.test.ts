@@ -1157,6 +1157,7 @@ test('department lifecycle charges a rejected REST document before the next owne
 });
 
 interface PeopleView {
+  agentAccess?: { focusRead: boolean; guideRead: boolean };
   departmentId: string | null;
   departmentArchived: boolean | null;
   id: string;
@@ -1517,6 +1518,92 @@ test('a linked suspended owner is denied with actor attribution in REST and MCP'
 
 const memberSettings = { ...ownerSettings, LANTERN_FEATURES: 'owner-api=on,member-focus-mcp=on' };
 
+test('accounts.find reports independent active grants and reflects revocation on the next read', async t => {
+  const f = await fixture('stage', memberSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  await f.signIn('member');
+  const headers = bearer(await f.sign());
+  const call = peopleCaller(f, headers);
+  const find = () => call('accounts.find', { email: ' Member@Example.test ' });
+  assert.equal((await call('accounts.find', { email: 'other@example.test' })).code, 'account_not_found');
+  const account = await find();
+  assert.deepEqual(account.agentAccess, { focusRead: false, guideRead: false });
+  const { id } = account;
+  await call('agentAccess.grantFocusRead', { id });
+  assert.deepEqual((await find()).agentAccess, { focusRead: true, guideRead: false });
+  await call('agentAccess.grantGuideRead', { id });
+  const response = await f.request('/api/v1/accounts?email=member%40example.test', { headers });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ...account, agentAccess: { focusRead: true, guideRead: true } });
+  await call('agentAccess.revokeFocusRead', { id });
+  assert.deepEqual((await find()).agentAccess, { focusRead: false, guideRead: true });
+  await call('accounts.suspend', { id, revision: account.revision });
+  const suspended = await find();
+  assert.equal(suspended.suspended, true);
+  assert.deepEqual(suspended.agentAccess, { focusRead: false, guideRead: true });
+});
+
+const accountListPath = '/api/v1/agent-access/accounts';
+
+test('accounts.list returns registered accounts with their own grants in email order through MCP and REST', async t => {
+  const f = await fixture('stage', memberSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  await f.signIn('member');
+  const headers = bearer(await f.sign());
+  const call = peopleCaller(f, headers);
+  const owner = await call('accounts.find', { email: 'owner@example.test' });
+  const member = await call('accounts.find', { email: 'member@example.test' });
+  const vacancy = await call('careerLeads.get', { id: departmentId });
+  await call('careerLeads.assign', { id: departmentId, accountId: member.id, revision: vacancy.revision });
+  await call('agentAccess.grantGuideRead', { id: member.id });
+  await call('agentAccess.grantFocusRead', { id: member.id });
+  const tools = await readJson<ToolResultList>(await f.request('/mcp', mcpRequest(rpc('tools/list'), headers)));
+  assert.equal(tools.result.tools.find(tool => tool.name === 'accounts.list')?.annotations.readOnlyHint, true);
+  const expected = { accounts: [
+    {
+      id: member.id, name: 'member', email: 'member@example.test', approved: true, suspended: false, revision: 1,
+      departmentId, departmentArchived: false, former: false, role: 'career-lead',
+      agentAccess: { focusRead: true, guideRead: true },
+    },
+    {
+      id: owner.id, name: 'owner', email: 'owner@example.test', approved: true, suspended: false, revision: 1,
+      departmentId: null, departmentArchived: null, former: false, role: null,
+      agentAccess: { focusRead: false, guideRead: false },
+    },
+  ] };
+  // The approved but unregistered other@example.test has no account to audit.
+  assert.deepEqual(await call('accounts.list', {}), expected);
+  await call('agentAccess.revokeFocusRead', { id: member.id });
+  expected.accounts[0]!.agentAccess.focusRead = false;
+  assert.deepEqual(await call('accounts.list', {}), expected);
+  const response = await f.request(accountListPath, { headers });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), expected);
+});
+
+test('accounts.list refuses non-owners, missing admin scope and unexpected arguments', async t => {
+  const f = await fixture('stage', memberSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  await f.signIn('member');
+  for (const claims of [{ sub: 'member' }, { scope: 'openid' }]) {
+    const headers = bearer(await f.sign(claims));
+    const request = mcpRequest(rpc('tools/call', { name: 'accounts.list' }), headers);
+    for (const response of [await f.request(accountListPath, { headers }), await f.request('/mcp', request)]) {
+      assert.equal(response.status, 403);
+      assert.doesNotMatch(await response.text(), /@example\.test|agentAccess/);
+    }
+  }
+  const headers = bearer(await f.sign());
+  const invalid = await peopleCaller(f, headers)('accounts.list', { departmentId });
+  assert.equal(invalid.code, 'invalid_input');
+  assert.equal((await f.request(accountListPath + '?email=member%40example.test', { headers })).status, 400);
+  assert.equal((await f.request('/api/v1/accounts', { headers })).status, 400);
+});
+
 test('staging advertises member focus consent by default while production requires opt-in', async t => {
   for (const environment of ['stage', 'production'] as const) {
     const f = await fixture(environment, {});
@@ -1574,7 +1661,10 @@ test('anonymous MCP challenges for member consent while an explicitly scoped adm
   const list = await readJson<ToolResult<{ focuses: unknown[] }>>(await call(member, 'focuses.list'));
   assert.deepEqual(list.result.structuredContent, { focuses: [] });
   assert.ok(!(await connect(admin)).some(name => name.startsWith('focuses.')));
-  for (const denied of [await call(admin, 'focuses.list'), await call(member, 'agentAccess.listFocusRead')]) {
+  for (const denied of [
+    await call(admin, 'focuses.list'), await call(member, 'agentAccess.listFocusRead'),
+    await call(member, 'accounts.list'), await call(member, 'accounts.find', { email: 'owner@example.test' }),
+  ]) {
     assert.deepEqual((await readJson<{ error: unknown }>(denied)).error, { code: -32602, message: 'Unknown MCP tool.' });
   }
 });
@@ -1922,7 +2012,17 @@ for (const state of ['off','preview']) {
       }
       const adminTools = await f.request('/mcp', mcpRequest(rpc('tools/list'), headers));
       assert.equal(adminTools.status, ownerState === 'on' ? 200 : ownerState === 'off' ? 403 : 404);
-      assert.doesNotMatch(await adminTools.text(), /agentAccess\./);
+      assert.doesNotMatch(await adminTools.text(), /agentAccess\.|accounts\.list/);
+      assert.equal((await f.request(accountListPath, { headers })).status, 404);
+      if (ownerState === 'on') {
+        const hiddenList = await f.request('/mcp', mcpRequest(rpc('tools/call', { name: 'accounts.list' }), headers));
+        assert.deepEqual((await readJson<{ error: unknown }>(hiddenList)).error, { code: -32602, message: 'Unknown MCP tool.' });
+        const account = await peopleCaller(f, headers)('accounts.find', { email: 'member@example.test' });
+        assert.equal(account.id, member.id);
+        assert.ok(!Object.hasOwn(account, 'agentAccess'));
+        const lookup = await f.request('/api/v1/accounts?email=member%40example.test', { headers });
+        assert.deepEqual(await lookup.json(), account);
+      }
       if (memberState !== 'off') {
         const reader = bearer(await f.sign({sub:'member', scope:guideScope}));
         const read = await f.request('/mcp', mcpRequest(rpc('tools/call', {name:'guide.get',arguments:{}}), reader));

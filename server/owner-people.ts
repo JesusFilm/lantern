@@ -61,7 +61,13 @@ export const peopleTools = {
     method: 'get',
     path: '/api/v1/accounts',
     fields: ['email'],
-    description: 'Find one registered account by exact email and inspect membership.',
+    description: 'Find a registered account by exact email. Includes membership and, when available, active Lantern grants. Grants do not indicate client consent.',
+  },
+  'accounts.list': {
+    method: 'get',
+    path: '/api/v1/agent-access/accounts',
+    fields: [],
+    description: 'List all registered accounts in this environment with membership and active Lantern grants. Grants do not indicate client consent or current eligibility.',
   },
   'careerLeads.get': {
     method: 'get',
@@ -112,15 +118,44 @@ export function isPeopleAction(action: string): action is PeopleAction {
   return Object.hasOwn(peopleTools, action);
 }
 export function ownerActionVisible(name: string, memberGrantsEnabled: boolean) {
-  return memberGrantsEnabled || !name.startsWith('agentAccess.');
+  return memberGrantsEnabled || (name !== 'accounts.list' && !name.startsWith('agentAccess.'));
 }
 const invalid = () => new DepartmentError(400, 'invalid_input', 'Invalid account administration arguments.');
+
+type AccountView = {
+  id: string;
+  name: string;
+  email: string;
+  departmentId: string | null;
+  role: 'member' | 'career-lead' | null;
+  former: boolean;
+  departmentArchived: boolean | null;
+  revision: number;
+  suspended: boolean;
+  approved: boolean;
+  agentAccess?: { focusRead: boolean; guideRead: boolean };
+};
+
+const accountColumns = `u.id, u.name, lower(btrim(u.email)) AS email,
+  m.department_id AS "departmentId", m.role, m.deleted_at IS NOT NULL AS former,
+  CASE WHEN d.id IS NOT NULL THEN d.deleted_at IS NOT NULL END AS "departmentArchived",
+  u.access_revision AS revision, u.suspended_at IS NOT NULL AS suspended, a.email IS NOT NULL AS approved`;
+const accountTables = `FROM users u
+  LEFT JOIN memberships m ON m.user_id=u.id
+  LEFT JOIN departments d ON d.id=m.department_id
+  LEFT JOIN approved_emails a ON a.email=lower(btrim(u.email))`;
+const agentAccessColumn = `json_build_object(
+  'focusRead', EXISTS (SELECT 1 FROM focus_read_grants WHERE account_id=u.id AND revoked_at IS NULL),
+  'guideRead', EXISTS (SELECT 1 FROM guide_read_grants WHERE account_id=u.id AND revoked_at IS NULL)
+) AS "agentAccess"`;
+
 export async function peopleOperation(
   db: PoolClient,
   action: PeopleAction,
   args: unknown,
   ownerEmails: ReadonlySet<string>,
   actorId: string,
+  memberGrantsEnabled: boolean,
 ): Promise<Record<string, unknown>> {
   const allowed: readonly string[] = peopleTools[action].fields;
   if (
@@ -152,6 +187,12 @@ export async function peopleOperation(
         WHERE account_id=$1 AND revoked_at IS NULL`, [args.id, actorId]);
     }
     return { id: target.id, active };
+  }
+  if (action === 'accounts.list') {
+    const { rows } = await db.query<AccountView>(
+      `SELECT ${accountColumns}, ${agentAccessColumn} ${accountTables} ORDER BY email, u.id`,
+    );
+    return { accounts: rows };
   }
   if (action === 'approvals.list') return { emails: await approvedEmails(db) };
   if (action === 'accounts.suspend' || action === 'accounts.reinstate') {
@@ -192,15 +233,11 @@ export async function peopleOperation(
   }
   if (email.includes('\0') || email.length > 254) throw invalid();
   if (action === 'accounts.find') {
-    const found = await db.query(
-      `SELECT u.id,u.name,lower(btrim(u.email)) AS email,
-      m.department_id AS "departmentId",m.role,m.deleted_at IS NOT NULL AS former,
-      CASE WHEN d.id IS NOT NULL THEN d.deleted_at IS NOT NULL END AS "departmentArchived",
-      u.access_revision AS revision,u.suspended_at IS NOT NULL AS suspended,a.email IS NOT NULL AS approved,
+    const found = await db.query<AccountView & { ambiguous: boolean }>(
+      `SELECT ${accountColumns}, ${memberGrantsEnabled ? agentAccessColumn + ',' : ''}
       EXISTS(SELECT 1 FROM auth_identity_candidates c WHERE c.email=lower(btrim(u.email)) AND c.subject<>u.google_sub
-        AND c.verified_at>now()-interval '1 day') AS ambiguous FROM users u
-      LEFT JOIN memberships m ON m.user_id=u.id LEFT JOIN departments d ON d.id=m.department_id
-      LEFT JOIN approved_emails a ON a.email=lower(btrim(u.email))
+        AND c.verified_at>now()-interval '1 day') AS ambiguous
+      ${accountTables}
       WHERE lower(btrim(u.email))=$1`,
       [email],
     );
