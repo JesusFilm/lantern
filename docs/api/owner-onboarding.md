@@ -50,7 +50,7 @@ production-capable revision. Run these anonymous checks on the Mac and compare t
 | `member-focus-mcp` while `owner-api` is off | GET departments | POST MCP | GET discovery |
 | --- | --- | --- | --- |
 | Off or unset in production | 404 | 404 | 404 |
-| Preview or on | 404 | 401 with a member read-scope challenge | 200 advertising `lantern:focus:read` and `lantern:guide:read` |
+| Preview or on | 404 | 401 with a member read-scope challenge | 200 advertising `lantern:focus:read` and `lantern:guide:read`, plus `lantern:focus:write` if `member-draft-mcp` is on or in preview |
 
 ```sh
 lantern_origin='https://ds-lantern.jesusfilm.org'

@@ -1021,7 +1021,7 @@ export const chapters: Chapter[] = [
       {
         kind: "checklist",
         title: "Prepare my draft through MCP",
-        lead: "Use synthetic accounts. The member-focus-mcp flag defaults on in staging and off in production. Follow docs/api/member-focus-reads.md for setup.",
+        lead: "Use synthetic accounts. The member-focus-mcp flag defaults on in staging and off in production. See docs/api/mcp-access.md for setup.",
         items: [
           { title: "Check the connection", text: "Check the staging URL and member login. Consent to Read the Lantern Guide and department direction. Focus consent alone cannot open the Guide." },
           { title: "Grant Guide access", text: "An owner uses agentAccess.grantGuideRead for the member account. Owners and career leads need their own grant too." },
@@ -1031,12 +1031,23 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "checklist",
-        title: "Check account grants through MCP",
-        lead: "Use a staging owner with owner-api and member-focus-mcp enabled. Both flags default off in production. Use synthetic accounts only.",
+        title: "Edit my draft through MCP",
+        lead: "On staging, enable member-focus-mcp and member-draft-mcp. Both default off in production. Use synthetic data and the Prepare my draft walkthrough.",
         items: [
-          { title: "Find one account", text: "Call accounts.find with an exact email. Under agentAccess, check focusRead and guideRead against the grants you gave that account." },
-          { title: "Check the list", text: "Call accounts.list with no arguments. Match the account by ID. A registered person with no grants has two false values. An unused email approval has no row." },
-          { title: "Revoke one grant", text: "Start with both grants. Revoke Guide and repeat both reads. Only guideRead changes to false. Restore the starting grants." },
+          { title: "Check access", text: "Get focusRead and focusWrite for your account and consent to both. Check an existing read-only connection still cannot edit." },
+          { title: "Create and edit", text: "Create a draft with two goals. Retry the same request ID. Expect one draft and no review request. Change one goal in the browser." },
+          { title: "Reselect", text: "Try editing with the old version. Expect stale_version. Reopen the focus, choose again and check the other goal and its date stay unchanged." },
+          { title: "Remove safely", text: "Check the goal and parent in the preview. Cancel, verify both goals, then preview and confirm. Retry once. Check a lead cannot edit a peer’s draft." },
+        ],
+      },
+      {
+        kind: "checklist",
+        title: "Check account grants through MCP",
+        lead: "Use a staging owner with owner-api, member-focus-mcp and member-draft-mcp enabled. All default off in production. Use synthetic accounts only.",
+        items: [
+          { title: "Find one account", text: "Call accounts.find with an exact email. Under agentAccess, check focusRead, focusWrite and guideRead against the grants you gave that account." },
+          { title: "Check the list", text: "Call accounts.list with no arguments. Match the account by ID. A registered person with no grants has three false values. An unused email approval has no row." },
+          { title: "Revoke one grant", text: "Start with all three grants. Revoke draft writing and repeat both reads. Only focusWrite changes to false. Restore the starting grants." },
           { title: "Check access", text: "Try both tools as a non-owner. Neither may return account data. A grant alone cannot tell you which permissions a person approved for their agent." },
         ],
       },

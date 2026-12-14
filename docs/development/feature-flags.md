@@ -45,6 +45,8 @@ and [owner onboarding](../api/owner-onboarding.md) for activation.
 
 The application refuses to start when either variable is malformed, names a state other than these three, repeats a feature, or puts a feature in preview with no preview accounts. It logs and ignores a setting for a name the release does not have.
 
+`member-draft-mcp` adds own-draft writes and their owner grant operations. It requires `member-focus-mcp` and follows the same defaults. Check preview for the author and the grant administrator separately. Hiding writes preserves the existing read tools, account grant reports and grant history.
+
 ## Inspect the current state
 
 The environment owner may set `LANTERN_FLAG_OWNER_EMAIL` to one exact approved account email in the webapp's environment. After signing in with that account and an active department membership, open `/ops/feature-flags` on that environment. The page lists registered names and their resolved `off`, `preview` or `on` state. It never lists preview email addresses and does not change settings. A signed-out visitor, another account, or a former member cannot view it. When the variable is unset the page is unavailable to everyone. An invalid value prevents startup. In explicitly enabled loopback-only local access, the synthetic local account has no sign-in or admission check; its email and active membership must still match the owner setting.

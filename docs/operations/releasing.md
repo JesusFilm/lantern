@@ -44,6 +44,13 @@ Use the manual schema-change release and the [staging agent journey and rollback
 3. Verify staging readiness shows schema 29 and acceptance and cleanup pass. Complete real JFP One staging sign-in before manual promotion. The automated journey uses supplied sessions and cannot establish this. Track the owner’s separate [Guide consent and access walkthrough](../api/member-focus-reads.md#prepare-my-draft) with synthetic accounts and record any remaining manual steps.
 4. Use the manual release below for that SHA. Verify production evidence and schema 29, keep the member flag off and restore the authorized automatic promotion setting. Jaco owns activation and subsequent testing.
 
+## Draft authoring (schema 30)
+
+1. Obtain explicit owner approval and independent inspection of the final head, including the CI schema expectation. After approval, release [Forge Auth #3698](https://github.com/JesusFilm/forge/pull/3698) first. Verify the Auth revision and seed. Hold automatic promotion before merge for this OAuth and schema change. Check pending admissions below.
+2. Keep production `member-draft-mcp` off and preserve the existing read rollout. Migration 30 adds empty `focus_write_grants`, `draft_creation_keys` and `draft_removal_previews` tables. It grants no account access. The schema 29 app ignores them. Retain them on rollback.
+3. Verify staging revision, schema 30, acceptance and cleanup. Complete real JFP One staging sign-in before manual promotion. Use synthetic accounts for [Prepare my draft](../api/member-focus-reads.md#prepare-my-draft) with both member flags enabled and `owner-api` for grant administration. Record the owner’s outstanding tests separately.
+4. Follow the manual release procedure for that SHA and verify production evidence, schema 30 and unchanged read behavior. Restore automatic promotion only as authorized. Activation and hosted grant changes remain the owner’s decision.
+
 ## Manual release and schema changes
 
 1. Review compatibility with the application still serving: migrations run **before** app replacement. Check expected schema settings in both workflows when adding a migration. Destructive changes may need a compatibility release first and a production backup; for installations still before schema 6, use the [legacy domain-removal procedure](remove-hosted-domain.md). Staging cannot prove a production backfill is safe.
