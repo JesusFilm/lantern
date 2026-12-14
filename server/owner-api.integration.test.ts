@@ -54,7 +54,7 @@ async function fixture(environment: 'stage' | 'production', settings: NodeJS.Pro
     });
     const { privateKey, publicKey } = await generateKeyPair('EdDSA');
     const jwk = { ...await exportJWK(publicKey), kid: 'owner-api-test', alg: 'EdDSA' };
-    let jwksRequests = 0;
+    let jwksRequests = 0, coachCalls = 0;
     const jwksFetch: typeof fetch = async url => {
       jwksRequests++;
       assert.equal(String(url), issuer + '/jwks');
@@ -65,6 +65,7 @@ async function fixture(environment: 'stage' | 'production', settings: NodeJS.Pro
       : undefined);
     server.on('request', createApp(db.runtime, {
       origin: config.origin, logging,
+      coach: { async suggest() { coachCalls++; throw new Error('Unexpected model call'); } },
       features: config.features,
       flagOwnerEmail: config.flagOwnerEmail,
       provider,
@@ -116,7 +117,7 @@ async function fixture(environment: 'stage' | 'production', settings: NodeJS.Pro
         ...claims,
       }).setProtectedHeader({ alg: 'EdDSA', kid: 'owner-api-test' }).sign(key);
     }
-    return { appOrigin, close, db, request, sign, signIn, jwksRequests: () => jwksRequests };
+    return { appOrigin, close, db, request, sign, signIn, coachCalls: () => coachCalls, jwksRequests: () => jwksRequests };
   } catch (error) {
     await close();
     throw error;
@@ -408,7 +409,7 @@ test('flag-off requests on the canonical host return 404 before JWKS, origin che
       check.after(f.close);
       const health = await f.request('/health');
       assert.equal(health.status, 200);
-      assert.equal(health.headers.get('x-lantern-schema'), '28');
+      assert.equal(health.headers.get('x-lantern-schema'), '29');
       const claim = environment === 'production' ? 'production' : 'staging';
       for (const headers of [{}, bearer(await f.sign({ 'https://jesusfilm.org/claims/environment': claim }))]) {
         const attempts = [
@@ -932,7 +933,7 @@ test('grant mutations recheck preview eligibility after resolving the owner', as
   const owner = await linkedOwner(f.db.runtime, new Set(['owner@example.test', 'other@example.test']), 'owner',
     { ref, adapter: 'rest', client: null }, { perOwner: 60, overall: 240 },
     resolveFeatureConfig(settings, 'stage'), true, 'agentAccess.grantFocusRead', member.id);
-  assert.equal(owner.focusGrantsEnabled, true);
+  assert.equal(owner.memberGrantsEnabled, true);
   await f.db.admin.query("UPDATE users SET email='other@example.test' WHERE google_sub='jesusfilm:owner'");
   await assert.rejects(owner.run('agentAccess.grantFocusRead', { id: member.id }), { code: 'not_found' });
   assert.equal((await f.db.admin.query('SELECT 1 FROM focus_read_grants')).rowCount, 0);
@@ -1523,7 +1524,7 @@ test('staging advertises member focus consent by default while production requir
     const metadata = await f.request('/.well-known/oauth-protected-resource');
     if (environment === 'stage') {
       assert.equal(metadata.status, 200);
-      assert.deepEqual((await readJson<{scopes_supported: string[]}>(metadata)).scopes_supported, [focusScope]);
+      assert.deepEqual((await readJson<{scopes_supported: string[]}>(metadata)).scopes_supported, [focusScope, guideScope]);
       assert.equal((await f.request('/api/v1/departments')).status, 404);
     } else {
       assert.equal(metadata.status, 404);
@@ -1547,7 +1548,7 @@ test('anonymous MCP challenges for member consent while an explicitly scoped adm
   assert.equal(metadata.status, 200);
   assert.deepEqual(await metadata.json(), {
     resource: f.appOrigin + '/mcp', authorization_servers: [issuer],
-    scopes_supported: [focusScope, 'lantern:admin'], bearer_methods_supported: ['header'],
+    scopes_supported: [focusScope, guideScope, 'lantern:admin'], bearer_methods_supported: ['header'],
   });
   assert.equal(f.jwksRequests(), 0);
 
@@ -1753,7 +1754,7 @@ test('member MCP discovery works independently of the owner API and requires cur
   await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES($1,$2,'member')", [account.id, departmentId]);
   await f.db.runtime.query('INSERT INTO focus_read_grants(account_id,granted_by) VALUES ($1,$1)', [account.id]);
   const metadata = await readJson<{scopes_supported:string[]}>(await f.request('/.well-known/oauth-protected-resource'));
-  assert.deepEqual(metadata.scopes_supported, [focusScope]);
+  assert.deepEqual(metadata.scopes_supported, [focusScope, guideScope]);
   const initialize = rpc('initialize');
   const anonymous = await f.request('/mcp', mcpRequest(initialize));
   assert.equal(anonymous.status, 401);
@@ -1767,14 +1768,41 @@ test('member MCP discovery works independently of the owner API and requires cur
   assert.equal((await f.request('/mcp', mcpRequest(rpc('tools/list'), member))).status,403);
 });
 
-test('a member connecting without a Lantern scope is challenged for own-focus consent', async t => {
+test('a member connecting without a Lantern scope can choose Guide or own-focus consent', async t => {
   const f = await fixture('stage', memberSettings);
   t.after(f.close);
   await f.signIn('member');
+  const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
+  await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member')", [member.id, departmentId]);
   const headers = bearer(await f.sign({sub:'member',scope:'openid'}));
-  const denied = await f.request('/mcp', mcpRequest(rpc('initialize'), headers));
-  assert.equal(denied.status,403);
-  assert.ok(denied.headers.get('www-authenticate')?.includes('scope="lantern:focus:read"'));
+  const challenge = async (eligible?: string) => {
+    const denied = await f.request('/mcp', mcpRequest(rpc('initialize'), headers));
+    assert.equal(denied.status, 403);
+    const header = denied.headers.get('www-authenticate')!;
+    assert.ok(header.includes('error="insufficient_scope"'));
+    const advertised = /scope="([^"]+)"/.exec(header)?.[1];
+    assert.equal(advertised, eligible);
+    const body = await readJson<{code: string; error: string}>(denied);
+    assert.equal(body.code, 'insufficient_scope');
+    assert.equal(body.error, 'Request lantern:guide:read for the Guide or lantern:focus:read for your focuses.');
+    if (advertised) {
+      const retry = bearer(await f.sign({sub:'member',scope:advertised}));
+      const response = await f.request('/mcp', mcpRequest(rpc('tools/list'), retry));
+      assert.equal(response.status, 200);
+      const { result } = await readJson<ToolResultList>(response);
+      assert.deepEqual(result.tools.map(tool => tool.name),
+        advertised === guideScope ? ['guide.get'] : ['focuses.list','focuses.get']);
+    }
+  };
+  await challenge();
+  await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+  await challenge(guideScope);
+  await f.db.runtime.query('INSERT INTO focus_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+  await challenge();
+  await f.db.runtime.query('UPDATE guide_read_grants SET revoked_at=now(),revoked_by=$1 WHERE account_id=$1', [member.id]);
+  await challenge(focusScope);
+  await revokeEmail(f.db.admin,'member@example.test');
+  await challenge();
 });
 
 test('member focus preview hides MCP before parsing and keeps grant and owner checks independent', async t => {
@@ -1837,7 +1865,8 @@ test('focus grants require a linked target and an owner in the feature preview',
   const { result } = await readJson<{ result: { tools: { name: string }[] } }>(listing);
   assert.ok(result.tools.some(tool => tool.name === 'departments.list'));
   assert.ok(!result.tools.some(tool => tool.name.startsWith('agentAccess.')));
-  for (const name of ['agentAccess.listFocusRead', 'agentAccess.grantFocusRead', 'agentAccess.revokeFocusRead']) {
+  for (const name of ['agentAccess.listFocusRead', 'agentAccess.grantFocusRead', 'agentAccess.revokeFocusRead',
+    'agentAccess.listGuideRead', 'agentAccess.grantGuideRead', 'agentAccess.revokeGuideRead']) {
     const response = await f.request('/mcp', mcpRequest(rpc('tools/call', { name }), other));
     assert.deepEqual((await readJson<{ error: unknown }>(response)).error, { code: -32602, message: 'Unknown MCP tool.' });
   }
@@ -1853,4 +1882,349 @@ test('member-only MCP runs with inactive owner configuration', async t => {
   });
   t.after(f.close);
   assert.equal((await f.request('/.well-known/oauth-protected-resource')).status,200);
+});
+
+async function grantedGuideMember(f: Awaited<ReturnType<typeof fixture>>) {
+  await f.signIn('member');
+  const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
+  await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member')", [member.id, departmentId]);
+  await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [member.id]);
+  return member;
+}
+
+for (const state of ['off','preview']) {
+  for (const hidden of ['member-focus-mcp', 'owner-api']) {
+    const ownerState = hidden === 'owner-api' ? state : 'on';
+    const memberState = hidden === 'member-focus-mcp' ? state : 'on';
+    test('Guide grant administration stays hidden with ' + hidden + '=' + state, async t => {
+      const f = await fixture('stage', {
+        ...ownerSettings, LANTERN_FEATURES: 'owner-api=' + ownerState + ',member-focus-mcp=' + memberState,
+        LANTERN_PREVIEW_EMAILS: 'member@example.test',
+      });
+      t.after(f.close);
+      await f.signIn('owner');
+      const member = await grantedGuideMember(f);
+      const { rows: [owner] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:owner'");
+      const headers = bearer(await f.sign());
+      const path = '/api/v1/agent-access/guide-read';
+      const grants = async () => (await f.db.runtime.query('SELECT * FROM guide_read_grants')).rows;
+      const before = await grants();
+      for (const scope of ['lantern:admin', 'openid', guideScope, focusScope]) {
+        const credential = bearer(await f.sign({scope, email:'member@example.test', email_verified:true}));
+        for (const method of ['GET','DELETE','PUT']) {
+          const url = method === 'GET' ? path : path + '/' + (method === 'DELETE' ? member.id : owner.id);
+          const response = await f.request(url, { method, headers: credential });
+          assert.equal(response.status, 404, method + ' with ' + scope);
+          assert.equal(response.headers.get('www-authenticate'), null);
+          assert.equal((await readJson<{error: string}>(response)).error, 'Not found.');
+          assert.deepEqual(await grants(), before);
+        }
+      }
+      const adminTools = await f.request('/mcp', mcpRequest(rpc('tools/list'), headers));
+      assert.equal(adminTools.status, ownerState === 'on' ? 200 : ownerState === 'off' ? 403 : 404);
+      assert.doesNotMatch(await adminTools.text(), /agentAccess\./);
+      if (memberState !== 'off') {
+        const reader = bearer(await f.sign({sub:'member', scope:guideScope}));
+        const read = await f.request('/mcp', mcpRequest(rpc('tools/call', {name:'guide.get',arguments:{}}), reader));
+        assert.equal(read.status, 200);
+        assert.ok((await readJson<ToolResult<GuideResult>>(read)).result.structuredContent.lanternGuide);
+      }
+    });
+  }
+
+  for (const ownerState of ['on','off']) {
+    test('a granted member cannot discover or read the Guide outside rollout (' + state + ', owner API ' + ownerState + ')', async t => {
+      const f = await fixture('stage', {
+        ...ownerSettings, LANTERN_FEATURES: 'owner-api=' + ownerState + ',member-focus-mcp=' + state,
+        LANTERN_PREVIEW_EMAILS: 'owner@example.test',
+      });
+      t.after(f.close);
+      await grantedGuideMember(f);
+      for (const scope of [guideScope, 'openid', focusScope + ' ' + guideScope]) {
+        const headers = bearer(await f.sign({sub:'member', scope}));
+        for (const request of [rpc('tools/list'), rpc('tools/call', { name: 'guide.get', arguments: {} })]) {
+          const denied = await f.request('/mcp', mcpRequest(request, headers));
+          // With only the owner API enabled, the endpoint requires owner consent.
+          assert.equal(denied.status, state === 'off' && ownerState === 'on' ? 403 : 404);
+          assert.doesNotMatch(denied.headers.get('www-authenticate') ?? '', /lantern:(guide|focus):read/);
+          assert.doesNotMatch(await denied.text(), /guide\.get|lanternGuide|departmentDirection|lantern:(guide|focus):read/);
+        }
+      }
+    });
+  }
+}
+
+for (const ownerState of ['on','off']) {
+  test('unresolved member identities receive no preview consent advice with owner API ' + ownerState, async t => {
+    const f = await fixture('stage', {
+      ...ownerSettings, LANTERN_FEATURES: 'owner-api=' + ownerState + ',member-focus-mcp=preview',
+      LANTERN_PREVIEW_EMAILS: 'owner@example.test',
+    });
+    t.after(f.close);
+    await grantedGuideMember(f);
+    await f.db.admin.query(`INSERT INTO auth_identity_candidates(subject,email,verified_at)
+      VALUES ('jesusfilm:competing','member@example.test',now())`);
+    for (const sub of ['member', 'unknown']) {
+      for (const scope of ['openid', guideScope, focusScope, focusScope + ' ' + guideScope]) {
+        const headers = bearer(await f.sign({sub,scope,email:'owner@example.test',email_verified:true}));
+        const denied = await f.request('/mcp', mcpRequest(rpc('tools/list'), headers));
+        assert.equal(denied.status, 403);
+        assert.equal(denied.headers.get('www-authenticate'), null);
+        assert.equal((await readJson<{error:string}>(denied)).error,'Access denied.');
+      }
+    }
+  });
+}
+
+test('an owner grants and revokes Guide reads independently of focus reads, with receipts', async t => {
+  const f = await fixture('stage', memberSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  await f.signIn('member');
+  const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
+  const headers = bearer(await f.sign());
+  const admin = (name: string, args = {}) =>
+    f.request('/mcp', mcpRequest(rpc('tools/call', { name, arguments: args }), headers));
+  const path = '/api/v1/agent-access/guide-read';
+  const list = async (url: string) => {
+    const response = await f.request(url, { headers });
+    assert.equal(response.status, 200);
+    return (await readJson<{ grants: { accountId: string }[] }>(response)).grants.map(g => g.accountId);
+  };
+  const consent = await f.request(path, {headers: bearer(await f.sign({scope: guideScope}))});
+  assert.equal(consent.status, 403);
+  assert.match(consent.headers.get('www-authenticate') ?? '', /scope="lantern:admin", error="insufficient_scope"/);
+  assert.deepEqual(await list(path), []);
+  const id = member.id;
+  const change = async (name: string, active: boolean) => {
+    const { result } = await readJson<ToolResult<unknown>>(await admin(name, { id }));
+    assert.deepEqual(result.structuredContent, { id, active });
+    const receipt = await f.db.admin.query('SELECT action,target_id,outcome FROM owner_audit WHERE request_ref=$1', [result._meta.requestRef]);
+    assert.deepEqual(receipt.rows, [{ action: name, target_id: id, outcome: 'success' }]);
+  };
+  await change('agentAccess.grantGuideRead', true);
+  await change('agentAccess.grantGuideRead', true);
+  assert.deepEqual(await list(path), [id]);
+  assert.deepEqual(await list('/api/v1/agent-access/focus-read'), []);
+  await change('agentAccess.grantFocusRead', true);
+  await change('agentAccess.revokeGuideRead', false);
+  await change('agentAccess.revokeGuideRead', false);
+  assert.deepEqual(await list(path), []);
+  assert.deepEqual(await list('/api/v1/agent-access/focus-read'), [id]);
+  const history = await f.db.admin.query('SELECT granted_by=revoked_by AS same_actor,revoked_at>=granted_at AS revoked FROM guide_read_grants WHERE account_id=$1', [id]);
+  assert.deepEqual(history.rows, [{ same_actor: true, revoked: true }]);
+});
+
+const guideScope = 'lantern:guide:read';
+
+test('Prepare my draft reads live Guide lessons and only current direction without reading or changing my draft', async t => {
+  const f = await fixture('stage', memberSettings);
+  t.after(f.close);
+  const Cookie = await f.signIn('member');
+  const lead = await f.signIn('owner');
+  const { rows: [member] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
+  await f.db.admin.query(`INSERT INTO memberships(user_id,department_id,role)
+    SELECT id,$1,CASE WHEN id=$2 THEN 'member' ELSE 'career-lead' END FROM users`, [departmentId, member.id]);
+  const admin = bearer(await f.sign());
+  const guide = bearer(await f.sign({ sub: 'member', scope: guideScope }));
+  const read = (args = {}) => f.request('/mcp', mcpRequest(rpc('tools/call', { name: 'guide.get', arguments: args }), guide));
+  const path = '/api/v1/agent-access/guide-read/' + member.id;
+  assert.equal((await read()).status, 403);
+  assert.equal((await f.request(path, { method: 'PUT', headers: admin })).status, 200);
+  const tools = await f.request('/mcp', mcpRequest(rpc('tools/list'), guide));
+  assert.equal(tools.status, 200);
+  const { result } = await readJson<ToolResultList>(tools);
+  assert.deepEqual(result.tools.map(tool => [tool.name, tool.annotations.readOnlyHint]), [['guide.get', true]]);
+  const data = async () => {
+    const response = await read();
+    assert.equal(response.status, 200);
+    const { result } = await readJson<ToolResult<GuideResult>>(response);
+    assert.ok(!result.isError);
+    return result.structuredContent;
+  };
+  assert.deepEqual((await data()).departmentDirection, { mission: null, initiatives: [] });
+  const save = await f.request('/api/department/direction', {
+    method: 'PUT', headers: { Cookie: lead, Origin: f.appOrigin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mission: 'Remove onboarding barriers', version: 0, initiatives: [
+      { name: 'First week', description: 'Help each new member complete setup.', archived: false },
+      { name: 'Obsolete', description: 'Old guidance', archived: true },
+    ] }),
+  });
+  assert.equal(save.status, 200);
+  const direction = await readJson<import('../shared/direction.js').DepartmentDirection>(
+    await f.request('/api/department/direction', { headers: { Cookie } }));
+  const focusId = randomUUID();
+  await f.db.runtime.query(`INSERT INTO position_focuses(id,user_id,department_id,title,period_start,period_end,sections)
+    VALUES ($1,$2,$3,'My private draft','2026-01-01','2026-06-30',$4)`,
+  [focusId, member.id, departmentId, JSON.stringify([{ kind:'normal', objective:'My own words', goals:['A goal'] }])]);
+  const request = await f.request('/api/coach/focuses/' + focusId + '/request', {
+    method: 'POST', headers: { Cookie, Origin: f.appOrigin, 'Content-Type': 'application/json' }, body: '{"version":1}',
+  });
+  assert.equal(request.status, 200);
+  const state = async () => (await f.db.admin.query(`SELECT
+    (SELECT jsonb_agg(f) FROM position_focuses f) AS focuses,
+    (SELECT jsonb_agg(r) FROM focus_review_requests r) AS requests,
+    (SELECT jsonb_agg(n) FROM focus_review_notes n) AS notes,
+    (SELECT jsonb_agg(r) FROM focus_request_reads r) AS request_reads,
+    (SELECT jsonb_agg(n) FROM focus_note_reads n) AS note_reads,
+    (SELECT jsonb_agg(c) FROM coach_checkpoints c) AS checkpoints`)).rows;
+  const before = await state();
+  const now = Date.now();
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const content = await data();
+  t.mock.timers.reset();
+  assert.deepEqual(Object.keys(content).sort(), ['departmentDirection', 'lanternGuide']);
+  assert.deepEqual(content.departmentDirection, {
+    mission: direction.mission,
+    initiatives: [{ id: direction.initiatives[0]!.id, name: 'First week', description: 'Help each new member complete setup.' }],
+  });
+  assert.doesNotMatch(JSON.stringify(content), /My own words|My private draft|Obsolete/);
+  assert.deepEqual(await state(), before);
+  assert.equal(f.coachCalls(), 0);
+  await compareGuideInBrowser(f, Cookie, content.lanternGuide, now);
+});
+
+interface ToolResultList {
+  result: { tools: { name: string; annotations: { readOnlyHint: boolean } }[] };
+}
+
+type GuideResult = Awaited<ReturnType<typeof import('./member-guide.js').readMemberGuide>>;
+
+async function compareGuideInBrowser(f: Awaited<ReturnType<typeof fixture>>, Cookie: string, guide: GuideResult['lanternGuide'], now: number) {
+  const { chromium, expect } = await import('@playwright/test');
+  const { createServer } = await import('vite');
+  const vite = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false, ws: false } });
+  const browser = await chromium.launch();
+  try {
+    await vite.listen();
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    await page.clock.setFixedTime(new Date(now));
+    // Serve the real workspace against the same signed-in member and restricted database.
+    await page.route('**/api/**', async route => {
+      const url = new URL(route.request().url());
+      const response = await f.request(url.pathname + url.search, { headers: { Cookie } });
+      await route.fulfill({ status: response.status, contentType: 'application/json', body: await response.text() });
+    });
+    await page.goto(vite.resolvedUrls!.local[0]! + '?page=guide');
+    await expect(page.locator('.start-guide')).toBeVisible();
+    assert.ok(guide.startHere);
+    assert.deepEqual(Object.keys(guide.startHere).sort(), ['draftVisibility', 'gettingStarted', 'initiatives', 'personalDevelopment']);
+    for (const instruction of Object.values(guide.startHere))
+      await expect(page.locator('.start-guide').getByText(instruction, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Objectives', exact: true }).click();
+    assert.deepEqual(Object.values(guide.objectiveTypes).map(item => item.label),
+      ['Contribution', 'Personal development (optional)', 'Leadership assignment (optional)']);
+    for (const type of Object.values(guide.objectiveTypes)) {
+      await expect(page.getByText(type.label, { exact: true })).toBeVisible();
+      await expect(page.getByText(type.description, { exact: true })).toBeVisible();
+    }
+    for (const example of guide.objectiveTypeWorkshop.examples)
+      await expect(page.getByText(example.question, { exact: true })).toBeVisible();
+    for (const [topic, lessons] of [['Objectives', guide.objectives], ['SMART goals', guide.smartGoals]] as const) {
+      await page.getByRole('button', { name: topic, exact: true }).click();
+      const steps = page.getByLabel('Steps within ' + topic).getByRole('button');
+      await expect(steps).toHaveCount(lessons.length);
+      for (const [i, lesson] of lessons.entries()) {
+        await steps.nth(i).click();
+        await expect(page.locator('.lesson-card h2')).toHaveText(lesson.title);
+        await expect(page.locator('.lesson-intro')).toHaveText(lesson.guidance);
+        await expect(page.locator('.weak-example p')).toHaveText(lesson.weakExample);
+        await expect(page.locator('.strong-example p')).toHaveText(lesson.strongExample);
+        await expect(page.locator('.weak-example .example-reason')).toHaveText(lesson.weakReason);
+        await expect(page.locator('.strong-example .example-reason')).toHaveText(lesson.strongReason);
+        await expect(page.locator('.explanation p')).toHaveText(lesson.explanation);
+      }
+    }
+    await page.getByRole('button', { name: 'Strategic initiatives', exact: true }).click();
+    await expect(page.locator('.initiative-description')).toHaveText('Help each new member complete setup.');
+  } finally {
+    await browser.close();
+    await vite.close();
+  }
+}
+
+test('Guide discovery and calls require both grants and scopes independently, including for a lead who is an owner', async t => {
+  const f = await fixture('stage', memberSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  const { rows: [user] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:owner'");
+  await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'career-lead')", [user.id, departmentId]);
+  const admin = bearer(await f.sign());
+  const focus = bearer(await f.sign({ scope: focusScope }));
+  const guide = bearer(await f.sign({ scope: guideScope }));
+  const both = bearer(await f.sign({ scope: focusScope + ' ' + guideScope }));
+  const call = (headers: typeof admin, name = 'guide.get', args = {}) =>
+    f.request('/mcp', mcpRequest(rpc('tools/call', { name, arguments: args }), headers));
+  const tools = async (headers: typeof admin) => {
+    const response = await f.request('/mcp', mcpRequest(rpc('tools/list'), headers));
+    return (await readJson<ToolResultList>(response)).result.tools.map(tool => tool.name);
+  };
+  const unavailable = async (response: Response) => {
+    assert.deepEqual((await readJson<{error: unknown}>(response)).error, {code: -32602, message: 'Unknown MCP tool.'});
+  };
+  for (const [headers, code] of [[focus, 'focus_access_required'], [guide, 'guide_access_required'],
+    [both, 'member_access_required']] as const) {
+    const denied = await call(headers);
+    assert.equal(denied.status, 403);
+    assert.equal((await readJson<{code: string}>(denied)).code, code);
+  }
+  const path = '/api/v1/agent-access/guide-read/' + user.id;
+  const grant = (name: string) => call(admin, name, {id: user.id});
+  await grant('agentAccess.grantFocusRead');
+  await unavailable(await call(both));
+  const list = await readJson<ToolResult<{grants: unknown[]}>>(await call(admin, 'agentAccess.listGuideRead'));
+  assert.deepEqual(list.result.structuredContent.grants, []);
+  await grant('agentAccess.grantGuideRead');
+  await unavailable(await call(admin));
+  await unavailable(await call(focus));
+  await unavailable(await call(guide,'focuses.list'));
+  await unavailable(await call(guide,'agentAccess.grantGuideRead',{id:user.id}));
+  assert.deepEqual(await tools(both), ['focuses.list', 'focuses.get', 'guide.get']);
+  assert.ok((await readJson<ToolResult<GuideResult>>(await call(both))).result.structuredContent.lanternGuide);
+  assert.equal((await f.request(path, {method:'DELETE',headers:admin})).status, 200);
+  assert.equal((await call(guide)).status, 403);
+  await unavailable(await call(both));
+  assert.deepEqual(await tools(both), ['focuses.list', 'focuses.get']);
+  await grant('agentAccess.grantGuideRead');
+  await grant('agentAccess.revokeFocusRead');
+  assert.deepEqual(await tools(both), ['guide.get']);
+  await revokeEmail(f.db.admin,'owner@example.test');
+  assert.equal((await call(guide)).status, 403);
+});
+
+test('Guide rejects selectors and rechecks active department, membership and suspension on every read', async t => {
+  const f = await fixture('stage', { LANTERN_FEATURES: 'owner-api=off,member-focus-mcp=on' });
+  t.after(f.close);
+  await f.signIn('member');
+  const { rows: [user] } = await f.db.admin.query("SELECT id FROM users WHERE google_sub='jesusfilm:member'");
+  const next = randomUUID();
+  await f.db.admin.query("INSERT INTO departments(id,name) VALUES ($1,'Second team')", [next]);
+  await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES ($1,$2,'member')", [user.id, departmentId]);
+  await f.db.runtime.query('INSERT INTO guide_read_grants(account_id,granted_by) VALUES ($1,$1)', [user.id]);
+  await f.db.admin.query(`INSERT INTO department_direction(department_id,mission,initiatives,version)
+    VALUES ($1,'First mission','[]',1), ($2,'','[{"id":"b87d309a-2011-4760-8d78-b122828f908e","name":"Second team only","description":"Internal","archived":false}]',1)`,
+  [departmentId, next]);
+  const headers = bearer(await f.sign({ sub: 'member', scope: guideScope }));
+  const call = (args: unknown = {}) => f.request('/mcp', mcpRequest(rpc('tools/call', {
+    name: 'guide.get', arguments: args,
+  }), headers));
+  const direction = async () => (await readJson<ToolResult<GuideResult>>(await call())).result.structuredContent.departmentDirection;
+  assert.deepEqual(await direction(), { mission: 'First mission', initiatives: [] });
+  for (const args of [{departmentId: next}, {userId: user.id}, {role:'career-lead'}, {focusId:randomUUID()}, null, []]) {
+    const { result } = await readJson<ToolResult<{code:string}>>(await call(args));
+    assert.equal(result.isError, true);
+    assert.equal(result.structuredContent.code, 'invalid_input');
+    assert.doesNotMatch(JSON.stringify(result), /First mission|Second team only|lanternGuide/);
+  }
+  await f.db.admin.query('UPDATE memberships SET deleted_at=now() WHERE user_id=$1', [user.id]);
+  assert.equal((await call()).status, 403);
+  await f.db.admin.query('UPDATE memberships SET department_id=$2,deleted_at=NULL WHERE user_id=$1', [user.id,next]);
+  const moved = await direction();
+  assert.equal(moved.mission, null);
+  assert.equal(moved.initiatives[0]?.name, 'Second team only');
+  await f.db.admin.query('UPDATE departments SET deleted_at=now() WHERE id=$1', [next]);
+  assert.equal((await call()).status, 403);
+  await f.db.admin.query('UPDATE departments SET deleted_at=NULL WHERE id=$1', [next]);
+  await f.db.admin.query('UPDATE users SET suspended_at=now() WHERE id=$1', [user.id]);
+  assert.equal((await call()).status, 403);
 });

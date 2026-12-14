@@ -46,7 +46,7 @@ try {
 }
 catch (error) { await database.end(); throw error; }
 const github = localUserId ? { ownerId: localUserId, source: localGitHubApp(localUserId, origin, resolve(homedir(), '.local/state/lantern', 'github-' + createHash('sha256').update(process.cwd()).digest('hex').slice(0, 16) + '.json')) } : undefined;
-const slack = slackConfig ? {workspaceId:slackConfig.workspaceId,appId:slackConfig.appId,signingSecret:slackConfig.signingSecret,client:createSlackClient(slackConfig),digest:createDigestSelector(slackConfig.digest),goalCoaching:{memberIds:slackConfig.goalCoachingMemberIds,assess:createGoalAssessor(slackConfig.digest)}} : undefined;
+const slack = slackConfig ? {workspaceId:slackConfig.workspaceId,appId:slackConfig.appId,signingSecret:slackConfig.signingSecret,teamFeeds:slackConfig.teamFeeds,client:createSlackClient(slackConfig),digest:createDigestSelector(slackConfig.digest),goalCoaching:{memberIds:slackConfig.goalCoachingMemberIds,assess:createGoalAssessor(slackConfig.digest)}} : undefined;
 const model = coach ? createCoachProvider(coach) : undefined;
 const app = createApp(database, { logging, slack, ...(changelogApp && changelogGitHub(changelogApp)), github, flagOwnerEmail, ownerApi, coach:model, writeChangelog:model ? context => model.primaryOnly(draftingPrompt, context) : undefined, features, origin, hostingOnly, localUserId, provider: clientId ? jesusFilmProvider(clientId, origin) : undefined }, hosted ? { revision, deployment: process.env.RAILWAY_DEPLOYMENT_ID, canonicalRedirect: environment === 'production' } : undefined);
 const server = createServer(app);

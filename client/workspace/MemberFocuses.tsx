@@ -5,7 +5,7 @@ import { api } from "./api.js";
 import { FocusWeeklyWork } from "./FocusWeeklyWork.js";
 import { FocusProgress } from "./FocusProgress.js";
 import { FocusDocument } from "./FocusDocument.js";
-import { formatFocusDate as date } from "./focusDate.js";
+import { formatFocusDate as date } from "../../shared/focusDate.js";
 
 export function MemberFocuses({
   memberId,

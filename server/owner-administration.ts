@@ -15,7 +15,7 @@ import { featureEnabled, type FeatureConfig } from './features.js';
 import { isPeopleAction, ownerActionVisible, peopleOperation, peopleTools, type PeopleAction } from './owner-people.js';
 type OwnerAction = DepartmentAction | PeopleAction;
 export interface OwnerPrincipal {
-  focusGrantsEnabled: boolean;
+  memberGrantsEnabled: boolean;
   run(action: OwnerAction, args: unknown, inputFailure?: DepartmentError): Promise<Record<string,unknown>>;
 }
 
@@ -37,26 +37,27 @@ export async function linkedOwner(
   resolvedAccount?: LinkedAccount | null,
 ): Promise<OwnerPrincipal> {
   const account = resolvedAccount === undefined ? await findLinkedAccount(db, subject) : resolvedAccount;
-  function refusal(account: Awaited<ReturnType<typeof findLinkedAccount>>, expectedId?: string) {
+  function refusal(account: LinkedAccount | null, action: string, expectedId?: string) {
+    if (account && (!featureEnabled(features, 'owner-api', account.email)
+      || !ownerActionVisible(action, featureEnabled(features, 'member-focus-mcp', account.email))))
+      return new DepartmentError(404, 'not_found', 'Not found.');
+    if (!account || account.suspended || !ownerEmails.has(account.email) || (expectedId && account.id !== expectedId))
+      return new DepartmentError(403, 'owner_required', 'Lantern owner access is required.');
     if (!hasScope)
       return new DepartmentError(
         403,
         'insufficient_scope',
         'The JFP One access token needs the Lantern admin scope.',
       );
-    if (!account || account.suspended || !ownerEmails.has(account.email) || (expectedId && account.id !== expectedId))
-      return new DepartmentError(403, 'owner_required', 'Lantern owner access is required.');
-    if (!featureEnabled(features, 'owner-api', account.email))
-      return new DepartmentError(404, 'not_found', 'Not found.');
   }
-  const denial = refusal(account);
+  const denial = refusal(account, deniedAction);
   if (denial) {
     await recordReceipt(db, request, account?.id ?? null, deniedAction, routeTarget, denial.code);
     throw denial;
   }
   if (!account) throw new Error('Owner identity unavailable.');
   return {
-    focusGrantsEnabled: featureEnabled(features, 'member-focus-mcp', account.email),
+    memberGrantsEnabled: featureEnabled(features, 'member-focus-mcp', account.email),
     async run(action, args, inputFailure) {
       const client = await db.connect();
       const supportedFields: readonly string[] = isPeopleAction(action)
@@ -84,10 +85,8 @@ export async function linkedOwner(
           ? 'SELECT pg_advisory_xact_lock_shared(603106)'
           : 'SELECT pg_advisory_xact_lock(603106)');
         const current = await findLinkedAccount(client, subject);
-        const denied = refusal(current, account.id);
+        const denied = refusal(current, action, account.id);
         if (denied) throw denied;
-        if (!ownerActionVisible(action, featureEnabled(features, 'member-focus-mcp', current?.email)))
-          throw new DepartmentError(404, 'not_found', 'Not found.');
         const result = isPeopleAction(action) ? await peopleOperation(client, action, args, ownerEmails, account.id) : await departmentOperation(client, account.id, action, args);
         const receiptTarget = 'id' in result && isId(result.id) ? result.id : target;
         await recordReceipt(client, request, account.id, action, receiptTarget, 'success',related);

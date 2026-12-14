@@ -296,7 +296,7 @@ export const chapters: Chapter[] = [
         },ready:p=>p.getByText("Only you can see this goal link."),mode:{kind:"viewport"},caption:"The author reads a restricted goal from the changelog"}]},
       {kind:"feature",title:"Team API access",roles:["Member","Career lead"],summary:"Issue a read-only integration token for your department. Flag: team-api; hidden in production until released.",
         tryIt:["Open **Account → Team API access**.","Name and create a token; copy its one-time value privately.","Use it from the integration backend, then revoke it."],
-        check:["Reload hides the full token; its name remains listed.","Revocation, expiry and ended membership stop access.","The token cannot edit data or read another department."],
+        check:["Reload hides the full token; its name remains listed.","Revocation, expiry and ended membership stop access.","The token cannot edit data or read another department.","Slack reads require an operator-selected public channel."],
         shots:[{id:"team-api-access",persona:"member",path:"/?page=account",ready:(p)=>p.getByRole("region",{name:"Team API access",exact:true}),mode:{kind:"element",target:"role=region[name=\"Team API access\"]"},caption:"Read-only integration tokens"}]},
       {kind:"feature",title:"Private weekly goal guidance",roles:["Member","Career lead"],
       summary:"Flags: slack-updates; weekly-goal-guidance adds the UI. Pilot only; UI hidden in production until released.",
@@ -1016,6 +1016,17 @@ export const chapters: Chapter[] = [
           { title: "Grant and choose", text: "An owner grants focus read access. List two similarly titled focuses and choose the intended period and status." },
           { title: "Open and identify", text: "Open the focus and select a numbered goal. Check the focus ID, saved version and submission state. A peer’s focus stays unavailable." },
           { title: "Move and revoke", text: "End membership and retry. After a transfer, the same grant reads only the member’s work in the new department. Revoke it and repeat the read with the same token." },
+        ],
+      },
+      {
+        kind: "checklist",
+        title: "Prepare my draft through MCP",
+        lead: "Use synthetic accounts. The member-focus-mcp flag defaults on in staging and off in production. Follow docs/api/member-focus-reads.md for setup.",
+        items: [
+          { title: "Check the connection", text: "Check the staging URL and member login. Consent to Read the Lantern Guide and department direction. Focus consent alone cannot open the Guide." },
+          { title: "Grant Guide access", text: "An owner uses agentAccess.grantGuideRead for the member account. Owners and career leads need their own grant too." },
+          { title: "Compare with Lantern", text: "Call guide.get with no arguments. Compare all three objective types, SMART lessons, mission and active initiative descriptions. A missing mission stays unknown." },
+          { title: "Draft in your own words", text: "Keep examples and department text separate from your draft. Check the saved focus and review stay unchanged. Revoke Guide access and retry the same login." },
         ],
       },
       {
