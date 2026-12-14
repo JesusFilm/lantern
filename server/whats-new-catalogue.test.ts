@@ -135,7 +135,7 @@ test('metadata errors identify the offending source and field', async (t) => {
   await assert.rejects(buildCatalogue(source), /Bad_ID\/index.md: .*id/i);
 });
 
-test('rejects unsupported Markdown, unsafe destinations and ambiguous screenshots', async (t) => {
+test('rejects unsupported Markdown and unsafe destinations', async (t) => {
   const { source, add } = await fixture(t);
   for (const text of [
     '',
@@ -150,17 +150,32 @@ test('rejects unsupported Markdown, unsafe destinations and ambiguous screenshot
     '[Site](/%2fexample.org)',
     '[Site](https://example.org)',
     '[Read][guide]\n\n[guide]: https://example.org',
-    'Look ![A sidebar](shot.webp)',
-    '![No entry text](shot.webp)',
-    'See below.\n\n![](shot.webp)',
-    'See below.\n\n![ ](shot.webp)',
-    'See below.\n\n![Sidebar](../shot.webp)',
-    'See below.\n\n![Sidebar](shot.png)',
-    'See below.\n\n![Sidebar](https://example.org/shot.webp)',
-    'See below.\n\n![Sidebar](sub/shot.webp)',
   ] as const) {
     await add('fix-dates', fix.slice(0, fix.indexOf('Read the')) + text);
     await assert.rejects(buildCatalogue(source), /fix-dates\/index.md: /, text);
+  }
+});
+
+test('screenshots need standalone paragraphs, useful alt text, body text and local WebP paths', async (t) => {
+  const { source, add } = await fixture(t);
+  const directory = await illustrate(add);
+  const frontmatter = illustrated.slice(0, illustrated.indexOf('## Try it'));
+  for (const [body, diagnostic] of [
+    ['Look ![A sidebar](collapsed.webp)', /more-room\/index.md: Place each screenshot in its own paragraph/],
+    ['![No entry text](collapsed.webp)', /more-room\/index.md: Missing announcement body text/],
+    ['See below.\n\n![](collapsed.webp)', /more-room\/index.md: Missing or invalid screenshot alt text/],
+    ['See below.\n\n![ ](collapsed.webp)', /more-room\/index.md: Missing or invalid screenshot alt text/],
+  ] as const) {
+    await writeFile(join(directory, 'index.md'), frontmatter + body);
+    await assert.rejects(buildCatalogue(source), diagnostic, body);
+  }
+  for (const path of ['../shot.webp', 'shot.png', 'https://example.org/shot.webp', 'sub/shot.webp']) {
+    await writeFile(join(directory, 'index.md'), frontmatter + `See below.\n\n![Sidebar](${path})`);
+    await assert.rejects(
+      buildCatalogue(source),
+      /more-room\/index.md: Expected a local WebP screenshot filename/,
+      path,
+    );
   }
 });
 
