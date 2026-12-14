@@ -8,7 +8,7 @@ interface PeopleTool {
   path: string;
   fields: readonly string[];
   grant?: {
-    table: 'focus_read_grants' | 'guide_read_grants';
+    table: 'focus_read_grants' | 'guide_read_grants' | 'focus_write_grants';
     operation: 'list' | 'grant' | 'revoke';
   };
   description: string;
@@ -29,6 +29,21 @@ export const peopleTools = {
     grant: { table: 'focus_read_grants', operation: 'revoke' },
     method: 'delete', path: '/api/v1/agent-access/focus-read/:id', fields: ['id'],
     description: 'Revoke own-focus MCP access for an account.',
+  },
+  'agentAccess.listFocusWrite': {
+    grant: { table: 'focus_write_grants', operation: 'list' },
+    method: 'get', path: '/api/v1/agent-access/focus-write', fields: [],
+    description: 'List active account grants for authoring own drafts.',
+  },
+  'agentAccess.grantFocusWrite': {
+    grant: { table: 'focus_write_grants', operation: 'grant' },
+    method: 'put', path: '/api/v1/agent-access/focus-write/:id', fields: ['id'],
+    description: 'Grant an account permission to create and edit its own drafts through MCP.',
+  },
+  'agentAccess.revokeFocusWrite': {
+    grant: { table: 'focus_write_grants', operation: 'revoke' },
+    method: 'delete', path: '/api/v1/agent-access/focus-write/:id', fields: ['id'],
+    description: 'Revoke own-draft write access for an account.',
   },
   'agentAccess.listGuideRead': {
     grant: { table: 'guide_read_grants', operation: 'list' },
@@ -117,7 +132,11 @@ export const peopleActions = Object.keys(peopleTools) as PeopleAction[];
 export function isPeopleAction(action: string): action is PeopleAction {
   return Object.hasOwn(peopleTools, action);
 }
-export function ownerActionVisible(name: string, memberGrantsEnabled: boolean) {
+export function ownerActionVisible(name: string, memberGrantsEnabled: boolean, draftGrantsEnabled: boolean) {
+  if (isPeopleAction(name)) {
+    const tool = peopleTools[name];
+    if ('grant' in tool && tool.grant.table === 'focus_write_grants') return memberGrantsEnabled && draftGrantsEnabled;
+  }
   return memberGrantsEnabled || (name !== 'accounts.list' && !name.startsWith('agentAccess.'));
 }
 const invalid = () => new DepartmentError(400, 'invalid_input', 'Invalid account administration arguments.');
@@ -133,7 +152,7 @@ type AccountView = {
   revision: number;
   suspended: boolean;
   approved: boolean;
-  agentAccess?: { focusRead: boolean; guideRead: boolean };
+  agentAccess?: { focusRead: boolean; guideRead: boolean; focusWrite: boolean };
 };
 
 const accountColumns = `u.id, u.name, lower(btrim(u.email)) AS email,
@@ -146,6 +165,7 @@ const accountTables = `FROM users u
   LEFT JOIN approved_emails a ON a.email=lower(btrim(u.email))`;
 const agentAccessColumn = `json_build_object(
   'focusRead', EXISTS (SELECT 1 FROM focus_read_grants WHERE account_id=u.id AND revoked_at IS NULL),
+  'focusWrite', EXISTS (SELECT 1 FROM focus_write_grants WHERE account_id=u.id AND revoked_at IS NULL),
   'guideRead', EXISTS (SELECT 1 FROM guide_read_grants WHERE account_id=u.id AND revoked_at IS NULL)
 ) AS "agentAccess"`;
 

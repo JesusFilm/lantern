@@ -46,6 +46,8 @@ CI splits the same test files across three runners. Each runner has its own Post
 
 Local browser tests largely use Vite/HTTP. Release integration tests additionally exercise built assets, HTTPS smoke and restricted database roles locally. These do not establish hosted networking/configuration or real Jesus Film interaction.
 
+For the write portion of [Prepare my draft](../api/member-focus-reads.md#prepare-my-draft), run `node --env-file=.env.example --import tsx --test server/member-draft.integration.test.ts server/owner-api.integration.test.ts`. This covers real MCP with signed fixture tokens, an intervening Chromium edit, access, grants, preview, cancellation, rollback and retries. The local issuer fixture does not test hosted consent.
+
 For [Prepare my draft](../api/member-focus-reads.md#prepare-my-draft), run `node --env-file=.env.example --import tsx --test --test-name-pattern="Guide|member MCP|staging advertises" server/owner-api.integration.test.ts`. This compares MCP lessons with the live Chromium workspace and tests a missing mission, active initiatives, independent grants, denial and unchanged focus and review records. Run the full suite for the migration, privilege and browser regressions. Hosted JFP One consent and client behavior require the staging walkthrough.
 
 The [owner access staging walkthrough](../api/owner-people.md#manual-staging-acceptance) exercises new MCP tools with an owner-driven agent, synthetic participant sign-ins and independent receipt checks. Local tests use isolated PostgreSQL, synthetic tokens and the real REST, MCP and browser entry points.

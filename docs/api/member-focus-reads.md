@@ -6,7 +6,7 @@ Use [Lantern MCP access](mcp-access.md) for the environment URLs, Codex and Clau
 
 1. Use synthetic accounts. Verify [owner authorization and enrollment](mcp-access.md#owner-authorization) and the expected department in the browser. For a consent-before-grant denial test, leave the test account ungranted until that step.
 2. Check the staging `/health` revision and schema. Find uses schema 28 or later and [Forge #3641](https://github.com/JesusFilm/forge/pull/3641). Guide needs schema 29 and [Forge #3671](https://github.com/JesusFilm/forge/pull/3671). The hosted issuer is `https://auth.jesusfilm.org/api/auth` and the app is `lantern-mcp`. Use the canonical `APP_ORIGIN` for each resource.
-3. With both flags on, `/.well-known/oauth-protected-resource` should advertise the staging resource and all three scopes. The anonymous challenge suggests only focus read. A signed-in client missing both member scopes can receive a hint for the sole eligible member permission. Choose [explicit scopes](mcp-access.md#choose-a-connection) for each test.
+3. With all three MCP flags on, `/.well-known/oauth-protected-resource` should advertise the staging resource and all four scopes. The anonymous challenge suggests only focus read. A signed-in client missing both member read scopes can receive a hint for the sole eligible member permission. Choose [explicit scopes](mcp-access.md#choose-a-connection) for each test.
 4. Start a new chat after consent or a grant change. In the examples, replace `lantern-stage-member` with the entry you registered.
 
 ## Grant access
@@ -15,11 +15,66 @@ Follow the [owner grant and revocation table](mcp-access.md#owner-authorization)
 
 ## Prepare my draft
 
+### Author a draft
+
+**Before merge**, run the [local tests](../development/testing.md#local-and-pr-coverage) against disposable PostgreSQL. They include the MCP endpoint and a real Chromium edit on the same draft. The hosted journey below requires [Forge Auth #3698](https://github.com/JesusFilm/forge/pull/3698) and Lantern schema 30 with the matching application deployed.
+
+Use a designated synthetic member and career lead in an active QA department. Keep test drafts separate from work awaiting review. Follow [the shared setup](mcp-access.md#add-draft-access-to-an-existing-login) to record and check grants, flags and consent. For this example enable `smart-goal-target-date` for the author. Use a future period and choose a fresh UUID per new draft.
+
+1. **Verify isolation.** Keep one read-only login. With both focus grants it can still only read. With both focus scopes but only `focusRead`, the author cannot edit either. Add the missing grant, refresh discovery in a new chat and check for the three draft tools. The Guide is optional for this journey.
+2. **Choose before creating.** Ask the agent to list the focuses, show ambiguous choices and open an existing draft by ID. Compare title, period, status, numbers and version against the browser. For the removal test use a new disposable draft.
+
+   > Use only lantern-stage-member. Prepare my draft. Call focuses.createDraft with a new requestId UUID, title “MCP QA draft”, start “2030-01-01” and end “2030-12-31”. Repeat the identical call once and check focuses.list. Expect one new ID. Do not submit anything.
+
+3. **Write two goals.** Call `focuses.updateDraft` with the returned ID and latest version for each change below. Verify each successful edit advances the version once and shows `submitted: false`. In the browser, check the first deadline and the second goal’s explicit No target date.
+
+   ```json
+   [
+     {"action":"addObjective","kind":"normal","objective":"Improve onboarding","alignment":{"other":true,"initiatives":[]}},
+     {"action":"addGoal","objectiveNumber":1,"wording":"Interview two starters","targetDate":"2030-03-31"},
+     {"action":"addGoal","objectiveNumber":1,"wording":"Publish a checklist","targetDate":null}
+   ]
+   ```
+
+   These are three **separate** `change` values. Keep the version after the second goal. Add a second objective with an active initiative if testing alignment preservation and retain the resulting version instead.
+
+4. **Intervene.** In the browser change the title and save. Ask the agent to try the following call using the version recorded **before** the browser save. Expect `stale_version` even though the same number exists. Verify neither goal changed.
+
+   ```json
+   {"id":"<focus UUID>","version":4,"change":{"action":"editGoal","objectiveNumber":1,"goalNumber":1,"wording":"Interview three starters"}}
+   ```
+
+   > Reopen that ID with focuses.get. Show the current version, title, objective and goal choices. Stop for my selection. Do not apply a previous edit automatically.
+
+   Choose the intended goal again and make the edit at the new version. Check the browser title, other wording, objective type, initiative selections and both date choices. An old version must still fail on retry.
+
+5. **Cancel and confirm.** Ask for a preview with the current version using the [removal example](#draft-tool-contract). Check the parent and exact wording. Call `focuses.cancelRemoval` with the returned ID, version and preview ID. Verify both goals remain, the version is unchanged and the cancelled preview fails if reused. Request a new preview and explicitly approve that one. Repeat the confirmed call once. Expect `stale_version` and only the second goal left, now numbered 1 with its null date. Check a preview for removing the objective includes that remaining goal. Cancel it.
+6. **Check denials.** Repeat an edit on a lead’s own disposable draft. As that lead, try a teammate’s known draft ID and version. Expect `focus_not_found` even if the browser shows it. A confirmed own focus returns `confirmed`. A former department’s ID yields no data. Use only authorized test fixtures. Revoke `focusWrite` and retry with the same unexpired token. The focus reads still work and the writes disappear.
+7. **Clean up.** Cancel outstanding previews. Restore the original grants and client scopes, verify both owner reports, and log out disposable entries. Leave the synthetic draft in the designated QA fixture for the operator’s approved reset. No whole-focus deletion or review request is included here.
+
+### Draft tool contract
+
+- `focuses.createDraft` takes `{"requestId":"<fresh UUID>","title":"MCP QA draft","start":"2030-01-01","end":"2030-12-31"}`. Retry unchanged after a lost response to get the same focus at its current version. A reused key with different content or in another department returns `request_conflict`.
+- `focuses.updateDraft` takes `id`, `version`, one `change` and optionally `timeZone` for date choices. Use one-based numbers from that version. Never send owner, role, department, review state or browser date maps. The tool returns a numbered focus or a preview. It accepts incomplete drafts and applies the browser’s title, period, wording, duplicate goal and initiative rules. An edit after a review request leaves the earlier request in history.
+- `metadata` changes any of `title`, `start`, `end`. `addObjective` requires `objective` and `kind` (`normal`, `personal-development` or `leadership`). `editObjective` uses `objectiveNumber` and changed fields. Optional `alignment` uses `{"initiatives":[{"id":"<initiative UUID>"}],"other":false}` or Other as above.
+- `addGoal` uses `objectiveNumber` and `wording`. `editGoal` adds `goalNumber` and needs wording or a date change. With date editing enabled, provide `targetDate` (today or later, or explicit null) on new or changed undecided goals. Omit to preserve an existing choice even after a deadline passes. With the flag off, omit both date and time zone. Existing dates survive.
+- `replace` takes all `sections` and optional metadata. Keep each source `objectiveNumber` once and each retained `goalNumber` once within its parent. Omit numbers for additions. Omitted fields are retained. Omit a goal list to keep it, or supply all desired goals. For example, `{"action":"replace","sections":[{"objectiveNumber":1,"goals":[{"goalNumber":2}]}]}` proposes retaining only the first objective and its second goal. All omissions are previewed together before any changes are saved.
+
+For `removeGoal`, `removeObjective` (omit `goalNumber`) or any replacement that drops content, first call `focuses.updateDraft` without confirmation.
+
+```json
+{"id":"<focus UUID>","version":6,"change":{"action":"removeGoal","objectiveNumber":1,"goalNumber":1}}
+```
+
+Show every entry in `removals` as data. A goal shows its parent and wording. An objective shows all its goals. Wait for the member’s explicit answer. For cancellation call `focuses.cancelRemoval` with `{"id":"<focus UUID>","version":6,"previewId":"<preview UUID>"}`. For approval repeat the identical update with the extra top-level field `"confirmation":{"previewId":"<preview UUID>","confirmed":true}`. Substitute actual versions and IDs throughout. Only the latest preview per draft is valid, for up to 15 minutes. An expired, replaced, cancelled or mismatched preview returns `invalid_preview`. After a conflict, re-read and reselect. After an uncertain response, compare the saved document before any new attempt. Never advance a version just to retry.
+
+### Check the Guide separately
+
 The browser and MCP use the Auckland team calendar for illustrative goal dates. Personal dates are unchanged.
 
 Use synthetic staging data. Record the starting grants privately. Reserve two preconfigured test departments A and B whose names start with `MCP QA `. A needs a mission, an active initiative with a description and an archived initiative. B needs different initiatives and an empty mission. Have the lead verify those fixtures before testing. Leave their direction unchanged throughout the walkthrough. Start with an ordinary member in A and a saved draft with a review request. Record the member’s saved focus version, wording, submission status, notes and confirmation state in Lantern.
 
-1. **Check access independently.** With a focus grant and both member scopes consented but no Guide grant, `focuses.list` works and `guide.get` is unavailable. A Guide-only entry without the grant gets 403. As owner, grant Guide access, then confirm the ID in `agentAccess.listGuideRead`. With both grants active a focus-only login still cannot call `guide.get`, and a Guide-only login cannot list or open focuses. Use distinct entries if testing these logins side by side.
+1. **Check access independently.** With a focus grant and both read scopes consented but no Guide grant, `focuses.list` works and `guide.get` is unavailable. A Guide-only entry without the grant gets 403. As owner, grant Guide access, then confirm the ID in `agentAccess.listGuideRead`. With both grants active a focus-only login still cannot call `guide.get`, and a Guide-only login cannot list or open focuses. Use distinct entries if testing these logins side by side.
 2. **Compare the sources.** Start a **fresh Codex chat** with the same combined member login after the grant. A chat opened before the grant may still have the old tool list. Use `/mcp` to check discovery and verify both `focuses.list` and `guide.get` work. In a protocol client, inspect `tools/list` for `guide.get` with `annotations.readOnlyHint: true`. Call it with `{}`. Try this prompt, substituting your member entry.
 
    > Use only lantern-stage-member. Call guide.get with no arguments. Show Lantern’s criteria for Contribution, Personal development, Leadership and SMART goals separately from my department’s mission and active initiatives. Leave missing facts unknown. Ask me who benefits and what I want to change. Let me draft the objective in my own words. Do not save, submit or critique anything.
@@ -34,7 +89,7 @@ Use a focus-only login and two disposable staging departments whose names begin 
 
 | Step | Action | Expected result |
 | --- | --- | --- |
-| 1. Check rollout | Read staging `/health` headers and `/.well-known/oauth-protected-resource`. | Revision matches the release and schema is at least 28. Metadata names the canonical staging resource and advertises all three scopes when both features are enabled. |
+| 1. Check rollout | Read staging `/health` headers and `/.well-known/oauth-protected-resource`. | Revision matches the release and schema is at least 28. Metadata names the canonical staging resource and advertises all four scopes when all three flags are enabled. |
 | 2. Check consent before grant | With the member consented and the disposable account ungranted, attempt member MCP setup or `focuses.list`. | HTTP 403. Consent alone yields no tool data. |
 | 3. Grant and discover | As owner, find the member’s account, grant access twice and list grants. As member, request `tools/list`. | One active grant. The member-only client discovers exactly `focuses.list` and `focuses.get`, both with `readOnlyHint: true`. |
 | 4. Choose and read | Call `focuses.list` with `{}`. Ask for the ambiguous title. Choose the intended period, then call `focuses.get` with `{"id":"<chosen focus UUID>"}`. | Surface both choices with IDs, title, dates and draft/confirmed status. Open the chosen document. Match wording, saved version, submission state, one-based objective number and goal number within that objective to Lantern. |
@@ -82,11 +137,11 @@ SELECT count(*) = 1 AS fixture_changed FROM changed \gset
 
 ## Find coverage
 
-The two member tools implement [FOC-1 and FOC-2](inventory.md#position-focuses). The list supplies IDs, titles, periods, statuses and versions so a client can ask which focus the member means. The document supplies its saved version, submission state, and objective and goal numbers. The `submitted` boolean compares the saved version with `latestRequestedVersion`. Confirmation itself creates a new version. A confirmed focus can therefore have `submitted: false` and a previous submitted version. A historical confirmed focus without a recorded request has `latestRequestedVersion: null`. Use `status` to identify confirmation.
+The two focus read tools implement [FOC-1 and FOC-2](inventory.md#position-focuses). The list supplies IDs, titles, periods, statuses and versions so a client can ask which focus the member means. The document supplies its saved version, submission state, and objective and goal numbers. The `submitted` boolean compares the saved version with `latestRequestedVersion`. Confirmation itself creates a new version. A confirmed focus can therefore have `submitted: false` and a previous submitted version. A historical confirmed focus without a recorded request has `latestRequestedVersion: null`. Use `status` to identify confirmation.
 
 The numbers are meaningful within that ID and version. A client should refetch when the version changes. The hosted walkthrough checks that a real client presents the choices and opens the intended goal. [Find issue and acceptance criteria](https://github.com/JesusFilm/lantern/issues/332)
 
-Stale-selection rejection on a write belongs to [own-draft authoring #365](https://github.com/JesusFilm/lantern/issues/365). Reading and posting review discussion belong to [#368](https://github.com/JesusFilm/lantern/issues/368). The broader Access design, including other delegated capabilities, remains in [#252](https://github.com/JesusFilm/lantern/issues/252).
+[Draft writes](#draft-tool-contract) reject stale selections. Reading and posting review discussion belong to [#368](https://github.com/JesusFilm/lantern/issues/368). The broader Access design, including other delegated capabilities, remains in [#252](https://github.com/JesusFilm/lantern/issues/252).
 
 ## Verification and release
 
@@ -94,4 +149,4 @@ The [local checks](../development/testing.md#local-and-pr-coverage) use syntheti
 
 ## Release
 
-Deploy [Forge #3671](https://github.com/JesusFilm/forge/pull/3671) first. Follow the [schema 29 release procedure](../operations/releasing.md#member-focus-reads-and-guide-schema-29) including a promotion hold and real staging sign-in. The existing `member-focus-mcp` flag controls both member reads and both sets of owner grant tools. Turning it off retains grant history. For one account, revoke only the capability being withdrawn.
+Follow the [schema 30 release procedure](../operations/releasing.md#draft-authoring-schema-30). Disabling `member-draft-mcp` hides authoring and the draft grant tools while preserving grant history and read access. Revoke an individual write grant to withdraw one person’s delegated editing access.

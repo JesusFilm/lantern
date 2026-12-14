@@ -2,127 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { linkedOwner } from './owner-administration.js';
 import { resolveFeatureConfig } from './features.js';
 import assert from 'node:assert/strict';
-import { createServer, request as httpRequest } from 'node:http';
-import { once } from 'node:events';
 import { test } from 'node:test';
-import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from 'jose';
+import { generateKeyPair, type JWTPayload } from 'jose';
 import { approveEmail, revokeEmail } from './admission.js';
-import { createApp } from './app.js';
-import { grantApplicationPrivileges } from './database-privileges.js';
-import type { IdentityProvider } from './identity.js';
-import { privilegeFixture } from './privilege-test-support.js';
-import { resolveRuntime } from './runtime.js';
-import { migrate } from './schema.js';
-
-const issuer = 'https://auth.jesusfilm.org/api/auth';
-const departmentId = '66877b44-9fd7-48ec-862c-d39ecad6c3b1';
-const archivedId = 'de33218a-259c-46d6-b282-e8d33528c506';
-const departments = [{ id: departmentId, name: 'Synthetic Engineering' }];
-
-async function fixture(environment: 'stage' | 'production', settings: NodeJS.ProcessEnv, testDisabledVerifier = false, logging?:import('./logging.js').ApplicationLogging) {
-  const db = await privilegeFixture();
-  const server = createServer();
-  async function close() {
-    if (server.listening) await new Promise<void>(resolve => server.close(() => resolve()));
-    await db.close();
-  }
-  try {
-    await migrate(db.migration);
-    await grantApplicationPrivileges(db.migration, db.roles);
-    await db.admin.query(
-      "INSERT INTO departments(id,name,deleted_at) VALUES ($1,'Synthetic Engineering',NULL),($2,'Archived Design',now())",
-      [departmentId, archivedId],
-    );
-    for (const person of ['owner', 'member', 'other']) await approveEmail(db.admin, person + '@example.test');
-    const provider: IdentityProvider = {
-      authorizationUrl: state => '/auth/jesusfilm/callback?' + new URLSearchParams({ state, code: nextAccount }),
-      exchange: async code => ({ sub: 'jesusfilm:' + code, name: code, email: code + '@example.test' }),
-    };
-    let nextAccount = '';
-    await once(server.listen(0, '127.0.0.1'), 'listening');
-    const address = server.address();
-    assert.ok(address && typeof address !== 'string');
-    const origin = 'http://127.0.0.1:' + address.port;
-    const appOrigin = 'https://lantern.example.test';
-    const config = resolveRuntime({
-      LANTERN_ENV: environment,
-      NODE_ENV: 'production',
-      DATABASE_URL: 'postgresql://unused',
-      APP_ORIGIN: appOrigin,
-      AUTH_CLIENT_ID: 'synthetic-browser-client',
-      ...settings,
-    });
-    const { privateKey, publicKey } = await generateKeyPair('EdDSA');
-    const jwk = { ...await exportJWK(publicKey), kid: 'owner-api-test', alg: 'EdDSA' };
-    let jwksRequests = 0, coachCalls = 0;
-    const jwksFetch: typeof fetch = async url => {
-      jwksRequests++;
-      assert.equal(String(url), issuer + '/jwks');
-      return Response.json({ keys: [jwk] });
-    };
-    const ownerApi = config.ownerApi ?? (testDisabledVerifier
-      ? { environment: 'staging' as const, ownerEmails: new Set(['owner@example.test']) }
-      : undefined);
-    server.on('request', createApp(db.runtime, {
-      origin: config.origin, logging,
-      coach: { async suggest() { coachCalls++; throw new Error('Unexpected model call'); } },
-      features: config.features,
-      flagOwnerEmail: config.flagOwnerEmail,
-      provider,
-      ownerApi: ownerApi && { ...ownerApi, fetch: jwksFetch },
-    }, { canonicalRedirect: environment === 'production' }));
-
-    function request(path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) {
-      return new Promise<Response>((resolve, reject) => {
-        const sent = httpRequest(origin + path, {
-          method: init.method, headers: { Host: new URL(appOrigin).host, ...init.headers },
-        }, incoming => {
-          const chunks: Buffer[] = [];
-          incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
-          incoming.on('error', reject);
-          incoming.on('end', () => {
-            const headers = new Headers();
-            for (let i = 0; i < incoming.rawHeaders.length; i += 2) {
-              headers.append(incoming.rawHeaders[i]!, incoming.rawHeaders[i + 1]!);
-            }
-            const status = incoming.statusCode!;
-            resolve(new Response(status === 204 ? null : Buffer.concat(chunks).toString(), { status, headers }));
-          });
-        });
-        sent.on('error', reject);
-        sent.end(init.body);
-      });
-    }
-    async function signIn(who: 'owner' | 'member' | 'other') {
-      nextAccount = who;
-      const start = await request('/auth/jesusfilm');
-      assert.equal(start.status, 302);
-      const login = start.headers.get('set-cookie')?.split(';')[0];
-      assert.ok(login);
-      const callback = await request(start.headers.get('location')!, { headers: { Cookie: login } });
-      assert.equal(callback.headers.get('location'), '/');
-      const session = callback.headers.getSetCookie().find(cookie => cookie.startsWith('__Host-lantern-session='))?.split(';')[0];
-      assert.ok(session);
-      return session;
-    }
-    function sign(claims: Record<string, unknown> = {}, key = privateKey) {
-      return new SignJWT({
-        iss: issuer,
-        aud: [appOrigin + '/mcp', issuer + '/oauth2/userinfo'],
-        sub: 'owner',
-        exp: Math.floor(Date.now() / 1000) + 300,
-        scope: 'openid lantern:admin',
-        'https://jesusfilm.org/claims/environment': 'staging',
-        'https://jesusfilm.org/claims/app': 'lantern-mcp',
-        ...claims,
-      }).setProtectedHeader({ alg: 'EdDSA', kid: 'owner-api-test' }).sign(key);
-    }
-    return { appOrigin, close, db, request, sign, signIn, coachCalls: () => coachCalls, jwksRequests: () => jwksRequests };
-  } catch (error) {
-    await close();
-    throw error;
-  }
-}
+import { archivedId, departmentId, departments, fixture, issuer, mcpRequest, rpc } from './mcp-test-support.js';
 
 interface DepartmentView { id: string; name: string; status: 'active' | 'archived'; revision: number }
 interface ToolResult<T> { result: { isError?: boolean; structuredContent: T; _meta: { requestRef: string } } }
@@ -143,18 +26,6 @@ test('a linked owner without browser approval or membership can list only active
   assert.deepEqual(await response.json(), { departments });
   assert.equal(f.jwksRequests(), 1);
 });
-
-const rpc = (method: string, params?: unknown, id: number | string | undefined = 1) => ({
-  jsonrpc: '2.0', id, method, params,
-});
-
-function mcpRequest(body: unknown, headers: Record<string, string> = {}) {
-  return {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...headers },
-    body: JSON.stringify(body),
-  };
-}
 
 test('MCP guides a signed-out client to JFP One and exposes the shared read to the linked owner', async t => {
   const f = await fixture('stage', ownerSettings);
@@ -409,7 +280,7 @@ test('flag-off requests on the canonical host return 404 before JWKS, origin che
       check.after(f.close);
       const health = await f.request('/health');
       assert.equal(health.status, 200);
-      assert.equal(health.headers.get('x-lantern-schema'), '29');
+      assert.equal(health.headers.get('x-lantern-schema'), '30');
       const claim = environment === 'production' ? 'production' : 'staging';
       for (const headers of [{}, bearer(await f.sign({ 'https://jesusfilm.org/claims/environment': claim }))]) {
         const attempts = [
@@ -1157,7 +1028,7 @@ test('department lifecycle charges a rejected REST document before the next owne
 });
 
 interface PeopleView {
-  agentAccess?: { focusRead: boolean; guideRead: boolean };
+  agentAccess?: { focusRead: boolean; guideRead: boolean; focusWrite: boolean };
   departmentId: string | null;
   departmentArchived: boolean | null;
   id: string;
@@ -1528,20 +1399,20 @@ test('accounts.find reports independent active grants and reflects revocation on
   const find = () => call('accounts.find', { email: ' Member@Example.test ' });
   assert.equal((await call('accounts.find', { email: 'other@example.test' })).code, 'account_not_found');
   const account = await find();
-  assert.deepEqual(account.agentAccess, { focusRead: false, guideRead: false });
+  assert.deepEqual(account.agentAccess, { focusRead: false, guideRead: false, focusWrite: false });
   const { id } = account;
   await call('agentAccess.grantFocusRead', { id });
-  assert.deepEqual((await find()).agentAccess, { focusRead: true, guideRead: false });
+  assert.deepEqual((await find()).agentAccess, { focusRead: true, guideRead: false, focusWrite: false });
   await call('agentAccess.grantGuideRead', { id });
   const response = await f.request('/api/v1/accounts?email=member%40example.test', { headers });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ...account, agentAccess: { focusRead: true, guideRead: true } });
+  assert.deepEqual(await response.json(), { ...account, agentAccess: { focusRead: true, guideRead: true, focusWrite: false } });
   await call('agentAccess.revokeFocusRead', { id });
-  assert.deepEqual((await find()).agentAccess, { focusRead: false, guideRead: true });
+  assert.deepEqual((await find()).agentAccess, { focusRead: false, guideRead: true, focusWrite: false });
   await call('accounts.suspend', { id, revision: account.revision });
   const suspended = await find();
   assert.equal(suspended.suspended, true);
-  assert.deepEqual(suspended.agentAccess, { focusRead: false, guideRead: true });
+  assert.deepEqual(suspended.agentAccess, { focusRead: false, guideRead: true, focusWrite: false });
 });
 
 const accountListPath = '/api/v1/agent-access/accounts';
@@ -1565,12 +1436,12 @@ test('accounts.list returns registered accounts with their own grants in email o
     {
       id: member.id, name: 'member', email: 'member@example.test', approved: true, suspended: false, revision: 1,
       departmentId, departmentArchived: false, former: false, role: 'career-lead',
-      agentAccess: { focusRead: true, guideRead: true },
+      agentAccess: { focusRead: true, guideRead: true, focusWrite: false },
     },
     {
       id: owner.id, name: 'owner', email: 'owner@example.test', approved: true, suspended: false, revision: 1,
       departmentId: null, departmentArchived: null, former: false, role: null,
-      agentAccess: { focusRead: false, guideRead: false },
+      agentAccess: { focusRead: false, guideRead: false, focusWrite: false },
     },
   ] };
   // The approved but unregistered other@example.test has no account to audit.
@@ -1611,7 +1482,7 @@ test('staging advertises member focus consent by default while production requir
     const metadata = await f.request('/.well-known/oauth-protected-resource');
     if (environment === 'stage') {
       assert.equal(metadata.status, 200);
-      assert.deepEqual((await readJson<{scopes_supported: string[]}>(metadata)).scopes_supported, [focusScope, guideScope]);
+      assert.deepEqual((await readJson<{scopes_supported: string[]}>(metadata)).scopes_supported, [focusScope, guideScope, writeScope]);
       assert.equal((await f.request('/api/v1/departments')).status, 404);
     } else {
       assert.equal(metadata.status, 404);
@@ -1635,7 +1506,7 @@ test('anonymous MCP challenges for member consent while an explicitly scoped adm
   assert.equal(metadata.status, 200);
   assert.deepEqual(await metadata.json(), {
     resource: f.appOrigin + '/mcp', authorization_servers: [issuer],
-    scopes_supported: [focusScope, guideScope, 'lantern:admin'], bearer_methods_supported: ['header'],
+    scopes_supported: [focusScope, guideScope, writeScope, 'lantern:admin'], bearer_methods_supported: ['header'],
   });
   assert.equal(f.jwksRequests(), 0);
 
@@ -1844,7 +1715,7 @@ test('member MCP discovery works independently of the owner API and requires cur
   await f.db.admin.query("INSERT INTO memberships(user_id,department_id,role) VALUES($1,$2,'member')", [account.id, departmentId]);
   await f.db.runtime.query('INSERT INTO focus_read_grants(account_id,granted_by) VALUES ($1,$1)', [account.id]);
   const metadata = await readJson<{scopes_supported:string[]}>(await f.request('/.well-known/oauth-protected-resource'));
-  assert.deepEqual(metadata.scopes_supported, [focusScope, guideScope]);
+  assert.deepEqual(metadata.scopes_supported, [focusScope, guideScope, writeScope]);
   const initialize = rpc('initialize');
   const anonymous = await f.request('/mcp', mcpRequest(initialize));
   assert.equal(anonymous.status, 401);
@@ -2327,4 +2198,54 @@ test('Guide rejects selectors and rechecks active department, membership and sus
   await f.db.admin.query('UPDATE departments SET deleted_at=NULL WHERE id=$1', [next]);
   await f.db.admin.query('UPDATE users SET suspended_at=now() WHERE id=$1', [user.id]);
   assert.equal((await call()).status, 403);
+});
+
+const writeScope = 'lantern:focus:write';
+test('Draft MCP grants are opt-in, revocable and visible independently in both owner reports', async t => {
+  const f = await fixture('stage', memberSettings);
+  t.after(f.close);
+  await f.signIn('owner');
+  await f.signIn('member');
+  const headers = bearer(await f.sign());
+  const call = peopleCaller(f, headers);
+  const find = () => call('accounts.find', { email: 'member@example.test' });
+  const { id } = await find();
+  await call('agentAccess.grantFocusRead', { id });
+  await call('agentAccess.grantGuideRead', { id });
+  const verify = async (focusWrite: boolean) => {
+    const account = await find();
+    assert.deepEqual(account.agentAccess, { focusRead: true, guideRead: true, focusWrite });
+    const list = await readJson<{ accounts: PeopleView[] }>(await f.request(accountListPath, {headers}));
+    assert.deepEqual(list.accounts.find(a => a.id === id), account);
+    const result = await readJson<ToolResult<{ grants: { accountId: string }[] }>>(await f.request('/mcp',
+      mcpRequest(rpc('tools/call', { name: 'agentAccess.listFocusWrite' }), headers)));
+    assert.deepEqual(result.result.structuredContent.grants.map(g => g.accountId), focusWrite ? [id] : []);
+  };
+  await verify(false);
+  await call('agentAccess.grantFocusWrite', { id });
+  await call('agentAccess.grantFocusWrite', { id });
+  await verify(true);
+  const response = await f.request('/api/v1/agent-access/focus-write/' + id, { method: 'DELETE', headers });
+  assert.equal(response.status, 200);
+  await verify(false);
+  const receipts = await f.db.admin.query("SELECT action FROM owner_audit WHERE action LIKE '%FocusWrite' AND outcome='success' ORDER BY action");
+  assert.deepEqual(receipts.rows.map(row => row.action), [
+    'agentAccess.grantFocusWrite','agentAccess.grantFocusWrite','agentAccess.listFocusWrite',
+    'agentAccess.listFocusWrite','agentAccess.listFocusWrite','agentAccess.revokeFocusWrite',
+  ]);
+});
+
+test('Draft MCP rollout hides write registration and grant operations, retaining read administration', async t => {
+  for (const state of ['off','preview']) {
+    const f = await fixture('stage', { ...memberSettings, LANTERN_FEATURES: memberSettings.LANTERN_FEATURES + ',member-draft-mcp=' + state,
+      LANTERN_PREVIEW_EMAILS:'other@example.test' });
+    t.after(f.close);
+    await f.signIn('owner');
+    const headers = bearer(await f.sign());
+    const tools = await readJson<ToolResultList>(await f.request('/mcp', mcpRequest(rpc('tools/list'), headers)));
+    assert.ok(tools.result.tools.some(tool => tool.name === 'agentAccess.listFocusRead'));
+    assert.ok(!tools.result.tools.some(tool => tool.name.endsWith('FocusWrite')));
+    assert.equal((await f.request('/api/v1/agent-access/focus-write', {headers})).status,404);
+    if (state === 'off') assert.doesNotMatch(await (await f.request('/.well-known/oauth-protected-resource')).text(), /focus:write/);
+  }
 });

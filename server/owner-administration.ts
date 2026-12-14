@@ -16,6 +16,7 @@ import { isPeopleAction, ownerActionVisible, peopleOperation, peopleTools, type 
 type OwnerAction = DepartmentAction | PeopleAction;
 export interface OwnerPrincipal {
   memberGrantsEnabled: boolean;
+  draftGrantsEnabled: boolean;
   run(action: OwnerAction, args: unknown, inputFailure?: DepartmentError): Promise<Record<string,unknown>>;
 }
 
@@ -39,9 +40,11 @@ export async function linkedOwner(
   const account = resolvedAccount === undefined ? await findLinkedAccount(db, subject) : resolvedAccount;
   const memberGrantsEnabled = (owner: LinkedAccount | null) =>
     !!owner && featureEnabled(features, 'member-focus-mcp', owner.email);
+  const draftGrantsEnabled = (owner: LinkedAccount | null) =>
+    !!owner && featureEnabled(features, 'member-draft-mcp', owner.email);
   function refusal(account: LinkedAccount | null, action: string, expectedId?: string) {
     if (account && (!featureEnabled(features, 'owner-api', account.email)
-      || !ownerActionVisible(action, memberGrantsEnabled(account))))
+      || !ownerActionVisible(action, memberGrantsEnabled(account), draftGrantsEnabled(account))))
       return new DepartmentError(404, 'not_found', 'Not found.');
     if (!account || account.suspended || !ownerEmails.has(account.email) || (expectedId && account.id !== expectedId))
       return new DepartmentError(403, 'owner_required', 'Lantern owner access is required.');
@@ -60,6 +63,7 @@ export async function linkedOwner(
   if (!account) throw new Error('Owner identity unavailable.');
   return {
     memberGrantsEnabled: memberGrantsEnabled(account),
+    draftGrantsEnabled: draftGrantsEnabled(account),
     async run(action, args, inputFailure) {
       const client = await db.connect();
       const supportedFields: readonly string[] = isPeopleAction(action)
