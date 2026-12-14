@@ -1,4 +1,4 @@
-import { memberConsent, memberReadAccess, memberReadDenied, memberScopeHint, memberFocusScope, memberGuideScope } from './member-focus-mcp.js';
+import { memberConsent, memberAccess, memberReadDenied, memberScopeHint, memberFocusScope, memberGuideScope, memberWriteScope } from './member-focus-mcp.js';
 import { ownerActionVisible, peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
 import { randomUUID } from 'node:crypto';
 import { DepartmentError, isId, isObject, type DepartmentAction } from './department-lifecycle.js';
@@ -42,7 +42,11 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   }
 
   if (!ownerEnabled) router.all([...peoplePaths, departmentsPath, detailPath], (_req, res) => { res.status(404).json({error:'Not found.'}); });
-  if (!memberEnabled) router.all(peopleActions.filter(name => !ownerActionVisible(name, memberEnabled)).map(name => peopleTools[name].path),
+  // Hide disabled routes before authentication. linkedOwner checks preview eligibility for the verified account.
+  const available = (flag: string) => (features.states.get(flag) ?? 'off') !== 'off';
+  const draftEnabled = memberEnabled && available('member-draft-mcp');
+  const hiddenPaths = peopleActions.filter(name => !ownerActionVisible(name, available)).map(name => peopleTools[name].path);
+  if (hiddenPaths.length) router.all(hiddenPaths,
     (_req, res) => { res.status(404).json({error:'Not found.'}); });
   const resource = origin + mcpPath;
   const challenge = (requested?: string) =>
@@ -188,7 +192,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     res.status(204).end();
   });
   router.get(metadataPath, (_req, res) => {
-    res.json({ resource, authorization_servers: [jesusFilmIssuer], scopes_supported: [...(memberEnabled ? [memberFocusScope, memberGuideScope] : []), ...(ownerEnabled ? [scope] : [])], bearer_methods_supported: ['header'] });
+    res.json({ resource, authorization_servers: [jesusFilmIssuer], scopes_supported: [...(memberEnabled ? [memberFocusScope, memberGuideScope] : []), ...(draftEnabled ? [memberWriteScope] : []), ...(ownerEnabled ? [scope] : [])], bearer_methods_supported: ['header'] });
   });
   router.all(mcpPath, (req, _res, next) => {
     // MCP is independent of cookies and accepts requests from native clients
@@ -207,7 +211,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     const account = await findLinkedAccount(db, token.subject);
     const consent = memberConsent(token.scopes);
     if (memberEnabled && (consent.focus || consent.guide)) {
-      access.member = await memberReadAccess(db, token.subject, account, features, consent);
+      access.member = await memberAccess(db, token.subject, account, features, consent);
     }
     if (ownerEnabled && (!memberEnabled || token.scopes.includes(scope))) {
       // A dual-scope token may belong to a member who was never an owner.

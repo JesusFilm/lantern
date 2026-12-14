@@ -50,10 +50,10 @@ _Avoid_: Calling internal routes the API.
 A credential that JFP One issues to an app or agent acting for a signed-in person, valid only for Lantern's API and the scopes the person approved. It proves identity and consent; Lantern decides the person's authority.
 
 **MCP access**:
-Access to selected operations through Lantern's MCP server. Each connection acts for one signed-in person through a JFP One access token. The first operation lists active departments for linked owners in environments where the owner API is enabled. Member own-focus reads require a per-account grant and current department membership. The grant carries over when a member changes department.
+Access to selected operations through Lantern's MCP server. Each connection acts for one signed-in person through a JFP One access token. The first operation lists active departments for linked owners in environments where the owner API is enabled. Member own-focus reads require a per-account grant and current department membership. Draft authoring requires both focus read and write permissions. Grants carry over when a member changes department. Record access stays within the current department.
 
 **Agent access**:
-A planned per-person setting, granted and revoked by an owner, for which of a member's own-work and team actions their agents and apps may take with a JFP One access token. It defaults to none and never exceeds the person's own Lantern authority. Owner administration is authorized by the owner list.
+A per-person setting, granted and revoked by an owner, for which of a member's own-work and team actions their agents and apps may take with a JFP One access token. It defaults to none and never exceeds the person's own Lantern authority. Owner administration is authorized by the owner list.
 
 **Team API token**:
 Lantern's integration credential for an unattended server, such as the office TV: a named, expiring and revocable bearer token for reading one department’s team updates and cached profile pictures. It belongs to its creator and original department, depends on active approved membership, and grants no editing or account-management authority.

@@ -29,7 +29,7 @@ export function resolveFeatureConfig(env: NodeJS.ProcessEnv, environment: Lanter
   }));
   const fallback: FeatureState = environment === 'production' ? 'off' : 'on';
   const states = new Map(names.map(name => {
-    const optIn = name === 'owner-api' || (name === 'member-focus-mcp' && environment !== 'stage');
+    const optIn = name === 'owner-api' || (['member-focus-mcp', 'member-draft-mcp'].includes(name) && environment !== 'stage');
     return [name, settings.get(name) ?? (optIn ? 'off' : fallback)] as const;
   }));
   if ([...states.values()].includes('preview') && !previewEmails.size) throw new Error('LANTERN_PREVIEW_EMAILS is required while a feature is in preview.');
