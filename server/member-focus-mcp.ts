@@ -1,12 +1,15 @@
+import { cancelRemoval, createDraft, draftTools, updateDraft } from './member-draft.js';
+import type { PositionFocus } from '../shared/focus.js';
 import type { Pool, PoolClient } from 'pg';
 import { isAdmitted } from './admission.js';
 import { DepartmentError, isId, isObject } from './department-lifecycle.js';
 import { featureEnabled, type FeatureConfig } from './features.js';
 import { readMemberGuide } from './member-guide.js';
-import { listOwnedFocuses, readOwnedFocus } from './focus.js';
-import { AccessError, membership } from './membership.js';
+import { DraftConflict, listOwnedFocuses, readOwnedFocus } from './focus.js';
+import { AccessError, membership, membershipWrite } from './membership.js';
 import { findLinkedAccount, type LinkedAccount } from './delegated-account.js';
 
+export const memberWriteScope = 'lantern:focus:write';
 export const memberFocusScope = 'lantern:focus:read';
 const focusTools = [
   {
@@ -36,7 +39,11 @@ const guideTool = {
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 } as const;
 
-type MemberAction = (typeof focusTools)[number]['name'] | typeof guideTool.name;
+type MemberAction = (typeof focusTools)[number]['name'] | typeof guideTool.name | (typeof draftTools)[number]['name'];
+
+function isDraftAction(action: MemberAction): action is (typeof draftTools)[number]['name'] {
+  return draftTools.some(tool => tool.name === action);
+}
 
 export function memberReadDenied(scope: typeof memberGuideScope | typeof memberFocusScope) {
   return scope === memberGuideScope
@@ -49,8 +56,9 @@ async function eligibleMember(db: Pool | PoolClient, account: LinkedAccount | nu
     || !(await isAdmitted(db, account))) return;
   const department = await membership(db, account.id);
   if (!department) return;
-  const { rows: [grants] } = await db.query<{ focus: boolean; guide: boolean }>(`SELECT
+  const { rows: [grants] } = await db.query<{ focus: boolean; guide: boolean; write: boolean }>(`SELECT
     EXISTS (SELECT FROM focus_read_grants WHERE account_id=$1 AND revoked_at IS NULL) AS focus,
+    EXISTS (SELECT FROM focus_write_grants WHERE account_id=$1 AND revoked_at IS NULL) AS write,
     EXISTS (SELECT FROM guide_read_grants WHERE account_id=$1 AND revoked_at IS NULL) AS guide`, [account.id]);
   if (grants) return { userId: account.id, departmentId: department.id, grants };
 }
@@ -64,28 +72,64 @@ export async function memberScopeHint(db: Pool, account: LinkedAccount | null, f
 }
 
 export function memberConsent(scopes: readonly string[]) {
-  return { focus: scopes.includes(memberFocusScope), guide: scopes.includes(memberGuideScope) } as const;
+  return { write: scopes.includes(memberWriteScope), focus: scopes.includes(memberFocusScope), guide: scopes.includes(memberGuideScope) } as const;
 }
 
 type MemberConsent = ReturnType<typeof memberConsent>;
 
 async function memberAuthority(db: Pool | PoolClient, account: LinkedAccount | null, features: FeatureConfig, consent: MemberConsent) {
   const member = await eligibleMember(db, account, features);
-  if (!member) return;
+  if (!member || !account) return;
   const { userId, departmentId, grants } = member;
   const tools = [
     ...(grants.focus && consent.focus ? focusTools : []),
+    ...(grants.focus && consent.focus && grants.write && consent.write &&
+      featureEnabled(features, 'member-draft-mcp', account.email) ? draftTools : []),
     ...(grants.guide && consent.guide ? [guideTool] : []),
   ];
-  if (tools.length) return { userId, departmentId, tools };
+  if (tools.length) return { userId, departmentId, tools, datesEnabled: featureEnabled(features, 'smart-goal-target-date', account.email) };
 }
 
-export async function memberReadAccess(
+function numberedFocus(focus: PositionFocus) {
+  return {
+    ...focus, submitted: focus.latestRequestedVersion === focus.version,
+    sections: focus.sections.map((section, index) => ({
+      ...section, objectiveNumber: index + 1,
+      numberedGoals: section.goals.map((wording, goal) => ({goalNumber: goal + 1, wording})),
+    })),
+  };
+}
+
+export async function memberAccess(
   db: Pool, subject: string, account: LinkedAccount | null, features: FeatureConfig, consent: MemberConsent,
 ) {
   const access = await memberAuthority(db, account, features, consent);
   if (!access) return;
+  const {userId, departmentId} = access;
   async function run(action: MemberAction, args: unknown) {
+    if (isDraftAction(action)) {
+      try {
+        return await membershipWrite(db, async client => {
+          const current = await memberAuthority(client, await findLinkedAccount(client, subject), features, consent);
+          if (!current || current.userId !== userId || current.departmentId !== departmentId
+            || !current.tools.some(tool => tool.name === action))
+            throw new DepartmentError(403, 'draft_access_required', 'Current draft authoring access is required.');
+          if (action === 'focuses.cancelRemoval') return cancelRemoval(client, current, args);
+          const result = action === 'focuses.createDraft'
+            ? await createDraft(client, current, args)
+            : await updateDraft(client, current, args, current.datesEnabled);
+          return 'sections' in result ? numberedFocus(result) : result;
+        });
+      } catch (error) {
+        if (error instanceof DraftConflict) throw new DepartmentError(409, error.code, error.code === 'confirmed'
+          ? 'Confirmed focuses are locked.' : 'Call focuses.get again, redisplay the current choices and ask the member to reselect.');
+        if (error instanceof AccessError && error.status === 404)
+          throw new DepartmentError(404, 'focus_not_found', 'Position focus not found.');
+        if (error instanceof AccessError && error.status === 400)
+          throw new DepartmentError(400, 'invalid_input', error.message);
+        throw error;
+      }
+    }
     const client = await db.connect();
     try {
       await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -105,13 +149,7 @@ export async function memberReadAccess(
       } else {
         if (Object.keys(args).length !== 1 || !isId(args.id)) throw new DepartmentError(400, 'invalid_input', 'Choose a valid focus ID.');
         const focus = await readOwnedFocus(client, current.userId, current.departmentId, args.id.toLowerCase());
-        result = {
-          ...focus, submitted: focus.latestRequestedVersion === focus.version,
-          sections: focus.sections.map((section, index) => ({
-            ...section, objectiveNumber: index + 1,
-            numberedGoals: section.goals.map((wording, goal) => ({goalNumber: goal + 1, wording})),
-          })),
-        };
+        result = numberedFocus(focus);
       }
       await client.query('COMMIT');
       return result;
@@ -126,4 +164,4 @@ export async function memberReadAccess(
   }
   return { tools: access.tools, run };
 }
-export type MemberAccess = NonNullable<Awaited<ReturnType<typeof memberReadAccess>>>;
+export type MemberAccess = NonNullable<Awaited<ReturnType<typeof memberAccess>>>;

@@ -15,7 +15,7 @@ import { featureEnabled, type FeatureConfig } from './features.js';
 import { isPeopleAction, ownerActionVisible, peopleOperation, peopleTools, type PeopleAction } from './owner-people.js';
 type OwnerAction = DepartmentAction | PeopleAction;
 export interface OwnerPrincipal {
-  memberGrantsEnabled: boolean;
+  visible(action: string): boolean;
   run(action: OwnerAction, args: unknown, inputFailure?: DepartmentError): Promise<Record<string,unknown>>;
 }
 
@@ -37,11 +37,13 @@ export async function linkedOwner(
   resolvedAccount?: LinkedAccount | null,
 ): Promise<OwnerPrincipal> {
   const account = resolvedAccount === undefined ? await findLinkedAccount(db, subject) : resolvedAccount;
-  const memberGrantsEnabled = (owner: LinkedAccount | null) =>
+  const grantReportingEnabled = (owner: LinkedAccount | null) =>
     !!owner && featureEnabled(features, 'member-focus-mcp', owner.email);
+  const visible = (owner: LinkedAccount | null, action: string) =>
+    !!owner && ownerActionVisible(action, flag => featureEnabled(features, flag, owner.email));
   function refusal(account: LinkedAccount | null, action: string, expectedId?: string) {
     if (account && (!featureEnabled(features, 'owner-api', account.email)
-      || !ownerActionVisible(action, memberGrantsEnabled(account))))
+      || !visible(account, action)))
       return new DepartmentError(404, 'not_found', 'Not found.');
     if (!account || account.suspended || !ownerEmails.has(account.email) || (expectedId && account.id !== expectedId))
       return new DepartmentError(403, 'owner_required', 'Lantern owner access is required.');
@@ -59,7 +61,7 @@ export async function linkedOwner(
   }
   if (!account) throw new Error('Owner identity unavailable.');
   return {
-    memberGrantsEnabled: memberGrantsEnabled(account),
+    visible: action => visible(account, action),
     async run(action, args, inputFailure) {
       const client = await db.connect();
       const supportedFields: readonly string[] = isPeopleAction(action)
@@ -90,7 +92,7 @@ export async function linkedOwner(
         const denied = refusal(current, action, account.id);
         if (denied) throw denied;
         const result = isPeopleAction(action)
-          ? await peopleOperation(client, action, args, ownerEmails, account.id, memberGrantsEnabled(current))
+          ? await peopleOperation(client, action, args, ownerEmails, account.id, grantReportingEnabled(current))
           : await departmentOperation(client, account.id, action, args);
         const receiptTarget = 'id' in result && isId(result.id) ? result.id : target;
         await recordReceipt(client, request, account.id, action, receiptTarget, 'success',related);
