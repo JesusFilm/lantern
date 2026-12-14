@@ -1,0 +1,84 @@
+name: Lantern release notes
+on:
+  workflow_run:
+    workflows: [Deploy production]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        description: Preview new changes, prepare the initial archive, or publish an exact reviewed preview
+        options: [preview, backfill, publish]
+        default: preview
+        required: true
+      preview_reference:
+        description: Run ID and attempt from the reviewed summary (publish only)
+        type: string
+permissions: {}
+concurrency:
+  group: lantern-release-notes
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: >-
+      github.repository == 'JesusFilm/lantern' && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.mode != 'publish') ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.path == '.github/workflows/promote.yml' &&
+        github.event.workflow_run.repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: coach-eval
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: read
+    outputs:
+      automatic: ${{ steps.notes.outputs.automatic }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: '26.13.1', cache: npm }
+      - run: npm ci --ignore-scripts
+      - id: notes
+        name: Draft verified production changes with Qwen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COACH_EVAL_QWEN_KEY: ${{ secrets.COACH_EVAL_QWEN_KEY }}
+          COACH_EVAL_GATEWAY_URL: ${{ vars.COACH_EVAL_GATEWAY_URL }}
+          MODE: ${{ inputs.mode || 'preview' }}
+          NOTES_OUTPUT: ${{ runner.temp }}/lantern-notes
+        run: node --import tsx tools/release/notes/run.mjs "$MODE"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lantern-notes-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lantern-notes
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: preview
+    if: >-
+      !cancelled() && github.repository == 'JesusFilm/lantern' && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.mode == 'publish') ||
+       (github.event_name == 'workflow_run' && vars.RELEASE_NOTES_AUTO_PUBLISH == 'true' &&
+        needs.preview.result == 'success' && needs.preview.outputs.automatic == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: '26.13.1' }
+      - name: Publish exact preview and advance the release feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_REFERENCE: ${{ inputs.preview_reference }}
+          AUTO_PUBLISH: ${{ vars.RELEASE_NOTES_AUTO_PUBLISH }}
+          NOTES_OUTPUT: ${{ runner.temp }}/approved-notes
+        run: node tools/release/notes/run.mjs publish

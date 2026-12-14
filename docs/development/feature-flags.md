@@ -67,6 +67,8 @@ The repository owner releases the feature in Railway. Each variable change redep
 4. Optionally, add `flag: released` to the issue and related pull requests to record that the flag is on in production. The reminder reads issue labels only, and skips issues with this label. The label describes the flag's state; it does not mean that every related issue is fixed or has passed QA.
 5. If a problem appears, set the feature back to `off`, and remove `flag: released` from any issues and pull requests where it was added. Data the feature already saved stays in the database.
 
+[Product release notes](../operations/release-notes.md) follow the implementing PR’s first verified production deployment, even when its flag is off. The rollout state and `flag: released` label do not control publication or create a second note.
+
 ## Remove the flag
 
 Once the feature is on in production and has settled, remove its name from the registry together with every guard and client check, and delete the tests for the hidden state. The leftover entry in `LANTERN_FEATURES` is harmless; remove it when convenient.

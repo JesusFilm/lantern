@@ -125,8 +125,8 @@ jobs:
           JS
       - uses: actions/upload-artifact@v7
         with:
-          name: production-evidence-${{ env.RELEASE_SHA }}
+          # Keep successful attempts available even if this run is rerun later.
+          name: production-evidence-${{ env.RELEASE_SHA }}${{ github.run_attempt > 1 && format('-attempt-{0}', github.run_attempt) || '' }}
           path: production-evidence.json
           if-no-files-found: error
-          overwrite: true
           retention-days: 90
