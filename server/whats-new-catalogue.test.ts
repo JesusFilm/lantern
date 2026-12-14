@@ -32,14 +32,14 @@ async function fixture(t: TestContext) {
   return { root, source, add };
 }
 
-test('a text-only fix needs no action, flag or screenshot', async (t) => {
+test('a text-only fix needs no action or screenshot', async (t) => {
   const { source, add } = await fixture(t);
   await add('fix-dates', fix);
   assert.deepEqual(await buildCatalogue(source), [
     {
       id: 'fix-dates',
       title: 'Correct dates',
-      authoredDate: '2024-02-29',
+      date: '2024-02-29',
       type: 'fix',
       summary: 'See the right day in your timezone.',
       body: [{ type: 'markdown', markdown: 'Read the [Guide](/?page=guide) for **examples**.' }],
@@ -54,7 +54,6 @@ title: More room
 date: 2026-12-15
 summary: Collapse the sidebar.
 type: improvement
-flag: sidebar-collapse
 action:
   label: Open position focuses
   url: /?page=focuses
@@ -87,10 +86,9 @@ test('interleaved illustrations preserve Markdown, reading order and action', as
     {
       id: 'more-room',
       title: 'More room',
-      authoredDate: '2026-12-15',
+      date: '2026-12-15',
       type: 'improvement',
       summary: 'Collapse the sidebar.',
-      flag: 'sidebar-collapse',
       action: { label: 'Open position focuses', url: '/?page=focuses' },
       body: [
         { type: 'markdown', markdown: '## Try it\n\n- Select **Collapse**.\n- Keep *writing*.' },
@@ -117,7 +115,8 @@ test('metadata errors identify the offending source and field', async (t) => {
     ['summary: >', 'summary: true\nother: >', 'other'],
     ['summary: >\n  See the right day\n  in your timezone.', 'summary: []', 'summary'],
     ['type: fix', 'type: news', 'type'],
-    ['type: fix', 'type: fix\nflag: unknown', 'flag'],
+    ['type: fix', 'type: fix\nflag: sidebar-collapse', 'Unexpected field flag'],
+    ['type: fix', 'type: fix\nflag: unknown', 'Unexpected field flag'],
     ['type: fix', 'type: fix\naction: { label: Read }', 'url'],
     ['type: fix', 'type: fix\naction: { url: / }', 'label'],
     ['type: fix', 'type: fix\naction: { label: Read, url: https://example.org }', 'url'],

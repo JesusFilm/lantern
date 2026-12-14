@@ -1,4 +1,3 @@
-import { featureNames } from '../shared/features.js';
 import sharp from 'sharp';
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -10,8 +9,7 @@ export interface Announcement {
   type: 'feature' | 'improvement' | 'fix';
   title: string;
   summary: string;
-  authoredDate: string;
-  flag?: string;
+  date: string;
   action?: { label: string; url: string };
   body: ({ type: 'markdown'; markdown: string } | { type: 'image'; index: number })[];
   images: { filename: string; alt: string }[];
@@ -97,25 +95,21 @@ function parseEntry(source: string, id: string): Announcement {
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(source);
   if (!match) throw new Error('Expected YAML frontmatter.');
   const fields = mapping(parse(match[1]!, { maxAliasCount: 0 }),
-    ['id', 'title', 'date', 'type', 'summary', 'flag', 'action']);
+    ['id', 'title', 'date', 'type', 'summary', 'action']);
   if (id !== fields.id || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
     throw new Error('Expected a unique slug id matching its folder.');
   }
-  const authoredDate = required(fields.date, 'date');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(authoredDate) || !Number.isFinite(Date.parse(authoredDate))
-      || new Date(authoredDate).toISOString().slice(0, 10) !== authoredDate) {
+  const date = required(fields.date, 'date');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))
+      || new Date(date).toISOString().slice(0, 10) !== date) {
     throw new Error('Invalid calendar date.');
   }
   const type = fields.type;
   if (type !== 'feature' && type !== 'improvement' && type !== 'fix') throw new Error('Invalid announcement type.');
   const entry: Announcement = {
-    id, type, authoredDate, title: required(fields.title, 'title'),
+    id, type, date, title: required(fields.title, 'title'),
     summary: required(fields.summary, 'summary'), ...parseBody(match[2]!),
   };
-  if ('flag' in fields) {
-    entry.flag = required(fields.flag, 'flag');
-    if (!featureNames.includes(entry.flag)) throw new Error('Unknown feature flag.');
-  }
   if ('action' in fields) {
     const action = mapping(fields.action, ['label', 'url']);
     entry.action = { label: required(action.label, 'action label'), url: lanternUrl(required(action.url, 'action url')) };
