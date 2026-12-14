@@ -67,8 +67,12 @@ export async function grantApplicationPrivileges(db: Database, roles: DatabaseRo
   await db.query(`GRANT USAGE ON SCHEMA ${schema} TO ${runtime}, ${admin}`);
   await db.query(`GRANT SELECT ON schema_migrations, approved_emails, users, departments, memberships, position_focuses, sessions, login_attempts TO ${runtime}, ${admin}`);
   await db.query(`GRANT EXECUTE ON FUNCTION owner_set_suspension(uuid,boolean),owner_set_lead(uuid,uuid,uuid),owner_approve_email(text),create_owner_department(uuid,text),change_owner_department(uuid,integer,text,text) TO ${runtime}`);
-  await db.query(`GRANT SELECT ON focus_read_grants, guide_read_grants TO ${runtime}, ${admin}`);
-  await db.query(`GRANT INSERT (account_id,granted_by), UPDATE (revoked_by,revoked_at) ON focus_read_grants, guide_read_grants TO ${runtime}`);
+  await db.query(`GRANT SELECT ON draft_removal_previews TO ${runtime}, ${admin}`);
+  await db.query(`GRANT INSERT, UPDATE (version,preview_id,change_hash,expires_at) ON draft_removal_previews TO ${runtime}`);
+  await db.query(`GRANT SELECT ON draft_creation_keys TO ${runtime}, ${admin}`);
+  await db.query(`GRANT INSERT ON draft_creation_keys TO ${runtime}`);
+  await db.query(`GRANT SELECT ON focus_read_grants, guide_read_grants, focus_write_grants TO ${runtime}, ${admin}`);
+  await db.query(`GRANT INSERT (account_id,granted_by), UPDATE (revoked_by,revoked_at) ON focus_read_grants, guide_read_grants, focus_write_grants TO ${runtime}`);
   await db.query(`GRANT INSERT ON owner_audit TO ${runtime}`);
   await db.query(`GRANT SELECT ON owner_audit TO ${admin}`);
   await db.query(`GRANT SELECT,INSERT,UPDATE ON owner_rate_limits TO ${runtime}`);

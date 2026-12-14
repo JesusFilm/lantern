@@ -4,6 +4,8 @@ Lantern helps team members prepare a position focus and agree it with their care
 
 ## Business rules
 
+[What’s New in Lantern](rules/whats-new.md) is a standalone page for signed-in active members who know the `/whats-new` link. It has no navigation entry or rollout flag. Engineers choose when to publish illustrated updates through a content PR.
+
 The [review, confirmation and cycle rules](rules/review-and-confirmation.md) define current intent, exceptions and open decisions for that area. Other areas remain described below until migrated.
 
 ## Product behavior
@@ -90,6 +92,8 @@ PostgreSQL stores account, membership and focus data. Saves detect concurrent ed
 Members with delegated focus-read access can list and open their own focuses through MCP. An owner grants access to the account. A transfer gives the member access only to their own focuses in the new active department. Revoking the grant denies the next request. [Read contract](api/member-focus-reads.md)
 
 Members can also let their agent read the Guide through MCP. A separate Guide grant from an owner and active membership are required, including for owners and career leads reading as members. The agent receives the browser’s objective and SMART lessons separately from the current department’s mission and active initiatives. Illustrative goal dates use the Auckland team calendar across both views. An empty mission stays unknown. This read has no model call and never opens or changes a focus or review. [Prepare my draft](api/member-focus-reads.md#prepare-my-draft)
+
+With separate read and write consent and owner grants, members and career leads may create and edit only their own drafts through MCP. Numbers belong to the selected focus and saved version. On conflict the agent shows current choices and asks again. Removing a goal or objective requires a preview and explicit confirmation of the same change, including on full saves. Incomplete drafts are allowed. Saving never requests review. Confirmed focuses remain locked. [Prepare my draft](api/member-focus-reads.md#prepare-my-draft)
 
 ## Delivery and scope
 

@@ -2,11 +2,11 @@
 
 [Choose a connection](#choose-a-connection) · [Codex](#codex-cli) · [Claude](#claude-code) · [Owner authorization](#owner-authorization) · [Audit grants](#audit-grants) · [Switch people](#switch-people-or-scopes) · [Test access](#test-access) · [Troubleshoot](#troubleshoot)
 
-**Already connected?** Run `/mcp` in a fresh chat. To check everyone’s grants, ask your owner connection to [run `accounts.list`](#audit-grants). If only the Guide is missing, check `accounts.find` for `agentAccess.guideRead`, then check that the **member** login requested `lantern:guide:read`.
+**Already connected?** For editing, [add draft access to the member login](#add-draft-access-to-an-existing-login). Keep the owner entry for grants. Run `/mcp` in a fresh chat. To check everyone’s grants, ask your owner connection to [run `accounts.list`](#audit-grants). If only the Guide is missing, check `accounts.find` for `agentAccess.guideRead`, then check that the **member** login requested `lantern:guide:read`.
 
-**First time?** Ask the owner to [approve your exact email](#owner-authorization) first. Then sign in to the [staging app](https://lantern-staging.up.railway.app) or [production app](https://ds-lantern.jesusfilm.org) through JFP One to link your account. For member reads, confirm enrollment and the desired grants. Register one entry below, log in with that same JFP One account and [test access](#test-access).
+**First time?** Ask the owner to [approve your exact email](#owner-authorization) first. Then sign in to the [staging app](https://lantern-staging.up.railway.app) or [production app](https://ds-lantern.jesusfilm.org) through JFP One to link your account. For member access, confirm enrollment and the desired grants. Register one entry below, log in with that same JFP One account and [test access](#test-access).
 
-> **Production rollout.** Keep `member-focus-mcp` off in production for the [schema 29 release](../operations/releasing.md#member-focus-reads-and-guide-schema-29). Production member and lead commands are for **after** the owner authorizes and enables access. Until then, use staging for member work and grant audits. A production owner with `owner-api` enabled can still use `departments.list` and the basic `accounts.find`.
+> **Production rollout.** Follow the [schema 30 release](../operations/releasing.md#draft-authoring-schema-30). Keep `member-draft-mcp` off in production pending owner activation. Preserve the existing read rollout. Use staging with synthetic accounts for draft testing.
 
 ## Choose a connection
 
@@ -17,17 +17,18 @@
 | Member’s own work | `lantern-stage-member` | `lantern-production-member` · after activation |
 | Career lead’s own work | `lantern-stage-lead` | `lantern-production-lead` · after activation |
 
-Names are local. Keep an existing name if its URL, scopes and signed-in person match. **Pick one row and one environment per login.** An owner who is also a career lead typically keeps two entries, one for administration and one for their own work. A lead uses member scopes for their own work. The lead entry gives no access to other people’s focuses.
+Names are local. Keep an existing name if its URL, scopes and signed-in person match. **Pick one row and one environment per login.** An owner who is also a career lead typically keeps two entries, one for administration and one for their own work. A lead uses member scopes for their own work. The lead entry gives no access to other people’s focuses. If you are owner, career lead and member under the same email, keep your admin entry and use **one** lead or member entry for your own drafts. Grant the account behind that second login, even when it is your own owner account.
 
 | What to approve in JFP One | OAuth scope | Lantern authorization | MCP tools |
 | --- | --- | --- | --- |
 | Administer Lantern | `lantern:admin` | Linked owner on the environment allowlist | `departments.*`, `approvals.*`, `careerLeads.*`, `accounts.*`, `agentAccess.*` |
 | Read my position focuses | `lantern:focus:read` | `focusRead` | `focuses.list`, `focuses.get` |
+| Edit my position focus drafts | `lantern:focus:write` **and** `lantern:focus:read` | `focusWrite` **and** `focusRead` | `focuses.createDraft`, `focuses.updateDraft`, `focuses.cancelRemoval` |
 | Read the Lantern Guide and department direction | `lantern:guide:read` | `guideRead` | `guide.get` |
 
-Owner operations require `owner-api`. For grants, `accounts.list` and the `agentAccess` field on `accounts.find`, the owner also needs `member-focus-mcp`. Member reads require that flag for the **member**, the matching grant and scope, approval and active membership in an active department. Suspension blocks access. The [operation inventory](inventory.md) lists each tool.
+Owner operations require `owner-api`. For grants, `accounts.list` and the `agentAccess` field on `accounts.find`, the owner also needs `member-focus-mcp`. Member reads require that flag for the **member**, the matching grant and scope, approval and active membership in an active department. Draft authoring requires both focus permissions and both `member-focus-mcp` and `member-draft-mcp` for the author. The owner needs both flags plus `owner-api` to manage draft grants. Account reports show all three grant states whenever grant reporting is available, even if writing is hidden. Guide access is optional. Suspension blocks access. The [operation inventory](inventory.md) lists each tool.
 
-`owner-api` requires opt-in everywhere. `member-focus-mcp` defaults on in staging and off in production and local development. Check the [flag report](../development/feature-flags.md#inspect-the-current-state) and confirm preview eligibility separately for each person. Staging approvals, grants and logins do not carry over to production. Leave production flags and grants unchanged during staging tests.
+`owner-api` requires opt-in everywhere. Both member flags default on in staging and off in production and local development. Check the [flag report](../development/feature-flags.md#inspect-the-current-state) and confirm preview eligibility separately for each person. Staging approvals, grants and logins do not carry over to production. Leave production flags and grants unchanged during staging tests.
 
 The command syntax below was checked with Codex CLI 0.177.4 and Claude Code 2.1.309 using synthetic OAuth. Check installed versions with `codex --version` or `claude --version`.
 
@@ -35,7 +36,7 @@ The command syntax below was checked with Codex CLI 0.177.4 and Claude Code 2.1.
 
 ### Register in Codex
 
-Run `codex mcp list` and `codex mcp get lantern-staging` in Terminal, using your entry name. Codex CLI 0.177.4 omits requested scopes from `get`. Check `scopes` in `~/.codex/config.toml`. Copy **only the missing sections you need** into that file. Both member reads are shown. Delete any unwanted scope before signing in.
+Run `codex mcp list` and `codex mcp get lantern-staging` in Terminal, using your entry name. Codex CLI 0.177.4 omits requested scopes from `get`. Check `scopes` in `~/.codex/config.toml`. Copy **only the missing sections you need** into that file. Both member reads are shown. For writing, use the [draft scope list](#add-draft-access-to-an-existing-login) in the same section. Delete any unwanted scope before signing in.
 
 ```toml
 [mcp_servers.lantern-staging]
@@ -111,7 +112,7 @@ To override scopes for **one login**, append `--scopes lantern:guide:read`, `--s
 
 ### Register in Claude
 
-Run `claude mcp list` and `claude mcp get lantern-staging`, substituting your entry name. These commands can check server connectivity. Run **only the missing line you need** in Terminal. `--scope user` saves the configuration for your user. `oauth.scopes` selects the OAuth permissions as one **space-separated string**. Keep just one permission if testing a single grant.
+Run `claude mcp list` and `claude mcp get lantern-staging`, substituting your entry name. These commands can check server connectivity. Run **only the missing line you need** in Terminal. `--scope user` saves the configuration for your user. `oauth.scopes` selects the OAuth permissions as one **space-separated string**. Keep just one permission if testing a single read. For editing, use the [draft registration](#add-draft-access-to-an-existing-login).
 
 ```sh
 claude mcp add-json --scope user lantern-staging '{"type":"http","url":"https://lantern-staging.up.railway.app/mcp","oauth":{"scopes":"lantern:admin"}}'
@@ -145,6 +146,32 @@ Run one command at a time. Check the browser account, environment and permission
 
 After logout, remove an unwanted user entry with `claude mcp remove --scope user lantern-stage-member`, substituting its exact name. For an existing definition in a different configuration scope, check where it was saved before changing it. [Claude Code MCP reference](https://code.claude.com/docs/en/mcp#restrict-oauth-scopes)
 
+## Add draft access to an existing login
+
+1. Pick the environment and check the existing URL and signed-in email. Leave the owner entry and its `lantern:admin` consent alone. [Record the starting grants](#audit-grants). Follow [owner authorization](#owner-authorization) to add only the missing permissions on the **author’s** account.
+2. Keep `lantern:focus:read` and add `lantern:focus:write`. The examples retain Guide too. Omit `lantern:guide:read` if you do not need it. Substitute your existing entry name throughout. Use the corresponding URL from the table for an authorized environment.
+
+**Codex CLI** — log out with `codex mcp logout lantern-stage-lead`. Replace just the scopes line under the existing `[mcp_servers.lantern-stage-lead]` in `~/.codex/config.toml`.
+
+```toml
+scopes = ["lantern:focus:read", "lantern:focus:write", "lantern:guide:read"]
+```
+
+```sh
+codex mcp login lantern-stage-lead --oauth-client-registration dcr
+```
+
+**Claude Code** — check the configuration scope first. For a standard user entry, save its original settings privately, then replace only that entry. For a new name, skip logout and removal.
+
+```sh
+claude mcp logout lantern-stage-lead
+claude mcp remove --scope user lantern-stage-lead
+claude mcp add-json --scope user lantern-stage-lead '{"type":"http","url":"https://lantern-staging.up.railway.app/mcp","oauth":{"scopes":"lantern:focus:read lantern:focus:write lantern:guide:read"}}'
+claude mcp login lantern-stage-lead
+```
+
+Verify **Staging Lantern**, **Read my position focuses**, **Edit my position focus drafts** and Guide only if requested. Stop on unexpected administration or environment. Start a fresh chat and inspect `/mcp`. If a cached client registration predates writing, a new login can still lack permission. Register a fresh name with the same URL and desired scopes and sign in again. Read-only logins and grants remain read-only.
+
 ## Owner authorization
 
 1. **Establish the owner once per environment.** The environment operator checks `owner-api`, the owner’s exact verified email in `LANTERN_ADMIN_API_OWNER_EMAILS` and first sign-in approval. Follow [environment owner setup](owner-onboarding.md#environment-owner-setup) for bootstrap or [production activation](owner-onboarding.md#production-activation-on-a-mac) for a first rollout. The browser flag report owner is configured separately.
@@ -153,14 +180,19 @@ After logout, remove an unwanted user entry with `claude mcp remove --scope user
 4. **Check enrollment.** Find the registered person with `accounts.find` and their exact email.
    - For an ordinary member, the career lead enrolls the registered account through the Lantern UI.
    - For an authorized first lead, the owner checks `careerLeads.get` with the department `id`. Only for a vacancy, use [`careerLeads.assign`](owner-people.md#operations) with the department `id`, current department `revision` and incoming `accountId`. Stop if there is already a lead. Assigning a lead changes their role and grants no MCP permissions.
-   - Repeat `accounts.find`. For member reads, check `approved: true`, `suspended: false`, the right `departmentId`, `former: false`, `departmentArchived: false` and role `member` or `career-lead`. Stop on an ambiguous identity or unexpected department.
-5. **Grant only the intended reads.** Use the **account** `id` from that lookup, including when authorizing your own account. Each grant or revoke takes `{"id":"<account UUID>"}`. Recheck `accounts.find` after each change.
+   - Repeat `accounts.find`. For member work, check `approved: true`, `suspended: false`, the right `departmentId`, `former: false`, `departmentArchived: false` and role `member` or `career-lead`. Stop on an ambiguous identity or unexpected department.
+5. **Grant only the intended permissions.** Use the **account** `id` from that lookup, including when authorizing your own account. Each grant or revoke takes `{"id":"<account UUID>"}`. Recheck `accounts.find` after each change.
 6. **Have the person consent.** Use their member or lead entry and a fresh chat. A person can consent before a grant exists, but the tool stays unavailable until both checks pass.
 
 | Grant field | Grant | Revoke | List active grants with `{}` |
 | --- | --- | --- | --- |
 | `agentAccess.focusRead` | `agentAccess.grantFocusRead` | `agentAccess.revokeFocusRead` | `agentAccess.listFocusRead` |
+| `agentAccess.focusWrite` | `agentAccess.grantFocusWrite` | `agentAccess.revokeFocusWrite` | `agentAccess.listFocusWrite` |
 | `agentAccess.guideRead` | `agentAccess.grantGuideRead` | `agentAccess.revokeGuideRead` | `agentAccess.listGuideRead` |
+
+For a draft, use this **staging write** prompt with the exact synthetic email and expected department. Save the starting values first.
+
+> Use only lantern-staging. Call accounts.find with {"email":"member@example.test"} and match departmentId to MCP QA A via departments.list. Stop unless approved is true, role is member or career-lead, suspended, former and departmentArchived are false, and all three grant fields are present. Using the returned account id, grant only missing focusRead via agentAccess.grantFocusRead and focusWrite via agentAccess.grantFocusWrite. Keep guideRead unchanged. Repeat accounts.find and match the same ID in accounts.list. Verify both focus grants are true. Make no other changes.
 
 For example, to add Guide for one synthetic account, replace the email and department before using this **staging write** prompt.
 
@@ -178,7 +210,7 @@ Paste one prompt into Codex or Claude. Use your exact owner entry name. The firs
 
 **Read the results carefully.** A grant can remain active after suspension or the end of membership. A former member may still have a role and department ID. Check eligibility separately. The grant fields cannot tell you which scopes someone approved for a particular client.
 
-For department names, also ask for `departments.list` and match IDs. To see who granted access and when, use the corresponding grant list above and match `accountId`. On an older release without `accounts.list`, use both grant lists. They omit people with no grants.
+For department names, also ask for `departments.list` and match IDs. To see who granted access and when, use the corresponding grant list above and match `accountId`. On an older release without `accounts.list`, use the available grant lists. They omit people with no grants.
 
 ## Switch people or scopes
 
@@ -194,12 +226,13 @@ Use a fresh chat in either CLI. Record the original grants before any staging ch
 | Test as | Prompt or check | Expected |
 | --- | --- | --- |
 | Owner | Use only lantern-staging. Call departments.list with no arguments. Report success and field names only. | Active department IDs and names, or an empty list. An admin-only login has no member tools. |
-| Member | Use only lantern-stage-member. Call focuses.list and guide.get with no arguments. Report only which calls succeeded. | With both grants and scopes, own focuses and the current department’s Guide. An empty focus list is valid. |
+| Member | Use only lantern-stage-member. Call focuses.list and guide.get with no arguments. Report only which calls succeeded. | With both read grants and scopes, own focuses and the current department’s Guide. An empty focus list is valid. |
 | Career lead | Use only lantern-stage-lead. Call focuses.list with no arguments. Report only the count. | Only the lead’s own focuses. Check against the same person’s workspace. |
-| Single permission | Give a staging member only Guide and consent to both scopes. | `guide.get` works. `focuses.list` and `focuses.get` stay unavailable. |
-| Revocation | With both grants and scopes, revoke only Guide. Repeat the two member calls with the same login. | Guide fails immediately and focus read still works. Restore the original grants. |
+| Draft author | Use only lantern-stage-lead. List tools and call focuses.list. Make no writes. | Both focus grants and consents expose all three draft tools as well as the two reads. Follow [Prepare my draft](member-focus-reads.md#prepare-my-draft). |
+| Single permission | Give a staging member only Guide and consent to both read scopes. | `guide.get` works. `focuses.list` and `focuses.get` stay unavailable. |
+| Revocation | With both read grants and scopes, revoke only Guide. Repeat the two member calls with the same login. | Guide fails immediately and focus read still works. Restore the original grants. |
 
-Follow the [owner denial check](owner-onboarding.md#sign-in-with-codex-on-a-mac), [focus isolation walkthrough](member-focus-reads.md#open-my-focus) and [Guide walkthrough](member-focus-reads.md#prepare-my-draft) for release evidence.
+Follow the [owner denial check](owner-onboarding.md#sign-in-with-codex-on-a-mac), [focus isolation walkthrough](member-focus-reads.md#open-my-focus) and [Guide and draft walkthrough](member-focus-reads.md#prepare-my-draft) for release evidence.
 
 ## Troubleshoot
 
@@ -210,6 +243,8 @@ Follow the [owner denial check](owner-onboarding.md#sign-in-with-codex-on-a-mac)
 | A member entry asks for admin consent or reports owner access required | Stop. With only `owner-api` on, a member login can receive HTTP 403. Non-owners can see an owner requirement and owners can see `insufficient_scope` for `lantern:admin`. Check the member rollout. Never add admin consent to a member entry to fix this. |
 | An admin entry asks for member scopes | With only `member-focus-mcp` on, admin-only login can return HTTP 403 `insufficient_scope`. Check `owner-api` and preview access before retrying. Keep the owner entry admin-only. |
 | Owner gets HTTP 403 | Verify `lantern:admin`, the linked browser identity, suspension and the environment’s owner allowlist. Resolve [ambiguous identities](../operations/identity-cutover.md) before continuing. |
+| Reads work but writing is absent | Verify schema 30 and Forge Auth support, then `member-draft-mcp` for the author and grant administrator, both focus grants and explicit write consent. Check [cached registrations](#add-draft-access-to-an-existing-login). |
+| `stale_version`, `confirmed` or `invalid_preview` | Reopen the focus and show the current choices. Never replay by number on a later version. A confirmed focus is locked. Preview again after cancellation, expiry or any proposed change. |
 | Missing member tool or HTTP 403 | Check that account’s grant, active membership, approval, suspension, preview eligibility and the scopes consented to on this entry. A combined login can still connect with one permission. |
 | HTTP 409 `account_unlinked` or `account_ambiguous` | Confirm the person linked their account by signing in to this environment. Stop on a collision and use [identity recovery](../operations/identity-cutover.md). Never choose between competing identities from the directory. |
-| HTTP 404, missing `agentAccess` or unknown tool | Check release, URL, both flags and the relevant preview list. A missing grant field means unknown. Only an explicit `false` means no active grant. Start a fresh chat to refresh discovery. |
+| HTTP 404, missing `agentAccess` or unknown tool | Check release, URL, applicable flags and the relevant preview list. A missing grant field means unknown. Only an explicit `false` means no active grant. Start a fresh chat to refresh discovery. |

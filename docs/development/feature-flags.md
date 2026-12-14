@@ -6,6 +6,8 @@ Read this before adding behavior that users would notice, and when releasing or 
 
 Put new screens, controls and workflows behind a flag, so they can reach production hidden. They can be tested on staging and, using `preview`, by selected accounts in production. QA's issue verification does not gate deployment or production preview. The manual checks required by [Releasing](../operations/releasing.md), including real staging sign-in for auth, OAuth and admission-policy changes, still apply. Jaco decides when to enable a feature for everyone, normally after QA passes; the owner tries the feature in production preview before enabling it for everyone.
 
+The direct-link-only [What’s New page](../rules/whats-new.md) is an exception. It has no rollout or per-entry flag. Publish an announcement only when its intended readers can use the change. A linked feature keeps its own access and rollout checks.
+
 The owner-only `/ops/feature-flags` reporting page is an exception: its owner email setting controls access and is disabled when unset; it has no separate flag. See [ADR 0017](../adrs/0017-owner-flag-reporting.md).
 
 A flag cannot hide these, so do not add one for them:
@@ -44,6 +46,8 @@ states. Follow the [slice release decision](../operations/releasing.md#owner-api
 and [owner onboarding](../api/owner-onboarding.md) for activation.
 
 The application refuses to start when either variable is malformed, names a state other than these three, repeats a feature, or puts a feature in preview with no preview accounts. It logs and ignores a setting for a name the release does not have.
+
+`member-draft-mcp` adds own-draft writes and their owner grant operations. It requires `member-focus-mcp` and follows the same defaults. Check preview for the author and the grant administrator separately. Hiding writes preserves the existing read tools, account grant reports and grant history.
 
 ## Inspect the current state
 

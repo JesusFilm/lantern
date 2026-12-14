@@ -99,6 +99,95 @@ function draftRequestUuid(userId: string, departmentId: string, requestId: strin
   return bytes.subarray(0, 16).toString("hex");
 }
 
+// Both adapters hold the membership write lock and have resolved the active department.
+export async function insertOwnedDraft(
+  client: PoolClient, userId: string, departmentId: string, id: string,
+  draft: FocusDraft, datesEnabled: boolean, now: Date,
+): Promise<PositionFocus> {
+  requireCurrentEndDate(draft.end, now);
+  validateGoalWording(draft.sections);
+  const sections = await resolveAlignment(client, userId, resolveGoalChoices(draft, [], datesEnabled, now));
+  const saved = (
+    await client.query(
+      `INSERT INTO position_focuses(id,user_id,department_id,title,period_start,period_end,sections) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${columns}`,
+      [
+        id,
+        userId,
+        departmentId,
+        draft.title,
+        draft.start,
+        draft.end,
+        JSON.stringify(sections),
+      ],
+    )
+  ).rows[0];
+  return saved;
+}
+
+export class DraftConflict extends AccessError {
+  constructor(readonly code: "confirmed" | "stale_version", message: string) {
+    super(409, message);
+  }
+}
+
+// Resolve the saved version before interpreting any numbered selection.
+export async function lockOwnedDraft(client: PoolClient, userId: string, departmentId: string, id: string, version: number) {
+  const currentResult = await client.query(
+    `SELECT ${columns} FROM position_focuses WHERE user_id=$1 AND department_id=$2 AND id::text=$3 FOR UPDATE`,
+    [userId, departmentId, id],
+  );
+  if (!currentResult.rowCount)
+    throw new AccessError(404, "Position focus not found.");
+  const current = currentResult.rows[0] as PositionFocus;
+  if (current.status === "confirmed")
+    throw new DraftConflict(
+      "confirmed",
+      "This focus is confirmed and read-only. Your unsaved text is still here; copy it before closing this dialog.",
+    );
+  if (current.version !== version)
+    throw new DraftConflict(
+      "stale_version",
+      "This focus changed in another window. Close this dialog and reopen the focus before editing.",
+    );
+  return current;
+}
+
+// Check proposed removals before issuing a preview. Recheck on save as direction and dates can change.
+export async function validateDraftRevision(
+  client: PoolClient, userId: string, current: PositionFocus, draft: FocusDraft, now: Date,
+): Promise<FocusSection[]> {
+  if (draft.end !== current.end) requireCurrentEndDate(draft.end, now);
+  validateGoalWording(draft.sections, current.sections);
+  return resolveAlignment(client, userId, draft.sections, current.sections);
+}
+
+export async function saveOwnedDraft(
+  client: PoolClient, userId: string, departmentId: string, current: PositionFocus,
+  draft: FocusDraft, now: Date,
+): Promise<PositionFocus> {
+  const { id, version } = current;
+  const sections = await validateDraftRevision(client, userId, current, draft, now);
+  const result = await client.query(
+    `UPDATE position_focuses SET title=$4,period_start=$5,period_end=$6,sections=$7,version=version+1,updated_at=now() WHERE user_id=$1 AND department_id=$2 AND id::text=$3 AND version=$8 AND status='draft' RETURNING ${columns}`,
+    [
+      userId,
+      departmentId,
+      id,
+      draft.title,
+      draft.start,
+      draft.end,
+      JSON.stringify(sections),
+      version,
+    ],
+  );
+  if (!result.rowCount) throw new DraftConflict("stale_version", "Reopen the focus before editing.");
+  return result.rows[0];
+}
+
+export function resolveDraftDates(draft: FocusDraft, current: PositionFocus, datesEnabled: boolean, now: Date) {
+  return { ...draft, sections: resolveGoalChoices(draft, current.sections, datesEnabled, now) };
+}
+
 // A focus is saved atomically as one versioned document. Ownership never comes from its payload.
 export function focusStore(db: Pool, now: () => Date = () => new Date()) {
   async function revise(
@@ -112,42 +201,10 @@ export function focusStore(db: Pool, now: () => Date = () => new Date()) {
           403,
           "Active department membership is required.",
         );
-      const currentResult = await client.query(
-        `SELECT ${columns} FROM position_focuses WHERE user_id=$1 AND department_id=$2 AND id::text=$3 FOR UPDATE`,
-        [userId, departmentId, id],
-      );
-      if (!currentResult.rowCount)
-        throw new AccessError(404, "Position focus not found.");
-      const current = currentResult.rows[0] as PositionFocus;
-      if (current.status === "confirmed")
-        throw new AccessError(
-          409,
-          "This focus is confirmed and read-only. Your unsaved text is still here; copy it before closing this dialog.",
-        );
-      if (current.version !== version)
-        throw new AccessError(
-          409,
-          "This focus changed in another window. Close this dialog and reopen the focus before editing.",
-        );
-      const draft = change(current);
-      if (draft.end !== current.end) requireCurrentEndDate(draft.end, now());
-      validateGoalWording(draft.sections, current.sections);
-      const sections = await resolveAlignment(client, userId, draft.sections, current.sections);
-      const result = await client.query(
-        `UPDATE position_focuses SET title=$4,period_start=$5,period_end=$6,sections=$7,version=version+1,updated_at=now() WHERE user_id=$1 AND department_id=$2 AND id::text=$3 AND version=$8 AND status='draft' RETURNING ${columns}`,
-        [
-          userId,
-          departmentId,
-          id,
-          draft.title,
-          draft.start,
-          draft.end,
-          JSON.stringify(sections),
-          version,
-        ],
-      );
-      await saveCheckpoint(client, result.rows[0], checkpoint);
-      return result.rows[0];
+      const current = await lockOwnedDraft(client, userId, departmentId, id, version);
+      const saved = await saveOwnedDraft(client, userId, departmentId, current, change(current), now());
+      await saveCheckpoint(client, saved, checkpoint);
+      return saved;
     });
   }
   return {
@@ -201,23 +258,7 @@ export function focusStore(db: Pool, now: () => Date = () => new Date()) {
         } else {
           draft = input;
         }
-        requireCurrentEndDate(draft.end, now());
-        validateGoalWording(draft.sections);
-        const sections = await resolveAlignment(client, userId, resolveGoalChoices(draft, [], datesEnabled, now()));
-        const saved = (
-          await client.query(
-            `INSERT INTO position_focuses(id,user_id,department_id,title,period_start,period_end,sections) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${columns}`,
-            [
-              id,
-              userId,
-              departmentId,
-              draft.title,
-              draft.start,
-              draft.end,
-              JSON.stringify(sections),
-            ],
-          )
-        ).rows[0];
+        const saved = await insertOwnedDraft(client, userId, departmentId, id, draft, datesEnabled, now());
         await saveCheckpoint(client, saved, checkpoint);
         return saved;
       });
@@ -294,10 +335,7 @@ export function focusStore(db: Pool, now: () => Date = () => new Date()) {
       return saved;
     },
     update(userId: string, departmentId: string, id: string, draft: FocusDraft, version: number, checkpoint?: CoachCheckpoint, datesEnabled = false) {
-      return revise(userId, departmentId, id, version, current => ({
-        ...draft,
-        sections: resolveGoalChoices(draft, current.sections, datesEnabled, now()),
-      }), checkpoint);
+      return revise(userId, departmentId, id, version, current => resolveDraftDates(draft, current, datesEnabled, now()), checkpoint);
     },
     writeGoal(userId: string, departmentId: string, id: string, version: number, command: GoalCommand) {
       return revise(userId, departmentId, id, version, current => applyGoalCommand(current, command, now()));

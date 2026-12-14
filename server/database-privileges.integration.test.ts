@@ -177,7 +177,11 @@ test('runtime verification rejects missing lifecycle privileges and excess acces
       ['UPDATE (account_id)', 'UPDATE (granted_by)', 'INSERT (revoked_by)', 'DELETE', 'TRUNCATE']],
     ['guide_read_grants', ['INSERT (account_id)', 'INSERT (granted_by)', 'UPDATE (revoked_at)', 'UPDATE (revoked_by)'],
       ['UPDATE (account_id)', 'UPDATE (granted_by)', 'INSERT (revoked_by)', 'DELETE', 'TRUNCATE']],
+    ['focus_write_grants', ['INSERT (account_id)', 'INSERT (granted_by)', 'UPDATE (revoked_at)', 'UPDATE (revoked_by)'],
+      ['UPDATE (account_id)', 'UPDATE (granted_by)', 'INSERT (revoked_by)', 'DELETE', 'TRUNCATE']],
     ['owner_rate_limits', ['SELECT', 'INSERT', 'UPDATE'], ['DELETE', 'TRUNCATE']],
+    ['draft_removal_previews', ['SELECT', 'INSERT', 'UPDATE (version)', 'UPDATE (preview_id)'], ['UPDATE (focus_id)', 'DELETE', 'TRUNCATE']],
+    ['draft_creation_keys', ['SELECT', 'INSERT'], ['UPDATE (input_hash)', 'DELETE', 'TRUNCATE']],
     ['department_creation_keys', ['SELECT', 'INSERT'], ['UPDATE (name_hash)', 'DELETE', 'TRUNCATE']],
     ['owner_audit', ['INSERT'], ['SELECT (actor_id)', 'UPDATE (outcome)', 'DELETE', 'TRUNCATE']],
   ] as const) {
