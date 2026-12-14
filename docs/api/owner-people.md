@@ -1,7 +1,6 @@
 # Owner access administration
 
-For member agent permissions, use the [separate focus and Guide grants](member-focus-reads.md#grant-access). An owner reading as a member needs explicit grants for their own account too.
-
+For member agent permissions, use the [owner authorization steps](mcp-access.md#owner-authorization). An owner reading as a member needs explicit grants for their own account too.
 
 A linked owner uses the environment's existing `owner-api` gate and JFP One `lantern:admin` credential. REST and MCP call the same operations. Each authenticated operation consumes the shared owner limit and returns a request reference. A successful mutation commits with its audit receipt. Handover receipts include the department and both account IDs. An email approval has an opaque receipt target even before account registration. As with department creation, the runtime can execute narrowly scoped database functions. The linked-owner check runs in the application before invoking them. The runtime needs no direct approval or role-management table grants.
 
@@ -26,22 +25,17 @@ Suspension preserves membership, approval and work. Demote or replace any curren
 
 ## Audit agent access
 
-Use the owner connection for the intended environment. For example, on staging with synthetic accounts, choose one of these read-only prompts.
-
-```sh
-codex 'Use only lantern-staging. Call accounts.find with {"email":"member@example.test"}. Show the role and agentAccess. Make no changes.'
-codex 'Use only lantern-staging. Call accounts.list with no arguments. Show email, role, suspended, focusRead and guideRead in a table. Make no changes.'
-```
+Use the [audit prompts](mcp-access.md#audit-grants) for a single email or the whole environment. The [grant table](mcp-access.md#owner-authorization) includes separate grant, revoke and list operations for each permission.
 
 Both reads show active Lantern grants when `owner-api` and `member-focus-mcp` are enabled for the owner. For example, an account with only Guide access has `"agentAccess": {"focusRead": false, "guideRead": true}`. If the owner lacks access to grant administration, `accounts.find` omits the field and `accounts.list` is unavailable. A missing field means the grants are unknown.
 
 The list covers all registered accounts in this environment, including suspended and unenrolled people. An approved email alone has no row before first sign-in. Use the account ID to distinguish records. Resolve any ambiguous email through the [identity recovery procedure](../operations/identity-cutover.md) before taking action.
 
-Revoking a grant changes the next read. Suspension or a change in membership can prevent use of an active grant. Check client consent separately. Use the [per-capability lists](member-focus-reads.md#grant-access) when you need the grantor and time.
+Revoking a grant changes the next read. Suspension or a change in membership can prevent use of an active grant. Check client consent separately.
 
 ## Manual staging acceptance
 
-Run after staging reports the selected release and schema 27. Use [owner onboarding](owner-onboarding.md) for the staging client and consent. Prepare a linked staging owner, a linked non-owner and two approved-for-testing synthetic identities A and B with no department memberships. Use a fresh unapproved email for A on the first run. Existing synthetic accounts can exercise repeat approval and reinstatement on subsequent runs. Record the before-registration scenario as skipped if a fresh identity is unavailable. Keep all identities, tokens and private evidence out of public issue comments.
+Run after staging reports the selected release and schema 27 or later. Use [MCP access](mcp-access.md) for the staging client and consent. Prepare a linked staging owner, a linked non-owner and two approved-for-testing synthetic identities A and B with no department memberships. Use a fresh unapproved email for A on the first run. Existing synthetic accounts can exercise repeat approval and reinstatement on subsequent runs. Record the before-registration scenario as skipped if a fresh identity is unavailable. Keep all identities, tokens and private evidence out of public issue comments.
 
 Give the agent this prompt:
 

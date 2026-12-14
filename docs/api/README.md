@@ -1,5 +1,7 @@
 # API and MCP
 
+**[Connect Codex or Claude, switch roles and audit grants](mcp-access.md)** · [Owner authorization](mcp-access.md#owner-authorization) · [Missing tool](mcp-access.md#troubleshoot)
+
 This guide is the source of truth for how callers outside Lantern's browser app reach its data: the public API, MCP and the team API. The [operation inventory](inventory.md) lists every data operation, how it is reached today, and whether it has or should get an API or MCP path.
 
 ## Intent
@@ -31,7 +33,7 @@ Lantern moves toward API-first access gradually. In time, everything a person ca
 
 ## Member focus reads
 
-For Access [#252](https://github.com/JesusFilm/lantern/issues/252) and Find [#332](https://github.com/JesusFilm/lantern/issues/332), follow the [role-specific client setup](member-focus-reads.md#register-and-consent-on-staging), [owner grant and revocation calls](member-focus-reads.md#grant-access), [Open my focus staging walkthrough](member-focus-reads.md#open-my-focus) and [Prepare my draft for Guide #364](member-focus-reads.md#prepare-my-draft). Both MCP tool discovery and calls check authority.
+For Access [#252](https://github.com/JesusFilm/lantern/issues/252) and Find [#332](https://github.com/JesusFilm/lantern/issues/332), follow the [role-specific client setup](mcp-access.md#choose-a-connection), [owner grant and revocation calls](mcp-access.md#owner-authorization), [Open my focus staging walkthrough](member-focus-reads.md#open-my-focus) and [Prepare my draft for Guide #364](member-focus-reads.md#prepare-my-draft). Both MCP tool discovery and calls check authority.
 
 ## Owner access administration
 
@@ -41,8 +43,7 @@ See [email approval, career leads, account suspension and the agent-led staging 
 
 The [department lifecycle contract and verification runbook](department-lifecycle.md) covers the full REST and MCP operation set, request references, limits and retention.
 
-Follow [owner onboarding](owner-onboarding.md) to configure an environment, link an
-account and consent on a Mac. With `owner-api` enabled, a linked owner can call
+Follow [owner onboarding](owner-onboarding.md) to configure the environment, then [sign in with the owner entry](mcp-access.md#owner-authorization). With `owner-api` enabled, a linked owner can call
 `GET /api/v1/departments` or the argument-free MCP tool `departments.list`. Both
 return the same collection of active departments in name order.
 

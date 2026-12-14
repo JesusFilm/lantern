@@ -1,15 +1,8 @@
-# Set up Lantern owner API and MCP access
+# Enable and verify Lantern owner access
 
-Start with `codex mcp list` and check the existing URL with `codex mcp get <name>`. Check the entry’s `scopes` separately in `~/.codex/config.toml`. The configured owner names used here are `lantern-staging` and `lantern-production`. Reuse them when the URL, owner scope and account match. Names are local. Check the selected connection in a new chat with `/mcp`.
+For everyday use, start with [MCP access in Codex CLI and Claude Code](mcp-access.md). It covers registering, signing in and out, member grants, switching people and troubleshooting. This page covers the environment operator’s setup and the two-account rollout checks on a Mac.
 
-Use the same JFP One account for Lantern browser sign-in and agent consent.
-With `owner-api` enabled, a linked owner can manage departments, approve sign-in
-emails, look up accounts, manage career leads, and suspend or reinstate accounts.
-See the [department lifecycle and audit check](department-lifecycle.md#verify-on-staging-and-production)
-for schema 26 and the [owner-access tools and staging walkthrough](owner-people.md)
-for schema 27. Schema 28 adds own-focus grants and schema 29 adds independent Guide grants. For your own member work, consent on a member entry and explicitly grant your own linked account access, even as a career lead. With grant administration enabled, check `agentAccess` in `accounts.find` for one email or [audit all registered accounts](owner-people.md#audit-agent-access) with `accounts.list`. [Grant or diagnose access](member-focus-reads.md#grant-access) · [Prepare my draft](member-focus-reads.md#prepare-my-draft)
-The production environment owner coordinates activation and verification in
-[#270](https://github.com/JesusFilm/lantern/issues/270).
+The owner API covers [department administration](department-lifecycle.md) and [people and sign-in approvals](owner-people.md). The production environment owner coordinates initial activation in [#270](https://github.com/JesusFilm/lantern/issues/270).
 
 ## Environment owner setup
 
@@ -26,8 +19,8 @@ The production environment owner coordinates activation and verification in
    An empty list grants nobody access. Leave
    `LANTERN_FLAG_OWNER_EMAIL` for the separate browser flag report.
 3. Link both test accounts in Lantern. If an account is new, approve its exact
-   email in staging using the normal `access:ops approve-email` operator
-   procedure, then have the person complete one successful JFP One browser
+   email in staging using the operator command
+   `npm run access:ops -- approve-email owner@example.test` with the exact synthetic email and verified staging admin configuration, then have the person complete one successful JFP One browser
    sign-in on staging. An account that already signed in through JFP One is
    linked. The API uses that stored link and the owner list on every call.
    Active membership and continuing browser approval are unnecessary for the
@@ -39,42 +32,17 @@ The production environment owner coordinates activation and verification in
 
 ## Sign in with Codex on a Mac
 
-Run Codex and open the authorization link on the Mac. If missing, add the server to your
-local Codex configuration (`~/.codex/config.toml`).
+Use the [Codex registration and login table](mcp-access.md#codex-cli) for `lantern-staging` on the Mac. For Claude, use the [Claude Code table](mcp-access.md#claude-code). Use the owner entry with only `lantern:admin` for both identities in this check.
 
-```toml
-[mcp_servers.lantern-staging]
-url = "https://lantern-staging.up.railway.app/mcp"
-scopes = ["lantern:admin"]
-```
+1. As the linked owner, approve **Administer Lantern**. Start a fresh chat and ask only that entry to call `departments.list` with no arguments. Verify active departments only, with ID and name.
+2. Log out of that entry. In another browser profile, sign in and consent with a second linked account outside the owner list. Start a new chat. Confirm setup refuses the non-owner without exposing tools or department data. Log out and restore the intended owner login.
+3. Record both revisions, client and browser versions, consent outcomes, and result or HTTP status for both accounts. Omit IDs, names, private account details, credentials and callback URLs.
 
-Run `codex mcp login lantern-staging --oauth-client-registration dcr`. In the
-browser, choose the linked owner account, review the consent for Lantern and
-approve **Administer Lantern**. The browser returns to Codex on the Mac. Start a
-fresh local Codex session, then ask it to call Lantern's `departments.list` tool.
-The result contains only each active department's ID and name. See
-[Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli).
-
-To test denial, run `codex mcp logout lantern-staging` and use a separate browser
-profile or Google session to sign in and consent with the second linked account.
-Keep that account out of `LANTERN_ADMIN_API_OWNER_EMAILS`. Start a fresh Codex
-session and check that Lantern refuses access without listing tools or returning
-department data. Record both revisions, Mac/browser details, consent outcomes and
-the result or HTTP status for both accounts. Report the returned fields and
-absence of archived departments without copying IDs, names, account details,
-tokens, cookies or callback URLs into the evidence. VM-over-SSH login is a
-follow-up.
-
-For a REST client, use an OAuth client authorized through JFP One for the same
-resource and scope, and send its access token in the `Authorization: Bearer`
-header to `GET /api/v1/departments`. See the [response contract](README.md#owner-department-list).
+A REST client uses a JFP One access token for the same resource and scope in the `Authorization: Bearer` header to [read departments](README.md#owner-department-list).
 
 ## Production activation on a Mac
 
-If production owner access is already enabled, go directly to
-[Codex CLI](#codex-cli) or [Claude Code](#claude-code) to connect a new Mac
-or reconnect an existing entry. The commands below cover Codex CLI 0.164.0
-and Claude Code 2.1.332 on macOS.
+If owner access is already enabled, use the [MCP sign-in guide](mcp-access.md). The steps below are for an authorized initial rollout only.
 
 For the initial rollout, keep `owner-api` off or unset while deploying the
 production-capable revision. Run these anonymous checks on the Mac and compare the results with the effective member flag.
@@ -108,7 +76,7 @@ curl -q -fsS --max-time 20 -w '\n' "$lantern_origin/.well-known/oauth-protected-
 
 The public response advertises the resource `https://ds-lantern.jesusfilm.org/mcp`
 and scope `lantern:admin` to every account. Lantern checks owner access at MCP
-setup. For rollout verification, use the Codex steps below with the linked
+setup. For rollout verification, use the [production owner login](mcp-access.md#codex-cli) with the linked
 non-owner first. After successful consent, check for HTTP 403 during setup
 with `Lantern owner access is required.` and no department data. If the CLI
 reports only the status, record the denial reason as unconfirmed. For
@@ -117,74 +85,3 @@ If any department data appears, immediately set
 `owner-api=off` and repeat the three probes after redeployment. Use the expected results above for the effective member flag. After
 the expected denial, log out and repeat with the owner in a separate browser
 profile. [Two-account checklist and cleanup in #270](https://github.com/JesusFilm/lantern/issues/270)
-
-### Codex CLI
-
-For first-time setup, add this entry once to `~/.codex/config.toml`.
-
-```toml
-[mcp_servers.lantern-production]
-url = "https://ds-lantern.jesusfilm.org/mcp"
-scopes = ["lantern:admin"]
-```
-
-Verify the URL with `codex mcp get lantern-production`. **To connect or
-reconnect an existing entry**, run the following command and approve
-**Administer Lantern** in the intended account’s browser profile.
-
-```sh
-codex mcp login lantern-production --oauth-client-registration dcr
-```
-
-After Terminal confirms login, start a fresh chat and call the tool.
-
-```sh
-codex 'Use only the lantern-production MCP server. Call departments.list with no arguments. Report the status or error and the department field names only. Omit department IDs and names.'
-```
-
-Exit the chat and run `codex mcp logout lantern-production` to disconnect or
-switch accounts. Keep the entry for the next login. To remove a test-only
-entry after logout, run `codex mcp remove lantern-production`.
-
-### Claude Code
-
-Pin the owner OAuth scope when adding the HTTP server. This works with both owner and member tools enabled. The configuration scope `user` saves the entry privately for this user. The OAuth setting `oauth.scopes` selects the owner permission. [Claude Code OAuth scope configuration](https://code.claude.com/docs/en/mcp#restrict-oauth-scopes)
-
-```sh
-claude mcp add-json --scope user lantern-production '{"type":"http","url":"https://ds-lantern.jesusfilm.org/mcp","oauth":{"scopes":"lantern:admin"}}'
-```
-
-For an existing unscoped entry, run `claude mcp logout lantern-production`, then `claude mcp remove --scope user lantern-production` and repeat the add command above. For staging use a distinct server name and the canonical staging URL. Member entries request `lantern:focus:read` for Find or `lantern:guide:read` for Guide. [Member setup and role checks](member-focus-reads.md#register-and-consent-on-staging)
-
-Connect or reconnect with the following command. Open the authorization link
-in the linked owner’s browser profile and approve **Administer Lantern**.
-
-```sh
-claude mcp login lantern-production
-```
-
-Once Terminal confirms login, start a fresh Claude session. If Claude asks
-for permission to call the tool, approve it once.
-
-```sh
-claude 'Use only the lantern-production MCP server. Call departments.list with no arguments. Report whether the call succeeded and the department field names only. Omit department IDs and names.'
-```
-
-The owner read returns active departments with `id` and `name` fields. Exit
-the session and log out. To remove the test connection, remove its user-scoped
-entry as well.
-
-```sh
-claude mcp logout lantern-production
-claude mcp remove --scope user lantern-production
-```
-
-## Troubleshoot
-
-| Symptom | What to check |
-| --- | --- |
-| `404` from MCP, REST or discovery | Check the deployed revision and canonical origin. Owner REST requires `owner-api`. Shared MCP and discovery are available when either MCP feature is enabled. A linked account outside a feature’s preview receives 404 for that feature. |
-| `401` with a `WWW-Authenticate` challenge | Sign in again. Verify JFP One is serving the Forge registration and that the OAuth request targets the exact Lantern MCP URL for this environment. |
-| Consent never opens or JFP One refuses the request | Check the Forge deployment and dynamic client registration. Confirm the CLI is running on the Mac and the intended browser profile is handling authorization. |
-| `403` for insufficient scope | Reconnect and consent to `lantern:admin`. |
-| `403` for owner access after consent | Confirm the browser sign-in linked the same JFP One subject, then check the exact account email against this environment's owner list. If another account shares the normalized email, or an active recovery receipt records a competing verified subject for it, follow the [identity recovery procedure](../operations/identity-cutover.md). |

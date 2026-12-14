@@ -1,71 +1,17 @@
 # Read my position focuses and prepare my draft through MCP
 
-## Start with the connections you have
-
-Run `codex mcp list` in Terminal. In a Codex chat, `/mcp` lists the connections and tools loaded in that session. The existing owner setup uses **`lantern-staging`** and **`lantern-production`**. Use the exact name shown on your machine. Check its URL with `codex mcp get <name>`. Codex CLI 0.177.4 omits scopes from that output. Check the entry’s `scopes` in `~/.codex/config.toml` and confirm the requested permissions during login. Keep credentials and callback links private.
-
-- **Ordinary member** — one entry per environment can serve both Find and Guide if the same person consented to both scopes and holds both grants. Reuse a working entry with the right URL, account and scopes. A focus-only login still works for Find. It cannot read the Guide.
-- **Owner or career lead using their own work** — use the member setup too. An owner can use the owner entry to grant their **own linked account** each member permission. Being a lead, being on the owner list and approving **Administer Lantern** each leave member grants unchanged.
-- **Switching people** — entries store a login. A prompt naming someone, a second terminal or changing the browser profile alone cannot switch it. Keep separate entries to stay connected simultaneously. Otherwise log out of just the member entry with `codex mcp logout <name>`, then log in again. Open the authorization link in an isolated browser profile and verify the intended email during JFP One sign-in. The consent page shows the resource and permissions without the signed-in email.
-
-## Environment and roles
-
-| Environment | OAuth resource | Default for `member-focus-mcp` |
-| --- | --- | --- |
-| Staging | `https://lantern-staging.up.railway.app/mcp` | On |
-| Production | `https://ds-lantern.jesusfilm.org/mcp` | Off. Leave off for this release. |
-| Local with JFP One | `http://localhost:4391/mcp` | Off. Opt in for a local integration. |
-
-Use the matching canonical `APP_ORIGIN` and the `lantern-mcp` JFP One registration. Hosted issuer `https://auth.jesusfilm.org/api/auth` serves both hosted resources. Accounts, approval, enrollment, grants and logins are environment-specific. Guide requires Lantern schema 29 and [Forge #3671](https://github.com/JesusFilm/forge/pull/3671). Find uses schema 28 or later and [Forge #3641](https://github.com/JesusFilm/forge/pull/3641).
-
-| Purpose | Explicit scope and consent | What to confirm |
-| --- | --- | --- |
-| Manage grants | `lantern:admin` · **Administer Lantern** | Linked, unsuspended account on the environment’s `LANTERN_ADMIN_API_OWNER_EMAILS` list. Both `owner-api` and `member-focus-mcp` enabled for the owner. Check `departments.list` and discovery of the grant tools. |
-| Find my focuses | `lantern:focus:read` · **Read my position focuses** | Active focus-read grant. Discover `focuses.list` and `focuses.get`. |
-| Prepare my draft | `lantern:guide:read` · **Read the Lantern Guide and department direction** | Active Guide grant. Discover `guide.get`. No saved focus required. |
-
-Both member permissions require a uniquely linked, approved, unsuspended member of an active department with `member-focus-mcp` enabled for them. Changing department keeps the account grants and immediately changes the authorized records. Ending membership pauses reads. Grant changes take effect on the next call with the same token. Existing member grants can work with `owner-api` off. Check effective states in the environment owner’s [flag report](../development/feature-flags.md#inspect-the-current-state). For preview, check the owner and member separately against `LANTERN_PREVIEW_EMAILS`.
+Use [Lantern MCP access](mcp-access.md) for the environment URLs, Codex and Claude registration, consent, switching roles and [diagnosing a missing tool](mcp-access.md#troubleshoot). This page covers the member contract and staging verification.
 
 ## Register and consent on staging
 
-1. Use synthetic identities. Confirm the owner can run `approvals.check` with the member’s exact email. If needed, use `approvals.add` for the designated test account. Sign in to [staging Lantern](https://lantern-staging.up.railway.app) through JFP One as each person to link the accounts. Check that the member can open their workspace in the expected department. A career lead enrolls an approved, registered member in the browser. [Owner setup](owner-onboarding.md) · [Account administration](owner-people.md)
-2. Confirm staging `/health` headers show the expected revision and schema. With both flags on, `/.well-known/oauth-protected-resource` should name the staging resource and all three scopes. The anonymous challenge suggests only focus read. For a signed-in client without either member scope, a 403 challenge suggests the sole eligible member permission, if there is one. Specify the intended scopes explicitly. Public discovery does not establish anyone’s permissions.
-3. Keep a matching owner entry. Add only missing entries to `~/.codex/config.toml`. **`lantern-stage-member` is an example name**. Substitute your exact configured name in every command and prompt. For Guide alone, keep only `lantern:guide:read`. For the Find-only walkthrough, keep only `lantern:focus:read`.
-
-```toml
-[mcp_servers.lantern-staging]
-url = "https://lantern-staging.up.railway.app/mcp"
-scopes = ["lantern:admin"]
-
-[mcp_servers.lantern-stage-member]
-url = "https://lantern-staging.up.railway.app/mcp"
-scopes = ["lantern:focus:read", "lantern:guide:read"]
-```
-
-4. For each new entry run `codex mcp login <name> --oauth-client-registration dcr` in Terminal. This registers the client and opens consent. For example, run `codex mcp login lantern-stage-member --oauth-client-registration dcr` after adding that entry. Approve only the expected permissions on **Staging Lantern**. Browser sign-in alone does not authorize Codex. When adding a scope, update the entry, log out and re-consent. If an old registration rejects the new scope, register a fresh entry under a new name with the explicit scopes. Logging in again with an unchanged client registration may keep the old scope list.
-5. After consent and the appropriate grant below, start a fresh Codex session for tool discovery. Name the entry in your prompt. A login can complete even when subsequent Lantern setup returns 403.
+1. Use synthetic accounts. Verify [owner authorization and enrollment](mcp-access.md#owner-authorization) and the expected department in the browser. For a consent-before-grant denial test, leave the test account ungranted until that step.
+2. Check the staging `/health` revision and schema. Find uses schema 28 or later and [Forge #3641](https://github.com/JesusFilm/forge/pull/3641). Guide needs schema 29 and [Forge #3671](https://github.com/JesusFilm/forge/pull/3671). The hosted issuer is `https://auth.jesusfilm.org/api/auth` and the app is `lantern-mcp`. Use the canonical `APP_ORIGIN` for each resource.
+3. With both flags on, `/.well-known/oauth-protected-resource` should advertise the staging resource and all three scopes. The anonymous challenge suggests only focus read. A signed-in client missing both member scopes can receive a hint for the sole eligible member permission. Choose [explicit scopes](mcp-access.md#choose-a-connection) for each test.
+4. Start a new chat after consent or a grant change. In the examples, replace `lantern-stage-member` with the entry you registered.
 
 ## Grant access
 
-Use the **owner** entry. Run `accounts.find` with `{"email":"<exact synthetic email>"}`. Confirm `approved: true`, `suspended: false`, a matching `departmentId`, `former: false`, `departmentArchived: false` and role `member` or `career-lead`. Read `agentAccess.focusRead` and `agentAccess.guideRead` for the active grants. Use the returned **account** `id` for changes. To [audit all registered accounts](owner-people.md#audit-agent-access), call `accounts.list` with `{}`.
-
-| Owner action | Find | Guide | REST equivalent |
-| --- | --- | --- | --- |
-| List active grants with `{}` | `agentAccess.listFocusRead` | `agentAccess.listGuideRead` | `GET /api/v1/agent-access/focus-read` or `GET /api/v1/agent-access/guide-read` |
-| Grant with `{"id":"<account UUID>"}` | `agentAccess.grantFocusRead` | `agentAccess.grantGuideRead` | `PUT` on the same path plus `/:id` |
-| Revoke with the same input | `agentAccess.revokeFocusRead` | `agentAccess.revokeGuideRead` | `DELETE` on the same path plus `/:id` |
-
-A grant returns `active: true`. Repeating it keeps a single active grant with its original actor and time. Revocation returns `active: false` and preserves history. Recheck the list. Never grant one capability as a workaround for the other.
-
-### Diagnose a missing tool
-
-| Observation | Next check |
-| --- | --- |
-| No server named … | Copy the name from `codex mcp list`. Add the entry first if absent. |
-| Login rejected or HTTP 401 | Verify URL, environment, browser identity and requested scopes. Renew the login for that entry. |
-| Owner tools only | Check whether this entry requested only `lantern:admin`. Use the member entry. |
-| HTTP 403 on a member login or one tool missing | Confirm the sign-in email and consent. Use `accounts.find` for that email. If `agentAccess` is missing, check the owner's rollout settings. If the relevant grant is false, grant it if intended and repeat the lookup. If true, check approval, suspension, unique link and active membership. A multi-scope login may still connect through its remaining permission. |
-| HTTP 404 or grant tools absent | Verify deployment, feature states and preview audience for the affected account. Use a fresh chat after changes. An undiscovered tool can also report “Unknown MCP tool” on an otherwise authorized connection. |
+Follow the [owner grant and revocation table](mcp-access.md#owner-authorization) and [audit prompts](mcp-access.md#audit-grants). Account grants follow the person across departments. Reads are confined to their current active department. Ending membership pauses reads. Existing member grants can work with `owner-api` off.
 
 ## Prepare my draft
 
