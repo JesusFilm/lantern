@@ -1,3 +1,4 @@
+import { whatsNewImage, whatsNewFeed, packagedAnnouncements, requireWhatsNewMember, type WhatsNewSource } from './whats-new.js';
 import type { ApplicationLogging } from './logging.js';
 import { identifyLogSession, logRequest, logFailure } from './request-logging.js';
 import type {SlackConnection} from './slack-bot.js';
@@ -37,7 +38,11 @@ const random = () => randomBytes(32).toString('base64url');
 function cookie(request: Request, name: string) {
   return request.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1);
 }
-export interface AccessConfig { logging?: ApplicationLogging; slack?:SlackConnection; now?: () => Date; pullContext?: import("./changelog-drafting.js").PullContext; writeChangelog?: import("./changelog-drafting.js").WriteChangelog; discoverPullRequests?: import("./changelog-pr.js").DiscoverPullRequests; pullRequest?: import("./changelog-pr.js").PullRequestLookup; origin: string; progressLog?: (event:ProgressDiagnostic)=>void; githubAvatars?: AvatarOptions; provider?: IdentityProvider; localUserId?: string; hostingOnly?: boolean; coach?: CoachProvider; features?: FeatureConfig; flagOwnerEmail?: string; github?: { ownerId: string; source: GitHubConnection } }
+export interface AccessConfig { whatsNew?: WhatsNewSource; logging?: ApplicationLogging; slack?:SlackConnection; now?: () => Date; pullContext?: import("./changelog-drafting.js").PullContext; writeChangelog?: import("./changelog-drafting.js").WriteChangelog; discoverPullRequests?: import("./changelog-pr.js").DiscoverPullRequests; pullRequest?: import("./changelog-pr.js").PullRequestLookup; origin: string; progressLog?: (event:ProgressDiagnostic)=>void; githubAvatars?: AvatarOptions; provider?: IdentityProvider; localUserId?: string; hostingOnly?: boolean; coach?: CoachProvider; features?: FeatureConfig; flagOwnerEmail?: string; github?: { ownerId: string; source: GitHubConnection } }
+export function cacheControl(path: string) {
+  return /^\/whats-new(?:[./]|$)/i.test(path) ? 'private, no-store' : 'no-store';
+}
+
 export function accessRoutes(db: Pool, config: AccessConfig) {
   const router = Router();
   // Without explicit settings every registered feature is hidden, as production starts.
@@ -46,7 +51,10 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   const sessionCookie = secure ? '__Host-lantern-session' : 'lantern-session';
   const loginCookie = secure ? '__Host-lantern-login' : 'lantern-login';
   const options = { httpOnly: true, secure, sameSite: 'lax' as const, path: '/' };
-  router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  router.use((req, res, next) => {
+    res.set('Cache-Control', cacheControl(req.path));
+    next();
+  });
   router.use((req, _res, next) => {
     if (req.headers.authorization && !req.path.startsWith("/api/v1/")) return next(new AccessError(401, "Bearer tokens are accepted only by the read-only team API."));
     if (req.method !== 'GET' && req.headers.origin !== config.origin) return next(new AccessError(403, 'Request origin is not allowed.'));
@@ -109,6 +117,18 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     const token = cookie(req, sessionCookie);
     if (token) await db.query('DELETE FROM sessions WHERE token_hash=$1', [hash(token)]);
     res.clearCookie(sessionCookie, options).sendStatus(204);
+  });
+  const announcements = config.whatsNew ?? packagedAnnouncements();
+  // Match the raw path without Express decoding untrusted path parameters.
+  router.get(/^\/whats-new(?:\.json|\/images)/i, async (req, res) => {
+    const user = await requireUser(req);
+    await requireWhatsNewMember(db, user.id);
+    if (req.path === '/whats-new.json') {
+      return res.json(whatsNewFeed(await announcements.entries(), config.origin));
+    }
+    const image = await whatsNewImage(announcements, req.path);
+    if (!image) throw new AccessError(404, 'Not found.');
+    res.type('image/webp').send(image);
   });
   router.get('/ops/feature-flags', async (req, res) => {
     const user = await requireUser(req);

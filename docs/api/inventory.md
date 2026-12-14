@@ -135,6 +135,13 @@ Agent access is the per-person setting described in the [API and MCP guide](READ
 | WK-20 | Export recent and historical weekly goals for personal discovery | R | Authorized read-only database operator | SQL console | [Personal weekly export](../../tools/weekly-history-prototype/export-my-weekly-goals.sql) | — | — | Takes one sign-in email, requires a single active membership and returns goals and matching posted statuses from that department. Treat the result as private. |
 | WK-21 | Read an explicitly configured public Slack channel for the TV | R | Department-scoped team API credential, `team-api` flag, operator channel mapping | Integration | `GET /api/v1/team-slack-messages` | v1 | — | Existing bot; current Auckland week, newest 100 messages, 60-second in-memory snapshot. No caller-selected channel, replies, attachments, bot messages or private-channel reads. Active same-department Slack mappings identify authors; other authors stay anonymous. No Slack token or raw user IDs cross the API. |
 
+## What’s New
+
+| ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| WN-1 | Read published announcements | R | Active member | UI | `GET /whats-new.json` | — | — | [Session-only feed v1](whats-new.md), identical across departments |
+| WN-2 | Read a published screenshot | R | Active member | UI | `GET /whats-new/images/<id>/<filename>` | — | — | Rechecks access and the entry’s image list on each request |
+
 ## Department changelog
 
 The `changelog` flag guards all seven internal routes.
