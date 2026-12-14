@@ -1031,6 +1031,17 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "checklist",
+        title: "Check account grants through MCP",
+        lead: "Use a staging owner with owner-api and member-focus-mcp enabled. Both flags default off in production. Use synthetic accounts only.",
+        items: [
+          { title: "Find one account", text: "Call accounts.find with an exact email. Under agentAccess, check focusRead and guideRead against the grants you gave that account." },
+          { title: "Check the list", text: "Call accounts.list with no arguments. Match the account by ID. A registered person with no grants has two false values. An unused email approval has no row." },
+          { title: "Revoke one grant", text: "Start with both grants. Revoke Guide and repeat both reads. Only guideRead changes to false. Restore the starting grants." },
+          { title: "Check access", text: "Try both tools as a non-owner. Neither may return account data. A grant alone cannot tell you which permissions a person approved for their agent." },
+        ],
+      },
+      {
+        kind: "checklist",
         title: "Owner department lifecycle",
         lead: "Use the owner runbook in docs/api/department-lifecycle.md. Run both REST and MCP on staging before the production owner repeats the journey.",
         items: [

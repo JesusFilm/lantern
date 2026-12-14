@@ -47,7 +47,7 @@ scopes = ["lantern:focus:read", "lantern:guide:read"]
 
 ## Grant access
 
-Use the **owner** entry. Run `accounts.find` with `{"email":"<exact synthetic email>"}`. Confirm `approved: true`, `suspended: false`, a matching `departmentId`, `former: false`, `departmentArchived: false` and role `member` or `career-lead`. Use the returned **account** `id` for grants. For each capability, check whether that UUID appears as `accountId` in the corresponding list.
+Use the **owner** entry. Run `accounts.find` with `{"email":"<exact synthetic email>"}`. Confirm `approved: true`, `suspended: false`, a matching `departmentId`, `former: false`, `departmentArchived: false` and role `member` or `career-lead`. Read `agentAccess.focusRead` and `agentAccess.guideRead` for the active grants. Use the returned **account** `id` for changes. To [audit all registered accounts](owner-people.md#audit-agent-access), call `accounts.list` with `{}`.
 
 | Owner action | Find | Guide | REST equivalent |
 | --- | --- | --- | --- |
@@ -64,7 +64,7 @@ A grant returns `active: true`. Repeating it keeps a single active grant with it
 | No server named … | Copy the name from `codex mcp list`. Add the entry first if absent. |
 | Login rejected or HTTP 401 | Verify URL, environment, browser identity and requested scopes. Renew the login for that entry. |
 | Owner tools only | Check whether this entry requested only `lantern:admin`. Use the member entry. |
-| HTTP 403 on a member login or one tool missing | Confirm the email used during sign-in and the requested permissions. Have the owner look up that exact email with `accounts.find` and compare its **account ID** with the relevant grant list. If absent, grant that capability and relist. If present, check approval, suspension, unique link and active membership. A multi-scope login may still connect through its remaining permission. |
+| HTTP 403 on a member login or one tool missing | Confirm the sign-in email and consent. Use `accounts.find` for that email. If `agentAccess` is missing, check the owner's rollout settings. If the relevant grant is false, grant it if intended and repeat the lookup. If true, check approval, suspension, unique link and active membership. A multi-scope login may still connect through its remaining permission. |
 | HTTP 404 or grant tools absent | Verify deployment, feature states and preview audience for the affected account. Use a fresh chat after changes. An undiscovered tool can also report “Unknown MCP tool” on an otherwise authorized connection. |
 
 ## Prepare my draft

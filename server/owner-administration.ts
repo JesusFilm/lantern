@@ -37,9 +37,11 @@ export async function linkedOwner(
   resolvedAccount?: LinkedAccount | null,
 ): Promise<OwnerPrincipal> {
   const account = resolvedAccount === undefined ? await findLinkedAccount(db, subject) : resolvedAccount;
+  const memberGrantsEnabled = (owner: LinkedAccount | null) =>
+    !!owner && featureEnabled(features, 'member-focus-mcp', owner.email);
   function refusal(account: LinkedAccount | null, action: string, expectedId?: string) {
     if (account && (!featureEnabled(features, 'owner-api', account.email)
-      || !ownerActionVisible(action, featureEnabled(features, 'member-focus-mcp', account.email))))
+      || !ownerActionVisible(action, memberGrantsEnabled(account))))
       return new DepartmentError(404, 'not_found', 'Not found.');
     if (!account || account.suspended || !ownerEmails.has(account.email) || (expectedId && account.id !== expectedId))
       return new DepartmentError(403, 'owner_required', 'Lantern owner access is required.');
@@ -57,7 +59,7 @@ export async function linkedOwner(
   }
   if (!account) throw new Error('Owner identity unavailable.');
   return {
-    memberGrantsEnabled: featureEnabled(features, 'member-focus-mcp', account.email),
+    memberGrantsEnabled: memberGrantsEnabled(account),
     async run(action, args, inputFailure) {
       const client = await db.connect();
       const supportedFields: readonly string[] = isPeopleAction(action)
@@ -87,7 +89,9 @@ export async function linkedOwner(
         const current = await findLinkedAccount(client, subject);
         const denied = refusal(current, action, account.id);
         if (denied) throw denied;
-        const result = isPeopleAction(action) ? await peopleOperation(client, action, args, ownerEmails, account.id) : await departmentOperation(client, account.id, action, args);
+        const result = isPeopleAction(action)
+          ? await peopleOperation(client, action, args, ownerEmails, account.id, memberGrantsEnabled(current))
+          : await departmentOperation(client, account.id, action, args);
         const receiptTarget = 'id' in result && isId(result.id) ? result.id : target;
         await recordReceipt(client, request, account.id, action, receiptTarget, 'success',related);
         await client.query('COMMIT');

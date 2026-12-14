@@ -7,7 +7,7 @@ With `owner-api` enabled, a linked owner can manage departments, approve sign-in
 emails, look up accounts, manage career leads, and suspend or reinstate accounts.
 See the [department lifecycle and audit check](department-lifecycle.md#verify-on-staging-and-production)
 for schema 26 and the [owner-access tools and staging walkthrough](owner-people.md)
-for schema 27. Schema 28 adds own-focus grants and schema 29 adds independent Guide grants. For your own member work, consent on a member entry and explicitly grant your own linked account access, even as a career lead. Use `accounts.find` and compare its account ID with `agentAccess.listFocusRead` and `agentAccess.listGuideRead`. [Grant or diagnose access](member-focus-reads.md#grant-access) · [Prepare my draft](member-focus-reads.md#prepare-my-draft)
+for schema 27. Schema 28 adds own-focus grants and schema 29 adds independent Guide grants. For your own member work, consent on a member entry and explicitly grant your own linked account access, even as a career lead. With grant administration enabled, check `agentAccess` in `accounts.find` for one email or [audit all registered accounts](owner-people.md#audit-agent-access) with `accounts.list`. [Grant or diagnose access](member-focus-reads.md#grant-access) · [Prepare my draft](member-focus-reads.md#prepare-my-draft)
 The production environment owner coordinates activation and verification in
 [#270](https://github.com/JesusFilm/lantern/issues/270).
 

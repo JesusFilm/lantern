@@ -12,7 +12,8 @@ A linked owner uses the environment's existing `owner-api` gate and JFP One `lan
 | `approvals.check` | GET `/api/v1/approved-emails/check?email=…` | Exact email. Returns normalized email, approved boolean and approval ID or null. |
 | `approvals.list` | GET `/api/v1/approved-emails` | Sorted approved emails. |
 | `approvals.add` | POST `/api/v1/approved-emails` | Email. Repeats return the same approval. First sign-in creates the account. |
-| `accounts.find` | GET `/api/v1/accounts?email=…` | Exact email. Returns registered ID, membership (including whether the department is archived), approval, suspension and access revision. Missing or ambiguous identities return an error. |
+| `accounts.find` | GET `/api/v1/accounts?email=…` | Exact email. Returns the account ID, name, email, membership, approval, suspension, access revision and, when enabled, `agentAccess`. Missing or ambiguous identities return an error. |
+| `accounts.list` | GET `/api/v1/agent-access/accounts` | No arguments. Returns `{ "accounts": [...] }` with the same account fields and grants, ordered by normalized email then account ID. Requires grant administration. |
 | `careerLeads.get` | GET `/api/v1/departments/{id}/career-lead` | Active or archived department ID. Returns the retained lead or null and department revision. |
 | `careerLeads.assign` | PUT to the same resource | Supply revision and incoming accountId. Requires a vacancy. |
 | `careerLeads.replace` | POST to the same resource plus `/replacement` | Supply revision, expectedLeadId and incoming accountId. Both role changes commit together. |
@@ -22,6 +23,21 @@ A linked owner uses the environment's existing `owner-api` gate and JFP One `lan
 For MCP, supply the resource ID as `id`. REST uses the URL ID and a JSON body for additional write inputs, including DELETE. Read the latest revision before a change. After a lost reply, read back the state before considering a retry. A stale revision is a conflict. Account and department revisions are independent.
 
 Suspension preserves membership, approval and work. Demote or replace any current lead first. An archived department retains its lead. Read and demote that lead while the department stays archived. Appointment and replacement require an active department. Remove an environment-configured API owner from the owner list before suspending them. A suspended account also fails the owner check if subsequently added to the configuration. An authenticated suspended browser session sees the notice only. Reinstatement requires fresh browser sign-in. Previously issued team API tokens are retired on suspension and must be replaced deliberately. Ordinary department enrollment remains in the career-lead UI.
+
+## Audit agent access
+
+Use the owner connection for the intended environment. For example, on staging with synthetic accounts, choose one of these read-only prompts.
+
+```sh
+codex 'Use only lantern-staging. Call accounts.find with {"email":"member@example.test"}. Show the role and agentAccess. Make no changes.'
+codex 'Use only lantern-staging. Call accounts.list with no arguments. Show email, role, suspended, focusRead and guideRead in a table. Make no changes.'
+```
+
+Both reads show active Lantern grants when `owner-api` and `member-focus-mcp` are enabled for the owner. For example, an account with only Guide access has `"agentAccess": {"focusRead": false, "guideRead": true}`. If the owner lacks access to grant administration, `accounts.find` omits the field and `accounts.list` is unavailable. A missing field means the grants are unknown.
+
+The list covers all registered accounts in this environment, including suspended and unenrolled people. An approved email alone has no row before first sign-in. Use the account ID to distinguish records. Resolve any ambiguous email through the [identity recovery procedure](../operations/identity-cutover.md) before taking action.
+
+Revoking a grant changes the next read. Suspension or a change in membership can prevent use of an active grant. Check client consent separately. Use the [per-capability lists](member-focus-reads.md#grant-access) when you need the grantor and time.
 
 ## Manual staging acceptance
 
