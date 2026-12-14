@@ -63,6 +63,10 @@ Use `npm run manual -- --only=scene-id,…` while iterating. It writes previews 
 
 The synthetic world in [world.ts](../../tools/manual/world.ts) seeds people, departments, initiatives, focuses, review requests and notes through the public HTTP API, then pins the stored timestamps. The coach is a fixed fake, so AI screens are repeatable. Scenes that save data set `mutates: true`; the world is rebuilt after them.
 
+## Separate What’s New captures
+
+The manual and What’s New share the synthetic world and [photograph helper](../../tools/manual/photograph.ts). Regenerating this deck leaves announcement images alone. To try the [example scene](../../tools/manual/whats-new-scenes.ts), create `whats-new/collapsible-sidebar/index.md` referencing `collapsed.webp` and run `npm run whats-new:capture -- collapsible-sidebar` with the same local database and Chromium setup. The file can be missing on first capture. Inspect the WebP for clarity and public-safe fictional data. Only use `--overwrite` to deliberately replace the named entry’s images. CI exercises capture in temporary folders.
+
 ## Reliable screenshots
 
 [capture.ts](../../tools/manual/capture.ts) pins each capture to a device profile: desktop is 1440 × 900 and phone is 390 × 844, both at 2× density. It also pins the New Zealand locale and timezone, the browser process locale (so native date fields are formatted the same way), reduced motion and a fixed clock.
