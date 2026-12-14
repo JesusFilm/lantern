@@ -10,7 +10,7 @@ export async function prepare(source, current, mode, options) {
     const sorted = source.deliveries.toSorted((a, b) => a.artifact.created_at.localeCompare(b.artifact.created_at));
     if (sorted.length < 2) throw Error('Need two deployments to preview. Run backfill first.');
     const { cursor } = changesSince({ ...source, deliveries: sorted.slice(-2, -1) });
-    previous = { items: [], _lantern: { cursor, pending: [] } };
+    previous = { items: [], _lantern: { cursor } };
   }
   const plan = await preview(source, previous, options);
   return { ...plan, base: current.head, publishable: backfill || Boolean(current.feed) };
@@ -28,12 +28,9 @@ export function approvedArtifact(run, approval) {
 
 export function reviewSummary(plan, reference) {
   const links = numbers => numbers.map(n => '[#' + n + '](https://github.com/' + repository + '/pull/' + n + ')').join(', ') || 'none';
-  const pending = reason => links(plan.feed._lantern.pending.filter(p => p.reason === reason).map(p => p.number));
   return [
     '# Lantern release notes preview', '',
     ...plan.releases.flatMap(r => ['## ' + r.name, '', r.body, '']),
-    'Check availability — ' + pending('flag'), '',
-    'Check wording or relevance — ' + pending('review'), '',
     'Skipped — ' + links(plan.skipped), '',
     !reference ? 'Local preview only.' : plan.publishable ? 'Preview reference for publication — ' + reference :
       'Preview only. Review the initial backfill before publishing.',

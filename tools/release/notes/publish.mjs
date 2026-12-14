@@ -9,7 +9,7 @@ export async function publish(plan, store) {
   const missing = [];
   for (const release of plan.releases) {
     const { tag_name: tag, target_commitish: sha } = release;
-    if (!/^prod-(?:enabled-[1-9]\d*|(?:history-)?[a-f0-9]{40})$/.test(tag) ||
+    if (!/^prod-(?:history-)?[a-f0-9]{40}$/.test(tag) ||
         !/^[a-f0-9]{40}$/.test(sha) || release.make_latest !== 'false') throw Error('Unexpected release target.');
     const target = await store.tag(tag);
     if (target && target !== sha) throw Error('Conflicting release tag ' + tag);
