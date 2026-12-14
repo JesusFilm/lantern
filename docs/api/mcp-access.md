@@ -69,7 +69,9 @@ scopes = ["lantern:focus:read", "lantern:guide:read"]
 <details>
 <summary>Alternative registration commands with <code>codex mcp add</code></summary>
 
-Skip these if you used TOML. Run only the command for a missing entry. The CLI can prompt for immediate login with a default member scope, even on an owner entry. Cancel if the permissions differ. Check the saved entry and set its `scopes` in TOML as above before logging in. Editing TOML directly sets the intended permissions before first login.
+Skip these if you used TOML. Run only the command for a missing entry. **Cancel any immediate login with Ctrl+C.** The server can request Focus when member reads are enabled or Administer Lantern when only owner access is enabled. The entry name does not select permissions.
+
+Run `codex mcp get` with the entry name to check the saved URL. Add the matching `scopes` line from the TOML above, then use the [Codex login table](#log-in-or-out-of-codex) to sign in with dynamic client registration.
 
 ```sh
 codex mcp add lantern-staging --url https://lantern-staging.up.railway.app/mcp
