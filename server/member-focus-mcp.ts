@@ -41,6 +41,10 @@ const guideTool = {
 
 type MemberAction = (typeof focusTools)[number]['name'] | typeof guideTool.name | (typeof draftTools)[number]['name'];
 
+function isDraftAction(action: MemberAction): action is (typeof draftTools)[number]['name'] {
+  return draftTools.some(tool => tool.name === action);
+}
+
 export function memberReadDenied(scope: typeof memberGuideScope | typeof memberFocusScope) {
   return scope === memberGuideScope
     ? new DepartmentError(403, 'guide_access_required', 'Guide read access is required.')
@@ -103,8 +107,7 @@ export async function memberAccess(
   if (!access) return;
   const {userId, departmentId} = access;
   async function run(action: MemberAction, args: unknown) {
-    if (!isObject(args)) throw new DepartmentError(400, 'invalid_input', 'Supply member tool arguments.');
-    if (action !== 'focuses.list' && action !== 'focuses.get' && action !== 'guide.get') {
+    if (isDraftAction(action)) {
       try {
         return await membershipWrite(db, async client => {
           const current = await memberAuthority(client, await findLinkedAccount(client, subject), features, consent);
@@ -122,7 +125,8 @@ export async function memberAccess(
           ? 'Confirmed focuses are locked.' : 'Call focuses.get again, redisplay the current choices and ask the member to reselect.');
         if (error instanceof AccessError && error.status === 404)
           throw new DepartmentError(404, 'focus_not_found', 'Position focus not found.');
-        if (error instanceof AccessError) throw new DepartmentError(error.status, 'invalid_input', error.message);
+        if (error instanceof AccessError && error.status === 400)
+          throw new DepartmentError(400, 'invalid_input', error.message);
         throw error;
       }
     }
@@ -133,6 +137,7 @@ export async function memberAccess(
       if (!current || current.userId !== account?.id || !current.tools.some(tool => tool.name === action)) {
         throw memberReadDenied(action === 'guide.get' ? memberGuideScope : memberFocusScope);
       }
+      if (!isObject(args)) throw new DepartmentError(400, 'invalid_input', 'Supply member tool arguments.');
       let result;
       if (action === 'guide.get') {
         if (Object.keys(args).length) throw new DepartmentError(400, 'invalid_input', 'The Guide takes no arguments.');

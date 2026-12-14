@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
 import type { PositionFocus } from '../shared/focus.js';
+import { findLinkedAccount } from './delegated-account.js';
+import { resolveFeatureConfig } from './features.js';
+import { memberAccess, memberConsent } from './member-focus-mcp.js';
 import { departmentId, fixture, mcpRequest, rpc } from './mcp-test-support.js';
 
 interface RpcResult<T> {
@@ -108,6 +111,24 @@ test('Draft MCP create needs both permissions and makes one incomplete draft acr
   await grant('grantFocusWrite');
   await grant('revokeFocusRead');
   assert.equal((await client.call('focuses.createDraft', args)).status, 403);
+});
+
+test('Revocation between discovery and execution takes precedence over malformed member arguments', async (t) => {
+  const { db, grant } = await draftFixture(t);
+  await grant('grantFocusWrite');
+  const access = await memberAccess(
+    db.runtime,
+    'member',
+    await findLinkedAccount(db.runtime, 'member'),
+    resolveFeatureConfig({}, 'stage'),
+    memberConsent([read, write]),
+  );
+  assert.ok(access);
+  await assert.rejects(access.run('focuses.get', null), { code: 'invalid_input' });
+  await assert.rejects(access.run('focuses.createDraft', null), { code: 'invalid_input' });
+  await grant('revokeFocusRead');
+  await assert.rejects(access.run('focuses.get', null), { status: 403, code: 'focus_access_required' });
+  await assert.rejects(access.run('focuses.createDraft', null), { status: 403, code: 'draft_access_required' });
 });
 
 const selection = ({ id, version }: PositionFocus) => ({ id, version });

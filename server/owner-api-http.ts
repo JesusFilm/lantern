@@ -42,8 +42,10 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   }
 
   if (!ownerEnabled) router.all([...peoplePaths, departmentsPath, detailPath], (_req, res) => { res.status(404).json({error:'Not found.'}); });
-  const draftEnabled = memberEnabled && features.states.get('member-draft-mcp') !== 'off';
-  if (!draftEnabled) router.all(peopleActions.filter(name => !ownerActionVisible(name, memberEnabled, draftEnabled)).map(name => peopleTools[name].path),
+  const available = (flag: string) => (features.states.get(flag) ?? 'off') !== 'off';
+  const draftEnabled = memberEnabled && available('member-draft-mcp');
+  const hiddenPaths = peopleActions.filter(name => !ownerActionVisible(name, available)).map(name => peopleTools[name].path);
+  if (hiddenPaths.length) router.all(hiddenPaths,
     (_req, res) => { res.status(404).json({error:'Not found.'}); });
   const resource = origin + mcpPath;
   const challenge = (requested?: string) =>

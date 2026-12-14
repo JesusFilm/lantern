@@ -3,7 +3,10 @@ import type { PoolClient } from 'pg';
 import { approvedEmails, normalizeEmail } from './admission.js';
 import { DepartmentError, isObject, isId } from './department-lifecycle.js';
 
+const memberFeatures = ['member-focus-mcp'] as const;
+const draftFeatures = [...memberFeatures, 'member-draft-mcp'] as const;
 interface PeopleTool {
+  requires?: typeof memberFeatures | typeof draftFeatures;
   method: 'get' | 'post' | 'put' | 'delete';
   path: string;
   fields: readonly string[];
@@ -16,46 +19,55 @@ interface PeopleTool {
 const leadPath = '/api/v1/departments/:id/career-lead';
 export const peopleTools = {
   'agentAccess.listFocusRead': {
+    requires: memberFeatures,
     grant: { table: 'focus_read_grants', operation: 'list' },
     method: 'get', path: '/api/v1/agent-access/focus-read', fields: [],
     description: 'List active account grants for reading own position focuses.',
   },
   'agentAccess.grantFocusRead': {
+    requires: memberFeatures,
     grant: { table: 'focus_read_grants', operation: 'grant' },
     method: 'put', path: '/api/v1/agent-access/focus-read/:id', fields: ['id'],
     description: 'Grant an account permission to read its own focuses through MCP.',
   },
   'agentAccess.revokeFocusRead': {
+    requires: memberFeatures,
     grant: { table: 'focus_read_grants', operation: 'revoke' },
     method: 'delete', path: '/api/v1/agent-access/focus-read/:id', fields: ['id'],
     description: 'Revoke own-focus MCP access for an account.',
   },
   'agentAccess.listFocusWrite': {
+    requires: draftFeatures,
     grant: { table: 'focus_write_grants', operation: 'list' },
     method: 'get', path: '/api/v1/agent-access/focus-write', fields: [],
     description: 'List active account grants for authoring own drafts.',
   },
   'agentAccess.grantFocusWrite': {
+    requires: draftFeatures,
     grant: { table: 'focus_write_grants', operation: 'grant' },
     method: 'put', path: '/api/v1/agent-access/focus-write/:id', fields: ['id'],
     description: 'Grant an account permission to create and edit its own drafts through MCP.',
   },
   'agentAccess.revokeFocusWrite': {
+    requires: draftFeatures,
     grant: { table: 'focus_write_grants', operation: 'revoke' },
     method: 'delete', path: '/api/v1/agent-access/focus-write/:id', fields: ['id'],
     description: 'Revoke own-draft write access for an account.',
   },
   'agentAccess.listGuideRead': {
+    requires: memberFeatures,
     grant: { table: 'guide_read_grants', operation: 'list' },
     method: 'get', path: '/api/v1/agent-access/guide-read', fields: [],
     description: 'List active account grants for reading the Guide and current department direction.',
   },
   'agentAccess.grantGuideRead': {
+    requires: memberFeatures,
     grant: { table: 'guide_read_grants', operation: 'grant' },
     method: 'put', path: '/api/v1/agent-access/guide-read/:id', fields: ['id'],
     description: 'Grant an account permission to read the Guide and current department direction through MCP.',
   },
   'agentAccess.revokeGuideRead': {
+    requires: memberFeatures,
     grant: { table: 'guide_read_grants', operation: 'revoke' },
     method: 'delete', path: '/api/v1/agent-access/guide-read/:id', fields: ['id'],
     description: 'Revoke Guide and department direction MCP access for an account.',
@@ -79,6 +91,7 @@ export const peopleTools = {
     description: 'Find a registered account by exact email. Includes membership and, when available, active Lantern grants. Grants do not indicate client consent.',
   },
   'accounts.list': {
+    requires: memberFeatures,
     method: 'get',
     path: '/api/v1/agent-access/accounts',
     fields: [],
@@ -132,12 +145,10 @@ export const peopleActions = Object.keys(peopleTools) as PeopleAction[];
 export function isPeopleAction(action: string): action is PeopleAction {
   return Object.hasOwn(peopleTools, action);
 }
-export function ownerActionVisible(name: string, memberGrantsEnabled: boolean, draftGrantsEnabled: boolean) {
-  if (isPeopleAction(name)) {
-    const tool = peopleTools[name];
-    if ('grant' in tool && tool.grant.table === 'focus_write_grants') return memberGrantsEnabled && draftGrantsEnabled;
-  }
-  return memberGrantsEnabled || (name !== 'accounts.list' && !name.startsWith('agentAccess.'));
+export function ownerActionVisible(name: string, enabled: (feature: string) => boolean) {
+  if (!isPeopleAction(name)) return true;
+  const tool = peopleTools[name];
+  return !('requires' in tool) || tool.requires.every(enabled);
 }
 const invalid = () => new DepartmentError(400, 'invalid_input', 'Invalid account administration arguments.');
 

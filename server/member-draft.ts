@@ -1,19 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
-import { changeSchema, period, prepareChange } from './draft-changes.js';
+import { cancelInput, createInput, updateInput } from './draft-input.js';
+import { prepareChange } from './draft-changes.js';
 import { DepartmentError } from './department-lifecycle.js';
 import { insertOwnedDraft, lockOwnedDraft, readOwnedFocus, saveOwnedDraft, validateFocus } from './focus.js';
 
-const createInput = z.strictObject({ requestId: z.guid(), ...period });
-const selection = { id: z.guid(), version: z.int().positive() };
-const cancelInput = z.strictObject({ ...selection, previewId: z.guid() });
-const updateInput = z.strictObject({
-  ...selection,
-  change: changeSchema,
-  confirmation: z.strictObject({ previewId: z.guid(), confirmed: z.literal(true) }).optional(),
-  timeZone: z.string().max(100).optional().describe('Member IANA zone for date choices.'),
-});
 function parse<T>(schema: z.ZodType<T>, value: unknown) {
   const result = schema.safeParse(value);
   if (!result.success)
@@ -52,7 +44,7 @@ export interface DraftAuthor {
 export async function createDraft(
   client: PoolClient,
   { userId, departmentId }: DraftAuthor,
-  args: Record<string, unknown>,
+  args: unknown,
 ) {
   const { requestId, title, start, end } = parse(createInput, args);
   const draft = validateFocus({ title, start, end, sections: [] });

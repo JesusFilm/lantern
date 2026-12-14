@@ -804,7 +804,7 @@ test('grant mutations recheck preview eligibility after resolving the owner', as
   const owner = await linkedOwner(f.db.runtime, new Set(['owner@example.test', 'other@example.test']), 'owner',
     { ref, adapter: 'rest', client: null }, { perOwner: 60, overall: 240 },
     resolveFeatureConfig(settings, 'stage'), true, 'agentAccess.grantFocusRead', member.id);
-  assert.equal(owner.memberGrantsEnabled, true);
+  assert.equal(owner.visible('agentAccess.grantFocusRead'), true);
   await f.db.admin.query("UPDATE users SET email='other@example.test' WHERE google_sub='jesusfilm:owner'");
   await assert.rejects(owner.run('agentAccess.grantFocusRead', { id: member.id }), { code: 'not_found' });
   assert.equal((await f.db.admin.query('SELECT 1 FROM focus_read_grants')).rowCount, 0);
