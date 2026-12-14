@@ -1,6 +1,12 @@
 # What’s New feed v1
 
-`GET /whats-new.json` returns the [What’s New](../rules/whats-new.md) announcements in the current deployment. All departments read the same list. The server checks the Lantern session, admission, suspension and active department membership on **every** feed and screenshot request. Copying a URL grants no access. There is no rollout flag or machine credential.
+`GET /whats-new.json` returns the [What’s New](../rules/whats-new.md) announcements in the current deployment. All departments read the same list. The server checks the Lantern session, admission, suspension and active department membership on **every** page, feed and screenshot request. Copying a URL grants no access. There is no rollout flag or machine credential.
+
+## Browser page
+
+Open `/whats-new` directly. An authorized request returns the standalone HTML client with `Cache-Control: private, no-store`. The page reads this feed. A signed-in member can link to an entry with `/whats-new#<id>`. Unknown and withdrawn IDs show the same unavailable message.
+
+Hosted signed-out requests enter JFP One sign-in before receiving the application. The server binds a fixed page return to the single-use login attempt. The fragment and query are discarded during sign-in. Once signed in, follow the original link again to jump to the entry. Ordinary sign-in returns to `/`. A suspended or unenrolled account gets HTTP 403.
 
 ## Response
 

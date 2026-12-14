@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { posix, resolve } from 'node:path';
 import { defineConfig, normalizePath, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -46,6 +47,17 @@ export function privateAnnouncements(): Plugin {
     transformIndexHtml: { order: 'pre', handler: checkAssetReferences },
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
+        // Express rewrites the authorized page to the client document. Vite's
+        // default HTML handler would replace its private, no-store header.
+        if (request.url === '/index.html' && response.getHeader('Cache-Control') === 'private, no-store') {
+          readFile(resolve(server.config.root, 'index.html'), 'utf8')
+            .then(html => server.transformIndexHtml('/index.html', html))
+            .then(html => {
+              response.setHeader('Content-Type', 'text/html; charset=utf-8');
+              response.end(html);
+            }).catch(next);
+          return;
+        }
         let path: string;
         try {
           path = decodeURIComponent((request.url ?? '').split('?')[0]!);

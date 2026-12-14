@@ -158,3 +158,20 @@ test('malformed requests remain private even when body parsing fails before sess
     assert.equal(response.headers.get('cache-control'), 'private, no-store');
   }
 });
+
+test('the page checks current membership before handing off to the frontend', async t => {
+  const f = await coachingFixture();
+  t.after(() => f.close());
+  f.app.get('/index.html', (_req, res) => res.send('app shell'));
+  const page = await f.request('member', '/whats-new');
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get('cache-control'), 'private, no-store');
+  assert.equal(await page.text(), 'app shell');
+  await f.admin.query('UPDATE users SET suspended_at=now() WHERE id=$1', [f.ids.member]);
+  assert.equal((await f.request('member', '/whats-new')).status, 403);
+  await f.admin.query('UPDATE memberships SET deleted_at=now() WHERE user_id=$1', [f.ids.peer]);
+  const denied = await f.request('peer', '/whats-new?signInError=1');
+  assert.equal(denied.status, 403);
+  assert.equal(denied.headers.get('cache-control'), 'private, no-store');
+  assert.doesNotMatch(await denied.text(), /app shell/);
+});

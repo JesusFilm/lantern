@@ -1,13 +1,14 @@
 {
-  "edition": 134,
-  "editionDate": "2026-12-14",
-  "deck": "c4bafe4f7d47abd74a6ec62808c9e63b3ffa9f653c6f741713c6f0571d8e6636",
+  "edition": 135,
+  "editionDate": "2026-12-15",
+  "deck": "68295c3c13a99602dc8f38a305fcf3d7b6ef908613b8a8d6847012de819e3322",
   "sources": {
-    "fingerprint": "09ec5823ff213874362017932630fa46f429ae8b7eff6215dec857f57d358b63",
+    "fingerprint": "79be417466b94a2668d70d179c8007a1344c00bb7d2464defe97462e2fe4a2d3",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
       "client/Guide.tsx": "2a04cd56387e9f740924df4e873a67677f3da6c162bc9dac57b06d80c6287250",
+      "client/WhatsNew.tsx": "16f7ab7b4ffd1fc6164f78654fd392ca1893666da74607da7957b8723d6d9f9c",
       "client/browser-diagnostics.ts": "e5616b555dfbbdbc92427199d68d8df38cdc143747bc3b3730bf81c2a2ab3d64",
       "client/coach/CoachPreparing.tsx": "fcaea5aaff1bda71289ddbc9f3b3946c93adc5308d14e1e6daa58129c7d0bbe3",
       "client/coach/CoachWorkspace.tsx": "ecb22be309cdf71478c7d880ce0cf14b2fb908ac5c329cffb8475e44904d2fe1",
@@ -16,8 +17,9 @@
       "client/coach/status-badge.css": "9f57090f86c8fa1fbec58b9e25d8fdf3e5a15a1af040adfaf5c268106484a0a1",
       "client/coach/useFocusRecord.ts": "affc509d95c2fc420b850618e31a7f19af1764a7b079f8a22261ce4091ef248c",
       "client/guide.css": "edf26307fb3cfafaa9477b3b6437b4a83e30ba2dd0ca7ecc19646984022e8e64",
-      "client/main.tsx": "0a3239eab5137a19b3207c76668f9ef5343a8bd5036f68424b22e1c4b33b5356",
+      "client/main.tsx": "9a91ba44ed80787be2abb61d1ba60d3d4a461d6ef523bc4cf6e945d64e26f813",
       "client/style.css": "cf9c9dbcfc34cf5f143cd5366c2db06538eb4359fb8d8905a49bbbff2631ef92",
+      "client/whats-new.css": "62e7c1ec311a82d43a41c8dc4f07a74cf1512b694fc84c21f2d68ee5fa993f7c",
       "client/workspace/Account.tsx": "ad0911bc193926e2f59efbe2b282f6e63ccd190f0d53ec83bde31b94a22d252a",
       "client/workspace/Changelog.tsx": "78ce60e740819e0fea77790f908d90c4b6c951286dc47a1550a5b617001a0c91",
       "client/workspace/ChangelogDrafts.tsx": "d0989157d7da5282056b643195de4d12590cb41749cebe8c4b35c36c629cc5a5",
@@ -105,7 +107,7 @@
       "public/appearance.js": "bab973833cf6924356e32d9818eb4142294bbcde7d587cc6bf263268f456b8d4",
       "public/lantern.svg": "3525f31ec77634d4ed9bd979e916ca5b3639199c23cd25578089cb319b1b2d57",
       "public/mission-jesus-geometric.png": "831365bf853db1196611e59f298ba57a8ddae13029adff24fc83ee1172dda410",
-      "server/access.ts": "7569ed14f4707bcbca0e253774d14b776a8bc68122308cd688a986ad07370d02",
+      "server/access.ts": "0e27ceb0a221f978c56943553493b43155519a06c1843da7bafee1901f58bf4f",
       "server/accounts.ts": "f45cc93913adc488ad2bc66c0b3e307b067734bec542e566bb76ee440b224c51",
       "server/admission.ts": "66f8ed1c7ec91ac98b6f6ebf66d87912985ee180d354eda36a2b1846f86bf316",
       "server/app.ts": "f06fc4d58e9f29b3a3a97f80cc9f7836ac5f2ee1ff5adae327b8df84d767aedb",
@@ -243,7 +245,7 @@
       "shared/whats-new.ts": "3f41742048bac7a76cc9ab453ed93e6a39dd4f67f77a73a929388956f8a64df4",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "c76037aca147b6509391c7b9ef32cdbb498072794f2cbc8c945aed25396ed66e",
+      "tools/manual/content.ts": "f5e6209307a2bd3014a6d5b4c6482098476f6596b2129cf4d174973a11f56714",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "87eabb89f367c3ce241fbba8b8c1a44d508ed70d9769b4654aa6097229523036",
@@ -257,11 +259,11 @@
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",
       "tools/manual/whats-new-scenes.ts": "882c8a31adf967e484a0134aed2fae74031919e3df63015a791be58493a5d2bb",
       "tools/manual/whats-new.ts": "9fedd2ca0545fea2d12d936ef0337dcc9b3162de8547c415b4996131096c1a64",
-      "tools/manual/world.ts": "cb07abbdfc703101d22bcabd73f0917f249f8018e3f2b8b178edf7a69fa2fbab",
+      "tools/manual/world.ts": "d93b390be3896e37faeb29dc1ac0468155b521817295c687ab77d31d8ba70bd1",
       "tsconfig.check.json": "5c080ff4ae82ce52555df24e76dd529e474651ffbedbd5859ac4c352f21a219d",
       "tsconfig.json": "67b4245fe6b0c9f2fb29c686c6ced2fd87cec604d235dfa1369eb4dcc7a7a828",
       "tsconfig.server.json": "51f5a7919b44c4363b7e5e658a9c8f63c6e24f32a17cd9c096984555ad15aea6",
-      "vite.config.ts": "1c4b862e7ba3d91e785d47b7215054cb2616dce30aa806253a2bb0705bcf941b"
+      "vite.config.ts": "60cea0b9fa297e6a59a429602ccab62e9c0ef74cf86fc980a629874966fe9c03"
     }
   },
   "screenshots": {
@@ -343,6 +345,7 @@
     "phone-picker.png": "e637629c1fbdf2d9d85cd5ddb80865bc38357e6ec9dc1b85dd9d6bea94f15f58",
     "phone-progress.png": "53da0d2c501ed8bc367efc565cfc131477668bd2ad85ea8541659ed7959215a0",
     "phone-sidebar-collapsed.png": "f0fdc3ab6301e081a33345f84f97bba3819eba1f8c29b3b3fb56cf56fd646d1f",
+    "phone-whats-new.png": "a45d6bdbcf4056a05d3767506052d15d6deaef4db2131d173756d3f492c2f432",
     "progress-activity-1.png": "b1e21316fd00262805238d36bd667335210b5a180c51828c4132360733a70326",
     "progress-activity-2.png": "b6dc7b10e812c707ae68f2b811cc70bbf88520e20d6c068b0c7e8adf7c7c77eb",
     "progress-edit.png": "6d5f09a18f55d9d6f4462abb1d8d9c8529aa2e3b54cd73071ad14f33796e0fa1",
@@ -370,7 +373,8 @@
     "weekly-posting-history.png": "3e36947e29d29259dd5f811de4e72dfdad3787bfc87813d89c8070d6c10bfb03",
     "weekly-privacy.png": "12e2a1d7878a916d7020aed1df6c05e55275b997a927ff6688e89133836968a2",
     "weekly-retained-update.png": "b96729aa22bfc5ca147d792c9dcc1e1b3c763e16249d3cb125f5cf75c85c5943",
-    "weekly-update-draft.png": "a08b25df1f622b1216ccc700ffc9b3610d047a8b0b107d2e522f672d361621e1"
+    "weekly-update-draft.png": "a08b25df1f622b1216ccc700ffc9b3610d047a8b0b107d2e522f672d361621e1",
+    "whats-new.png": "0c0d30ed70970279c535a051cf29adaba0a2d34c57e42b6f547bb04ba6a9b1df"
   },
   "supplied": {
     "jesusfilm-sign-in": {
@@ -405,14 +409,15 @@
       }
     }
   },
-  "pdf": "13f514bfd97920c22c8660220eb212ed32cd32108e91241df110b827eb0a30b6",
+  "pdf": "406dd07b8e5639cdd2c0cee9bc84a745dc389ee7125295988bb3b898d1c91532",
   "verification": {
-    "generatedAt": "2026-12-14T23:04:58.193Z",
+    "generatedAt": "2026-12-14T23:19:49.264Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
       "client/Guide.tsx": "2a04cd56387e9f740924df4e873a67677f3da6c162bc9dac57b06d80c6287250",
+      "client/WhatsNew.tsx": "16f7ab7b4ffd1fc6164f78654fd392ca1893666da74607da7957b8723d6d9f9c",
       "client/browser-diagnostics.ts": "e5616b555dfbbdbc92427199d68d8df38cdc143747bc3b3730bf81c2a2ab3d64",
       "client/coach/CoachPreparing.tsx": "fcaea5aaff1bda71289ddbc9f3b3946c93adc5308d14e1e6daa58129c7d0bbe3",
       "client/coach/CoachWorkspace.tsx": "ecb22be309cdf71478c7d880ce0cf14b2fb908ac5c329cffb8475e44904d2fe1",
@@ -421,8 +426,9 @@
       "client/coach/status-badge.css": "9f57090f86c8fa1fbec58b9e25d8fdf3e5a15a1af040adfaf5c268106484a0a1",
       "client/coach/useFocusRecord.ts": "affc509d95c2fc420b850618e31a7f19af1764a7b079f8a22261ce4091ef248c",
       "client/guide.css": "edf26307fb3cfafaa9477b3b6437b4a83e30ba2dd0ca7ecc19646984022e8e64",
-      "client/main.tsx": "0a3239eab5137a19b3207c76668f9ef5343a8bd5036f68424b22e1c4b33b5356",
+      "client/main.tsx": "9a91ba44ed80787be2abb61d1ba60d3d4a461d6ef523bc4cf6e945d64e26f813",
       "client/style.css": "cf9c9dbcfc34cf5f143cd5366c2db06538eb4359fb8d8905a49bbbff2631ef92",
+      "client/whats-new.css": "62e7c1ec311a82d43a41c8dc4f07a74cf1512b694fc84c21f2d68ee5fa993f7c",
       "client/workspace/Account.tsx": "ad0911bc193926e2f59efbe2b282f6e63ccd190f0d53ec83bde31b94a22d252a",
       "client/workspace/Changelog.tsx": "78ce60e740819e0fea77790f908d90c4b6c951286dc47a1550a5b617001a0c91",
       "client/workspace/ChangelogDrafts.tsx": "d0989157d7da5282056b643195de4d12590cb41749cebe8c4b35c36c629cc5a5",
@@ -510,7 +516,7 @@
       "public/appearance.js": "bab973833cf6924356e32d9818eb4142294bbcde7d587cc6bf263268f456b8d4",
       "public/lantern.svg": "3525f31ec77634d4ed9bd979e916ca5b3639199c23cd25578089cb319b1b2d57",
       "public/mission-jesus-geometric.png": "831365bf853db1196611e59f298ba57a8ddae13029adff24fc83ee1172dda410",
-      "server/access.ts": "7569ed14f4707bcbca0e253774d14b776a8bc68122308cd688a986ad07370d02",
+      "server/access.ts": "0e27ceb0a221f978c56943553493b43155519a06c1843da7bafee1901f58bf4f",
       "server/accounts.ts": "f45cc93913adc488ad2bc66c0b3e307b067734bec542e566bb76ee440b224c51",
       "server/admission.ts": "66f8ed1c7ec91ac98b6f6ebf66d87912985ee180d354eda36a2b1846f86bf316",
       "server/app.ts": "f06fc4d58e9f29b3a3a97f80cc9f7836ac5f2ee1ff5adae327b8df84d767aedb",
@@ -648,7 +654,7 @@
       "shared/whats-new.ts": "3f41742048bac7a76cc9ab453ed93e6a39dd4f67f77a73a929388956f8a64df4",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "c76037aca147b6509391c7b9ef32cdbb498072794f2cbc8c945aed25396ed66e",
+      "tools/manual/content.ts": "f5e6209307a2bd3014a6d5b4c6482098476f6596b2129cf4d174973a11f56714",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "87eabb89f367c3ce241fbba8b8c1a44d508ed70d9769b4654aa6097229523036",
@@ -662,11 +668,11 @@
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",
       "tools/manual/whats-new-scenes.ts": "882c8a31adf967e484a0134aed2fae74031919e3df63015a791be58493a5d2bb",
       "tools/manual/whats-new.ts": "9fedd2ca0545fea2d12d936ef0337dcc9b3162de8547c415b4996131096c1a64",
-      "tools/manual/world.ts": "cb07abbdfc703101d22bcabd73f0917f249f8018e3f2b8b178edf7a69fa2fbab",
+      "tools/manual/world.ts": "d93b390be3896e37faeb29dc1ac0468155b521817295c687ab77d31d8ba70bd1",
       "tsconfig.check.json": "5c080ff4ae82ce52555df24e76dd529e474651ffbedbd5859ac4c352f21a219d",
       "tsconfig.json": "67b4245fe6b0c9f2fb29c686c6ced2fd87cec604d235dfa1369eb4dcc7a7a828",
       "tsconfig.server.json": "51f5a7919b44c4363b7e5e658a9c8f63c6e24f32a17cd9c096984555ad15aea6",
-      "vite.config.ts": "1c4b862e7ba3d91e785d47b7215054cb2616dce30aa806253a2bb0705bcf941b"
+      "vite.config.ts": "60cea0b9fa297e6a59a429602ccab62e9c0ef74cf86fc980a629874966fe9c03"
     }
   }
 }
