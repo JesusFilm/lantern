@@ -3,7 +3,7 @@
   "editionDate": "2026-12-14",
   "deck": "e996e44711763e3e7f76981782dc293c9fcb92bc6a343179d3eec5a1e8c5d5fe",
   "sources": {
-    "fingerprint": "8d0aeb04d43ac169b5469b795aa7c9184a1c2e84c8452aa4567c6cf47745e072",
+    "fingerprint": "29b8dcbf7da2bc10f6f5c35c5e3a0fbeaff14dd2af50f1b31b3f95295a42c81f",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -100,8 +100,8 @@
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
       "docs/PRD.md": "df5e40c4354377b7d3cb3a2342fbde3500da5fabea048b2cd350fb162f74635d",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
-      "package-lock.json": "a15b0cd8be7ba2e62187b85f7fdb83b374e56f784389668015ae93f37b926f2f",
-      "package.json": "5d97734c3040786e037e0ad1a2c4c46bfc5ddb4c0a3dd945b52ecf8a017ce3f5",
+      "package-lock.json": "c7ebaeb9ab9dee452772b543fd3538089110329f1f946e7e78d12835b1b165df",
+      "package.json": "adca3fcc53e940f90c50f9e39c2b8a8b68da15413d4c5d3d49a45867a6742def",
       "public/appearance.js": "bab973833cf6924356e32d9818eb4142294bbcde7d587cc6bf263268f456b8d4",
       "public/lantern.svg": "3525f31ec77634d4ed9bd979e916ca5b3639199c23cd25578089cb319b1b2d57",
       "public/mission-jesus-geometric.png": "831365bf853db1196611e59f298ba57a8ddae13029adff24fc83ee1172dda410",
@@ -119,6 +119,7 @@
       "server/changelog-http.ts": "3b62b8f4fab411fc3ae527fa89dde89423afb38c2864e1b1180168434ced2e28",
       "server/changelog-pr.ts": "ed243f5e2d5212543d2ecc5a4bc84cf7193b44e349c25527b9a7ce8f8378cae0",
       "server/changelog.ts": "a4cdc3a6e0da0e72ff71e5d5a00826db57f0c830f62df66b3fc6eb5780cd46d6",
+      "server/check-whats-new.ts": "e95c664d07b2c19328751c1460b0e341babd76f4cfbfd741c13ad6249cf64777",
       "server/coach-admission.ts": "f880f250e084e171be6ef0fc630e8badd730120ef984627aefa694b08464af55",
       "server/coach-contract.ts": "f0929d11dc758bdb684673d917c4902e9bb6482eb0bb61a07651a3b0dc347d84",
       "server/coach-guidance.ts": "8c7dfbf72ec56ed4df5a8eb5bafd15313f22178b9af6c60e4540d6e8be257b0f",
@@ -209,6 +210,7 @@
       "server/weekly-history-synthesis.ts": "e7d9cbc956c845cb660a39cd094a1e4ff4b03411737158d7a1ee56a629f777a1",
       "server/weekly-http.ts": "77130705fbf7716d3728e7f24ff38ec89c1a5c8973b648a36b5f43157b75c219",
       "server/weekly.ts": "dbabedfe8a8fd84331df4fd59bdba9835d3bd6f4319b8a6496cfd94d5e7eb906",
+      "server/whats-new-catalogue.ts": "b5039a608f75c4c301afdbe41f4dfba96d4b306ee310d6caa531e56f1f930611",
       "shared/access.ts": "e8d466f1dd23a984beb40452747c4cf5959a3458c878c595b40ea12b7b93256a",
       "shared/changelog.ts": "7bbf9936f34726c73bffc628760238e3f9452408942638352ddc59b099a32ae4",
       "shared/coach.ts": "126241a3fc277afce5308a90717154571b03ba03e9c27b29091dafb80a2e8e89",
@@ -251,7 +253,7 @@
       "tsconfig.check.json": "5c080ff4ae82ce52555df24e76dd529e474651ffbedbd5859ac4c352f21a219d",
       "tsconfig.json": "67b4245fe6b0c9f2fb29c686c6ced2fd87cec604d235dfa1369eb4dcc7a7a828",
       "tsconfig.server.json": "51f5a7919b44c4363b7e5e658a9c8f63c6e24f32a17cd9c096984555ad15aea6",
-      "vite.config.ts": "6eec20fcf3181935b3df826547144a178de631cf0a6c650a681ad41914e22a02"
+      "vite.config.ts": "b82a4d0e3eca0455e455898684cb9a9e13006027ff8d5b8c8d877d437df768a3"
     }
   },
   "screenshots": {
@@ -397,7 +399,7 @@
   },
   "pdf": "4215a50cbf00b3c1da996c912db8bff15624c101012309dfe041abcd365d511e",
   "verification": {
-    "generatedAt": "2026-12-14T01:00:50.261Z",
+    "generatedAt": "2026-12-14T20:36:50.140Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
@@ -495,8 +497,8 @@
       "compose.yaml": "c4c83b4b02c64ae6620115ca2463ad19847b609f1e1cab08c531e13571c3d65b",
       "docs/PRD.md": "df5e40c4354377b7d3cb3a2342fbde3500da5fabea048b2cd350fb162f74635d",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
-      "package-lock.json": "ab6b928c6443040d15dca307badf14b524c0b5a4bcf2b0b3070e0539ca4a8759",
-      "package.json": "a015ad5729eb2fe20bd8ba532cda126383982e28b7eb3e23acb198a2348768d3",
+      "package-lock.json": "087da6873ab41c18b800259e754bc91ad3ed4dfe24d0360f9aa84a4b8086a43e",
+      "package.json": "1037bbbc2b33cee5e491c54b9e95f2650b35443d9c342f4101f3f262b4ac6b2e",
       "public/appearance.js": "bab973833cf6924356e32d9818eb4142294bbcde7d587cc6bf263268f456b8d4",
       "public/lantern.svg": "3525f31ec77634d4ed9bd979e916ca5b3639199c23cd25578089cb319b1b2d57",
       "public/mission-jesus-geometric.png": "831365bf853db1196611e59f298ba57a8ddae13029adff24fc83ee1172dda410",
@@ -514,6 +516,7 @@
       "server/changelog-http.ts": "3b62b8f4fab411fc3ae527fa89dde89423afb38c2864e1b1180168434ced2e28",
       "server/changelog-pr.ts": "ed243f5e2d5212543d2ecc5a4bc84cf7193b44e349c25527b9a7ce8f8378cae0",
       "server/changelog.ts": "a4cdc3a6e0da0e72ff71e5d5a00826db57f0c830f62df66b3fc6eb5780cd46d6",
+      "server/check-whats-new.ts": "e95c664d07b2c19328751c1460b0e341babd76f4cfbfd741c13ad6249cf64777",
       "server/coach-admission.ts": "f880f250e084e171be6ef0fc630e8badd730120ef984627aefa694b08464af55",
       "server/coach-contract.ts": "f0929d11dc758bdb684673d917c4902e9bb6482eb0bb61a07651a3b0dc347d84",
       "server/coach-guidance.ts": "8c7dfbf72ec56ed4df5a8eb5bafd15313f22178b9af6c60e4540d6e8be257b0f",
@@ -604,6 +607,7 @@
       "server/weekly-history-synthesis.ts": "e7d9cbc956c845cb660a39cd094a1e4ff4b03411737158d7a1ee56a629f777a1",
       "server/weekly-http.ts": "77130705fbf7716d3728e7f24ff38ec89c1a5c8973b648a36b5f43157b75c219",
       "server/weekly.ts": "dbabedfe8a8fd84331df4fd59bdba9835d3bd6f4319b8a6496cfd94d5e7eb906",
+      "server/whats-new-catalogue.ts": "b5039a608f75c4c301afdbe41f4dfba96d4b306ee310d6caa531e56f1f930611",
       "shared/access.ts": "e8d466f1dd23a984beb40452747c4cf5959a3458c878c595b40ea12b7b93256a",
       "shared/changelog.ts": "7bbf9936f34726c73bffc628760238e3f9452408942638352ddc59b099a32ae4",
       "shared/coach.ts": "126241a3fc277afce5308a90717154571b03ba03e9c27b29091dafb80a2e8e89",
@@ -646,7 +650,7 @@
       "tsconfig.check.json": "5c080ff4ae82ce52555df24e76dd529e474651ffbedbd5859ac4c352f21a219d",
       "tsconfig.json": "67b4245fe6b0c9f2fb29c686c6ced2fd87cec604d235dfa1369eb4dcc7a7a828",
       "tsconfig.server.json": "51f5a7919b44c4363b7e5e658a9c8f63c6e24f32a17cd9c096984555ad15aea6",
-      "vite.config.ts": "6eec20fcf3181935b3df826547144a178de631cf0a6c650a681ad41914e22a02"
+      "vite.config.ts": "b82a4d0e3eca0455e455898684cb9a9e13006027ff8d5b8c8d877d437df768a3"
     }
   }
 }
