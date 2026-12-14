@@ -1,7 +1,7 @@
 import { currentGoalDay, requireGoalDate } from "./goal-targets.js";
 import { legacyGoalDate } from "../shared/goal-wording.js";
 import { goalTargetDate, validFocusVersion } from "../shared/focus.js";
-import { logRequest, logFocusConfirmation } from './request-logging.js';
+import { logReviewRequest, logFocusConfirmation } from './request-logging.js';
 import type { CoachAdmission } from "./coach-admission.js";
 import { coachContextLimits } from "../shared/coach.js";
 import { Router } from "express";
@@ -9,6 +9,7 @@ import type { Request } from "express";
 import type { Pool } from "pg";
 import { AccessError, membership } from "./membership.js";
 import { focusStore, validateFocus } from "./focus.js";
+import { reviewNote } from "./review-note.js";
 import { coachStore } from "./coach-store.js";
 import { coachTurn, providerAsk } from "./coach-turn.js";
 import { readDirection } from "./direction.js";
@@ -128,9 +129,10 @@ export function coachRoutes(
       );
     });
   const noteText = (text: unknown) => {
-    if (typeof text !== "string" || !text.trim() || text.length > 4000)
+    const result = reviewNote.safeParse(text);
+    if (!result.success)
       throw new AccessError(400, "Write a note of 1–4000 characters.");
-    return text.trim();
+    return result.data.trim();
   };
   router.post("/api/coach/focuses/:id/request", async (req, res) => {
     const actor = (await requireUser(req)).id;
@@ -140,7 +142,7 @@ export function coachRoutes(
         ? undefined
         : noteText(req.body.note);
     res.json(
-      await store.request(actor, String(req.params.id), req.body.version, note, () => logRequest(req, 'focus.review_requested', 'focus.request_review')),
+      await store.request(actor, String(req.params.id), req.body.version, note, () => logReviewRequest(req)),
     );
   });
   router.post("/api/coach/focuses/:id/notes", async (req, res) => {

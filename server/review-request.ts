@@ -7,13 +7,12 @@ import { AccessError } from './membership.js';
 // pair identifies one immutable request, including across browser and MCP retries.
 export async function requestReview(
   client: PoolClient,
-  actor: string,
-  departmentId: string,
+  { userId, departmentId }: { userId: string; departmentId: string },
   id: string,
   version: number,
   note?: string,
 ) {
-  const focus = await lockOwnedDraft(client, actor, departmentId, id, version);
+  const focus = await lockOwnedDraft(client, userId, departmentId, id, version);
   if (!focus.sections.some((section) => section.kind === 'normal' && section.goals.length)) {
     throw new AccessError(400, 'Add a Contribution objective with a SMART goal before requesting review.');
   }
@@ -36,7 +35,7 @@ export async function requestReview(
     await client.query('INSERT INTO focus_review_notes(id,request_id,author_id,body) VALUES($1,$2,$3,$4)', [
       noteId,
       requestId,
-      actor,
+      userId,
       note,
     ]);
   }

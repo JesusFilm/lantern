@@ -134,6 +134,16 @@ test('Send requires an exact choice and a valid optional note, and cannot attach
   assert.deepEqual((await leadRecord(f, id)).notes, []);
 });
 
+test('Browser requests also refuse malformed notes without storing a partial snapshot', async (t) => {
+  const f = await draftFixture(t);
+  const { id, version } = await save(f);
+  for (const note of ['bad\0note', '\ud800']) {
+    const response = await f.browser('/api/coach/focuses/' + id + '/request', { version, note });
+    assert.equal(response.status, 400);
+  }
+  assert.deepEqual((await leadRecord(f, id)).requests, []);
+});
+
 test('A newer save keeps the submitted snapshot and its note, blocks confirmation and requires a fresh choice', async (t) => {
   const f = await draftFixture(t);
   await f.grant('grantFocusWrite');

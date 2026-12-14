@@ -180,7 +180,7 @@ export function coachStore(db: Pool) {
         const dept = await membership(client, actor);
         if (!dept) throw new AccessError(403, "Active department membership is required.");
         try {
-          return await requestReview(client, actor, dept.id, id, version, note);
+          return await requestReview(client, { userId: actor, departmentId: dept.id }, id, version, note);
         } catch (error) {
           if (error instanceof DraftConflict)
             throw new AccessError(409, "Save and reopen your latest draft before requesting review.");

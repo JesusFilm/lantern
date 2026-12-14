@@ -112,22 +112,32 @@ function numberedFocus(focus: PositionFocus) {
 
 export async function memberAccess(
   db: Pool, subject: string, account: LinkedAccount | null, features: FeatureConfig, consent: MemberConsent,
+  onReviewRequested?: () => void,
 ) {
   const access = await memberAuthority(db, account, features, consent);
   if (!access) return;
   const {userId, departmentId} = access;
   async function run(action: MemberAction, args: unknown) {
-    if (action === sendTool.name || isDraftAction(action)) {
-      try {
-        return await membershipWrite(db, async client => {
+    const sending = action === sendTool.name;
+    if (sending || isDraftAction(action)) {
+      const write = <T>(work: (client: PoolClient, current: NonNullable<typeof access>) => Promise<T>) =>
+        membershipWrite(db, async client => {
           const current = await memberAuthority(client, await findLinkedAccount(client, subject), features, consent);
           if (!current || current.userId !== userId || current.departmentId !== departmentId
             || !current.tools.some(tool => tool.name === action)) {
-            if (action === sendTool.name)
+            if (sending)
               throw new DepartmentError(403, 'review_access_required', 'Current review request access is required.');
             throw new DepartmentError(403, 'draft_access_required', 'Current draft authoring access is required.');
           }
-          if (action === sendTool.name) return sendForReview(client, current, args);
+          return work(client, current);
+        });
+      try {
+        if (sending) {
+          const receipt = await write((client, current) => sendForReview(client, current, args));
+          if (receipt.created) onReviewRequested?.();
+          return receipt;
+        }
+        return await write(async (client, current) => {
           if (action === 'focuses.cancelRemoval') return cancelRemoval(client, current, args);
           const result = action === 'focuses.createDraft'
             ? await createDraft(client, current, args)
@@ -135,7 +145,7 @@ export async function memberAccess(
           return 'sections' in result ? numberedFocus(result) : result;
         });
       } catch (error) {
-        if (error instanceof DraftConflict && error.code === 'stale_version' && action === sendTool.name)
+        if (error instanceof DraftConflict && error.code === 'stale_version' && sending)
           throw new DepartmentError(409, error.code,
             'The saved version changed. Call focuses.get, show the current draft and ask the member to choose again before sending.');
         if (error instanceof DraftConflict) throw new DepartmentError(409, error.code, error.code === 'confirmed'

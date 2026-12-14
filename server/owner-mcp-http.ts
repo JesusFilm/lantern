@@ -1,4 +1,3 @@
-import { logRequest } from './request-logging.js';
 import type { MemberAccess } from './member-focus-mcp.js';
 import { peopleActions, peopleTools } from './owner-people.js';
 import { actions, fields, DepartmentError } from './department-lifecycle.js';
@@ -139,9 +138,6 @@ export async function handleMcp(req: Request, res: Response, { owner, member }: 
       const args = params.arguments === undefined ? {} : params.arguments;
       try {
         const result = memberTool && member ? await member.run(memberTool.name, args) : await owner!.run(action!, args);
-        if (memberTool?.name === 'focuses.requestReview' && object(result) && 'created' in result && result.created === true) {
-          logRequest(req, 'focus.review_requested', 'focus.request_review');
-        }
         res.json({
           ...reply,
           result: {

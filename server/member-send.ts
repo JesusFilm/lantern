@@ -1,18 +1,13 @@
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { DepartmentError } from './department-lifecycle.js';
+import { reviewNote } from './review-note.js';
 import { requestReview } from './review-request.js';
 
 const input = z.strictObject({
   id: z.guid(),
   version: z.int().positive(),
-  note: z
-    .string()
-    .min(1)
-    .max(4000)
-    .regex(/\S/)
-    .refine((text) => !/[\0\uD800-\uDFFF]/u.test(text))
-    .optional(),
+  note: reviewNote.optional(),
 });
 
 export const sendTool = {
@@ -36,5 +31,5 @@ export function sendForReview(client: PoolClient, actor: { userId: string; depar
       'Choose a focus ID, saved version and optionally a nonblank note of up to 4000 characters.',
     );
   const { id, version, note } = result.data;
-  return requestReview(client, actor.userId, actor.departmentId, id.toLowerCase(), version, note?.trim());
+  return requestReview(client, actor, id.toLowerCase(), version, note?.trim());
 }
