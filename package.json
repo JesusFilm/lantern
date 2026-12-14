@@ -16,6 +16,7 @@
     "start": "node dist/server/index.js --production",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.check.json && tsc -p tools/manual/tsconfig.json",
     "test": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 server/*.test.ts tools/changelog-eval/*.test.ts tools/ticket-board/tickets.test.ts tools/release/*.test.mjs tools/manual/*.test.ts",
+    "whats-new:capture": "node --env-file=.env.example --import tsx tools/manual/whats-new.ts",
     "manual": "node --env-file-if-exists=.env.example --import tsx tools/manual/generate.ts",
     "manual:check": "node --import tsx tools/manual/check.ts",
     "db:start": "docker compose up -d --wait database",

@@ -2,15 +2,16 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium, expect, type Browser } from "@playwright/test";
+import { chromium } from "@playwright/test";
 import { build } from "vite";
-import { capture, CaptureError, contextOptions, launchOptions, watchPage, type CaptureFrame } from "./capture.js";
+import { CaptureError, launchOptions, type CaptureFrame } from "./capture.js";
 import { chapters, supplied } from "./content.js";
 import { currentManifest, manualDirectory, outdatedSupplied, pdfName } from "./freshness.js";
 import { finalizeGeneration } from "./finalize.js";
 import { allShots, isSupplied, type Shot } from "./manual.js";
 import { deckHtml, printPdf, type Assets } from "./render.js";
-import { manualNow, startWorld, type ManualWorld } from "./world.js";
+import { photograph } from "./photograph.js";
+import { startWorld, type ManualWorld } from "./world.js";
 import sharp from "sharp";
 
 /**
@@ -30,25 +31,6 @@ const layout = { root, supplied };
 const log = (message: string) => process.stdout.write(message + "\n");
 
 const frameName = (shot: Shot, index: number, total: number) => (total > 1 ? `${shot.id}-${index + 1}.png` : `${shot.id}.png`);
-
-async function photograph(browser: Browser, world: ManualWorld, shot: Shot): Promise<CaptureFrame[]> {
-  const context = await browser.newContext(contextOptions(shot.device ?? "desktop"));
-  try {
-    await context.clock.setFixedTime(new Date(manualNow));
-    const session = world.session(shot.persona);
-    if (session) await context.addCookies([{ name: "lantern-session", value: session, url: world.origin }]);
-    const page = await context.newPage();
-    page.setDefaultTimeout(10000);
-    const watcher = watchPage(page);
-    const path = typeof shot.path === "function" ? shot.path(world.ids) : (shot.path ?? "/");
-    await page.goto(world.origin + path);
-    await shot.act?.(page, world.ids);
-    await expect(shot.ready(page)).toBeVisible();
-    return await capture(page, shot.mode ?? { kind: "viewport" }, { watcher, highlight: shot.highlight });
-  } finally {
-    await context.close();
-  }
-}
 
 async function writeIfChanged(path: string, data: Buffer) {
   const existing = await readFile(path).catch(() => undefined);

@@ -3,7 +3,7 @@
   "editionDate": "2026-12-14",
   "deck": "e996e44711763e3e7f76981782dc293c9fcb92bc6a343179d3eec5a1e8c5d5fe",
   "sources": {
-    "fingerprint": "29b8dcbf7da2bc10f6f5c35c5e3a0fbeaff14dd2af50f1b31b3f95295a42c81f",
+    "fingerprint": "cbffad1dd08d7e810ad418b7b48f2ef0bb830890a5bff8747e7f850de47a4cc3",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -101,7 +101,7 @@
       "docs/PRD.md": "df5e40c4354377b7d3cb3a2342fbde3500da5fabea048b2cd350fb162f74635d",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "c7ebaeb9ab9dee452772b543fd3538089110329f1f946e7e78d12835b1b165df",
-      "package.json": "adca3fcc53e940f90c50f9e39c2b8a8b68da15413d4c5d3d49a45867a6742def",
+      "package.json": "62890266d7d49cb74e221debd46a7586cd1113cdb89cf42919f1cc0dadcd2117",
       "public/appearance.js": "bab973833cf6924356e32d9818eb4142294bbcde7d587cc6bf263268f456b8d4",
       "public/lantern.svg": "3525f31ec77634d4ed9bd979e916ca5b3639199c23cd25578089cb319b1b2d57",
       "public/mission-jesus-geometric.png": "831365bf853db1196611e59f298ba57a8ddae13029adff24fc83ee1172dda410",
@@ -210,7 +210,7 @@
       "server/weekly-history-synthesis.ts": "e7d9cbc956c845cb660a39cd094a1e4ff4b03411737158d7a1ee56a629f777a1",
       "server/weekly-http.ts": "77130705fbf7716d3728e7f24ff38ec89c1a5c8973b648a36b5f43157b75c219",
       "server/weekly.ts": "dbabedfe8a8fd84331df4fd59bdba9835d3bd6f4319b8a6496cfd94d5e7eb906",
-      "server/whats-new-catalogue.ts": "b5039a608f75c4c301afdbe41f4dfba96d4b306ee310d6caa531e56f1f930611",
+      "server/whats-new-catalogue.ts": "6813a30b6c7d5d96da161df8b2ad06f8e41c656e75958592757b7cd947310cd2",
       "shared/access.ts": "e8d466f1dd23a984beb40452747c4cf5959a3458c878c595b40ea12b7b93256a",
       "shared/changelog.ts": "7bbf9936f34726c73bffc628760238e3f9452408942638352ddc59b099a32ae4",
       "shared/coach.ts": "126241a3fc277afce5308a90717154571b03ba03e9c27b29091dafb80a2e8e89",
@@ -241,19 +241,22 @@
       "tools/manual/content.ts": "bee437b0040af17b6450186515c25e57c9888e1af27d500f4eaf8951881a4bbf",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
-      "tools/manual/generate.ts": "184b895fe8498f934e3350d69749c67375182f3ea5f4ab9c102432a83e864b70",
+      "tools/manual/generate.ts": "87eabb89f367c3ce241fbba8b8c1a44d508ed70d9769b4654aa6097229523036",
       "tools/manual/layout.ts": "c7fba281b6e1dc0ef98f0c6d4b2a16d36791fa18856d96e7e4047de84cbdb96d",
       "tools/manual/manual.ts": "7577f3ae7c65d09635932dbc227579602a7b39724f7261504a8e8f4cbca13b02",
+      "tools/manual/photograph.ts": "852617af518fbe63e738fc4e43a276eb5b8aa39b2d0ac4840eb520e67c46aeb1",
       "tools/manual/qa-fixture.ts": "4e9ee73dbe3f819dcbe79a06a750a37a490792681821d931eb5998c317f9c6d6",
       "tools/manual/qa-stage.ts": "93d54f3f6760f41cde405416109dc8908dbeeaeca040991510aa9650e72aa29a",
       "tools/manual/release.sh": "041fd0bc639b3a8fa2f5089c408687ff183b00c06440395d0efab1f1bb0cb498",
       "tools/manual/render.ts": "29d7077b41b5f35e8b8756d8e450c9b72875d946f4699ef60100e251cf83591c",
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",
+      "tools/manual/whats-new-scenes.ts": "882c8a31adf967e484a0134aed2fae74031919e3df63015a791be58493a5d2bb",
+      "tools/manual/whats-new.ts": "9fedd2ca0545fea2d12d936ef0337dcc9b3162de8547c415b4996131096c1a64",
       "tools/manual/world.ts": "cb07abbdfc703101d22bcabd73f0917f249f8018e3f2b8b178edf7a69fa2fbab",
       "tsconfig.check.json": "5c080ff4ae82ce52555df24e76dd529e474651ffbedbd5859ac4c352f21a219d",
       "tsconfig.json": "67b4245fe6b0c9f2fb29c686c6ced2fd87cec604d235dfa1369eb4dcc7a7a828",
       "tsconfig.server.json": "51f5a7919b44c4363b7e5e658a9c8f63c6e24f32a17cd9c096984555ad15aea6",
-      "vite.config.ts": "b82a4d0e3eca0455e455898684cb9a9e13006027ff8d5b8c8d877d437df768a3"
+      "vite.config.ts": "4701038f74068b2c6865ea3598e345ef30a32b7f904830060ca9f8024c684b24"
     }
   },
   "screenshots": {
@@ -399,7 +402,7 @@
   },
   "pdf": "4215a50cbf00b3c1da996c912db8bff15624c101012309dfe041abcd365d511e",
   "verification": {
-    "generatedAt": "2026-12-14T20:36:50.140Z",
+    "generatedAt": "2026-12-14T20:44:16.687Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
@@ -498,7 +501,7 @@
       "docs/PRD.md": "df5e40c4354377b7d3cb3a2342fbde3500da5fabea048b2cd350fb162f74635d",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "087da6873ab41c18b800259e754bc91ad3ed4dfe24d0360f9aa84a4b8086a43e",
-      "package.json": "1037bbbc2b33cee5e491c54b9e95f2650b35443d9c342f4101f3f262b4ac6b2e",
+      "package.json": "9f451ce3b4150c70d6966bf8aaa01511201c886b680c057c102e01cbe189a830",
       "public/appearance.js": "bab973833cf6924356e32d9818eb4142294bbcde7d587cc6bf263268f456b8d4",
       "public/lantern.svg": "3525f31ec77634d4ed9bd979e916ca5b3639199c23cd25578089cb319b1b2d57",
       "public/mission-jesus-geometric.png": "831365bf853db1196611e59f298ba57a8ddae13029adff24fc83ee1172dda410",
@@ -607,7 +610,7 @@
       "server/weekly-history-synthesis.ts": "e7d9cbc956c845cb660a39cd094a1e4ff4b03411737158d7a1ee56a629f777a1",
       "server/weekly-http.ts": "77130705fbf7716d3728e7f24ff38ec89c1a5c8973b648a36b5f43157b75c219",
       "server/weekly.ts": "dbabedfe8a8fd84331df4fd59bdba9835d3bd6f4319b8a6496cfd94d5e7eb906",
-      "server/whats-new-catalogue.ts": "b5039a608f75c4c301afdbe41f4dfba96d4b306ee310d6caa531e56f1f930611",
+      "server/whats-new-catalogue.ts": "6813a30b6c7d5d96da161df8b2ad06f8e41c656e75958592757b7cd947310cd2",
       "shared/access.ts": "e8d466f1dd23a984beb40452747c4cf5959a3458c878c595b40ea12b7b93256a",
       "shared/changelog.ts": "7bbf9936f34726c73bffc628760238e3f9452408942638352ddc59b099a32ae4",
       "shared/coach.ts": "126241a3fc277afce5308a90717154571b03ba03e9c27b29091dafb80a2e8e89",
@@ -638,19 +641,22 @@
       "tools/manual/content.ts": "bee437b0040af17b6450186515c25e57c9888e1af27d500f4eaf8951881a4bbf",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
-      "tools/manual/generate.ts": "184b895fe8498f934e3350d69749c67375182f3ea5f4ab9c102432a83e864b70",
+      "tools/manual/generate.ts": "87eabb89f367c3ce241fbba8b8c1a44d508ed70d9769b4654aa6097229523036",
       "tools/manual/layout.ts": "c7fba281b6e1dc0ef98f0c6d4b2a16d36791fa18856d96e7e4047de84cbdb96d",
       "tools/manual/manual.ts": "7577f3ae7c65d09635932dbc227579602a7b39724f7261504a8e8f4cbca13b02",
+      "tools/manual/photograph.ts": "852617af518fbe63e738fc4e43a276eb5b8aa39b2d0ac4840eb520e67c46aeb1",
       "tools/manual/qa-fixture.ts": "4e9ee73dbe3f819dcbe79a06a750a37a490792681821d931eb5998c317f9c6d6",
       "tools/manual/qa-stage.ts": "93d54f3f6760f41cde405416109dc8908dbeeaeca040991510aa9650e72aa29a",
       "tools/manual/release.sh": "041fd0bc639b3a8fa2f5089c408687ff183b00c06440395d0efab1f1bb0cb498",
       "tools/manual/render.ts": "29d7077b41b5f35e8b8756d8e450c9b72875d946f4699ef60100e251cf83591c",
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",
+      "tools/manual/whats-new-scenes.ts": "882c8a31adf967e484a0134aed2fae74031919e3df63015a791be58493a5d2bb",
+      "tools/manual/whats-new.ts": "9fedd2ca0545fea2d12d936ef0337dcc9b3162de8547c415b4996131096c1a64",
       "tools/manual/world.ts": "cb07abbdfc703101d22bcabd73f0917f249f8018e3f2b8b178edf7a69fa2fbab",
       "tsconfig.check.json": "5c080ff4ae82ce52555df24e76dd529e474651ffbedbd5859ac4c352f21a219d",
       "tsconfig.json": "67b4245fe6b0c9f2fb29c686c6ced2fd87cec604d235dfa1369eb4dcc7a7a828",
       "tsconfig.server.json": "51f5a7919b44c4363b7e5e658a9c8f63c6e24f32a17cd9c096984555ad15aea6",
-      "vite.config.ts": "b82a4d0e3eca0455e455898684cb9a9e13006027ff8d5b8c8d877d437df768a3"
+      "vite.config.ts": "4701038f74068b2c6865ea3598e345ef30a32b7f904830060ca9f8024c684b24"
     }
   }
 }
