@@ -14,7 +14,11 @@ unlocked to run unattended; a locked keyring is a failed run, not empty data.
 
 There is no availability import settings screen. An authorized database operator
 can provision the import token for an approved active member and connect verified
-source identities without browser sign-in (see the contract). Career leads can
+source identities without browser sign-in (see the contract's
+[operator mapping procedure](../../docs/api/availability.md#explicit-identities)).
+That procedure verifies the active sponsor, original department and source/person
+pairings under the membership transaction lock, rejects cross-department or
+reassigned identities, and reads every mapping back before committing. Career leads can
 also use the internal authenticated API for setup.
 The import token itself cannot read or change mappings. Automated setup is not
 yet implemented. Once issued, store the Lantern origin and token in the encrypted
