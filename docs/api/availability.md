@@ -160,7 +160,7 @@ of a record is not evidence that a payroll setting has been removed.
 Account's existing `GET /api/slack/preferences` projects the current Auckland
 week into selected `workdays` and adds `workdaySchedule` with `source: "ipayroll"`,
 `weekStart`, `observedAt`, `stale`, `complete` and Auckland `statusToday`. Payroll may include zero or
-weekend workdays. The UI labels the selected week and disables editing with
+weekend workdays. The UI disables editing with
 “Managed by iPayroll”. `PUT` rejects a changed payroll selection with 409;
 timezone remains editable. Reminder hours still use the selected timezone, while
 payroll working-day decisions use the actual Auckland source date; unknown payroll

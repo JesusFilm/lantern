@@ -106,7 +106,7 @@ non-working; positive hours means working, including shorter days. Missing,
 uncovered or stale data never means off. Do not extrapolate a recurring rule or
 historical effective date from a dated source calculation.
 
-Account shows payroll-selected workdays for the labelled Auckland week, says
+Account shows payroll-selected workdays for the current Auckland week, says
 “Managed by iPayroll”, and disables workday edits. The server enforces the same
 restriction; timezone remains editable. Without an imported payroll setting,
 including for contractors, members may save their own weekday selection. Unsaved

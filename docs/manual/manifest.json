@@ -1,9 +1,9 @@
 {
-  "edition": 140,
+  "edition": 141,
   "editionDate": "2026-12-16",
-  "deck": "41d31917f4ddd8188f694905ea0565d9eecbbe152529c8ff6f7c731b88405c84",
+  "deck": "2319d74cfa544ae1bc4f854dfb6a3582513daf5d03771a14a37b9e4b3221f71d",
   "sources": {
-    "fingerprint": "03145601de7578bc88a9e73ffd9cd2679bcd7dcc44898048cead9bc6364d5e2f",
+    "fingerprint": "267c4a9bac1136352de457a1068041eefd41a760827221f5390b3f9d8ffc8c8a",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -62,7 +62,7 @@
       "client/workspace/ProgressPending.tsx": "f0355c6e116819edfdac7d95c1f5a330cb6b0288cbb159fb0fc8270c5c038e4c",
       "client/workspace/Sidebar.tsx": "673da9a68299c0378c89219cfc42669a67b7fe69406ae235f44107a201d22f91",
       "client/workspace/SlackBotControl.tsx": "2790f5811d5f6cac3713191cccc43f87b4d6a5123f47fcc94e5174dc90eb1601",
-      "client/workspace/SlackSettings.tsx": "203478e885524cb56c3296100d5f54ecb08791a72a6fadbd3efe8e195ffbdb91",
+      "client/workspace/SlackSettings.tsx": "d1c882fcb85099747e3b47d46693d8bd850a2bb1afeb196399549687d5497d39",
       "client/workspace/TeamAPIAccess.tsx": "821d127a2f8dbd40fe772205844bda6a3dcb741203edfea97d9782021424c5a1",
       "client/workspace/TeamDirection.tsx": "d3557680f535efa825cc46888e28c111f4b495b225be6659fcd3862bd2ad190a",
       "client/workspace/WeekTabs.tsx": "8602da1ddc22385de7d3fd06e44428391316ddb2ec903fb29ed4eef259aca893",
@@ -240,7 +240,7 @@
       "shared/whats-new.ts": "3f41742048bac7a76cc9ab453ed93e6a39dd4f67f77a73a929388956f8a64df4",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "924031e78d476f1132db52218b5b202e035eced1ca9f6c3c8308a9055b64bcbc",
+      "tools/manual/content.ts": "686615a615f4c0ab2f793dd631f5f3753fa2b11459e826d3b750c28732bee4a6",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "87eabb89f367c3ce241fbba8b8c1a44d508ed70d9769b4654aa6097229523036",
@@ -333,7 +333,7 @@
     "own-review-confirm.png": "303cfa72c6509e4e47c5fe6ade75b648d934681817d473197f8a9d833e205b0c",
     "own-review-request.png": "152b41b88b0d465108beb94070e903a38de0a51cedb9aa1fcfa554bb6e96df5a",
     "owner-unsent-review.png": "1abb995622c75a214457c0537048b3f4de39ce8241384bd26778b828a058996e",
-    "payroll-workdays.png": "dd7b4d65ac78f5c5b1e37779c22ef573f27a5c65c4458a9f60b43e291a8f7f9d",
+    "payroll-workdays.png": "d0e8efae1f0bd9ebacff706089888dbd01a670c466ea58146c1a90e84df67074",
     "phone-focus-1.png": "a38edcfbcca106d56a94532280782ffd427b54a0ca723d1c2323b45717b2686d",
     "phone-focus-2.png": "5ad93e8b90c6ad271a734cebab78bb3ca6392d449b5ac7040cb32424dc0f7dd8",
     "phone-objective-1.png": "fcedfac38554c37871e3ef19cab9a5eb4412a762cbf15e5f9f76b936cd3fb87c",
@@ -407,9 +407,9 @@
       }
     }
   },
-  "pdf": "e0db33e7ef2fd96819b2394c1e1d86d853b435ba8b5644c83404f1d10f6b4654",
+  "pdf": "86b42612f88811211534193da7f3b8090529ab38c46e0cb0c2c2e6d6ab83409c",
   "verification": {
-    "generatedAt": "2026-12-15T21:43:49.279Z",
+    "generatedAt": "2026-12-15T22:27:04.429Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
@@ -469,7 +469,7 @@
       "client/workspace/ProgressPending.tsx": "f0355c6e116819edfdac7d95c1f5a330cb6b0288cbb159fb0fc8270c5c038e4c",
       "client/workspace/Sidebar.tsx": "673da9a68299c0378c89219cfc42669a67b7fe69406ae235f44107a201d22f91",
       "client/workspace/SlackBotControl.tsx": "2790f5811d5f6cac3713191cccc43f87b4d6a5123f47fcc94e5174dc90eb1601",
-      "client/workspace/SlackSettings.tsx": "203478e885524cb56c3296100d5f54ecb08791a72a6fadbd3efe8e195ffbdb91",
+      "client/workspace/SlackSettings.tsx": "d1c882fcb85099747e3b47d46693d8bd850a2bb1afeb196399549687d5497d39",
       "client/workspace/TeamAPIAccess.tsx": "821d127a2f8dbd40fe772205844bda6a3dcb741203edfea97d9782021424c5a1",
       "client/workspace/TeamDirection.tsx": "d3557680f535efa825cc46888e28c111f4b495b225be6659fcd3862bd2ad190a",
       "client/workspace/WeekTabs.tsx": "8602da1ddc22385de7d3fd06e44428391316ddb2ec903fb29ed4eef259aca893",
@@ -647,7 +647,7 @@
       "shared/whats-new.ts": "3f41742048bac7a76cc9ab453ed93e6a39dd4f67f77a73a929388956f8a64df4",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "924031e78d476f1132db52218b5b202e035eced1ca9f6c3c8308a9055b64bcbc",
+      "tools/manual/content.ts": "686615a615f4c0ab2f793dd631f5f3753fa2b11459e826d3b750c28732bee4a6",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
       "tools/manual/generate.ts": "87eabb89f367c3ce241fbba8b8c1a44d508ed70d9769b4654aa6097229523036",

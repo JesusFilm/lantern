@@ -94,7 +94,7 @@ test('Account shows payroll workdays as managed and read-only while contractors 
   await expect(panel.getByText(/Managed by iPayroll/)).toBeVisible();
   const workdays=panel.getByRole('group',{name:'Workdays',exact:true});
   const managed=workdays.getByText(/Managed by iPayroll/);
-  await expect(managed).toBeVisible();
+  await expect(managed).toHaveText('Managed by iPayroll.');
   expect(await managed.evaluate(element=>{
    const heading=element.parentElement!.querySelector('legend')!;
    const view=element.ownerDocument.defaultView!;
