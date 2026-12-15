@@ -331,3 +331,12 @@ test('schema 30 preserves focus and Guide grants without enabling draft writes',
   assert.deepEqual((await f.runtime.query('SELECT account_id FROM guide_read_grants WHERE revoked_at IS NULL')).rows, [{account_id:id}]);
   assert.deepEqual((await f.runtime.query('SELECT account_id FROM focus_write_grants')).rows, []);
 });
+
+test('the compatibility reader remains ready after the changelog tables disappear', async t => {
+  const f = await privilegeFixture();
+  t.after(() => f.close());
+  await migrate(f.migration, f.roles);
+  await assertSchemaReady(f.runtime);
+  await f.migration.query('DROP TABLE changelog_entries, changelog_products');
+  await assertSchemaReady(f.runtime);
+});

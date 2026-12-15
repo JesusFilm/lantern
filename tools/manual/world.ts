@@ -153,7 +153,7 @@ export async function startWorld(clientDirectory: string, { objectiveIdeas = fal
     const address = server.address();
     assert.ok(address && typeof address !== "string");
     const origin = `http://127.0.0.1:${address.port}`;
-    const features = resolveFeatureConfig({ LANTERN_FEATURES: "focus-draft-defaults=on,coach=on,coach-redesign=on,smart-goal-target-date=on,sidebar-collapse=on,focus-progress=on,weekly-goal-privacy=on,weekly-focus-links=on,review-activity=on,team-api=on,team-availability=on,changelog=on,slack-updates=on" }, "production");
+    const features = resolveFeatureConfig({ LANTERN_FEATURES: "focus-draft-defaults=on,coach=on,coach-redesign=on,smart-goal-target-date=on,sidebar-collapse=on,focus-progress=on,weekly-goal-privacy=on,weekly-focus-links=on,review-activity=on,team-api=on,team-availability=on,slack-updates=on" }, "production");
     const publishingStates = new Map(features.states);
     publishingStates.set("objective-ideas", objectiveIdeas ? "on" : "off");
     let publishingNow = manualNow;
@@ -177,11 +177,7 @@ export async function startWorld(clientDirectory: string, { objectiveIdeas = fal
           },
         ],
       },
-      pullContext: async () => ({body:"Increase contrast",project:"Film library",issues:[],partial:false}),
-      writeChangelog: async () => ({entries:[{title:"Clearer captions",changed:"Captions stand out against the video.",benefit:"People can read subtitles more easily.",changeType:"Improvement",links:["https://github.com/JesusFilm/library/pull/12"]}]}),
-      pullRequest: async (repo, number) => repo === "library" && number === "12"
-        ? { title: "Improve caption contrast", merged: true, base: "main", defaultBranch: "main" } : null,
-      discoverPullRequests: async () => ({ status: "complete", links: [{ title: "Improve caption contrast", url: "https://github.com/JesusFilm/library/pull/12" }] }), provider: signInOnly, flagOwnerEmail: people.lead.email, coach: fakeCoach(() => firstInitiative), features: {...features,states:publishingStates} };
+      provider: signInOnly, flagOwnerEmail: people.lead.email, coach: fakeCoach(() => firstInitiative), features: {...features,states:publishingStates} };
     const app=createApp(fixture.runtime,config);
     app.use(express.static(resolve(clientDirectory)));
     server.on("request", app);

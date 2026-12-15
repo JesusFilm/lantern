@@ -1,6 +1,8 @@
 # Write a What’s New announcement
 
-Choose when to announce a new capability, meaningful improvement or noteworthy fix. The announcement can ship in its own PR. Ask what a returning member can now do and how they can try it. Skip maintenance, internal refactors and minor wording corrections. Keep the departmental Changelog and GitHub deployment notes separate.
+[What’s New](../rules/whats-new.md) replaces the department Changelog. Publish product updates here for members across all departments.
+
+Choose when to announce a new capability, meaningful improvement or noteworthy fix. The announcement can ship in its own PR. Ask what a returning member can now do and how they can try it. Skip maintenance, internal refactors and minor wording corrections. Keep GitHub deployment notes separate from member announcements.
 
 **This repository is public.** Anyone can read committed copy and see screenshots before rollout. Use fictional data throughout, including names, links and text in the background. Keep confidential changes out of these files.
 

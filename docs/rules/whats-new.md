@@ -2,6 +2,8 @@
 
 Agreed for the pilot · 15 December 2026 · [Parent issue #384](https://github.com/JesusFilm/lantern/issues/384) · [Specification PR #383](https://github.com/JesusFilm/lantern/pull/383)
 
+What’s New replaces the department Changelog for sharing product updates. Engineers publish one set of announcements for all departments. Older departmental entries are excluded from What’s New.
+
 A member following a shared link can see what to try, recognise the change and open it. Engineers decide when to announce a change.
 
 ## WN-01 — Read and share an update
@@ -42,4 +44,4 @@ Follow the [contributor guide](../development/whats-new.md). Run `npm run whats-
 
 ## WN-07 — Pilot boundary
 
-Ship one illustrated entry introducing the page. Leave historical backfill, an editor, machine credentials and cross-product collection for future decisions. Preserve the departmental Changelog and its history. [GitHub deployment notes](../operations/release-notes.md) continue to describe verified deployments independently.
+Ship one illustrated entry introducing the page. Leave historical backfill, an editor, machine credentials and cross-product collection for future decisions. [GitHub deployment notes](../operations/release-notes.md) continue to describe verified deployments independently.

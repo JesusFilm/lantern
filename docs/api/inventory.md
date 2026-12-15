@@ -144,23 +144,7 @@ Agent access is the per-person setting described in the [API and MCP guide](READ
 
 ## Department changelog
 
-The `changelog` flag guards all seven internal routes.
-
-Weekly AI drafting uses the same installation and membership boundary. For public and private repositories the drafting service can include PR descriptions, the repository description and readable linked issues from discovered PRs. This uses the organization installation, not the member’s personal GitHub permissions. The owner approved private context for this purpose; it can appear in member-reviewed drafts and department-visible publications. Raw context stays on the server and is sent to Qwen, not returned as a repository browser.
-
-The App should have read-only Issues permission approved for each installation. Until approved, token issuance falls back to Pull requests and Metadata: PR descriptions remain available and unreadable linked issues mark context partial.
-
-Drafting uses the primary Qwen endpoint only. Weekly goal selections are supplied at publication and excluded from model requests.
-
-| ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| CHG-1 | Read a week of entries and the product catalogue | R | Active department member | UI | `GET /api/changelog` | — | — | Team includes former members’ entries. Mine selects the reader’s entries. Each entry includes its edit revision. Goal links include the saved goal text and description only when the viewer is the owner or both the linked and latest goal revisions permit Team access. |
-| CHG-2 | Add a department product | C | Active department member | UI | `POST /api/changelog/products` | — | — | Shared within the department. |
-| CHG-3 | Publish an entry | C | Active department member | UI | `POST /api/changelog/entries` | — | — | Requires verified default-branch merges. Retry with the same UUID publicationKey and draft to receive the original ID. A new key publishes a separate entry. Optional goalIds select the author’s saved goals for the entry week. |
-| CHG-4 | Edit an entry | U | Author with active membership in the original department | UI | `PUT /api/changelog/entries/:id` | — | — | Supply the revision read. Rechecks each PR before saving. A stale revision returns 409 and leaves the newer entry intact. An empty goalIds array removes all links. Retained links keep their original goal revision. |
-| CHG-5 | Find merged PRs for manual entry | R | Active department member | UI | `GET /api/changelog/pull-requests` | — | — | Uses the session member’s saved GitHub username, selected Monday and time zone. Returns titles, URLs and search status. |
-| CHG-6 | Draft entries from a week of merged PRs | R | Active department member | UI | `POST /api/changelog/drafts` | — | — | Streams progress and ephemeral review entries. Sends discovered public/private GitHub context and department products to Qwen. Retry regenerates entries with missing wording or incomplete context, retaining member edits and goal selections; a failed attempt retains the old drafts. Optional `regenerating` PR URLs return replacement entries instead of attaching to retained groups; only discovered PRs are processed. |
-| CHG-7 | Publish reviewed entries | C | Active department member | UI | `POST /api/changelog/batches` | — | — | Validates each entry and commits the batch together. Each entry has its own replay key. |
+[What’s New](whats-new.md) replaces the department Changelog for product announcements. Operations CHG-1 through CHG-7 are retired. The former `/api/changelog` routes return 404. Read announcements through WN-1 and WN-2 above. Engineers [publish through a content PR](../development/whats-new.md).
 
 ## Imported availability
 
