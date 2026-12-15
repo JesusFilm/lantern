@@ -1,10 +1,13 @@
 import { ArrowLeft, ArrowRight, Link2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import type { WhatsNewEntry, WhatsNewFeed } from '../shared/whats-new.js';
 import { api, ApiError } from './workspace/api.js';
 import { useAppearance } from './workspace/appearance.js';
 import './whats-new.css';
+
+const Prototype = import.meta.env.DEV && import.meta.env.MODE === 'prototype'
+  ? lazy(() => import('./WhatsNewPrototype.js')) : null;
 
 const calendar = new Intl.DateTimeFormat('en-NZ', { dateStyle: 'long', timeZone: 'UTC' });
 const labels = { feature: 'New feature', improvement: 'Improvement', fix: 'Fix' };
@@ -100,6 +103,9 @@ export function WhatsNew() {
   }, [attempt]);
 
   return (
+    Prototype && typeof result === "object" ? <Suspense fallback={<p>Loading preview…</p>}>
+      <Prototype entries={result.entries} target={target} Update={Update} />
+    </Suspense> :
     <main className="updates">
       <a className="updates-back" href="/"><ArrowLeft size={18} aria-hidden="true" /> Back to Lantern</a>
       <h1>What’s New in Lantern</h1>
