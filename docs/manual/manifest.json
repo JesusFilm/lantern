@@ -3,7 +3,7 @@
   "editionDate": "2026-12-15",
   "deck": "c7d9add4c5df1990fa314b41b403862b2f5f6df77a2114e8d9254a639ccb41d5",
   "sources": {
-    "fingerprint": "d88757981d6d6c4b56d019670437a8d9c04b008caf935d60595266062a80d599",
+    "fingerprint": "17de5d58f05082b4495dba1492341239455819d603fedfabc0a83153418149b2",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -118,7 +118,7 @@
       "server/auth-recovery.ts": "0b7f9c32b2efb8e9e441561d5358bfd178912fb303ee2f4b3b61aba456352ddd",
       "server/availability-http.ts": "5ca6e57693e01f17da46b3ee581a17820008af5c918f8ce55747ee00ff271710",
       "server/availability-reconciliation.ts": "45c85aca0c3d04762a74e14f314bc83513338cb1598c7f32df98f199069c2005",
-      "server/availability-tokens.ts": "eb9794a89c494bcc44af400d117206193384aad9d78784d87b649fb55445ffb6",
+      "server/availability-tokens.ts": "2d3b13d45ecec9327a84b5191abb8e3873b99c21496f5db87914ef10b7db3141",
       "server/availability.ts": "ee1e9cc7bf5322db593d37b8e2e082269c8330ba62437c88c10c0afc052b0c4e",
       "server/bootstrap-database.ts": "98068f7b5aecec50064fd7be1019adf1e55bb63a14b38b30f8e16a51c945ba86",
       "server/changelog-discovery-cache.ts": "d9d886d7eff3a429d7044c02f0fa8800030a505b8eef9688c814d83e66363762",
@@ -424,7 +424,7 @@
   },
   "pdf": "1eb7b80f745658d2161dbd671e5630bf615d8472f102827397a95279dfa2e09a",
   "verification": {
-    "generatedAt": "2026-12-15T02:57:05.708Z",
+    "generatedAt": "2026-12-15T08:23:53.899Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
@@ -540,7 +540,7 @@
       "server/auth-recovery.ts": "0b7f9c32b2efb8e9e441561d5358bfd178912fb303ee2f4b3b61aba456352ddd",
       "server/availability-http.ts": "5ca6e57693e01f17da46b3ee581a17820008af5c918f8ce55747ee00ff271710",
       "server/availability-reconciliation.ts": "45c85aca0c3d04762a74e14f314bc83513338cb1598c7f32df98f199069c2005",
-      "server/availability-tokens.ts": "eb9794a89c494bcc44af400d117206193384aad9d78784d87b649fb55445ffb6",
+      "server/availability-tokens.ts": "2d3b13d45ecec9327a84b5191abb8e3873b99c21496f5db87914ef10b7db3141",
       "server/availability.ts": "ee1e9cc7bf5322db593d37b8e2e082269c8330ba62437c88c10c0afc052b0c4e",
       "server/bootstrap-database.ts": "98068f7b5aecec50064fd7be1019adf1e55bb63a14b38b30f8e16a51c945ba86",
       "server/changelog-discovery-cache.ts": "d9d886d7eff3a429d7044c02f0fa8800030a505b8eef9688c814d83e66363762",

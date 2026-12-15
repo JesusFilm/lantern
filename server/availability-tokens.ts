@@ -45,7 +45,7 @@ export function availabilityTokens(db: Pool) {
       if (!/^lantern_availability_[A-Za-z0-9_-]{43}$/.test(token)) throw new AccessError(401, 'A valid availability import token is required.');
       const result = await client.query<{ id: string; email: string; departmentId: string }>(`SELECT u.id,u.email,t.department_id AS "departmentId" FROM availability_tokens t
         JOIN users u ON u.id=t.user_id JOIN approved_emails a ON a.email=lower(btrim(u.email))
-        JOIN memberships m ON m.user_id=t.user_id AND m.department_id=t.department_id AND m.deleted_at IS NULL AND m.role='career-lead'
+        JOIN memberships m ON m.user_id=t.user_id AND m.department_id=t.department_id AND m.deleted_at IS NULL
         JOIN departments d ON d.id=t.department_id AND d.deleted_at IS NULL
         WHERE u.suspended_at IS NULL AND t.token_hash=$1 AND t.revoked_at IS NULL AND t.expires_at>now()`, [digest(token)]);
       if (!result.rows[0]) throw new AccessError(401, 'This availability import token is invalid, expired or revoked.');

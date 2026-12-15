@@ -12,7 +12,32 @@ routes require the ordinary session and same-origin protections. `GET/POST /api/
 metadata or issue a token; `DELETE /api/availability-tokens/:id` revokes one owned
 by the caller in their department. The full token is returned only at creation,
 expires after 90 days, and is stored only as a SHA-256 digest in Lantern. Losing
-approval, active career-lead membership or the original department invalidates it.
+approval, active membership or the original department invalidates it.
+
+An authorized database operator may instead provision the same credential for
+an approved active member, without browser sign-in. Resolve the member's current
+department from Lantern, generate 32 cryptographically random bytes with the
+`lantern_availability_` prefix and base64url encoding, and insert only the lowercase
+hexadecimal SHA-256 digest of the **full prefixed token**, with a named token, UUID
+and 90-day expiry. Store the full secret directly
+in the local encrypted importer keyring; never put it in command arguments or
+logs. Verify the sponsor, approval and membership in the provisioning transaction.
+This grants import authority only. Web issuance and mapping APIs still require a
+career lead. See [ADR 0031](../adrs/0031-operator-provisioned-availability-token.md).
+
+Member-sponsored tokens require operator revocation: members cannot use the web
+management routes, and career leads can revoke only their own tokens. Using an
+authorized database connection, resolve the token ID, sponsor and original
+department, then run a parameterized update of that exact row:
+
+```sql
+UPDATE availability_tokens SET revoked_at=coalesce(revoked_at,now())
+WHERE id=$1 AND user_id=$2 AND department_id=$3 RETURNING id;
+```
+
+Require exactly one returned row. Verify subsequent imports return 401, remove
+the revoked secret from the local keyring, and provision a replacement if needed.
+Do not delete token or import history, or wait for expiry after compromise.
 
 Only `POST /api/v1/availability-imports` accepts this bearer token. The existing
 Team API token cannot import. An import token cannot manage credentials or call
@@ -29,6 +54,25 @@ caller's department and each member has one identity per source. An existing
 mapping cannot be silently reassigned. Unknown identities reject the complete
 import. Calendar aliases are separately configured and verified by the operator;
 the collector never guesses a Lantern member from their display name.
+
+For browserless operator mapping, use an authorized database connection and one
+transaction holding `SELECT pg_advisory_xact_lock(603106)`, the same lock used by
+application membership writes. Resolve the sponsor's original department from
+its current active membership, verify the sponsor is approved and unsuspended,
+and require the department to be active. For each source identity:
+
+1. Verify it against the actual source and the intended active, unsuspended
+   Lantern member in that department. For Calendar, configure the verified,
+   unambiguous aliases separately in the local collector.
+2. Read `availability_mappings` for that department/source where either
+   `external_person_id` or `user_id` matches. Reject any different existing pairing;
+   never reassign it silently. Unknown members and cross-department matches fail.
+3. Insert the verified `(department_id,source,external_person_id,user_id)` using
+   parameterized SQL. An identical pairing is an idempotent no-op. The primary
+   key and unique constraint preserve one-to-one mapping within the department.
+4. Read back the exact pairings, commit only after all checks pass, and save the
+   confirmed identities in the local collector configuration. On any failure,
+   roll back the transaction; do not publish a partial source snapshot.
 
 ## Complete snapshot
 
