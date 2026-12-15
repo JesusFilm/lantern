@@ -78,3 +78,35 @@ test('the owner can pause the bot, choose its digest channel and send a private 
   await expect(panel).toHaveCount(0);
  } finally {await browser.close();await vite.close();await f.close();}
 });
+
+test('Account shows payroll workdays as managed and read-only while contractors retain manual selection',async()=>{
+ const f=await coachingFixture(undefined,undefined,{now:()=>new Date('2026-12-16T00:00:00Z')});
+ const vite=await createServer({server:{middlewareMode:{server:f.server},hmr:{server:f.server}},appType:'spa'});f.app.use(vite.middlewares);
+ const browser=await chromium.launch();
+ try {
+  const importer=await (await f.request('lead','/api/availability-tokens','POST',{name:'Collector'})).json();
+  await f.request('lead','/api/availability-mappings','PUT',{source:'ipayroll',externalPersonId:'fixture-employee',memberId:f.ids.member});
+  const response=await fetch(f.origin+'/api/v1/availability-imports',{method:'POST',headers:{Authorization:'Bearer '+importer.token,'Content-Type':'application/json'},body:JSON.stringify({source:'ipayroll',complete:true,observedAt:new Date().toISOString(),coverageStart:'2026-12-14',coverageEnd:'2026-12-20',records:[{sourceId:'fixture-schedule',externalPersonId:'fixture-employee',kind:'work-schedule',startDate:'2026-12-14',endDate:'2026-12-20',days:[5,5,0,0,0,0,0].map(workingHours=>({workingHours,workingDays:workingHours?1:0}))}]})});
+  expect(response.status).toBe(201);
+  const context=await browser.newContext();await context.addCookies([{name:'lantern-session',value:'member',url:f.origin}]);
+  const page=await context.newPage();await page.goto(f.origin+'/?page=account');
+  const panel=page.getByRole('region',{name:'Slack updates',exact:true});
+  await expect(panel.getByText(/Managed by iPayroll/)).toBeVisible();
+  await expect(panel.getByRole('checkbox',{name:'Monday',exact:true})).toBeChecked();
+  await expect(panel.getByRole('checkbox',{name:'Wednesday',exact:true})).not.toBeChecked();
+  for(const checkbox of await panel.getByRole('checkbox').all())await expect(checkbox).toBeDisabled();
+  await expect(panel.getByLabel('Timezone',{exact:true})).toBeEnabled();
+  await panel.getByLabel('Timezone',{exact:true}).selectOption('UTC');
+  await expect(panel.getByRole('status')).toHaveText('Slack settings saved.');
+  await page.reload();await expect(panel.getByText(/Managed by iPayroll/)).toBeVisible();
+  for(const width of [320,390,768,1280]){
+   await page.setViewportSize({width,height:800});
+   expect(await panel.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
+  }
+  await context.addCookies([{name:'lantern-session',value:'peer',url:f.origin}]);await page.reload();
+  await expect(panel.getByText(/Managed by iPayroll/)).toHaveCount(0);
+  await panel.getByRole('checkbox',{name:'Wednesday',exact:true}).uncheck();
+  await expect(panel.getByRole('status')).toHaveText('Slack settings saved.');
+  await page.reload();await expect(panel.getByRole('checkbox',{name:'Wednesday',exact:true})).not.toBeChecked();
+ }finally{await browser.close();await vite.close();await f.close();}
+});

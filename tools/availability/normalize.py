@@ -169,6 +169,22 @@ def normalize(payload):
     if payload["source"] not in {"google-calendar", "slack", "ipayroll"}:
         raise ValueError("Unsupported availability source.")
     records = {"google-calendar": calendar_records, "slack": slack_records, "ipayroll": payroll_records}[payload["source"]](payload)
+    if payload['source'] == 'ipayroll':
+        people = set()
+        for schedule in payload.get('schedules', []):
+            person = schedule['externalPersonId']
+            first, last = day(schedule['startDate']), day(schedule['endDate'])
+            days = schedule['days']
+            if not isinstance(person, str) or not person or len(person) > 180 or person in people or first < start or last > end or last < first or not isinstance(days, list) or len(days) != (last-first).days+1:
+                raise ValueError('Incomplete payroll schedule.')
+            people.add(person)
+            for entry in days:
+                hours, count = entry['workingHours'], entry['workingDays']
+                if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in [hours, count]) or not 0 <= hours <= 24 or not 0 <= count <= 1 or (hours == 0) != (count == 0):
+                    raise ValueError('Unknown payroll workday.')
+            records.append({'sourceId': 'work-schedule:'+person, 'externalPersonId': person, 'kind': 'work-schedule',
+                            'startDate': first.isoformat(), 'endDate': last.isoformat(),
+                            'days': [{'workingHours': entry['workingHours'], 'workingDays': entry['workingDays']} for entry in days]})
     return {"source": payload["source"], "complete": True, "observedAt": payload["observedAt"],
             "coverageStart": start.isoformat(), "coverageEnd": end.isoformat(), "records": records}
 

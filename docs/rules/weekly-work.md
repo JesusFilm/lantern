@@ -82,9 +82,11 @@ Retired 15 December 2026. [What’s New](whats-new.md) replaces the department C
 
 A member’s configured IANA timezone determines both reminder hours and the date
 of today’s update. The default is Pacific/Auckland. Workdays default to
-Monday–Friday; Ziwei and Esther initially work Monday–Tuesday. Saturday and Sunday
-are never reminder workdays. Members can change their timezone and workdays in
-Account. There is no personal reminder on/off control; members must select at
+Monday–Friday in the editor; unsaved defaults do not establish dashboard availability.
+Saturday and Sunday are never reminder workdays. Members can change their timezone
+in Account. Workdays are managed and read-only when an imported iPayroll setting
+exists; otherwise members can select their weekdays manually, including contractors.
+See [AV-08](availability.md#av-08--payroll-workdays-and-manual-fallback). There is no personal reminder on/off control; members must select at
 least one weekday and cannot disable reminders through the preferences API.
 Preserve saved preferences and dated history across timezone changes and ended membership.
 

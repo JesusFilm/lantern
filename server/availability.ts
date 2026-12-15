@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import { availabilitySources, type AvailabilityMapping, type AvailabilityNotice, type AvailabilityRecord, type AvailabilitySource, type AvailabilityView } from '../shared/availability.js';
+import { availabilitySources, type AvailabilityMapping, type AvailabilityNotice, type AvailabilityRecord, type AvailabilityImportRecord, type AvailabilitySource, type AvailabilityView } from '../shared/availability.js';
 import { AccessError, membershipWrite } from './membership.js';
 import { availabilityDepartment, availabilityTokens } from './availability-tokens.js';
 import { reconcileAvailability } from './availability-reconciliation.js';
+import {teamWorkdays} from './workdays.js';
 
 const invalid = (message = 'Supply a valid, complete availability snapshot.') => new AccessError(400, message);
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -19,7 +20,21 @@ function snapshot(value: unknown) {
     || !calendarDate(value.coverageStart) || !calendarDate(value.coverageEnd) || value.coverageStart > value.coverageEnd
     || Date.parse(value.coverageEnd) - Date.parse(value.coverageStart) > 366 * 86400_000 || !Array.isArray(value.records) || value.records.length > 1000) throw invalid();
   const ids = new Set<string>();
-  const records: AvailabilityRecord[] = value.records.map((record: unknown) => {
+  const schedulePeople = new Set<string>();
+  const records: AvailabilityImportRecord[] = value.records.map((record: unknown) => {
+    if (object(record) && record.kind === 'work-schedule') {
+      if (value.source !== 'ipayroll' || !only(record, ['sourceId','externalPersonId','kind','startDate','endDate','days'])
+        || !externalId(record.sourceId) || ids.has(record.sourceId) || !externalId(record.externalPersonId) || schedulePeople.has(record.externalPersonId)
+        || !calendarDate(record.startDate) || !calendarDate(record.endDate) || record.startDate > record.endDate
+        || record.startDate < String(value.coverageStart) || record.endDate > String(value.coverageEnd)
+        || !Array.isArray(record.days) || record.days.length !== (Date.parse(record.endDate)-Date.parse(record.startDate))/86400_000+1
+        || record.days.some(day => !object(day) || !only(day,['workingHours','workingDays'])
+          || typeof day.workingHours !== 'number' || !Number.isFinite(day.workingHours) || day.workingHours < 0 || day.workingHours > 24
+          || typeof day.workingDays !== 'number' || !Number.isFinite(day.workingDays) || day.workingDays < 0 || day.workingDays > 1
+          || (day.workingHours === 0) !== (day.workingDays === 0))) throw invalid('Supply a complete dated payroll work schedule.');
+      ids.add(record.sourceId); schedulePeople.add(record.externalPersonId);
+      return record as unknown as AvailabilityImportRecord;
+    }
     if (!object(record) || !only(record, ['sourceId', 'externalPersonId', 'kind', 'startDate', 'endDate', 'startTime', 'endTime', 'sourceUrl', 'partialDuration'])
       || !externalId(record.sourceId) || ids.has(record.sourceId) || !externalId(record.externalPersonId)
       || !calendarDate(record.startDate) || !calendarDate(record.endDate) || record.startDate > record.endDate
@@ -108,16 +123,17 @@ export function availabilityStore(db: Pool) {
       if (!calendarDate(date)) throw invalid('Choose a valid calendar date.');
       return membershipWrite(db, async client => {
         const department = await availabilityDepartment(client, userId, expectedDepartmentId, false);
-        const imports = await client.query<{ source: AvailabilitySource; observedAt: Date; importedAt: Date; coversDate: boolean; records: Array<AvailabilityRecord & { memberId: string }> }>(`SELECT DISTINCT ON(source) source,observed_at AS "observedAt",imported_at AS "importedAt",records,
+        const imports = await client.query<{ source: AvailabilitySource; observedAt: Date; importedAt: Date; coversDate: boolean; records: Array<AvailabilityImportRecord & { memberId: string }> }>(`SELECT DISTINCT ON(source) source,observed_at AS "observedAt",imported_at AS "importedAt",records,
           (coverage_start <= $2::date AND coverage_end >= $2::date) AS "coversDate"
           FROM availability_imports WHERE department_id=$1 AND ($3 OR (coverage_start <= $2::date AND coverage_end >= $2::date)) ORDER BY source,observed_at DESC`, [department, date, own]);
         const active = await client.query<{ id: string }>('SELECT user_id AS id FROM memberships WHERE department_id=$1 AND deleted_at IS NULL', [department]);
         const members = new Set(active.rows.map(row => row.id));
-        const records = imports.rows.flatMap(run => run.records.filter(record => members.has(record.memberId)
+        const workdays = await teamWorkdays(client,department,[...members].filter(id=>!own||id===userId),date);
+        const records = imports.rows.flatMap(run => run.records.filter((record): record is AvailabilityRecord & {memberId:string} => record.kind !== 'work-schedule').filter(record => members.has(record.memberId)
           && (!own || record.memberId === userId))
           .map(record => ({ ...record, source: run.source, observedAt: run.observedAt.toISOString(), importedAt: run.importedAt.toISOString() })));
         const notices: AvailabilityNotice[] = reconcileAvailability(records).filter(notice => own || notice.startDate <= date && notice.endDate >= date);
-        return { date, notices, sources: availabilitySources.map(source => {
+        return { date, notices, workdays, sources: availabilitySources.map(source => {
           const run = imports.rows.find(row => row.source === source);
           return { source, observedAt: run?.observedAt.toISOString() ?? null, stale: !run || !run.coversDate || Date.now() - run.observedAt.getTime() > (source === 'ipayroll' ? 36 * 3600_000 : 2 * 3600_000) };
         }) };

@@ -94,3 +94,22 @@ a remaining calendar record alone cannot retain payroll approval.
 
 Calendar-only named Out entries display as Day off or Days off, according to the
 range. Combined approved leave displays On leave with both source indicators.
+
+## AV-08 — Payroll workdays and manual fallback
+
+Status: Agreed in the owner's 16 December 2026 chat.
+
+Sync source-resolved iPayroll workdays using explicit member mappings. Expose a
+separate dated workday status; a non-workday is distinct from approved leave,
+WFH, calendar absence and temporary offline time. Zero verified hours/days means
+non-working; positive hours means working, including shorter days. Missing,
+uncovered or stale data never means off. Do not extrapolate a recurring rule or
+historical effective date from a dated source calculation.
+
+Account shows payroll-selected workdays for the labelled Auckland week, says
+“Managed by iPayroll”, and disables workday edits. The server enforces the same
+restriction; timezone remains editable. Without an imported payroll setting,
+including for contractors, members may save their own weekday selection. Unsaved
+defaults do not establish availability. Keep manual choices intact while payroll
+owns the selection; a failed or leave-only refresh cannot unlock it. Verify source
+removal before an operator removes a source mapping and restores manual control.

@@ -1,8 +1,10 @@
 # Local availability imports
 
 Work in progress, tracked in [#380](https://github.com/JesusFilm/lantern/issues/380).
-No live collection schedule is active. The application is behind
-`team-availability` and needs schema 31 and a manual release. See the
+The application is behind `team-availability` and needs schema 31. Collection
+schedules and activation are environment-specific; verify the installed release
+and successful read-back. This workday extension uses the existing JSON snapshot
+storage and needs no schema change. See the
 [contract](../../docs/api/availability.md), [rules](../../docs/rules/availability.md)
 and [implementation plan](../../docs/plans/team-availability.md).
 
@@ -136,3 +138,36 @@ source failed. Never log passwords, authenticator keys, tokens or raw HR data.
 Payroll collection verifies request lists before and after reading processed leave.
 If requests change during collection, it withholds the snapshot and retains the
 previous successful import.
+
+## Workday sync and rollout
+
+Ordinary iPayroll collection now also resolves each roster member's hours/days
+for every date in the declared window, even without leave. Both team and personal
+accounts supply `work-schedule` records. The source calculation's identity must be
+verified; missing identities, unknown quantities, inconsistent zero days and source
+failures withhold the snapshot. Nothing substitutes zero for a failed lookup.
+Verify every roster identity against configured Lantern mappings before publication.
+Contractors without a payroll setting keep their manually saved Account weekdays.
+
+Deploy the compatible application before installing this collector release. Older
+applications reject the new record kind. Preserve the local keyring and install a
+new immutable collector release; update the scheduled worker's release path only
+after staging verification. Ensure coverage includes the whole current Auckland
+week, and size the worker timeout for one date calculation per person per day.
+Verify both account scopes and the full window before calling it complete.
+
+Read back `workdays` from the Team API for a known zero-hour day and a positive-hour
+day, and verify a contractor's manual selection and an unconfigured member's
+unknown state. Check each workday's source freshness independently of the notice
+snapshot. Schedule records must not appear in `notices`. Any local read-back loop
+that currently assumes every payroll record has leave evidence must branch on
+`kind`: verify `work-schedule` against `workdays` by stable member ID/date/hours,
+and leave against `notices[].evidence`. Do not publish synthetic records to live
+production or modify source schedules to make a read-back pass.
+
+Payroll ownership is retained across older leave-only refreshes. Verify source
+removal before an operator removes a payroll mapping. A failed scrape never
+means the payroll setting disappeared. Roll back the application and collector
+together: an older application can misinterpret the new record kind as a notice.
+Keep the updated reader while restoring a previous collector; leave history and
+manual fallback selections intact.

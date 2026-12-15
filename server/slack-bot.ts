@@ -4,6 +4,7 @@ import {teamPointsStore} from './team-points.js';
 import {localCalendarDay} from '../shared/team-points.js';
 import {featureEnabled,resolveFeatureConfig,type FeatureConfig} from './features.js';
 import {slackPreferencesStore} from './slack-preferences.js';
+import {payrollSchedules,payrollWeek} from './workdays.js';
 import type {Pool,PoolClient} from 'pg';
 import {AccessError,membership,membershipWrite} from './membership.js';
 import {isAdmitted,normalizeEmail} from './admission.js';
@@ -141,10 +142,13 @@ export function createSlackBot(options:{onOperationError?:(operation:string)=>vo
      const saved=await client.query<{timezone:string;workdays:number[];enabled:boolean}>(`SELECT timezone,workdays,notifications_enabled AS enabled
       FROM slack_preferences WHERE user_id=$1 AND department_id=$2`,[actor.id,actor.departmentId]);
      const preferences=saved.rows[0]??{timezone:'Pacific/Auckland',workdays:[0,1,2,3,4],enabled:true};
+     const payroll=(await payrollSchedules(client,actor.departmentId)).get(actor.id);
+     const schedule=payroll?payrollWeek(payroll,now()):undefined;
      const instant=now(),date=localCalendarDay(instant,preferences.timezone),weekday=(new Date(date+'T12:00:00Z').getUTCDay()+6)%7;
      const parts=new Intl.DateTimeFormat('en-GB',{timeZone:preferences.timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(instant);
      const hour=Number(parts.find(part=>part.type==='hour')!.value),minute=Number(parts.find(part=>part.type==='minute')!.value);
-     if(!preferences.enabled||weekday>4||!preferences.workdays.includes(weekday)||date!==guard.date||hour!==guard.hour||hour<10||hour>16||minute>=5)return false;
+     const working=schedule?schedule.workdaySchedule.statusToday==='working':preferences.workdays.includes(weekday);
+     if(!preferences.enabled||weekday>4||!working||date!==guard.date||hour!==guard.hour||hour<10||hour>16||minute>=5)return false;
     }
     if(guard.date && (await client.query('SELECT 1 FROM daily_updates WHERE user_id=$1 AND department_id=$2 AND update_date=$3 LIMIT 1',[actor.id,actor.departmentId,guard.date])).rowCount)return false;
    }
@@ -229,7 +233,7 @@ export function createSlackBot(options:{onOperationError?:(operation:string)=>vo
      if((unmatched.get(cacheKey)??0)>now().getTime())continue;
      try {
       const linked=await connect(person.id);
-      const preferences=await slackPreferencesStore(db).get(person.id);
+      const preferences=await slackPreferencesStore(db,now).get(person.id);
       const instant=now(),date=localCalendarDay(instant,preferences.timezone);
       const weekday=(new Date(date+'T12:00:00Z').getUTCDay()+6)%7;
       const parts=new Intl.DateTimeFormat('en-GB',{timeZone:preferences.timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(instant);
@@ -247,7 +251,8 @@ export function createSlackBot(options:{onOperationError?:(operation:string)=>vo
         }
        });
       }
-      if(weekday>4||!preferences.notificationsEnabled||!preferences.workdays.includes(weekday)||hour<10||hour>16||minute>=5)continue;
+      const working=preferences.workdaySchedule?preferences.workdaySchedule.statusToday==='working':preferences.workdays.includes(weekday);
+      if(weekday>4||!preferences.notificationsEnabled||!working||hour<10||hour>16||minute>=5)continue;
       await deliver(`reminder:${person.id}:${date}:${hour}:${linked.slackId}`,linked.person,linked.slackId,
        await reminder(linked.person,date,hour),{...setting,date,hour});
      } catch(error) {
