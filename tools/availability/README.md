@@ -12,9 +12,10 @@ Use the system Python with PyGObject and Secret Service bindings. The current
 Linux host already provides these. The desktop keyring must be available and
 unlocked to run unattended; a locked keyring is a failed run, not empty data.
 
-There is no availability import settings screen. Agent setup must use the
-internal authenticated API to connect verified source identities and create an
-availability import token on behalf of an active career lead (see the contract).
+There is no availability import settings screen. An authorized database operator
+can provision the import token for an approved active member and connect verified
+source identities without browser sign-in (see the contract). Career leads can
+also use the internal authenticated API for setup.
 The import token itself cannot read or change mappings. Automated setup is not
 yet implemented. Once issued, store the Lantern origin and token in the encrypted
 keyring:

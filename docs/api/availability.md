@@ -12,7 +12,17 @@ routes require the ordinary session and same-origin protections. `GET/POST /api/
 metadata or issue a token; `DELETE /api/availability-tokens/:id` revokes one owned
 by the caller in their department. The full token is returned only at creation,
 expires after 90 days, and is stored only as a SHA-256 digest in Lantern. Losing
-approval, active career-lead membership or the original department invalidates it.
+approval, active membership or the original department invalidates it.
+
+An authorized database operator may instead provision the same credential for
+an approved active member, without browser sign-in. Resolve the member's current
+department from Lantern, generate 32 cryptographically random bytes with the
+`lantern_availability_` prefix and base64url encoding, and insert only its SHA-256
+digest with a named token, UUID and 90-day expiry. Store the full secret directly
+in the local encrypted importer keyring; never put it in command arguments or
+logs. Verify the sponsor, approval and membership in the provisioning transaction.
+This grants import authority only. Web issuance and mapping APIs still require a
+career lead. See [ADR 0031](../adrs/0031-operator-provisioned-availability-token.md).
 
 Only `POST /api/v1/availability-imports` accepts this bearer token. The existing
 Team API token cannot import. An import token cannot manage credentials or call
