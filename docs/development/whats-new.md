@@ -1,0 +1,54 @@
+# Write a What’s New announcement
+
+Choose when to announce a new capability, meaningful improvement or noteworthy fix. The announcement can ship in its own PR. Ask what a returning member can now do and how they can try it. Skip maintenance, internal refactors and minor wording corrections. Keep the departmental Changelog and GitHub deployment notes separate.
+
+**This repository is public.** Anyone can read committed copy and see screenshots before rollout. Use fictional data throughout, including names, links and text in the background. Keep confidential changes out of these files.
+
+## Write once
+
+Create `whats-new/<id>/index.md`. Pick an unused lowercase slug with hyphens between words. The folder and ID must match. Never rename or reuse an ID. It identifies the same update in the [feed](../api/whats-new.md) and at `/whats-new#<id>`. See the [published example](../../whats-new/introducing-whats-new/index.md).
+
+For a local rehearsal, try `whats-new/collapsible-sidebar/index.md` with the existing example scene. The sidebar control is available in the fictional desktop fixture. Confirm availability for your readers before announcing a real feature. Remove the rehearsal folder before submitting your own change.
+
+```markdown
+---
+id: collapsible-sidebar
+title: More room to write
+date: 2026-12-15
+type: improvement
+summary: Collapse the sidebar to give your position focus more space.
+action:
+  label: Open position focuses
+  url: /?page=focuses
+---
+
+Select **Collapse sidebar** above your profile. You can still use the icons to move between pages.
+
+![The narrow sidebar with the Expand sidebar button above the member profile](collapsed.webp)
+
+Select **Expand sidebar** to bring the labels back.
+```
+
+Write the publication date as `YYYY-MM-DD` and use `feature`, `improvement` or `fix` for the type. Quote YAML strings containing a colon followed by a space. Omit the whole action if there is no useful destination. Use root-relative Lantern links for actions and inline links. Destination access rules still apply.
+
+Use paragraphs, headings, lists, emphasis and links. Put each image on a separate line with blank lines around it. Describe the control or result a reader should notice. Interleave as many steps and pictures as needed. Illustrate visual changes. A text-only fix can stand alone. The validator rejects raw HTML, external links and embedded media.
+
+## Capture and review
+
+Use the [local test setup](testing.md#run-locally), including PostgreSQL and pinned Chromium. For a text-only entry, go straight to validation.
+
+1. Register your entry ID in [the scene registry](../../tools/manual/whats-new-scenes.ts). Each shot needs a unique slug (`collapsed` produces `collapsed.webp`), a fictional persona and a `ready` locator visible at the intended step. Use `act` for interactions. Use [a crop](manual.md#reliable-screenshots) or separate shots for longer pages. The fictional feed in [the manual world](../../tools/manual/world.ts) keeps screenshots of What’s New independent of the published images.
+2. Run `npm run whats-new:capture -- collapsible-sidebar`, substituting your ID. This works before the images exist. If a scene fails, check the ID, the target element and the fixture data. Fix the scene and rerun the whole entry.
+3. Inspect each WebP beside the Markdown. Check phone and desktop legibility, framing, alt text and public safety. If a file exceeds 500 KiB, tighten the crop or split the illustration into steps. For an intentional correction, append `--overwrite` after the ID. Review all replaced files in that entry. Preserve historical images when the interface changes.
+
+## Validate and submit
+
+Run `npm run whats-new:check` and `npm run build`. Fix any file-specific errors. Compare the page, `/whats-new.json` and direct image URLs as an active member. Follow the title link, reload and try the action. A signed-out visitor should enter sign-in from the page and receive 401 for the feed and images.
+
+Regenerate and check the [QA manual](manual.md) separately. Commit the Markdown and any scene and reviewed WebPs together and report the checks in the PR. CI validates existing images without replacing them.
+
+## Visibility and dates
+
+Share `/whats-new` or `/whats-new#<id>` directly. There is no navigation entry, rollout flag or preview audience. All active signed-in members across departments see the same updates. Confirm the destination is available to the intended readers. Its own permissions and feature settings still apply. Turning off the linked feature leaves the announcement visible.
+
+The capture command writes local files. Deployment publishes the entry. The Markdown date controls display and newest-first ordering, with ties sorted by ID ascending. A future date does not delay publication. Preserve the date and ID for corrections. To withdraw an entry, remove its folder and deploy. To restore it, recover that folder from Git, including its original images, ID and date, then redeploy.

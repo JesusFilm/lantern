@@ -158,6 +158,25 @@ export async function startWorld(clientDirectory: string, { objectiveIdeas = fal
     publishingStates.set("objective-ideas", objectiveIdeas ? "on" : "off");
     let publishingNow = manualNow;
     const config:AccessConfig = { origin, now: () => new Date(publishingNow),
+      // Keep both the manual and the introductory announcement independent of
+      // published screenshots (including any pictures of this page itself).
+      whatsNew: {
+        directory: "whats-new",
+        entries: async () => [
+          {
+            id: "weekly-goals", type: "feature", date: "2026-11-02", title: "Plan your week",
+            summary: "Keep your weekly goals beside your daily updates.",
+            body: [{ type: "markdown", markdown: "Open **My week** and choose **Goals**. Add a goal for the week, then switch to **Updates** to tell your team how it’s going." }],
+            images: [], action: { label: "Open My week", url: "/?page=week" },
+          },
+          {
+            id: "appearance", type: "improvement", date: "2026-10-26", title: "Choose a reading theme",
+            summary: "Switch between light and dark, or follow your device.",
+            body: [{ type: "markdown", markdown: "Under **Appearance** in [Account](/?page=account), choose **System** to follow your device as it changes throughout the day." }],
+            images: [],
+          },
+        ],
+      },
       pullContext: async () => ({body:"Increase contrast",project:"Film library",issues:[],partial:false}),
       writeChangelog: async () => ({entries:[{title:"Clearer captions",changed:"Captions stand out against the video.",benefit:"People can read subtitles more easily.",changeType:"Improvement",links:["https://github.com/JesusFilm/library/pull/12"]}]}),
       pullRequest: async (repo, number) => repo === "library" && number === "12"

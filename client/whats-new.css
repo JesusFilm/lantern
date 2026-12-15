@@ -1,0 +1,106 @@
+[data-theme="light"] .updates {
+  --accent: #00758a;
+}
+.updates {
+  max-width: 49rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 5rem;
+  line-height: 1.65;
+}
+.updates a {
+  color: var(--accent);
+  text-underline-offset: .18em;
+}
+.updates a:hover {
+  text-decoration: underline;
+}
+.updates-back, .updates .update-action {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 44px;
+  font-size: .94rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.updates h1 {
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  letter-spacing: -.035em;
+  margin: 1rem 0 2rem;
+}
+.updates article {
+  border-top: 1px solid var(--border);
+  padding: 2rem 0 2.75rem;
+  scroll-margin-top: 1rem;
+}
+.updates article:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: .4rem;
+}
+.update-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  font-size: .875rem;
+  color: var(--muted);
+}
+.update-meta span {
+  border-left: 1px solid var(--border);
+  padding-left: 1rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.updates h2 {
+  margin: .6rem 0 .4rem;
+  font-size: clamp(1.45rem, 4vw, 1.9rem);
+  line-height: 1.25;
+  letter-spacing: -.025em;
+}
+.updates h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+.updates h2 svg {
+  color: var(--accent);
+  vertical-align: middle;
+}
+.updates h3 {
+  font-size: 1.125rem;
+  margin-top: 1.4rem;
+}
+.updates :is(ul,ol) {
+  padding-left: 1.4rem;
+}
+.update-summary {
+  font-size: 1.15rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.update-image, .update-missing {
+  display: block;
+  max-width: 100%;
+  margin: 1.5rem auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.update-missing {
+  padding: 1rem;
+}
+.updates .update-action {
+  gap: .8rem;
+  padding: .6rem 1.1rem;
+  margin-top: .4rem;
+  background: var(--accent);
+  color: var(--surface);
+  border-radius: 6px;
+}
+.update-action svg {
+  flex: none;
+}
+@media (max-width: 480px) {
+  .updates { padding-top: .5rem; }
+  .updates h1 { margin: .5rem 0 1.25rem; }
+  .updates article { padding: 1.4rem 0 2rem; }
+}

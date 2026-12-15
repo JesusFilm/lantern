@@ -1,0 +1,45 @@
+# What’s New in Lantern
+
+Agreed for the pilot · 15 December 2026 · [Parent issue #384](https://github.com/JesusFilm/lantern/issues/384) · [Specification PR #383](https://github.com/JesusFilm/lantern/pull/383)
+
+A member following a shared link can see what to try, recognise the change and open it. Engineers decide when to announce a change.
+
+## WN-01 — Read and share an update
+
+Open `/whats-new` directly or follow a permanent `/whats-new#<id>` link. Members need to know the address or receive a link. Keep the page out of the sidebar and other navigation. Do not add notifications or unread indicators. Provide a way back to Lantern.
+
+After sign-in, return to the fixed page path. Reach a published entry on direct visits and refresh. Unknown or removed IDs reveal no details. Show the date, title, summary, formatted explanation and screenshots in reading order, with an optional labelled action. Support keyboard, phone and desktop navigation. Use meaningful alternative text and keep the explanation readable if an image fails. Distinguish loading, no updates and a failure with a retry action.
+
+## WN-02 — Apply the same audience everywhere
+
+Only a signed-in, admitted, unsuspended account with active department membership can read announcements. All eligible members across departments see the same entries. The page, JSON feed and screenshots have no rollout flag, per-entry flag or preview audience. Knowing the URL grants no access. A linked destination still enforces its own permissions and feature settings.
+
+Check access on every request. Signed-out page visits enter sign-in. Data and image requests return 401 without a session, 403 for a suspended or inactive member and 404 for unknown resources after authorisation. Prevent shared caching and unauthenticated access through static or development assets.
+
+The GitHub repository is public. Commit only public-safe copy and fictional screenshots. Keep confidential material out of these files.
+
+## WN-03 — Choose when to publish
+
+An engineer prepares an announcement when the change is ready for members. It may ship with the change or in a later PR. Running the capture command creates local files. The entry becomes visible when a build containing it is deployed. There is no publication database, startup recording or automatic connection to feature rollout.
+
+The Markdown `date` is the publication date chosen by the engineer. Display the calendar date without timezone conversion. Sort newest first, with stable ID ascending for ties. A future date does not schedule publication. Keep the ID and date when correcting or restoring an entry. To withdraw it, remove its directory and deploy. Disabling a linked feature does not remove the announcement.
+
+## WN-04 — Provide a reusable feed
+
+`/whats-new.json` returns version 1 with `version`, `product` (Lantern) and `entries`. Use the same entries, order and content as the page, including an empty array. Product and immutable entry ID identify a record.
+
+Each entry carries `id`, `type`, `title`, `summary`, `date` (YYYY-MM-DD), an absolute permalink `url`, ordered `body` blocks, `images` with absolute URLs and alt text, and an optional `action` with label and absolute URL. Image blocks reference the image list by index. Exclude rollout state, source paths and account information. Document and test the exact block vocabulary with the first feed.
+
+## WN-05 — Author and validate once
+
+Consider announcements for meaningful new capabilities, improvements and noteworthy fixes. Skip routine maintenance, internal changes and minor wording corrections. Use `whats-new/<id>/index.md` with a stable unique slug matching the folder. YAML frontmatter supplies `id`, `title`, `date`, `type` (feature, improvement or fix), `summary` and optional `action`.
+
+Explain the benefit and how to try it. Support paragraphs, headings, lists, emphasis, Lantern links and multiple local WebP screenshots. Illustrate visual changes. Text-only fixes can stand alone. Reject invalid metadata including flag fields, unsupported markup, unsafe links, missing alt text, inconsistent IDs and invalid, missing, oversized or escaping assets with file-specific diagnostics. CI validates every PR without refreshing historical images.
+
+## WN-06 — Preserve the release illustration
+
+Follow the [contributor guide](../development/whats-new.md). Run `npm run whats-new:capture -- <id>` for a named scene on a real Lantern screen with fictional fixtures. Inspect the WebPs, run `npm run whats-new:check` and commit the reviewed files beside the Markdown. A failed capture leaves prior files intact. Replacement requires explicit intent. Capturing another entry or refreshing the QA manual leaves historical images untouched.
+
+## WN-07 — Pilot boundary
+
+Ship one illustrated entry introducing the page. Leave historical backfill, an editor, machine credentials and cross-product collection for future decisions. Preserve the departmental Changelog and its history. [GitHub deployment notes](../operations/release-notes.md) continue to describe verified deployments independently.

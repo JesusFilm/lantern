@@ -2,7 +2,7 @@ import { logFailure, requestLogging } from './request-logging.js';
 import express from 'express';
 import {slackInputRoutes} from './slack-input.js';
 import type {Request,Response,NextFunction} from 'express';
-import { accessRoutes } from './access.js';
+import { accessRoutes, cacheControl } from './access.js';
 import { ownerApiRoutes, type OwnerApiConfig } from './owner-api-http.js';
 import type { AccessConfig } from './access.js';
 import type { Pool } from 'pg';
@@ -40,7 +40,7 @@ export function createApp(database: Pool, config: AccessConfig & { ownerApi?: Ow
     const canonicalHost = new URL(config.origin).host;
     app.use((request, response, next) => {
       if (request.headers.host?.toLowerCase() === canonicalHost) return next();
-      response.set('Cache-Control', 'no-store');
+      response.set('Cache-Control', cacheControl(request.path));
       response.redirect(308, config.origin + request.originalUrl);
     });
   }
@@ -59,7 +59,7 @@ export function createApp(database: Pool, config: AccessConfig & { ownerApi?: Ow
   app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
     const status = error && typeof error === 'object' && 'status' in error ? error.status : 503;
     if (typeof status !== 'number' || status >= 500) logFailure(req, error);
-    res.set('Cache-Control','no-store');
+    res.set('Cache-Control', cacheControl(req.path));
     if (status === 400) res.status(400).json({error:'The request contains invalid JSON.'});
     else if (status === 413) res.status(413).json({error:'This document is too large to save. Reduce its size and try again.'});
     else res.status(503).json({error:'The service is temporarily unavailable. Please try again.'});

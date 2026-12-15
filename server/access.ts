@@ -1,3 +1,4 @@
+import { whatsNewImage, whatsNewFeed, packagedAnnouncements, requireWhatsNewMember, type WhatsNewSource } from './whats-new.js';
 import type { ApplicationLogging } from './logging.js';
 import { identifyLogSession, logRequest, logFailure } from './request-logging.js';
 import type {SlackConnection} from './slack-bot.js';
@@ -37,7 +38,11 @@ const random = () => randomBytes(32).toString('base64url');
 function cookie(request: Request, name: string) {
   return request.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1);
 }
-export interface AccessConfig { logging?: ApplicationLogging; slack?:SlackConnection; now?: () => Date; pullContext?: import("./changelog-drafting.js").PullContext; writeChangelog?: import("./changelog-drafting.js").WriteChangelog; discoverPullRequests?: import("./changelog-pr.js").DiscoverPullRequests; pullRequest?: import("./changelog-pr.js").PullRequestLookup; origin: string; progressLog?: (event:ProgressDiagnostic)=>void; githubAvatars?: AvatarOptions; provider?: IdentityProvider; localUserId?: string; hostingOnly?: boolean; coach?: CoachProvider; features?: FeatureConfig; flagOwnerEmail?: string; github?: { ownerId: string; source: GitHubConnection } }
+export interface AccessConfig { whatsNew?: WhatsNewSource; logging?: ApplicationLogging; slack?:SlackConnection; now?: () => Date; pullContext?: import("./changelog-drafting.js").PullContext; writeChangelog?: import("./changelog-drafting.js").WriteChangelog; discoverPullRequests?: import("./changelog-pr.js").DiscoverPullRequests; pullRequest?: import("./changelog-pr.js").PullRequestLookup; origin: string; progressLog?: (event:ProgressDiagnostic)=>void; githubAvatars?: AvatarOptions; provider?: IdentityProvider; localUserId?: string; hostingOnly?: boolean; coach?: CoachProvider; features?: FeatureConfig; flagOwnerEmail?: string; github?: { ownerId: string; source: GitHubConnection } }
+export function cacheControl(path: string) {
+  return /^\/whats-new(?:[./]|$)/i.test(path) ? 'private, no-store' : 'no-store';
+}
+
 export function accessRoutes(db: Pool, config: AccessConfig) {
   const router = Router();
   // Without explicit settings every registered feature is hidden, as production starts.
@@ -46,7 +51,10 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   const sessionCookie = secure ? '__Host-lantern-session' : 'lantern-session';
   const loginCookie = secure ? '__Host-lantern-login' : 'lantern-login';
   const options = { httpOnly: true, secure, sameSite: 'lax' as const, path: '/' };
-  router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  router.use((req, res, next) => {
+    res.set('Cache-Control', cacheControl(req.path));
+    next();
+  });
   router.use((req, _res, next) => {
     if (req.headers.authorization && !req.path.startsWith("/api/v1/")) return next(new AccessError(401, "Bearer tokens are accepted only by the read-only team API."));
     if (req.method !== 'GET' && req.headers.origin !== config.origin) return next(new AccessError(403, 'Request origin is not allowed.'));
@@ -77,9 +85,12 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     if (!config.provider || config.hostingOnly || 'signInError' in req.query || await currentUser(req)) return next();
     res.redirect('/auth/jesusfilm');
   });
-  router.get('/auth/jesusfilm', async (_req, res) => {
+  router.get('/auth/jesusfilm', async (req, res) => {
     if (config.hostingOnly || !config.provider) throw new AccessError(503, 'Jesus Film sign-in is not configured.', true);
-    const state = random(), nonce = random(), verifier = random();
+    // The entire state is bound to a single login attempt and browser.
+    // A dot cannot occur in the ordinary base64url state.
+    const state = (req.query.from === 'whats-new' ? 'news.' : '') + random();
+    const nonce = random(), verifier = random();
     await db.query('DELETE FROM login_attempts WHERE expires_at<=now()');
     await db.query("INSERT INTO login_attempts VALUES($1,$2,$3,now()+interval '10 minutes')", [hash(state), nonce, verifier]);
     res.cookie(loginCookie, state, { ...options, maxAge: 600000 });
@@ -103,12 +114,46 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
       return res.redirect('/?signInError=1');
     }
     res.cookie(sessionCookie, token, { ...options, maxAge: 7 * 86400000 });
-    res.redirect('/');
+    res.redirect(state.startsWith('news.') ? '/whats-new' : '/');
   });
   router.post('/api/sign-out', async (req, res) => {
     const token = cookie(req, sessionCookie);
     if (token) await db.query('DELETE FROM sessions WHERE token_hash=$1', [hash(token)]);
     res.clearCookie(sessionCookie, options).sendStatus(204);
+  });
+  const announcements = config.whatsNew ?? packagedAnnouncements();
+  async function authorizeAnnouncements(req: Request) {
+    const user = await requireUser(req);
+    await requireWhatsNewMember(db, user.id);
+  }
+  router.get(/^\/whats-new$/, async (req, res, next) => {
+    try {
+      await authorizeAnnouncements(req);
+    } catch (error) {
+      if (error instanceof AccessError && error.status === 401 && config.provider && !config.hostingOnly) {
+        // Clear the incoming fragment before leaving Lantern for sign-in.
+        return res.redirect('/auth/jesusfilm?from=whats-new#');
+      }
+      if (error instanceof AccessError && error.status === 403) {
+        return res.status(403).type('html').send(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Access required — Lantern</title><main><h1>Access required</h1>
+          <p>Only active department members can read these updates.</p><a href="/">Back to Lantern</a></main></html>`);
+      }
+      throw error;
+    }
+    // Use the same document in Vite and the compiled static client.
+    req.url = '/index.html';
+    next();
+  });
+  // Match the raw path without Express decoding untrusted path parameters.
+  router.get(/^\/whats-new(?:\.json|\/images)/i, async (req, res) => {
+    await authorizeAnnouncements(req);
+    if (req.path === '/whats-new.json') {
+      return res.json(whatsNewFeed(await announcements.entries(), config.origin));
+    }
+    const image = await whatsNewImage(announcements, req.path);
+    if (!image) throw new AccessError(404, 'Not found.');
+    res.type('image/webp').send(image);
   });
   router.get('/ops/feature-flags', async (req, res) => {
     const user = await requireUser(req);
