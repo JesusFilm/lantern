@@ -1,5 +1,5 @@
 import { migrateOwnerPeople } from './owner-people-migration.js';
-import { migrateDepartmentLifecycle } from './department-migration.js';
+import { installDepartmentChange, migrateDepartmentLifecycle } from './department-migration.js';
 import type { Pool, PoolClient } from 'pg';
 import { grantApplicationPrivileges, type DatabaseRoles } from './database-privileges.js';
 import { migrateEnrollment, migrateEmailEnrollment } from './enrollment-migration.js';
@@ -416,6 +416,11 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
       );
       INSERT INTO schema_migrations(version) VALUES(31);`);
     }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version=32')).rowCount) {
+      await installDepartmentChange(client);
+      await client.query(`DROP TABLE changelog_entries, changelog_products;
+        INSERT INTO schema_migrations(version) VALUES (32)`);
+    }
     if (roles) await grantApplicationPrivileges(client, roles);
     await client.query('COMMIT');
   } catch (error) {
@@ -425,8 +430,8 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
 }
 
 export async function assertSchemaReady(database: Pool | PoolClient) {
-  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31)');
-  if (result.rowCount !== 31) throw new Error('Required migration is missing.');
+  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32)');
+  if (result.rowCount !== 32) throw new Error('Required migration is missing.');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM focus_read_grants LIMIT 0');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM guide_read_grants LIMIT 0');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM focus_write_grants LIMIT 0');
