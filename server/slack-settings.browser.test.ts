@@ -92,6 +92,15 @@ test('Account shows payroll workdays as managed and read-only while contractors 
   const page=await context.newPage();await page.goto(f.origin+'/?page=account');
   const panel=page.getByRole('region',{name:'Slack updates',exact:true});
   await expect(panel.getByText(/Managed by iPayroll/)).toBeVisible();
+  const workdays=panel.getByRole('group',{name:'Workdays',exact:true});
+  const managed=workdays.getByText(/Managed by iPayroll/);
+  await expect(managed).toBeVisible();
+  expect(await managed.evaluate(element=>{
+   const heading=element.parentElement!.querySelector('legend')!;
+   const view=element.ownerDocument.defaultView!;
+   return element.getBoundingClientRect().top>=heading.getBoundingClientRect().bottom
+    &&parseFloat(view.getComputedStyle(element).fontSize)<parseFloat(view.getComputedStyle(heading).fontSize);
+  })).toBe(true);
   await expect(panel.getByRole('checkbox',{name:'Monday',exact:true})).toBeChecked();
   await expect(panel.getByRole('checkbox',{name:'Wednesday',exact:true})).not.toBeChecked();
   for(const checkbox of await panel.getByRole('checkbox').all())await expect(checkbox).toBeDisabled();

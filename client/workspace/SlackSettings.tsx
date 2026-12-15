@@ -30,9 +30,10 @@ export function SlackSettings({onSaved}:{onSaved?:(timezone:string)=>void}) {
     {(!zones.includes(value.timezone)?[value.timezone,...zones]:zones).map(zone=><option key={zone} value={zone}>{zone.replaceAll('_',' ')}</option>)}
    </select>
    <p className="muted">Sets your reminder hours and the date of your daily update.</p>
-   {value.workdaySchedule&&<p id="payroll-workdays" className="muted">Managed by iPayroll. Week of {new Date(value.workdaySchedule.weekStart+'T12:00:00Z').toLocaleDateString('en-NZ',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})} (Pacific/Auckland).
+   <fieldset disabled={busy||!!value.workdaySchedule} aria-describedby={value.workdaySchedule?'payroll-workdays':undefined}><legend>Workdays</legend>
+   {value.workdaySchedule&&<p id="payroll-workdays" className="muted slack-workdays-note">Managed by iPayroll. Week of {new Date(value.workdaySchedule.weekStart+'T12:00:00Z').toLocaleDateString('en-NZ',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})} (Pacific/Auckland).
     {value.workdaySchedule.stale?' The last sync is overdue.':!value.workdaySchedule.complete?' Unsynced days have unknown work status.':''}</p>}
-   <fieldset disabled={busy||!!value.workdaySchedule} aria-describedby={value.workdaySchedule?'payroll-workdays':undefined}><legend>Workdays</legend><div className="slack-workdays">{days.slice(0,value.workdaySchedule?7:5).map((day,index)=><label key={day}><input type="checkbox" disabled={!value.workdaySchedule&&value.workdays.length===1&&value.workdays.includes(index)} checked={value.workdays.includes(index)} onChange={event=>{void save({...value,workdays:event.target.checked?[...value.workdays,index]:value.workdays.filter(item=>item!==index)});}}/>{day}</label>)}</div></fieldset>
+   <div className="slack-workdays">{days.slice(0,value.workdaySchedule?7:5).map((day,index)=><label key={day}><input type="checkbox" disabled={!value.workdaySchedule&&value.workdays.length===1&&value.workdays.includes(index)} checked={value.workdays.includes(index)} onChange={event=>{void save({...value,workdays:event.target.checked?[...value.workdays,index]:value.workdays.filter(item=>item!==index)});}}/>{day}</label>)}</div></fieldset>
    {busy&&<p role="status">Saving…</p>}
    {saved&&<p role="status">Slack settings saved.</p>}
   </form> : !error&&<p role="status">Loading Slack settings…</p>}
