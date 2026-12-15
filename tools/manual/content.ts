@@ -316,6 +316,15 @@ export const chapters: Chapter[] = [
           await p.reload();
           await p.getByRole("button",{name:new RegExp(text)}).click();
         },ready:p=>p.getByText("Only you can see this goal link."),mode:{kind:"viewport"},caption:"The author reads a restricted goal from the changelog"}]},
+      {kind:"feature",title:"Availability on team cards",roles:["Member","Career lead"],summary:"Approved leave, working location, offline intervals and birthdays. Flag: team-availability; hidden in production until released.",
+        tryIt:["Open **My team** in the current week.","Compare leave dates and working-from-home notices.","Check a birthday and an offline interval."],
+        check:["Matching full-day calendar/payroll absence appears once; birthday stays separate.","Dashboard API: dated notices, same Team API token; no payroll IDs. Requires team-api too.","Partial leave shows its quantity without invented times; historical weeks hide today's notices.","Overdue imports are identified; updates and goals stay visible."],
+        shots:[{id:"team-availability",persona:"member",path:"/?page=team&week=2026-11-02",ready:(p)=>p.getByText("Birthday today",{exact:true}),mode:{kind:"frames",crop:".workspace",maxFrames:2},caption:"Source-attributed notices alongside weekly updates"}]},
+      {kind:"feature",title:"My imported availability",roles:["Member","Career lead"],summary:"Inspect records imported on your behalf. Flag: team-availability; hidden in production until released.",
+        tryIt:["Open **My availability**.","Review record titles and dates.","Use the source icon to open the original record when linked."],
+        check:["Only your own records; no teammate selector.","Matching payroll/calendar absences combine, keeping both source icons.","Dates within the rolling 12-month window omit the year; others use '27.","Dates sit below titles on the left: 10:30am - 1pm | 2 Nov. No helper text or import setup controls."],
+        shots:[{id:"my-availability",persona:"member",path:"/?page=availability",ready:(p)=>p.getByRole("heading",{name:"My availability",exact:true}),mode:{kind:"frames",crop:".workspace",maxFrames:2},caption:"Record titles, dates and source icons"},
+          {id:"my-availability-phone",persona:"member",device:"phone",path:"/?page=availability",ready:(p)=>p.getByRole("heading",{name:"My availability",exact:true}),caption:"Records and source icons on a phone"}]},
       {kind:"feature",title:"Team API access",roles:["Member","Career lead"],summary:"Issue a read-only integration token for your department. Flag: team-api; hidden in production until released.",
         tryIt:["Open **Account → Team API access**.","Name and create a token; copy its one-time value privately.","Use it from the integration backend, then revoke it."],
         check:["Reload hides the full token; its name remains listed.","Revocation, expiry and ended membership stop access.","The token cannot edit data or read another department.","Slack reads require an operator-selected public channel."],

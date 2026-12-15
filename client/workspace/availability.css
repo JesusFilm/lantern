@@ -1,0 +1,34 @@
+.availability-notice {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.availability-notice-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; }
+.availability-notice strong { font-weight: 600; }
+.availability-notice-meta { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; color: var(--muted); font-size: 12px; }
+.availability-source a { color: var(--accent); text-underline-offset: 3px; }
+.availability-dates, .availability-times { font-size: 13px; }
+.availability-birthday { border-left-color: #b24b79; }
+.team-availability { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.team-availability .availability-notice { flex: 0 1 auto; background: var(--surface-subtle); }
+.my-availability { max-width: 960px; }
+.availability-records-heading { font-size: 16px; margin: 0 0 12px; }
+.availability-records { list-style: none; padding: 0; display: grid; gap: 10px; margin: 0 0 16px; }
+.availability-detail { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 12px 16px; gap: 12px; }
+.availability-detail-content { display: grid; gap: 6px; min-width: 0; }
+.availability-source-icons { display: flex; align-items: center; }
+.availability-source-icon { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--muted); border-radius: 6px; }
+.availability-source-icon svg { width: 18px; height: 18px; }
+a.availability-source-icon:hover { color: var(--accent); background: var(--surface-subtle); }
+a.availability-source-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.availability-empty { padding: 24px 16px; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); font-size: 14px; }
+@media (max-width: 420px) {
+  .availability-detail { padding: 12px; }
+}

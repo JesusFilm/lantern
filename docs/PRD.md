@@ -278,6 +278,46 @@ The TV dashboard is owned and built by the separate office-tv-controller applica
 
 The server resolves the reader and active department membership. It selects only active peers in that department and never accepts client-provided member or department scope. Ending membership removes access and excludes that person from the current team roster while retaining their stored history. The team route and navigation are available to all active members.
 
+### Imported availability and birthdays
+
+Behind `team-availability`, My team cards show approved iPayroll leave with its
+inclusive date range, Slack working-from-home/offline notices, named Google
+Calendar absences and birthdays. A birthday never marks someone away. Current
+notices are independent of saved updates and appear only on the current week's
+cards; explicit timed notices expire at their stated end. Source freshness is
+visible when imports are overdue. The selected work calendar is JF Solutions
+Team. Preserve all-day dates: an exclusive Google end of 15 December displays
+as an inclusive final absence day of 14 December, without a timezone shift.
+Do not infer an individual's leave from an office closure or ordinary busy event.
+
+My availability lets each active member inspect their own imported records,
+including future dates and kind. A small source icon on the right identifies
+iPayroll, Slack or Google Calendar and opens the original record when a link
+is available. The personal screen omits the introductory subtitle, source-status
+boxes, checked timestamps and bottom helper text. Dates sit below titles on the
+left, with timed records formatted as `10:30am - 1pm | 2 Nov`. Date labels omit the year within the rolling
+window from the current New Zealand month through the next eleven months;
+outside that window they use an apostrophe and two-digit year. Matching all-day
+calendar and payroll absences reconcile into one notice with supporting source
+intervals, as specified in AV-07. Calendar-only entries display Day off or Days
+off. Calendar and Slack never approve payroll leave. Conflicting ranges and
+partial-day intervals remain separate. Partial payroll leave without clock times displays **Part-day leave**, its source quantity in hours/days and the dates; it never gains invented times or merges with a full-day calendar absence.
+Import setup belongs to the background agent, with no product settings screen.
+The internal API retains explicit source identities for active department members
+and a separate revocable 90-day import credential issued by a career lead. Ordinary read-only
+Team API tokens gain no write authority. Source reasons, medical details,
+payroll amounts and birthday ages are excluded. See [availability rules](rules/availability.md)
+and [the import contract](api/availability.md).
+
+The office dashboard can read dated team availability through
+`GET /api/v1/team-availability?date=YYYY-MM-DD` using its existing read-only Team
+API token. Both `team-api` and `team-availability` must be enabled. Results include
+active department member IDs, dates/times, source links and freshness, with no
+external person/record IDs or payroll details. See the [Team API contract](development/team-api.md#read-team-availability).
+
+The collection tools support signed-in team and personal iPayroll accounts, including scheduled partial-day quantities. Verified person mappings, a live end-to-end import and recurring collection still require verification before activation. No reminder suppression
+is part of this feature.
+
 ### Unread review activity
 
 Behind `review-activity`, career leads see a count of focuses with unopened review requests or unread review-discussion notes from other authors. The list groups these focuses under New activity above Previously viewed and marks them New. The count remains visible at the review icon’s corner when the sidebar is collapsed. Opening a review acknowledges the exact displayed request and displayed notes; acknowledgements persist across reloads. Own requests and notes do not create unread activity for their author. Counts are department-scoped and require active memberships. Failed loads retain the last count and offer retry; failed acknowledgements remain retryable. Progress activity notifications remain deferred.

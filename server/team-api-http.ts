@@ -3,6 +3,8 @@ import type {Pool} from 'pg';
 import {AccessError} from './membership.js';
 import {requireFeature,type FeatureConfig} from './features.js';
 import {teamAPITokenStore} from './team-api-tokens.js';
+import {availabilityStore} from './availability.js';
+import type {TeamAvailabilityView} from '../shared/availability.js';
 import {teamPointsRoutes} from './team-points-http.js';
 import {teamWeeklyRoutes} from './team-weekly-http.js';
 import {githubAvatarRoutes} from './github-avatar-http.js';
@@ -34,6 +36,18 @@ export function teamAPIRoutes(db:Pool,requireUser:(req:Request)=>Promise<{id:str
   const user=await tokens.authenticate(match[1]!);requireFeature(features,'team-api',user.email);return user;
  }
  router.use(teamWeeklyRoutes(db,bearer,'/api/v1/team-updates',false));
+ router.get('/api/v1/team-availability',async(req,res)=>{
+  const user=await bearer(req);
+  requireFeature(features,'team-availability',user.email);
+  if(Object.keys(req.query).some(key=>key!=='date') || typeof req.query.date!=='string')
+    throw new AccessError(400,'Choose a valid calendar date.');
+  const view=await availabilityStore(db).read(user.id,req.query.date,false,user.departmentId);
+  const result:TeamAvailabilityView={date:view.date,sources:view.sources,notices:view.notices.map(notice=>({
+    memberId:notice.memberId,source:notice.source,kind:notice.kind,startDate:notice.startDate,endDate:notice.endDate,
+    startTime:notice.startTime,endTime:notice.endTime,sourceUrl:notice.sourceUrl,observedAt:notice.observedAt,evidence:notice.evidence,partialDuration:notice.partialDuration,
+  }))};
+  res.json(result);
+ });
  const slackMessages=teamSlackFeed(db,slack,now);
  router.get('/api/v1/team-slack-messages',async(req,res)=>{
   res.set('Cache-Control','no-store');

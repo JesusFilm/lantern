@@ -153,7 +153,7 @@ export async function startWorld(clientDirectory: string, { objectiveIdeas = fal
     const address = server.address();
     assert.ok(address && typeof address !== "string");
     const origin = `http://127.0.0.1:${address.port}`;
-    const features = resolveFeatureConfig({ LANTERN_FEATURES: "focus-draft-defaults=on,coach=on,coach-redesign=on,smart-goal-target-date=on,sidebar-collapse=on,focus-progress=on,weekly-goal-privacy=on,weekly-focus-links=on,review-activity=on,team-api=on,changelog=on,slack-updates=on" }, "production");
+    const features = resolveFeatureConfig({ LANTERN_FEATURES: "focus-draft-defaults=on,coach=on,coach-redesign=on,smart-goal-target-date=on,sidebar-collapse=on,focus-progress=on,weekly-goal-privacy=on,weekly-focus-links=on,review-activity=on,team-api=on,team-availability=on,changelog=on,slack-updates=on" }, "production");
     const publishingStates = new Map(features.states);
     publishingStates.set("objective-ideas", objectiveIdeas ? "on" : "off");
     let publishingNow = manualNow;
@@ -202,6 +202,31 @@ export async function startWorld(clientDirectory: string, { objectiveIdeas = fal
         { text: privateRecoveryPlan, visibility: "private", links: [] },
       ] });
     }
+    const importer = await call('lead', '/api/availability-tokens', 'POST', { name: 'Manual availability collector' });
+    await call('lead', '/api/availability-mappings', 'PUT', { source: 'ipayroll', externalPersonId: 'synthetic-staff-member', memberId: ids.member });
+    for (const [source, externalPersonId, memberId, records] of [
+      ['ipayroll', 'synthetic-staff-peer', ids.peer, [{ sourceId: 'synthetic-leave', externalPersonId: 'synthetic-staff-peer', kind: 'leave', startDate: '2026-11-02', endDate: '2026-11-06' },
+        { sourceId: 'synthetic-member-leave', externalPersonId: 'synthetic-staff-member', kind: 'leave', startDate: '2026-11-09', endDate: '2026-11-13' },
+        { sourceId: 'synthetic-member-half-day', externalPersonId: 'synthetic-staff-member', kind: 'leave', startDate: '2026-11-02', endDate: '2026-11-02', partialDuration: { amount: 0.5, unit: 'days' } }]],
+      ['slack', 'synthetic-slack-member', ids.member, [
+        { sourceId: 'synthetic-remote', externalPersonId: 'synthetic-slack-member', kind: 'remote', startDate: '2026-11-02', endDate: '2026-11-02' },
+        { sourceId: 'synthetic-offline', externalPersonId: 'synthetic-slack-member', kind: 'offline', startDate: '2026-11-02', endDate: '2026-11-02', startTime: '10:30', endTime: '13:00' },
+      ]],
+      ['google-calendar', 'synthetic-calendar-member', ids.member, [
+        { sourceId: 'synthetic-birthday', externalPersonId: 'synthetic-calendar-member', kind: 'birthday', startDate: '2026-11-02', endDate: '2026-11-02' },
+        { sourceId: 'synthetic-calendar-out', externalPersonId: 'synthetic-calendar-member', kind: 'out-of-office', startDate: '2026-11-09', endDate: '2026-11-13' },
+        { sourceId: 'synthetic-calendar-next-october', externalPersonId: 'synthetic-calendar-member', kind: 'out-of-office', startDate: '2027-10-31', endDate: '2027-10-31' },
+        { sourceId: 'synthetic-calendar-next-november', externalPersonId: 'synthetic-calendar-member', kind: 'out-of-office', startDate: '2027-11-01', endDate: '2027-11-01' },
+      ]],
+    ] as const) {
+      await call('lead', '/api/availability-mappings', 'PUT', { source, externalPersonId, memberId });
+      const response = await fetch(origin + '/api/v1/availability-imports', { method: 'POST', headers: { Authorization: 'Bearer ' + importer.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source, complete: true, observedAt: new Date(manualNow).toISOString(), coverageStart: '2026-11-01', coverageEnd: '2027-11-01', records }) });
+      if (response.status !== 201) throw new Error('Could not seed synthetic availability.');
+    }
+
+    await call('lead', '/api/availability-tokens/' + importer.id, 'DELETE');
+
     const weekly = await call("member", "/api/weeks/2026-11-02/plans", "POST", { version: 0, goals: [
       { text: "Publish the release recovery guide", description: "Review the **recovery steps** with the team.", links: [] },
       { text: "Verify the offline search fix", links: [] },

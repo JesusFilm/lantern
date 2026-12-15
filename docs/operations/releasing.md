@@ -270,3 +270,13 @@ and production readiness advertise schema 25. The `weekly-goal-guidance` flag
 controls UI/API access alongside `slack-updates` and the existing pilot allowlist.
 New bot assessments persist questions even while the UI flag is off. Do not
 reset delivery receipts to populate the UI or resend earlier messages.
+
+## Imported availability (schema 31)
+
+Migration 31 adds empty import-token, source-mapping and append-only snapshot
+tables. It is additive and compatible with the schema-30 application. Retain the
+tables on rollback and use the manual schema-change release procedure. Keep
+`team-availability` off until verified source identities and a complete live
+import have been checked. The local collector holds source credentials; the
+hosted app holds only a digest of its narrow import token. Dashboard reads also
+require `team-api`. Imports must reject credentials from suspended issuers.

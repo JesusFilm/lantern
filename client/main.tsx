@@ -13,6 +13,7 @@ import { LearningGuide } from "./workspace/LearningGuide.js";
 import { Sidebar } from "./workspace/Sidebar.js";
 import { Account } from "./workspace/Account.js";
 import { Changelog } from "./workspace/Changelog.js";
+import { MyAvailability } from "./workspace/MyAvailability.js";
 import { MyTeam } from "./workspace/MyTeam.js";
 import { MyWeek } from "./workspace/MyWeek.js";
 import { Department } from "./workspace/Department.js";
@@ -25,7 +26,7 @@ history.replaceState(
 );
 function currentPage(): keyof typeof pageTitles {
   const page = new URLSearchParams(location.search).get("page");
-  return page === "changelog" || page === "department" || page === "guide" || page === "account" || page === "reviews" || page === "week" || page === "team"
+  return page === "changelog" || page === "department" || page === "guide" || page === "account" || page === "reviews" || page === "week" || page === "team" || page === "availability"
     ? page
     : "focuses";
 }
@@ -33,6 +34,7 @@ const pageTitles = {
   focuses: "Position focuses",
   week: "My week",
   team: "My team",
+  availability: "My availability",
   changelog: "Changelog",
   guide: "Guide",
   account: "Account",
@@ -220,7 +222,9 @@ function App() {
               ) : page === "changelog" ? (
                 <Changelog userId={session.user.id} />
               ) : page === "team" ? (
-                <MyTeam pointsEnabled={session.features.includes("weekly-publishing")} />
+                <MyTeam pointsEnabled={session.features.includes("weekly-publishing")} availabilityEnabled={session.features.includes("team-availability")} />
+              ) : page === "availability" && session.features.includes("team-availability") ? (
+                <MyAvailability />
               ) : page === "week" ? (
                 <MyWeek guidanceEnabled={session.features.includes("weekly-goal-guidance") && session.features.includes("slack-updates")} timezone={session.timezone} publishingEnabled={session.features.includes("weekly-publishing")} targetEnabled={session.features.includes("weekly-focus-links")} privacyEnabled={session.features.includes("weekly-goal-privacy")} />
               ) : showsFocusWorkspace(page, session) ? (
