@@ -1,10 +1,12 @@
 # What’s New in Lantern
 
-Agreed for the pilot · 15 December 2026 · [Parent issue #384](https://github.com/JesusFilm/lantern/issues/384) · [Specification PR #383](https://github.com/JesusFilm/lantern/pull/383)
+Monthly timeline · [Implementation #409](https://github.com/JesusFilm/lantern/pull/409) · 16 December 2026 · [Parent issue #384](https://github.com/JesusFilm/lantern/issues/384) · [Specification PR #383](https://github.com/JesusFilm/lantern/pull/383)
+
+What’s New replaces the department Changelog for sharing product updates. Engineers publish one set of announcements for all departments. Older departmental entries are excluded from What’s New.
 
 A member following a shared link can see what to try, recognise the change and open it. Engineers decide when to announce a change.
 
-The [Highlights specification](../plans/whats-new-highlights.md) records the selected next design in [#406](https://github.com/JesusFilm/lantern/issues/406). The pilot describes the current page.
+The [Highlights specification](../plans/whats-new-highlights.md) describes the monthly full-entry design in [#406](https://github.com/JesusFilm/lantern/issues/406).
 
 ## WN-01 — Read and share an update
 
@@ -12,7 +14,7 @@ Open `/whats-new` directly or follow a permanent `/whats-new#<id>` link. Members
 
 After sign-in, return to the fixed page path. Reach a published entry on direct visits and refresh. Unknown or removed IDs reveal no details. Show the date, title, summary, formatted explanation and screenshots in reading order, with an optional labelled action. Support keyboard, phone and desktop navigation. Use meaningful alternative text and keep the explanation readable if an image fails. Distinguish loading, no updates and a failure with a retry action.
 
-**Selected design, awaiting implementation in [#409](https://github.com/JesusFilm/lantern/pull/409).** Read complete entries grouped by month on a white background, including when Lantern uses dark mode. Every entry shows its date, type, title, summary, instructions and images immediately. Include an optional labelled action after the body only when there is a useful destination. Title links still focus the matching article. See the [updated specification](../plans/whats-new-highlights.md).
+Read complete entries grouped by month on a white background, including when Lantern uses dark mode. Every entry shows its date, type, title, summary, instructions and images immediately. Include an optional labelled action after the body only when there is a useful destination. Title links still focus the matching article. See the [updated specification](../plans/whats-new-highlights.md).
 
 ## WN-02 — Apply the same audience everywhere
 
@@ -30,11 +32,11 @@ The Markdown `date` is the publication date chosen by the engineer. Display the 
 
 ## WN-04 — Provide a reusable feed
 
-`/whats-new.json` returns version 1 with `version`, `product` (Lantern) and `entries`. Use the same entries, order and content as the page, including an empty array. Product and immutable entry ID identify a record.
+`/whats-new.json` returns version 1 with `version`, `product` (Lantern) and `entries`. Browsing shows features and improvements in feed order with the same content. The feed also retains historical fix entries, which are omitted from browsing and remain readable by authorised direct links. Return an empty array when there are no published entries. Product and immutable entry ID identify a record.
 
 Each entry carries `id`, `type`, `title`, `summary`, `date` (YYYY-MM-DD), an absolute permalink `url`, ordered `body` blocks, `images` with absolute URLs and alt text, and an optional `action` with label and absolute URL. Image blocks reference the image list by index. Exclude rollout state, source paths and account information. Document and test the exact block vocabulary with the first feed.
 
-**Selected compatibility for the monthly timeline.** Preserve historical `fix` records in v1 and their authorised direct links while omitting them from browsing. The current catalogue contains none.
+Preserve the v1 `fix` vocabulary for compatibility. The current catalogue contains no fixes.
 
 ## WN-05 — Author and validate once
 
@@ -48,4 +50,4 @@ Follow the [contributor guide](../development/whats-new.md). Run `npm run whats-
 
 ## WN-07 — Pilot boundary
 
-Ship one illustrated entry introducing the page. Leave historical backfill, an editor, machine credentials and cross-product collection for future decisions. Preserve the departmental Changelog and its history. [GitHub deployment notes](../operations/release-notes.md) continue to describe verified deployments independently.
+Ship one illustrated entry introducing the page. Leave historical backfill, an editor, machine credentials and cross-product collection for future decisions. [GitHub deployment notes](../operations/release-notes.md) continue to describe verified deployments independently.

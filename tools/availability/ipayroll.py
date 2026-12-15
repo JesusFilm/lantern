@@ -151,11 +151,15 @@ class Client:
                             if match:
                                 self.closed_requests.setdefault(match[1], link)
                     request_path = self.closed_requests.get(employee)
-                if not request_path or not re.fullmatch(rf'/{self.organisation}/approver/{employee}/leave/request/\d+', request_path):
-                    raise ValueError('A source request is needed to verify the payroll schedule identity.')
+                projection = request_path is None
+                if projection:
+                    # The source's read-only projection form exists even without a prior leave request.
+                    request_path = f'/{self.organisation}/people/{employee}/leave/project'
+                elif not re.fullmatch(rf'/{self.organisation}/approver/{employee}/leave/request/\d+', request_path):
+                    raise ValueError('The source request did not match the payroll identity.')
                 person = self.page(request_path)
                 ids = {item.get('value') for item in person.inputs if item.get('id') == 'EID' and str(item.get('value', '')).isdigit()}
-                if len(ids) != 1 or urlsplit(self.url).path != request_path:
+                if len(ids) != 1 or urlsplit(self.url).path != request_path or projection and not any(form['action'] == request_path for form in person.forms):
                     raise ValueError('The payroll schedule identity was not verified.')
                 self.employee_entities[employee] = next(iter(ids))
             query = urlencode({'eid': self.employee_entities[employee], 'leaveFromDate': display_date(start), 'leaveToDate': display_date(end)})
@@ -259,7 +263,12 @@ class Client:
                              '_category': category, **self.schedule(employee, first, last, identities[0].group(0))})
         entries = [entry for entry in entries if not any(entry['employeeId'] == request['employeeId'] and entry['_category'] == request['_category']
                    and request['startDate'] <= entry['startDate'] <= request['endDate'] for request in requests)]
-        return {'entries': entries+requests, 'people': people}
+        schedules = []
+        for person in people:
+            employee = person['externalPersonId'].split(':')[1]
+            schedules.append({'externalPersonId': person['externalPersonId'], 'startDate': start, 'endDate': end,
+                              'days': [self.schedule(employee, day, day) for day in expected]})
+        return {'entries': entries+requests, 'people': people, 'schedules': schedules}
 
     def personal_requests(self):
         requests, seen = [], set()
@@ -343,7 +352,11 @@ class Client:
                              '_category': category, **schedule(first, last)})
         entries = [entry for entry in entries if not any(entry['_category'] == request['_category']
                    and request['startDate'] <= entry['startDate'] and request['endDate'] >= entry['endDate'] for request in requests)]
-        return {'entries': entries+requests, 'people': people}
+        dates = [(dt.date.fromisoformat(start)+dt.timedelta(days=n)).isoformat()
+                 for n in range((dt.date.fromisoformat(end)-dt.date.fromisoformat(start)).days+1)]
+        schedules = [{'externalPersonId': external_id, 'startDate': start, 'endDate': end,
+                      'days': [schedule(day, day) for day in dates]}]
+        return {'entries': entries+requests, 'people': people, 'schedules': schedules}
 
 
 def main():
@@ -370,7 +383,7 @@ def main():
             from gi.repository import Secret
             schema = Secret.Schema.new('org.lantern.iPayroll', Secret.SchemaFlags.NONE,
                                        {'application': Secret.SchemaAttributeType.STRING, 'service': Secret.SchemaAttributeType.STRING, 'account': Secret.SchemaAttributeType.STRING})
-            entries, people = [], []
+            entries, people, schedules = [], [], []
             accounts = ['team', 'personal'] if args.account == 'both' else [args.account]
             observed_at = dt.datetime.now(dt.timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
             for account in accounts:
@@ -385,8 +398,9 @@ def main():
                     raise ValueError('Payroll accounts cover overlapping source identities.')
                 entries.extend(result['entries'])
                 people.extend(result['people'])
+                schedules.extend(result['schedules'])
             snapshot = normalize({'source': 'ipayroll', 'complete': True, 'observedAt': observed_at,
-                                  'coverageStart': args.start, 'coverageEnd': args.end, 'entries': entries})
+                                  'coverageStart': args.start, 'coverageEnd': args.end, 'entries': entries, 'schedules': schedules})
             snapshot['records'].sort(key=lambda record: record['sourceId'])
             if len(snapshot['records']) > 1000:
                 raise ValueError('Payroll collection exceeds the import limit.')

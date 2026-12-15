@@ -1,3 +1,4 @@
+import { sendForReview, sendTool } from './member-send.js';
 import { cancelRemoval, createDraft, draftTools, updateDraft } from './member-draft.js';
 import type { PositionFocus } from '../shared/focus.js';
 import type { Pool, PoolClient } from 'pg';
@@ -9,6 +10,7 @@ import { DraftConflict, listOwnedFocuses, readOwnedFocus } from './focus.js';
 import { AccessError, membership, membershipWrite } from './membership.js';
 import { findLinkedAccount, type LinkedAccount } from './delegated-account.js';
 
+export const memberSendScope = 'lantern:review:request';
 export const memberWriteScope = 'lantern:focus:write';
 export const memberFocusScope = 'lantern:focus:read';
 const focusTools = [
@@ -39,7 +41,7 @@ const guideTool = {
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 } as const;
 
-type MemberAction = (typeof focusTools)[number]['name'] | typeof guideTool.name | (typeof draftTools)[number]['name'];
+type MemberAction = typeof sendTool.name | (typeof focusTools)[number]['name'] | typeof guideTool.name | (typeof draftTools)[number]['name'];
 
 function isDraftAction(action: MemberAction): action is (typeof draftTools)[number]['name'] {
   return draftTools.some(tool => tool.name === action);
@@ -56,9 +58,10 @@ async function eligibleMember(db: Pool | PoolClient, account: LinkedAccount | nu
     || !(await isAdmitted(db, account))) return;
   const department = await membership(db, account.id);
   if (!department) return;
-  const { rows: [grants] } = await db.query<{ focus: boolean; guide: boolean; write: boolean }>(`SELECT
+  const { rows: [grants] } = await db.query<{ focus: boolean; guide: boolean; write: boolean; send: boolean }>(`SELECT
     EXISTS (SELECT FROM focus_read_grants WHERE account_id=$1 AND revoked_at IS NULL) AS focus,
     EXISTS (SELECT FROM focus_write_grants WHERE account_id=$1 AND revoked_at IS NULL) AS write,
+    EXISTS (SELECT FROM review_request_grants WHERE account_id=$1 AND revoked_at IS NULL) AS send,
     EXISTS (SELECT FROM guide_read_grants WHERE account_id=$1 AND revoked_at IS NULL) AS guide`, [account.id]);
   if (grants) return { userId: account.id, departmentId: department.id, grants };
 }
@@ -72,7 +75,12 @@ export async function memberScopeHint(db: Pool, account: LinkedAccount | null, f
 }
 
 export function memberConsent(scopes: readonly string[]) {
-  return { write: scopes.includes(memberWriteScope), focus: scopes.includes(memberFocusScope), guide: scopes.includes(memberGuideScope) } as const;
+  return {
+    write: scopes.includes(memberWriteScope),
+    focus: scopes.includes(memberFocusScope),
+    guide: scopes.includes(memberGuideScope),
+    send: scopes.includes(memberSendScope),
+  } as const;
 }
 
 type MemberConsent = ReturnType<typeof memberConsent>;
@@ -85,6 +93,8 @@ async function memberAuthority(db: Pool | PoolClient, account: LinkedAccount | n
     ...(grants.focus && consent.focus ? focusTools : []),
     ...(grants.focus && consent.focus && grants.write && consent.write &&
       featureEnabled(features, 'member-draft-mcp', account.email) ? draftTools : []),
+    ...(grants.focus && consent.focus && grants.send && consent.send &&
+      featureEnabled(features, 'member-send-mcp', account.email) ? [sendTool] : []),
     ...(grants.guide && consent.guide ? [guideTool] : []),
   ];
   if (tools.length) return { userId, departmentId, tools, datesEnabled: featureEnabled(features, 'smart-goal-target-date', account.email) };
@@ -102,18 +112,32 @@ function numberedFocus(focus: PositionFocus) {
 
 export async function memberAccess(
   db: Pool, subject: string, account: LinkedAccount | null, features: FeatureConfig, consent: MemberConsent,
+  onReviewRequested?: () => void,
 ) {
   const access = await memberAuthority(db, account, features, consent);
   if (!access) return;
   const {userId, departmentId} = access;
   async function run(action: MemberAction, args: unknown) {
-    if (isDraftAction(action)) {
-      try {
-        return await membershipWrite(db, async client => {
+    const sending = action === sendTool.name;
+    if (sending || isDraftAction(action)) {
+      const write = <T>(work: (client: PoolClient, current: NonNullable<typeof access>) => Promise<T>) =>
+        membershipWrite(db, async client => {
           const current = await memberAuthority(client, await findLinkedAccount(client, subject), features, consent);
           if (!current || current.userId !== userId || current.departmentId !== departmentId
-            || !current.tools.some(tool => tool.name === action))
+            || !current.tools.some(tool => tool.name === action)) {
+            if (sending)
+              throw new DepartmentError(403, 'review_access_required', 'Current review request access is required.');
             throw new DepartmentError(403, 'draft_access_required', 'Current draft authoring access is required.');
+          }
+          return work(client, current);
+        });
+      try {
+        if (sending) {
+          const receipt = await write((client, current) => sendForReview(client, current, args));
+          if (receipt.created) onReviewRequested?.();
+          return receipt;
+        }
+        return await write(async (client, current) => {
           if (action === 'focuses.cancelRemoval') return cancelRemoval(client, current, args);
           const result = action === 'focuses.createDraft'
             ? await createDraft(client, current, args)
@@ -121,6 +145,9 @@ export async function memberAccess(
           return 'sections' in result ? numberedFocus(result) : result;
         });
       } catch (error) {
+        if (error instanceof DraftConflict && error.code === 'stale_version' && sending)
+          throw new DepartmentError(409, error.code,
+            'The saved version changed. Call focuses.get, show the current draft and ask the member to choose again before sending.');
         if (error instanceof DraftConflict) throw new DepartmentError(409, error.code, error.code === 'confirmed'
           ? 'Confirmed focuses are locked.' : 'Call focuses.get again, redisplay the current choices and ask the member to reselect.');
         if (error instanceof AccessError && error.status === 404)

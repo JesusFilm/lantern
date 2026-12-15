@@ -5,7 +5,7 @@ Every create, read, update and delete operation Lantern performs on its data, ho
 ## Priorities
 
 1. **Owner administration**: The [owner access contract](owner-people.md) covers approvals, career leads and account suspension. Ordinary enrollment stays with the career lead. The [foundation design](https://github.com/JesusFilm/lantern/issues/252) tracks remaining API-wide decisions.
-2. **Members' own work and team updates through MCP**: AGT-1 to AGT-3 cover separate focus read (FOC-1, FOC-2), draft write (FOC-3, FOC-4) and Guide (GDE-1, DEP-10) grants. Weekly work remains wanted.
+2. **Members' own work and team updates through MCP**: AGT-1 to AGT-3 cover separate focus read (FOC-1, FOC-2), draft write (FOC-3, FOC-4), review request (REV-1) and Guide (GDE-1, DEP-10) grants. Weekly work remains wanted.
 
 Other operations wait for a need. The owner sets this order; record changes here.
 
@@ -34,13 +34,13 @@ Other operations wait for a need. The owner sets this order; record changes here
 
 ## Agent access
 
-Agent access is the per-person setting described in the [API and MCP guide](README.md#ways-in). Schema 28 implements own-focus read grants. Schema 29 adds independent Guide and department direction grants. Schema 30 adds `focusWrite` for own drafts. Broader capabilities are part of [#252](https://github.com/JesusFilm/lantern/issues/252).
+Agent access is the per-person setting described in the [API and MCP guide](README.md#ways-in). Schema 28 implements own-focus read grants. Schema 29 adds independent Guide and department direction grants. Schema 30 adds `focusWrite` for own drafts. Schema 33 adds `reviewRequest` for sending a chosen version. Broader capabilities are part of [#252](https://github.com/JesusFilm/lantern/issues/252).
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AGT-1 | List people's agent access | R | Owner | API, MCP | `GET /api/v1/agent-access/focus-read`, `GET /api/v1/agent-access/guide-read`, `GET /api/v1/agent-access/focus-write` | v1 | `agentAccess.listFocusRead`, `agentAccess.listGuideRead`, `agentAccess.listFocusWrite` | One capability per call. |
-| AGT-2 | Grant agent access to a person | C | Owner | API, MCP | `PUT /api/v1/agent-access/focus-read/:id`, `PUT /api/v1/agent-access/guide-read/:id`, `PUT /api/v1/agent-access/focus-write/:id` | v1 | `agentAccess.grantFocusRead`, `agentAccess.grantGuideRead`, `agentAccess.grantFocusWrite` | One capability per call. Records who granted it and when. |
-| AGT-3 | Revoke a person's agent access | U | Owner | API, MCP | `DELETE /api/v1/agent-access/focus-read/:id`, `DELETE /api/v1/agent-access/guide-read/:id`, `DELETE /api/v1/agent-access/focus-write/:id` | v1 | `agentAccess.revokeFocusRead`, `agentAccess.revokeGuideRead`, `agentAccess.revokeFocusWrite` | Applies from the next request, even while the agent's token is still valid; keeps history. |
+| AGT-1 | List people's agent access | R | Owner | API, MCP | `GET /api/v1/agent-access/focus-read`, `GET /api/v1/agent-access/guide-read`, `GET /api/v1/agent-access/focus-write`, `GET /api/v1/agent-access/review-request` | v1 | `agentAccess.listFocusRead`, `agentAccess.listGuideRead`, `agentAccess.listFocusWrite`, `agentAccess.listReviewRequest` | One capability per call. |
+| AGT-2 | Grant agent access to a person | C | Owner | API, MCP | `PUT /api/v1/agent-access/focus-read/:id`, `PUT /api/v1/agent-access/guide-read/:id`, `PUT /api/v1/agent-access/focus-write/:id`, `PUT /api/v1/agent-access/review-request/:id` | v1 | `agentAccess.grantFocusRead`, `agentAccess.grantGuideRead`, `agentAccess.grantFocusWrite`, `agentAccess.grantReviewRequest` | One capability per call. Records who granted it and when. |
+| AGT-3 | Revoke a person's agent access | U | Owner | API, MCP | `DELETE /api/v1/agent-access/focus-read/:id`, `DELETE /api/v1/agent-access/guide-read/:id`, `DELETE /api/v1/agent-access/focus-write/:id`, `DELETE /api/v1/agent-access/review-request/:id` | v1 | `agentAccess.revokeFocusRead`, `agentAccess.revokeGuideRead`, `agentAccess.revokeFocusWrite`, `agentAccess.revokeReviewRequest` | Applies from the next request, even while the agent's token is still valid; keeps history. |
 | AGT-4 | Read own agent access | R | Signed-in person | Not built | — | — | candidate | Lets a person, or their agent, see what it may do. |
 | AGT-5 | List registered accounts with their grants | R | Linked owner | API, MCP | `GET /api/v1/agent-access/accounts` | v1 | `accounts.list` | Includes accounts with no grants. Requires grant administration. [Audit agent access](owner-people.md#audit-agent-access) |
 
@@ -92,7 +92,7 @@ Agent access is the per-person setting described in the [API and MCP guide](READ
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| REV-1 | Request a review, with an optional note | C | Member | UI | `POST /api/coach/focuses/:id/request` | — | — | |
+| REV-1 | Request a review, with an optional note | C | Member | UI, MCP | `POST /api/coach/focuses/:id/request` | — | `focuses.requestReview` | Own saved version only. Requires focus read and review request consent and grants behind `member-focus-mcp` and `member-send-mcp`. [Send contract](member-focus-reads.md#send-for-review) |
 | REV-2 | Add a review note | C | Member or career lead | UI | `POST /api/coach/focuses/:id/notes` | — | — | |
 | REV-3 | Remove a review note | U | Note author | UI | `DELETE /api/coach/focuses/:id/notes/:note` | — | — | Marks the note deleted and keeps the record. |
 | REV-4 | Mark review notes read | C | Member or career lead | UI | `POST /api/coach/focuses/:id/read` | — | — | |
@@ -124,7 +124,7 @@ Agent access is the per-person setting described in the [API and MCP guide](READ
 | WK-10 | Read the daily podium and daily/weekly points | R | Active member; integration, `weekly-publishing` flag | UI, Integration | `GET /api/team-points`; `GET /api/v1/team-points` | v1 | wanted | Optional `date` defaults to today in Pacific/Auckland. Department-scoped; bearer access also requires `team-api`. Weekly API totals include Monday–Sunday. `nextPlace` includes retained awards from ended memberships; callers must not infer available places from the active podium alone. |
 | WK-11 | Deliver scheduled Slack reminders and a daily team digest | R | Operator-configured integration, department-scoped team API credential | Integration | `python3 tools/notifications/worker.py` | Uses WK-6 | — | Independent worker; delivery modes `off`, `engineer`, `team`. AI receives only exact-date daily messages. No update-writing authority. See [pilot operations](../../tools/notifications/README.md). |
 
-| WK-12 | Read and save own Slack schedule | R U | Active admitted member, `slack-updates` flag | UI | `GET/PUT /api/slack/preferences` | — | wanted | Server-resolved identity; timezone controls reminder hours and daily update date. Account saves changes automatically. At least one Monday–Friday workday is required; personal reminders cannot be disabled. |
+| WK-12 | Read and save own Slack schedule | R U | Active admitted member, `slack-updates` flag | UI | `GET/PUT /api/slack/preferences` | — | wanted | Server-resolved identity; timezone controls reminder hours and daily update date. Account saves changes automatically. Manual selections require at least one Monday–Friday workday. Imported payroll selects the current Auckland week, labels its source and disables workday edits server-side and in Account; timezone remains editable. Personal reminders cannot be disabled. |
 | WK-13 | Read and configure the department bot | R U | Configured owner with active membership, `slack-updates` flag | UI | `GET/PUT /api/slack/bot` | — | wanted | Paused, engineer and team delivery; active engineer and channel selection. Delivery cannot be enabled without a configured Slack connection. |
 | WK-14 | Send a private bot test | C | Configured owner with active membership, `slack-updates` flag | UI | `POST /api/slack/bot/test` | — | wanted | Empty body only; automatically resolves the owner’s Slack account. Durable dated receipts prevent repeat sends. |
 | WK-15 | Schedule production reminders and interval digests | R C | Application scheduler, `slack-updates` flag | Integration | `createSlackBot().tick()` | — | — | PostgreSQL delivery receipts distinguish confirmed rate-limit retry from uncertain sends. Oversized source intervals use bounded, validated model batches. Digest selects published bodies since the previous successful cutoff, across personal dates; no goals or private drafts. Startup uses private Slack and dedicated model credentials. The independent pilot timer is retired. |
@@ -144,34 +144,18 @@ Agent access is the per-person setting described in the [API and MCP guide](READ
 
 ## Department changelog
 
-The `changelog` flag guards all seven internal routes.
-
-Weekly AI drafting uses the same installation and membership boundary. For public and private repositories the drafting service can include PR descriptions, the repository description and readable linked issues from discovered PRs. This uses the organization installation, not the member’s personal GitHub permissions. The owner approved private context for this purpose; it can appear in member-reviewed drafts and department-visible publications. Raw context stays on the server and is sent to Qwen, not returned as a repository browser.
-
-The App should have read-only Issues permission approved for each installation. Until approved, token issuance falls back to Pull requests and Metadata: PR descriptions remain available and unreadable linked issues mark context partial.
-
-Drafting uses the primary Qwen endpoint only. Weekly goal selections are supplied at publication and excluded from model requests.
-
-| ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| CHG-1 | Read a week of entries and the product catalogue | R | Active department member | UI | `GET /api/changelog` | — | — | Team includes former members’ entries. Mine selects the reader’s entries. Each entry includes its edit revision. Goal links include the saved goal text and description only when the viewer is the owner or both the linked and latest goal revisions permit Team access. |
-| CHG-2 | Add a department product | C | Active department member | UI | `POST /api/changelog/products` | — | — | Shared within the department. |
-| CHG-3 | Publish an entry | C | Active department member | UI | `POST /api/changelog/entries` | — | — | Requires verified default-branch merges. Retry with the same UUID publicationKey and draft to receive the original ID. A new key publishes a separate entry. Optional goalIds select the author’s saved goals for the entry week. |
-| CHG-4 | Edit an entry | U | Author with active membership in the original department | UI | `PUT /api/changelog/entries/:id` | — | — | Supply the revision read. Rechecks each PR before saving. A stale revision returns 409 and leaves the newer entry intact. An empty goalIds array removes all links. Retained links keep their original goal revision. |
-| CHG-5 | Find merged PRs for manual entry | R | Active department member | UI | `GET /api/changelog/pull-requests` | — | — | Uses the session member’s saved GitHub username, selected Monday and time zone. Returns titles, URLs and search status. |
-| CHG-6 | Draft entries from a week of merged PRs | R | Active department member | UI | `POST /api/changelog/drafts` | — | — | Streams progress and ephemeral review entries. Sends discovered public/private GitHub context and department products to Qwen. Retry regenerates entries with missing wording or incomplete context, retaining member edits and goal selections; a failed attempt retains the old drafts. Optional `regenerating` PR URLs return replacement entries instead of attaching to retained groups; only discovered PRs are processed. |
-| CHG-7 | Publish reviewed entries | C | Active department member | UI | `POST /api/changelog/batches` | — | — | Validates each entry and commits the batch together. Each entry has its own replay key. |
+[What’s New](whats-new.md) replaces the department Changelog for product announcements. Operations CHG-1 through CHG-7 are retired. The former `/api/changelog` routes return 404. Read announcements through WN-1 and WN-2 above. Engineers [publish through a content PR](../development/whats-new.md).
 
 ## Imported availability
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AVL-1 | Read dated department availability | R | Active member; integration uses department-scoped Team API token. `team-availability`, plus `team-api` for bearer reads | UI, integration | `GET /api/team-availability?date=YYYY-MM-DD`, `GET /api/v1/team-availability?date=YYYY-MM-DD` | v1 | candidate | Shared scoped read; dashboard projection omits external identity/record IDs. Source freshness and reconciled evidence included; original source history retained. |
+| AVL-1 | Read dated department availability | R | Active member; integration uses department-scoped Team API token. `team-availability`, plus `team-api` for bearer reads | UI, integration | `GET /api/team-availability?date=YYYY-MM-DD`, `GET /api/v1/team-availability?date=YYYY-MM-DD` | v1 | candidate | Shared scoped read; dashboard projection omits external identity/record IDs. Source freshness and reconciled evidence included; original source history retained. Separate dated workdays use payroll or explicitly saved manual selections; missing/stale payroll is unknown. |
 | AVL-2 | Inspect own imported records and provenance | R | Active member, `team-availability` | UI | `GET /api/my-availability` | — | candidate | No member or department selector. Latest complete snapshot per source. |
 | AVL-3 | Read import settings and connect source identities | R C | Career lead, `team-availability` | Agent setup | `GET /api/availability-settings`, `PUT /api/availability-mappings` | — | candidate | Explicit one-to-one source identities; no display-name guessing. |
 | AVL-4 | Issue, list and revoke availability import credentials | C R U | Career lead, `team-availability` | Agent setup | `GET/POST /api/availability-tokens`, `DELETE /api/availability-tokens/:id` | — | — | Separate 90-day token, digest only; no authority granted by read-only Team API tokens. |
-| AVL-5 | Import a complete availability snapshot | C | Active approved career lead's department-scoped import token, `team-availability` | Integration | `POST /api/v1/availability-imports` | v1 | — | Atomic append-only snapshots, explicit coverage, replay detection and source reconciliation. |
-| AVL-6 | Normalize calendar/Slack collections and publish snapshots | R C | Operator-configured local collector | Integration | `python3 tools/availability/normalize.py`, `python3 tools/availability/publish.py` | Uses AVL-5 | — | Read-only at source; private local keyring configuration; no active schedule yet. |
+| AVL-5 | Import a complete availability snapshot | C | Department-scoped import token sponsored by an approved active member, `team-availability` | Integration | `POST /api/v1/availability-imports` | v1 | — | Operator provisioning needs no browser session; web issuance remains career-lead-only. Atomic append-only snapshots, explicit coverage, replay detection and source reconciliation; dated payroll work schedules remain separate from leave. |
+| AVL-6 | Collect payroll, normalize availability and publish snapshots | R C | Operator-configured local collector | Integration | `python3 tools/availability/normalize.py`, `python3 tools/availability/publish.py`, `python3 tools/availability/scheduled_payroll.py` | Uses AVL-5 | — | Read-only at source; private local keyring configuration. Payroll collects dated working hours independently of leave; verify installed release and environment activation. |
 
 ## Team API tokens
 

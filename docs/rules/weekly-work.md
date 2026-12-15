@@ -76,22 +76,17 @@ are author-only. Goal privacy rules still apply to published snapshots.
 
 ## WW-07 — Changelog goal links
 
-Status: agreed, behind `changelog`. The entry’s chosen week determines which of the author’s saved My Week goals
-they can link, including when PR discovery used a different week. Linking or
-unlinking leaves the weekly plan and progress intact. The owner can inspect
-each link. Other department members, including career leads, see a link only
-when both its linked goal revision and its latest visibility allow Team access.
-
-Owner decision on the chosen week, 30 November 2026. [Issue #263](https://github.com/JesusFilm/lantern/issues/263)
-
+Retired 15 December 2026. [What’s New](whats-new.md) replaces the department Changelog for announcements. Removing entry links leaves weekly goals, their visibility and progress intact. Announcements have no weekly goal links.
 
 ## WW-08 — Personal calendar and Slack updates
 
 A member’s configured IANA timezone determines both reminder hours and the date
 of today’s update. The default is Pacific/Auckland. Workdays default to
-Monday–Friday; Ziwei and Esther initially work Monday–Tuesday. Saturday and Sunday
-are never reminder workdays. Members can change their timezone and workdays in
-Account. There is no personal reminder on/off control; members must select at
+Monday–Friday in the editor; unsaved defaults do not establish dashboard availability.
+Saturday and Sunday are never reminder workdays. Members can change their timezone
+in Account. Workdays are managed and read-only when an imported iPayroll setting
+exists; otherwise members can select their weekdays manually, including contractors.
+See [AV-08](availability.md#av-08--payroll-workdays-and-manual-fallback). There is no personal reminder on/off control; members must select at
 least one weekday and cannot disable reminders through the preferences API.
 Preserve saved preferences and dated history across timezone changes and ended membership.
 

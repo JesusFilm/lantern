@@ -24,6 +24,10 @@ export function identifyLogSession(req: Request, token: string) {
   }
 }
 
+export function logReviewRequest(req: Request) {
+  logRequest(req, 'focus.review_requested', 'focus.request_review');
+}
+
 export function logFocusConfirmation(req: Request) {
   logRequest(req, 'focus.confirmed', 'focus.confirm');
 }

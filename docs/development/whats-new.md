@@ -1,5 +1,7 @@
 # Write a What’s New announcement
 
+[What’s New](../rules/whats-new.md) replaces the department Changelog. Publish product updates here for members across all departments.
+
 Start with a returning member’s question. **What can I do now, or what just got easier?** If you cannot name the task and the benefit, skip the announcement. Engineers choose when to publish. An announcement can ship in its own PR.
 
 | Choose | When to use it | Example |
@@ -8,7 +10,7 @@ Start with a returning member’s question. **What can I do now, or what just go
 | `improvement` | A familiar task takes less effort or gives a more useful result. | Look up Friday’s notes without leaving this week’s plan. |
 | Skip | A fix restores expected behaviour, or the change is routine maintenance, a refactor or a minor wording edit. | Correct a date that displayed a day early. |
 
-Leave fixes out for now. The v1 format still recognises `fix` for compatibility. Keep the departmental Changelog and GitHub deployment notes separate.
+Leave fixes out for now. The v1 format still recognises `fix` for compatibility. Keep GitHub deployment notes separate from member announcements.
 
 ## Write a complete entry
 

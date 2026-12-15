@@ -147,6 +147,17 @@ expiry, revocation, approval and active-membership rules apply. Polling every 90
 seconds alongside team updates is sufficient; keep the bearer token in the
 dashboard backend and proxy the result to its browser.
 
+The additive `workdays` array is separate from `notices`. Join it to members by
+`memberId`. `status` is `working`, `non-working` or `unknown`; `source` is
+`ipayroll`, `manual` or null; `stale` belongs to that workday's source observation.
+Payroll results also include `observedAt` and, within covered dates,
+`scheduledHours`. Show a non-workday icon only for `status: "non-working"` with
+`stale: false`. Keep its label distinct from approved leave, WFH and timed offline
+intervals. Missing/uncovered/stale schedules mean unknown. Members without payroll
+may explicitly save manual weekdays in Account; unsaved UI defaults establish
+nothing. Payroll settings remain managed and read-only in Account. See the
+[work-schedule contract](../api/availability.md#dated-work-schedules).
+
 ## Read a profile picture
 
 `GET /api/v1/github-avatars/:githubUsername`

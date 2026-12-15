@@ -154,7 +154,7 @@ export const chapters: Chapter[] = [
         kind: "feature",
         title: "What’s New in Lantern",
         roles: ["Member", "Career lead"],
-        summary: "Open /whats-new directly to read product updates. All active members see the same list. There’s no sidebar entry or feature flag.",
+        summary: "What’s New replaces the department Changelog. All active members share one list at /whats-new. No sidebar link or flag.",
         tryIt: [
           "Visit /whats-new signed out. Sign in and check you return to the page.",
           "Follow a title link and reload on your phone.",
@@ -286,36 +286,6 @@ export const chapters: Chapter[] = [
         tryIt:["Open **My team**; browse weeks and return to today.","Compare dates and the elapsed time under names.","Check weekly circles and today’s crowns; return tomorrow."],
         check:["Only active peers and permitted goals appear.","Missing updates show No update yet.","Completed goals stay last, without a leading gap.","Crowns reset daily; weekly totals remain. Check Retry."],
         shots:[{id:"team-updates",publishing:true,publishingHistory:true,mutates:true,persona:"member",path:"/?page=team&week=2026-11-02",act:async(p)=>{await p.clock.setFixedTime(new Date("2026-11-05T10:00:00+13:00"));await p.reload();},ready:(p)=>p.getByRole("heading",{name:"My team",exact:true}),mode:{kind:"viewport",crop:".workspace"},caption:"Latest weekly team updates"}]},
-      {kind:"feature",title:"Department changelog",roles:["Member","Career lead"],summary:"Share what changed and why it helps. The changelog flag is hidden in production until released.",
-        tryIt:["Choose Write an entry. Select a week and product.","Choose a PR, enter a title, change and benefit, then publish.","Check Team and Mine.","Edit in two tabs and save each in turn."],
-        check:["Suggestions match your username and week. Retry partial searches. Correct missing PR links.","Only verified default-branch merges publish. Retrying publishes once. A stale edit keeps your draft.","Peers see PR titles and reuse products. Only authors edit. Former members’ entries stay."],
-        shots:[{id:"changelog-editor",mutates:true,persona:"member",path:"/?page=changelog",act:async(p)=>{await p.request.patch(new URL("/api/integrations/github/profile",p.url()).href,{data:{username:"manual-member"},headers:{Origin:new URL(p.url()).origin}});await p.getByRole("button",{name:"Write an entry"}).click();await p.getByRole("checkbox",{name:"Publish the release recovery guide"}).check();await p.getByLabel("Title",{exact:true}).fill("Document caption recovery");await p.getByLabel("What changed").fill("Added steps to restore missing captions.");await p.getByLabel("Why it helps").fill("Editors can restore captions for viewers.");},ready:p=>p.getByRole("link",{name:"Improve caption contrast"}),mode:{kind:"tall",crop:".workspace"},caption:"Write a manual changelog entry"}]},
-      {kind:"feature",title:"Draft a weekly changelog with AI",roles:["Member","Career lead"],
-        summary:"Review grouped updates from merged PRs. The changelog flag is hidden in production until released.",
-        tryIt:["Choose Draft with AI and save your GitHub username if prompted.","Check the PRs for each change. Edit the product, type, week and benefit.","Link saved weekly goals if relevant, then choose Publish all."],
-        check:["Related PRs share an outcome; unrelated work stays separate. Review the wording and type.","Public and private PRs supply context. Review Why it helps.",
-          "Retry incomplete drafts; edits and goals survive, including on failure.","A failed publication keeps the batch open. Discard all leaves no saved entries."],
-        shots:[{id:"changelog-ai",persona:"member",mutates:true,path:"/?page=changelog",act:async p=>{
-          await p.request.patch(new URL("/api/integrations/github/profile",p.url()).href,{data:{username:"manual-member"},headers:{Origin:new URL(p.url()).origin}});
-          await p.getByRole("button",{name:"Draft with AI"}).click();
-        },ready:p=>p.getByRole("link",{name:"Improve caption contrast"}),mode:{kind:"tall",crop:".workspace"},caption:"Review a suggested changelog entry"}]},
-      {kind:"feature",title:"Link a changelog entry to weekly goals",roles:["Member","Career lead"],
-        summary:"Weekly goal links are optional. The changelog flag is hidden in production until released.",
-        tryIt:["Choose an entry week and check a goal from that week.","Open the published snippet to read its formatted description. Press Escape to return.","Rename the goal in My Week. Edit the entry and check that it still shows the linked title.","Compare the entry as its author, a peer and a career lead."],
-        check:["Only the author sees a restricted link and its lock.","Tightening privacy hides a historical link from peers and leads. Widening it keeps an originally restricted link private.","Unlinking leaves goal progress unchanged."],
-        shots:[{id:"changelog-goal-panel",persona:"member",mutates:true,path:"/?page=changelog",act:async(p)=>{
-          const post=async(path:string,data:unknown)=>{
-            const res=await p.request.post(new URL(path,p.url()).href,{data,headers:{Origin:new URL(p.url()).origin}});
-            if(!res.ok()) throw new Error(`Goal panel fixture failed with HTTP ${res.status()}`);
-            return res.json();
-          };
-          const week="2026-11-02", text="Review caption recovery with the release team";
-          const plan=await post(`/api/weeks/${week}/plans`,{version:1,goals:[{text,visibility:"private",description:"Walk through the **recovery steps** and record any instructions that need clarification.",links:[]}]});
-          const product=await post("/api/changelog/products",{name:"Film library"});
-          await post("/api/changelog/entries",{publicationKey:"369c2125-00f4-4b21-80e2-f453bf65ee33",week,productId:product.id,title:"Document caption recovery",changed:"Added steps to restore missing captions.",benefit:"Editors can restore captions for viewers.",links:["https://github.com/JesusFilm/library/pull/12"],goalIds:[plan.plans.at(-1).goals[0].id]});
-          await p.reload();
-          await p.getByRole("button",{name:new RegExp(text)}).click();
-        },ready:p=>p.getByText("Only you can see this goal link."),mode:{kind:"viewport"},caption:"The author reads a restricted goal from the changelog"}]},
       {kind:"feature",title:"Availability on team cards",roles:["Member","Career lead"],summary:"Approved leave, working location, offline intervals and birthdays. Flag: team-availability; hidden in production until released.",
         tryIt:["Open **My team** in the current week.","Compare leave dates and working-from-home notices.","Check a birthday and an offline interval."],
         check:["Matching full-day calendar/payroll absence appears once; birthday stays separate.","Dashboard API: dated notices, same Team API token; no payroll IDs. Requires team-api too.","Partial leave shows its quantity without invented times; historical weeks hide today's notices.","Overdue imports are identified; updates and goals stay visible."],
@@ -335,10 +305,15 @@ export const chapters: Chapter[] = [
       check:["At most two per goal, five overall; no Slack introduction.","Clear outcomes need none; unchanged wording gets no repeat.","Only you see guidance; private, lead-only and Done goals are excluded.","Edits hide old questions; Retry guidance recovers load failures.","Pausing delivery or losing access blocks sends."],
       shots:[{id:"weekly-goal-guidance",persona:"member",guidance:true,mutates:true,path:"/?page=week&week=2026-11-02&view=goals",ready:p=>p.getByRole("complementary",{name:"Private guidance for goal 1"}),mode:{kind:"element",target:".week-goals-panel",padding:12},caption:"Private questions next to the goal being edited"},{id:"slack-goal-coaching",file:"slack-goal-coaching.png",sources:["server/slack-goal-coaching.ts","server/slack-goal-model.ts","server/slack-bot.ts"],caption:"Private outcome questions and Goals link",instructions:"Capture a synthetic pilot member's Lantern Slack DM with outcome questions and Review goals in Lantern. Exclude personnel data and credentials."}]},
       {kind:"feature",title:"Personal Slack schedule",roles:["Member","Career lead"],
-      summary:"Flag: slack-updates; hidden in production until released. Choose your timezone and workdays in Account.",
+      summary:"Flag: slack-updates. Without an imported iPayroll setting, choose your own weekdays and timezone in Account.",
       tryIt:["Open **Account → Slack updates**.","Choose a timezone and Monday–Friday workdays; changes save automatically.","Reload; open My week and check today’s date."],
       check:["Timezone controls both reminder hours and update date.","20 encouraging messages rotate hourly, 10 am–4 pm on weekdays.","Weekly points and remaining podium places reflect actual awards.","Failed saves preserve your choices for retry."],
       shots:[{id:"slack-personal-settings",persona:"member",path:"/?page=account",ready:p=>p.getByRole("region",{name:"Slack updates",exact:true}),mode:{kind:"element",target:'role=region[name="Slack updates"]'},caption:"Personal timezone, workdays and reminders"}]},
+      {kind:"feature",title:"Payroll-managed workdays",roles:["Member","Career lead"],
+      summary:"Flags: team-availability imports; slack-updates settings. Payroll workdays are separate from leave, WFH and offline notices.",
+      tryIt:["Import a verified payroll schedule; open **Account → Slack updates**.","Check **Managed by iPayroll** below Workdays.","Change timezone; reload to confirm it saved."],
+      check:["Payroll selects workdays and disables every checkbox.","Contractors without payroll can still select weekdays manually.","Zero hours means non-workday; shorter days remain working.","The API reports missing, uncovered or overdue schedules as unknown."],
+      shots:[{id:"payroll-workdays",persona:"peer",path:"/?page=account",ready:p=>p.getByText(/Managed by iPayroll/),mode:{kind:"element",target:'role=region[name="Slack updates"]'},caption:"Read-only payroll workdays"}]},
       {kind:"feature",title:"Owner Slack bot control",roles:["Configured owner"],
       summary:"Flag: slack-updates; hidden in production until released. Only the configured owner can control delivery.",
       tryIt:["Open **Account → Slack bot control**.","Choose engineer testing or whole-team delivery.","Select the engineer and digest channel, then save.","Use **Send test to me**; choose **Paused** to stop delivery."],
@@ -1073,12 +1048,23 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "checklist",
-        title: "Check account grants through MCP",
-        lead: "Use a staging owner with owner-api, member-focus-mcp and member-draft-mcp enabled. All default off in production. Use synthetic accounts only.",
+        title: "Send my saved focus for review",
+        lead: "Use a synthetic staging draft with member-focus-mcp and member-send-mcp. Both default off in production. Agree on the recipient before sending.",
         items: [
-          { title: "Find one account", text: "Call accounts.find with an exact email. Under agentAccess, check focusRead, focusWrite and guideRead against the grants you gave that account." },
-          { title: "Check the list", text: "Call accounts.list with no arguments. Match the account by ID. A registered person with no grants has three false values. An unused email approval has no row." },
-          { title: "Revoke one grant", text: "Start with all three grants. Revoke draft writing and repeat both reads. Only focusWrite changes to false. Restore the starting grants." },
+          { title: "Choose a version", text: "Consent to focus read and review request. Check focusRead and reviewRequest grants. Open your saved Contribution objective with a SMART goal. Saving alone sends nothing." },
+          { title: "Send and retry", text: "Choose the exact version and ask focuses.requestReview to send it with a question. Repeat the same call. In Review requests, check one snapshot and one note." },
+          { title: "Compare changes", text: "Edit a goal in the browser. The lead sees the original with its note and newer unsent changes. Confirmation stays blocked. Retry the old version and expect stale_version." },
+          { title: "Choose again", text: "Reopen and explicitly send the new version without a note. Check both versions. Leads can send only their own work. Restore the original grants." },
+        ],
+      },
+      {
+        kind: "checklist",
+        title: "Check account grants through MCP",
+        lead: "Use synthetic staging accounts. Enable owner-api, member-focus-mcp, member-draft-mcp and member-send-mcp for the owner. All default off in production.",
+        items: [
+          { title: "Find one account", text: "Call accounts.find with an exact email. Under agentAccess, check focusRead, focusWrite, reviewRequest and guideRead against the grants you gave that account." },
+          { title: "Check the list", text: "Call accounts.list with no arguments. Match the account by ID. A registered person with no grants has four false values. An unused email approval has no row." },
+          { title: "Revoke one grant", text: "Start with all four grants. Revoke Send and repeat both reads. Only reviewRequest changes to false. Restore the starting grants." },
           { title: "Check access", text: "Try both tools as a non-owner. Neither may return account data. A grant alone cannot tell you which permissions a person approved for their agent." },
         ],
       },

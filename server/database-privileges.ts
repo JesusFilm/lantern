@@ -71,8 +71,8 @@ export async function grantApplicationPrivileges(db: Database, roles: DatabaseRo
   await db.query(`GRANT INSERT, UPDATE (version,preview_id,change_hash,expires_at) ON draft_removal_previews TO ${runtime}`);
   await db.query(`GRANT SELECT ON draft_creation_keys TO ${runtime}, ${admin}`);
   await db.query(`GRANT INSERT ON draft_creation_keys TO ${runtime}`);
-  await db.query(`GRANT SELECT ON focus_read_grants, guide_read_grants, focus_write_grants TO ${runtime}, ${admin}`);
-  await db.query(`GRANT INSERT (account_id,granted_by), UPDATE (revoked_by,revoked_at) ON focus_read_grants, guide_read_grants, focus_write_grants TO ${runtime}`);
+  await db.query(`GRANT SELECT ON focus_read_grants, guide_read_grants, focus_write_grants, review_request_grants TO ${runtime}, ${admin}`);
+  await db.query(`GRANT INSERT (account_id,granted_by), UPDATE (revoked_by,revoked_at) ON focus_read_grants, guide_read_grants, focus_write_grants, review_request_grants TO ${runtime}`);
   await db.query(`GRANT INSERT ON owner_audit TO ${runtime}`);
   await db.query(`GRANT SELECT ON owner_audit TO ${admin}`);
   await db.query(`GRANT SELECT,INSERT,UPDATE ON owner_rate_limits TO ${runtime}`);
@@ -94,9 +94,6 @@ export async function grantApplicationPrivileges(db: Database, roles: DatabaseRo
   await db.query(`GRANT SELECT, INSERT ON coach_checkpoints, focus_review_requests, focus_review_notes, focus_note_reads, focus_request_reads TO ${runtime}`);
   await db.query(`GRANT UPDATE, DELETE ON coach_checkpoints TO ${runtime}`);
   await db.query(`GRANT UPDATE (deleted_at) ON focus_review_notes TO ${runtime}`);
-  await db.query(`GRANT SELECT, INSERT ON changelog_products,changelog_entries TO ${runtime}`);
-  await db.query(`GRANT UPDATE (week,product_id,title,changed,benefit,links,goal_refs,change_type,revision) ON changelog_entries TO ${runtime}`);
-  await db.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON changelog_entries,changelog_products TO ${admin}`);
   await db.query(`GRANT SELECT, INSERT ON weekly_goal_assessments TO ${runtime}`);
   await db.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON weekly_goal_assessments TO ${admin}`);
   await db.query(`GRANT SELECT, INSERT, UPDATE ON slack_preferences,slack_bot_settings,slack_accounts,slack_deliveries,slack_update_forms TO ${runtime}`);

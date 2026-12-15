@@ -6,7 +6,7 @@ Use [Lantern MCP access](mcp-access.md) for the environment URLs, Codex and Clau
 
 1. Use synthetic accounts. Verify [owner authorization and enrollment](mcp-access.md#owner-authorization) and the expected department in the browser. For a consent-before-grant denial test, leave the test account ungranted until that step.
 2. Check the staging `/health` revision and schema. Find uses schema 28 or later and [Forge #3641](https://github.com/JesusFilm/forge/pull/3641). Guide needs schema 29 and [Forge #3671](https://github.com/JesusFilm/forge/pull/3671). The hosted issuer is `https://auth.jesusfilm.org/api/auth` and the app is `lantern-mcp`. Use the canonical `APP_ORIGIN` for each resource.
-3. With all three MCP flags on, `/.well-known/oauth-protected-resource` should advertise the staging resource and all four scopes. The anonymous challenge suggests only focus read. A signed-in client missing both member read scopes can receive a hint for the sole eligible member permission. Choose [explicit scopes](mcp-access.md#choose-a-connection) for each test.
+3. With all four MCP flags on, `/.well-known/oauth-protected-resource` should advertise the staging resource and all five scopes. The anonymous challenge suggests only focus read. A signed-in client missing both member read scopes can receive a hint for the sole eligible member permission. Choose [explicit scopes](mcp-access.md#choose-a-connection) for each test.
 4. Start a new chat after consent or a grant change. In the examples, replace `lantern-stage-member` with the entry you registered.
 
 ## Grant access
@@ -14,6 +14,25 @@ Use [Lantern MCP access](mcp-access.md) for the environment URLs, Codex and Clau
 Follow the [owner grant and revocation table](mcp-access.md#owner-authorization) and [audit prompts](mcp-access.md#audit-grants). Account grants follow the person across departments. Reads are confined to their current active department. Ending membership pauses reads. Existing member grants can work with `owner-api` off.
 
 ## Prepare my draft
+
+### Send for review
+
+Use an existing eligible synthetic draft. See the [permission and retry decision](../adrs/0032-member-review-requests.md). Follow [Add Send](mcp-access.md#add-send-to-an-existing-login) after [Forge Auth #3725](https://github.com/JesusFilm/forge/pull/3725) and the schema 33 Lantern release. Keep one read-only control. With `member-focus-mcp` and `member-send-mcp` enabled, request `lantern:focus:read` and `lantern:review:request`. Check both grants. Editing through MCP additionally needs the [Draft setup](mcp-access.md#add-draft-access-to-an-existing-login). Browser edits work without it.
+
+1. **Check the recipient.** Verify the environment, account, active department and current career lead. A lead’s own request goes to their own Review requests. The whole snapshot, including development objectives and dates, and any question are retained and visible to the current lead. Sending allows confirmation. With `review-activity` enabled the lead sees unread activity for someone else’s request and note. Self-review appears in the queue without a self-notification. Opening the review can record read acknowledgments. Stop before any unintended disclosure. Never confirm or lock a test focus.
+2. **Choose.** Use `focuses.list` and `focuses.get` with the chosen ID. Compare the saved title, period, version, objectives, goals and dates against the browser. Require a draft with a Contribution objective containing a SMART goal. AI feedback and scores are optional. Saving alone leaves review untouched. Show the exact version and optional question to the member and wait for an explicit decision.
+3. **Send once.** Call `focuses.requestReview` with only the chosen ID, positive integer version and optional nonblank note (up to 4,000 characters). Substitute the real choice in this example.
+
+   ```json
+   {"id":"<focus UUID>","version":4,"note":"Which priority should come first?"}
+   ```
+
+   Expect `id`, `version`, `requestId` (the snapshot ID), `created: true` and `noteId` (null without a note). Verify `submitted: true`, matching `latestRequestedVersion`, unchanged version and draft status in `focuses.get`. Compare the requested document and question in the lead’s **Review requests → Review focus**. The sender can check **Review & discussion**.
+4. **Retry safely.** Repeat identical arguments once before editing. Expect the same request ID, `created: false` and `noteId: null`. No new note was added. Even different wording cannot append or replace a note. After a lost response, check the browser discussion for the actual note. A later edit or lock can instead yield a conflict. Never advance the selection automatically.
+5. **Edit and compare.** Change one goal and save. Expect a higher version, `submitted: false` and the prior `latestRequestedVersion`. Reload the lead view. Compare the original and its note with **Newer saved changes have not been sent**. Confirmation is unavailable. Calling Send for the old version returns `stale_version`. Open the current version, show the differences and ask again. Only after a fresh choice, send the newer version without a note. Verify the new snapshot and earlier discussion remain separate.
+6. **Check boundaries.** Read-only, Draft-only and admin-only logins cannot send. A lead can send their own focus. A teammate’s ID or a former department’s focus returns `focus_not_found`. Incomplete or development-only work returns `invalid_input`. Confirmed work returns `confirmed`. Use approved fixtures only. With authorization, revoke `reviewRequest` and retry using the same token. Send is unavailable and reads remain. Restore prior grants and logins. Keep IDs, wording and any activity or read acknowledgments in private operator records.
+
+Lead reads of others’ work, discussion replies and confirmation are outside this tool. See [review rules](../rules/review-and-confirmation.md).
 
 ### Author a draft
 
@@ -89,7 +108,7 @@ Use a focus-only login and two disposable staging departments whose names begin 
 
 | Step | Action | Expected result |
 | --- | --- | --- |
-| 1. Check rollout | Read staging `/health` headers and `/.well-known/oauth-protected-resource`. | Revision matches the release and schema is at least 28. Metadata names the canonical staging resource and advertises all four scopes when all three flags are enabled. |
+| 1. Check rollout | Read staging `/health` headers and `/.well-known/oauth-protected-resource`. | Revision matches the release and schema is at least 28. Metadata names the canonical staging resource and advertises all five scopes when all four MCP flags are enabled on schema 33. |
 | 2. Check consent before grant | With the member consented and the disposable account ungranted, attempt member MCP setup or `focuses.list`. | HTTP 403. Consent alone yields no tool data. |
 | 3. Grant and discover | As owner, find the member’s account, grant access twice and list grants. As member, request `tools/list`. | One active grant. The member-only client discovers exactly `focuses.list` and `focuses.get`, both with `readOnlyHint: true`. |
 | 4. Choose and read | Call `focuses.list` with `{}`. Ask for the ambiguous title. Choose the intended period, then call `focuses.get` with `{"id":"<chosen focus UUID>"}`. | Surface both choices with IDs, title, dates and draft/confirmed status. Open the chosen document. Match wording, saved version, submission state, one-based objective number and goal number within that objective to Lantern. |
@@ -149,4 +168,4 @@ The [local checks](../development/testing.md#local-and-pr-coverage) use syntheti
 
 ## Release
 
-Follow the [schema 30 release procedure](../operations/releasing.md#draft-authoring-schema-30). Disabling `member-draft-mcp` hides authoring and the draft grant tools while preserving grant history and read access. Revoke an individual write grant to withdraw one person’s delegated editing access.
+For Send follow the [schema 33 release procedure](../operations/releasing.md#review-requests-through-mcp). Disabling `member-send-mcp` preserves requests and grants. For Draft follow the [schema 30 release procedure](../operations/releasing.md#draft-authoring-schema-30). Disabling `member-draft-mcp` hides authoring and the draft grant tools while preserving grant history and read access. Revoke an individual write grant to withdraw one person’s delegated editing access.

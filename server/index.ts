@@ -1,12 +1,10 @@
 import { buildCatalogue } from './whats-new-catalogue.js';
 import { createLogging } from './logging.js';
-import {draftingPrompt} from './changelog-drafting.js';
 import {createGoalAssessor} from './slack-goal-model.js';
 import {createSlackClient} from './slack-client.js';
 import {createDigestSelector} from './slack-digest-model.js';
 import {createSlackBot} from './slack-bot.js';
 import {startSlackScheduler} from './slack-scheduler.js';
-import { changelogGitHub } from './changelog-github.js';
 import { localGitHubApp } from './github.js';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -24,7 +22,7 @@ import { assertRuntimePrivileges } from './database-privileges.js';
 
 import { resolveRuntime } from './runtime.js';
 import { assertSchemaReady } from './schema.js';
-const { loggingEnvironment, slack: slackConfig, changelogApp, coach, features, flagOwnerEmail, ownerApi, environment, connectionString, port, host, localAccess, origin, clientId, hosted, hostingOnly } = resolveRuntime();
+const { loggingEnvironment, slack: slackConfig, coach, features, flagOwnerEmail, ownerApi, environment, connectionString, port, host, localAccess, origin, clientId, hosted, hostingOnly } = resolveRuntime();
 if (features.unknown.length) console.warn('LANTERN_FEATURES names features this release does not have: ' + features.unknown.join(', ') + '.');
 if (process.env.COACH_ENABLED !== undefined) console.warn('COACH_ENABLED is no longer read. Set coach in LANTERN_FEATURES instead.');
 let revision: string | undefined;
@@ -51,7 +49,7 @@ const slack = slackConfig ? {workspaceId:slackConfig.workspaceId,appId:slackConf
 const model = coach ? createCoachProvider(coach) : undefined;
 const production = process.argv.includes('--production') || process.env.NODE_ENV === 'production';
 const whatsNew = production ? undefined : { directory: 'whats-new', entries: buildCatalogue };
-const app = createApp(database, { whatsNew, logging, slack, ...(changelogApp && changelogGitHub(changelogApp)), github, flagOwnerEmail, ownerApi, coach:model, writeChangelog:model ? context => model.primaryOnly(draftingPrompt, context) : undefined, features, origin, hostingOnly, localUserId, provider: clientId ? jesusFilmProvider(clientId, origin) : undefined }, hosted ? { revision, deployment: process.env.RAILWAY_DEPLOYMENT_ID, canonicalRedirect: environment === 'production' } : undefined);
+const app = createApp(database, { whatsNew, logging, slack, github, flagOwnerEmail, ownerApi, coach:model, features, origin, hostingOnly, localUserId, provider: clientId ? jesusFilmProvider(clientId, origin) : undefined }, hosted ? { revision, deployment: process.env.RAILWAY_DEPLOYMENT_ID, canonicalRedirect: environment === 'production' } : undefined);
 const server = createServer(app);
 let closeFrontend: (() => Promise<void>) | undefined;
 

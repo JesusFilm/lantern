@@ -4,7 +4,7 @@ Lantern helps team members prepare a position focus and agree it with their care
 
 ## Business rules
 
-[What’s New in Lantern](rules/whats-new.md) is a standalone page for signed-in active members who know the `/whats-new` link. It has no navigation entry or rollout flag. Engineers choose when to publish illustrated updates through a content PR.
+[What’s New in Lantern](rules/whats-new.md) replaces the department Changelog for sharing product updates. Signed-in active members across departments see the same announcements at `/whats-new`. It has no navigation entry or rollout flag. Engineers choose when to publish illustrated updates through a content PR.
 
 The [review, confirmation and cycle rules](rules/review-and-confirmation.md) define current intent, exceptions and open decisions for that area. Other areas remain described below until migrated.
 
@@ -92,6 +92,8 @@ PostgreSQL stores account, membership and focus data. Saves detect concurrent ed
 Members with delegated focus-read access can list and open their own focuses through MCP. An owner grants access to the account. A transfer gives the member access only to their own focuses in the new active department. Revoking the grant denies the next request. [Read contract](api/member-focus-reads.md)
 
 Members can also let their agent read the Guide through MCP. A separate Guide grant from an owner and active membership are required, including for owners and career leads reading as members. The agent receives the browser’s objective and SMART lessons separately from the current department’s mission and active initiatives. Illustrative goal dates use the Auckland team calendar across both views. An empty mission stays unknown. This read has no model call and never opens or changes a focus or review. [Prepare my draft](api/member-focus-reads.md#prepare-my-draft)
+
+With focus read and separate review request consent and grants, a member or career lead may explicitly send their own chosen saved version through MCP with an optional note. [Review rules](rules/review-and-confirmation.md) apply to the whole focus. A retry cannot add a note to a submitted version. A newer draft requires a fresh choice. [Send walkthrough](api/member-focus-reads.md#send-for-review)
 
 With separate read and write consent and owner grants, members and career leads may create and edit only their own drafts through MCP. Numbers belong to the selected focus and saved version. On conflict the agent shows current choices and asks again. Removing a goal or objective requires a preview and explicit confirmation of the same change, including on full saves. Incomplete drafts are allowed. Saving never requests review. Confirmed focuses remain locked. [Prepare my draft](api/member-focus-reads.md#prepare-my-draft)
 

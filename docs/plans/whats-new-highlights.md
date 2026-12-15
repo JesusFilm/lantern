@@ -1,6 +1,6 @@
 # What’s New · Monthly full entries
 
-Selected design · [Issue #406](https://github.com/JesusFilm/lantern/issues/406) · [Implementation PR #409](https://github.com/JesusFilm/lantern/pull/409)
+Implementation contract · [Issue #406](https://github.com/JesusFilm/lantern/issues/406) · [Implementation PR #409](https://github.com/JesusFilm/lantern/pull/409)
 
 Help returning members discover what they can now do, or how familiar work has become easier. Publish new capabilities and substantial improvements. Leave fixes out of browsing.
 
