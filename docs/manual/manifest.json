@@ -3,7 +3,7 @@
   "editionDate": "2026-12-16",
   "deck": "ef2568210ac703b9972238750f5f2d79dd761ad44540c9e772f9cac46d193903",
   "sources": {
-    "fingerprint": "5a4a000852c034486d518307b04c9b01beae3f62da5e63a62f1d69ba777a27b4",
+    "fingerprint": "2fe1ee601888d9444442fd52553a44d978186c1a1c64a92ecfa225097dc8537b",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -250,8 +250,8 @@
       "tools/manual/layout.ts": "c7fba281b6e1dc0ef98f0c6d4b2a16d36791fa18856d96e7e4047de84cbdb96d",
       "tools/manual/manual.ts": "7577f3ae7c65d09635932dbc227579602a7b39724f7261504a8e8f4cbca13b02",
       "tools/manual/photograph.ts": "852617af518fbe63e738fc4e43a276eb5b8aa39b2d0ac4840eb520e67c46aeb1",
-      "tools/manual/qa-fixture.ts": "12a22c028cbb8a19e411bc6463584124192af3b80ae450ffd312392f05f15887",
-      "tools/manual/qa-stage.ts": "8a5abf28e88c50c1f6f6045bcd41a3827d67ad11d923f8e2b7dda9fa300ff43d",
+      "tools/manual/qa-fixture.ts": "bf5e022bd5345357d36b2907498669f01835e7e1627e36b9ae27ea03b949a873",
+      "tools/manual/qa-stage.ts": "2414e520671d5d711bb0c8fb8b90b26ca85c8ae3f9f3a07485976424f018e3cb",
       "tools/manual/release.sh": "041fd0bc639b3a8fa2f5089c408687ff183b00c06440395d0efab1f1bb0cb498",
       "tools/manual/render.ts": "29d7077b41b5f35e8b8756d8e450c9b72875d946f4699ef60100e251cf83591c",
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",
@@ -412,7 +412,7 @@
   },
   "pdf": "c5e736c5e7a77c3e7870ec59d43203e4dc49c636a45b942b8f9fb133635c9108",
   "verification": {
-    "generatedAt": "2026-12-15T23:08:30.967Z",
+    "generatedAt": "2026-12-15T23:24:10.643Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
@@ -660,8 +660,8 @@
       "tools/manual/layout.ts": "c7fba281b6e1dc0ef98f0c6d4b2a16d36791fa18856d96e7e4047de84cbdb96d",
       "tools/manual/manual.ts": "7577f3ae7c65d09635932dbc227579602a7b39724f7261504a8e8f4cbca13b02",
       "tools/manual/photograph.ts": "852617af518fbe63e738fc4e43a276eb5b8aa39b2d0ac4840eb520e67c46aeb1",
-      "tools/manual/qa-fixture.ts": "12a22c028cbb8a19e411bc6463584124192af3b80ae450ffd312392f05f15887",
-      "tools/manual/qa-stage.ts": "8a5abf28e88c50c1f6f6045bcd41a3827d67ad11d923f8e2b7dda9fa300ff43d",
+      "tools/manual/qa-fixture.ts": "bf5e022bd5345357d36b2907498669f01835e7e1627e36b9ae27ea03b949a873",
+      "tools/manual/qa-stage.ts": "2414e520671d5d711bb0c8fb8b90b26ca85c8ae3f9f3a07485976424f018e3cb",
       "tools/manual/release.sh": "041fd0bc639b3a8fa2f5089c408687ff183b00c06440395d0efab1f1bb0cb498",
       "tools/manual/render.ts": "29d7077b41b5f35e8b8756d8e450c9b72875d946f4699ef60100e251cf83591c",
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",

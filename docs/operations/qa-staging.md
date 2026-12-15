@@ -28,8 +28,12 @@ with an info control on **Add objective** and **Guide with AI → Your work**.
 In another tab, add one **Only me** goal in **My week → Goals** and return to
 the draft. The button should enable and the draft should keep its wording.
 
-The weekly reset follows Judy’s calendar, starting on Monday. It saves an empty
-revision for each nonempty week in the window. Earlier revisions, posted updates,
+The app uses Judy’s saved timezone when `slack-updates` is enabled for her and
+Auckland time otherwise. The workflow cannot read that setting. When those
+calendars are in different weeks, the reset stops without changing any goals.
+Retry once both calendars have reached Monday.
+
+The weekly reset saves an empty revision for each nonempty week in the window. Earlier revisions, posted updates,
 drafts, points, and weeks outside the window remain stored. An update draft based
 on a previous plan may need to be saved again before posting.
 

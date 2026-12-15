@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { coachingFixture } from "../../server/coach-test-support.js";
+import { resolveFeatureConfig } from "../../server/features.js";
 import { hash } from "../../server/access.js";
 import { resetQaDepartment } from "./qa-fixture.js";
 
@@ -248,8 +249,9 @@ const participants = ["sharon", "sushma", "esther", "judy"].map(name => name + "
 const judy = participants[3]!;
 const thisWeek = "2026-12-14";
 
-async function registeredQa(t: import("node:test").TestContext) {
-  const f = await coachingFixture(undefined, undefined, { now });
+async function registeredQa(t: import("node:test").TestContext, clock = now, slackUpdates = "on") {
+  const features = resolveFeatureConfig({ LANTERN_FEATURES: `slack-updates=${slackUpdates},weekly-publishing=off` }, "stage");
+  const f = await coachingFixture(undefined, features, { now: clock });
   t.after(() => f.close());
   for (const email of participants) {
     const id = randomUUID();
@@ -353,20 +355,33 @@ test("Judy-only actions refuse a missing, suspended or non-member account withou
   assert.deepEqual(await preserved(), untouched);
 });
 
-test("Judy's weekly reset follows her own Monday boundary and skips weeks without goals", async t => {
-  const f = await registeredQa(t);
-  // Still Sunday in Los Angeles. The Auckland current week is in her future.
-  await f.migration.query(`INSERT INTO slack_preferences(user_id, department_id, timezone, workdays)
-    SELECT u.id,m.department_id,'America/Los_Angeles','[1]' FROM users u JOIN memberships m ON m.user_id=u.id WHERE u.email=$1`, [judy]);
-  await f.addGoal(judy, "2026-11-16");
-  const future = await f.week(thisWeek);
-  const available = () => f.read(judy, "/api/weekly-lookback/availability");
-  assert.deepEqual(await available(), { hasHistory: true });
-  await resetQaDepartment(f.migration, { participants, now, action: "clear-judy-recent-goals", judy });
-  assert.deepEqual(await available(), { hasHistory: false });
-  assert.deepEqual(await f.week(thisWeek), future);
-  assert.deepEqual((await f.week("2026-12-07")).plans, []);
-});
+for (const mode of ["off", "on"]) {
+  test(`Judy's weekly reset holds both weeks intact across conflicting Monday boundaries (slack-updates=${mode})`, async t => {
+    let instant = now();
+    const clock = () => instant;
+    const f = await registeredQa(t, clock, mode);
+    // Sunday in Los Angeles, Monday in Auckland. The workflow cannot see the deployed flag.
+    await f.migration.query(`INSERT INTO slack_preferences(user_id, department_id, timezone, workdays)
+      SELECT u.id,m.department_id,'America/Los_Angeles','[1]' FROM users u JOIN memberships m ON m.user_id=u.id WHERE u.email=$1`, [judy]);
+    const older = "2026-11-16", shared = "2026-11-23";
+    await f.addGoal(judy, older);
+    await f.addGoal(judy, shared);
+    const snapshot = () => Promise.all([f.week(older), f.week(shared), f.week(thisWeek)]);
+    const before = await snapshot();
+    const available = () => f.read(judy, "/api/weekly-lookback/availability");
+    const clear = () => resetQaDepartment(f.migration, { participants, now: clock, action: "clear-judy-recent-goals", judy });
+    await assert.rejects(clear(), /different weeks/);
+    assert.deepEqual(await snapshot(), before);
+    assert.deepEqual(await available(), { hasHistory: true });
+
+    // Monday in Los Angeles and Tuesday in Auckland. The two windows now agree.
+    instant = new Date("2026-12-14T12:00:00Z");
+    await clear();
+    assert.deepEqual(await available(), { hasHistory: false });
+    assert.deepEqual(await f.week(older), before[0]);
+    assert.deepEqual((await f.week("2026-12-07")).plans, []);
+  });
+}
 
 test("a foreign review on Judy's focus prevents the entire deletion", async t => {
   const f = await registeredQa(t);

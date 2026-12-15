@@ -5,7 +5,7 @@ import { assertDatabaseTarget } from "../../server/database-privileges.js";
 // Shared target validation is maintained as a JavaScript module.
 // @ts-expect-error The release module has no TypeScript declaration.
 import { validateHostedMigrationTarget } from "../release/settings.mjs";
-import { qaStageOptions, resetQaDepartment } from "./qa-fixture.js";
+import { QaWeekMismatch, qaStageOptions, resetQaDepartment } from "./qa-fixture.js";
 
 const env = process.env;
 try {
@@ -30,7 +30,8 @@ try {
       console.log(`QA fixture restored. Registered: ${result.registered}; awaiting first sign-in: ${result.missing}.`);
     else console.log("Selected QA reset completed.");
   } finally { await db.end(); }
-} catch {
-  console.error("QA provisioning failed safely. Check action, lead selection, staging target, private participant configuration, registration and fixture ownership.");
+} catch (error) {
+  if (error instanceof QaWeekMismatch) console.error(error.message);
+  else console.error("QA provisioning failed safely. Check action, lead selection, staging target, private participant configuration, registration and fixture ownership.");
   process.exitCode = 1;
 }

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { membershipWrite } from "../../server/membership.js";
 import { memberCalendarDay } from "../../server/slack-preferences.js";
+import { teamCalendarDay } from "../../shared/team-points.js";
 import { syntheticMission } from "../../server/synthetic-direction.js";
 import { initiativeDefaults } from "../../server/local-initiatives.js";
 import type { StrategicInitiative } from "../../shared/direction.js";
@@ -34,8 +35,21 @@ export function qaStageOptions(env: NodeJS.ProcessEnv): QaReset {
   return { action, participants, lead: leads[env.QA_LEAD as keyof typeof leads] };
 }
 
+export class QaWeekMismatch extends Error {
+  constructor() {
+    super("The member and Auckland calendars are in different weeks. No goals changed. Retry once both have reached Monday.");
+  }
+}
+
 async function clearRecentGoals(client: PoolClient, userId: string, now: Date) {
   const day = await memberCalendarDay(client, userId, now);
+  // The deployed slack-updates flag selects the saved timezone or Auckland.
+  // This job has no access to that flag. Only write when both windows agree.
+  const { rows } = await client.query<{ same_week: boolean }>(
+    "SELECT date_trunc('week',$1::date) = date_trunc('week',$2::date) AS same_week",
+    [day, teamCalendarDay(now)],
+  );
+  if (!rows[0]?.same_week) throw new QaWeekMismatch();
   // As in weeklyStore.hasRecentGoals, only the latest plan in each week counts.
   // Append a revision so updates, drafts and assessments keep their original snapshots.
   await client.query(`WITH latest AS (
