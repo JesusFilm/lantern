@@ -13,6 +13,16 @@ export interface AvailabilityRecord {
   sourceUrl?: string;
   partialDuration?: { amount: number; unit: 'hours' | 'days' };
 }
+/** Source-resolved dates, never an inferred repeating weekday pattern. */
+export interface PayrollWorkSchedule {
+  sourceId: string;
+  externalPersonId: string;
+  kind: 'work-schedule';
+  startDate: string;
+  endDate: string;
+  days: Array<{ workingHours: number; workingDays: number }>;
+}
+export type AvailabilityImportRecord = AvailabilityRecord | PayrollWorkSchedule;
 export interface AvailabilityNotice extends AvailabilityRecord {
   memberId: string;
   source: AvailabilitySource;
@@ -26,13 +36,23 @@ export interface AvailabilityEvidence extends Pick<AvailabilityRecord, 'kind' | 
 }
 export interface AvailabilityView {
   date: string;
+  workdays: TeamWorkday[];
   notices: AvailabilityNotice[];
   sources: Array<{ source: AvailabilitySource; observedAt: string | null; stale: boolean }>;
 }
 export interface TeamAvailabilityView {
   date: string;
+  workdays: TeamWorkday[];
   notices: Array<Pick<AvailabilityNotice, 'memberId' | 'source' | 'kind' | 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'sourceUrl' | 'partialDuration' | 'observedAt' | 'evidence'>>;
   sources: AvailabilityView['sources'];
+}
+export interface TeamWorkday {
+  memberId: string;
+  status: 'working' | 'non-working' | 'unknown';
+  source: 'ipayroll' | 'manual' | null;
+  stale: boolean;
+  scheduledHours?: number;
+  observedAt?: string;
 }
 export interface AvailabilityMapping { source: AvailabilitySource; externalPersonId: string; memberId: string }
 export interface AvailabilitySettings {

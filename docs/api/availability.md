@@ -1,7 +1,6 @@
 # Availability imports
 
-Behind `team-availability`. The feature is not released and no live collection
-schedule is active. [ADR 0030](../adrs/0030-local-availability-import.md) records
+Behind `team-availability`. Collection activation and schedules are environment-specific; verify the installed collector release and read-back before enabling collection. [ADR 0030](../adrs/0030-local-availability-import.md) records
 the credential boundary; [rules](../rules/availability.md) record owner intent.
 
 ## Import credential
@@ -108,7 +107,7 @@ cannot be combined with clock times. It is preserved in notices and evidence;
 partial records stay separate from all-day calendar absences.
 Convert Google's exclusive all-day end to the previous inclusive date.
 
-Kinds: iPayroll accepts `leave` only (the collector must verify approval); Slack
+Notice kinds: iPayroll accepts `leave` (the collector must verify approval); Slack
 accepts `remote` and `offline`; Google Calendar accepts `out-of-office` and
 single-day all-day `birthday`. Birthdays do not imply absence or include age.
 Source URLs are optional and restricted to the selected Slack channel's message
@@ -122,6 +121,65 @@ snapshot returns 200 without another write; a new snapshot returns 201. Older or
 conflicting snapshots return 409. Invalid or partial requests fail atomically.
 Do not post an empty snapshot after a failed scrape; an intentional complete
 empty snapshot removes prior notices within its declared coverage.
+
+## Dated work schedules
+
+An iPayroll snapshot may also contain one `work-schedule` record per explicitly
+mapped person. It uses the same append-only import history and credential:
+
+```json
+{
+  "sourceId": "work-schedule:synthetic-staff-001",
+  "externalPersonId": "synthetic-staff-001",
+  "kind": "work-schedule",
+  "startDate": "2026-12-14",
+  "endDate": "2026-12-16",
+  "days": [
+    {"workingHours": 5, "workingDays": 1},
+    {"workingHours": 5, "workingDays": 1},
+    {"workingHours": 0, "workingDays": 0}
+  ]
+}
+```
+
+`days` has exactly one entry per inclusive date, in date order. Its range must
+fit inside snapshot coverage. Hours are finite 0–24 and working days finite 0–1;
+zero hours and zero days must agree. Missing, null, inconsistent, duplicated or
+incomplete schedules reject the entire snapshot. Positive hours describe a
+working day, including shorter days. No clock times, repeating pattern or
+schedule effective-date history are inferred from these dated calculations.
+
+Work schedules are separate from leave, remote/offline notices and birthdays.
+They never appear in `notices` or approved-leave evidence. The most recently
+verified schedule for each member remains authoritative until superseded or its
+verified source mapping is removed by an operator. A leave-only snapshot, failed
+collection, overdue observation or uncovered date cannot release payroll control.
+An operator must verify actual source removal before removing a mapping; absence
+of a record is not evidence that a payroll setting has been removed.
+
+Account's existing `GET /api/slack/preferences` projects the current Auckland
+week into selected `workdays` and adds `workdaySchedule` with `source: "ipayroll"`,
+`weekStart`, `observedAt`, `stale`, `complete` and Auckland `statusToday`. Payroll may include zero or
+weekend workdays. The UI disables editing with
+“Managed by iPayroll”. `PUT` rejects a changed payroll selection with 409;
+timezone remains editable. Reminder hours still use the selected timezone, while
+payroll working-day decisions use the actual Auckland source date; unknown payroll
+days do not trigger a reminder. Manual selections are preserved as a fallback.
+Members without an imported payroll setting can continue selecting their own
+Monday–Friday workdays. Merely opening Account does not save default weekdays.
+The dashboard uses only an explicitly saved manual selection, never UI defaults.
+
+Every availability read adds a separate `workdays` array. Each active member
+(or only the caller in My availability) has `memberId`, `status` (`working`,
+`non-working`, `unknown`), `source` (`ipayroll`, `manual`, null) and `stale`.
+Payroll also supplies `observedAt` and, when covered, `scheduledHours`. Stale
+payroll observations (over 36 hours) or uncovered dates return `unknown`, retaining
+provenance; clients must not turn them into absence icons. Fresh payroll overrides
+manual settings. Without payroll, an explicitly saved manual selection applies
+as the current weekly pattern; this is not historical effective-date evidence.
+No saved setting means `unknown`. Read responses never expose source identities.
+Source-level freshness in `sources` still describes notices; use each workday's
+own freshness to decide whether it establishes a non-workday.
 
 ## Reads
 

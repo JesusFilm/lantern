@@ -20,33 +20,39 @@ test('payroll collector signs in, verifies the complete calendar window and pres
   const requests='<select><option value="approved" selected="selected">Approved</option></select><table id="results"><tr><th>Name</th><th>Leave Type</th><th>Hours/Days</th><th>First Day</th><th>Last Day</th><th>Status</th></tr></table><a href="/42/reports/leave/calendar">Leave Calendar</a>';
   let transition=false,calendarSeen=false;
   app.get('/42/people/requests',(req,res)=>res.send(req.query.filter==='closed'?'<table id="results"><tr><th>Request</th></tr><tr><td><a href="/42/approver/1/leave/request/101">Closed</a></td></tr><tr><td><a href="/42/approver/2/leave/request/102">Closed</a></td></tr></table>':transition&&calendarSeen?requests.replace('</table>','<tr><td><a href="/42/approver/1/leave/request/101">Example One</a></td><td>Annual Leave</td><td>0.00 of 8.00 hr(s)</td><td>31-Dec-2026</td><td>31-Dec-2026</td><td>Approved</td></tr></table>'):requests));
-  let incomplete=false;
+  let incomplete=false,scheduleFailure=false,projectionMismatch=false;
   const calendar=(start:string,end:string)=>`<form action="/42/reports/leave/calendar" method="post"><input name="dateFrom" value="${start}"><input name="dateTo" value="${end}"><input name="filter" type="hidden" value="0"><input name="_ip" type="hidden" value="fixture-ip"></form><table id="results"><tr><td></td><td></td><td></td><td>December \n 2026</td><td>January \n 2027</td></tr><tr><th>Id</th><th>Name</th><th>Cost Centre</th><th>Leave Approver Group</th><th data-date="2026-12-31">31</th><th data-date="2026-12-1">1</th></tr><tr><td>1</td><td><a href="/42/approver/1/leave/history">Example One</a></td><td>example</td><td>example</td><td><span class="leave-label" title="Tue: AL (Processed Annual Leave) &lt;br /&gt;8h">AL</span></td><td></td></tr><tr><td>2</td><td><a href="/42/approver/2/leave/history">Example Two</a></td><td>example</td><td>example</td><td></td><td><span class="leave-label" title="Wed: SICK (Processed Sick Leave) &lt;br /&gt;0.5d">SICK</span></td></tr></table>`;
   app.get('/42/reports/leave/calendar',(_req,res)=>res.send(calendar('01-Dec-2026','31-Dec-2026')));
   app.post('/42/reports/leave/calendar',(req,res)=>{
     if(req.body._ip!=='fixture-ip'||req.body.filter!=='0')return res.sendStatus(403);
     calendarSeen=true;
-    res.send(calendar(req.body.dateFrom,incomplete?'30-Dec-2026':req.body.dateTo));
+    res.send(calendar(req.body.dateFrom,incomplete?'30-Dec-2026':req.body.dateTo).replace('</table>','<tr><td>3</td><td><a href="/42/approver/3/leave/history">No requests</a></td><td>example</td><td>example</td><td></td><td></td></tr></table>'));
   });
   app.get('/42/approver/:id/leave/history',(_req,res)=>res.send('<p>History</p>'));
   app.get('/42/approver/:id/leave/request/:request',(req,res)=>res.send(`<form><input id="EID" type="hidden" value="100${req.params.id}"></form>`));
-  app.get('/42/approver/:id/leave/request/ajax/calculateDaysAndHours',(req,res)=>req.query.eid===`100${req.params.id}`?res.json({numberOfWorkingDays:'1',numberOfWorkingHours:'8.00'}):res.sendStatus(400));
+  app.get('/42/people/:id/leave/project',(req,res)=>res.send(`<form action="/42/people/${projectionMismatch?'999':req.params.id}/leave/project"><input id="EID" type="hidden" value="100${req.params.id}"></form>`));
+  app.get('/42/approver/:id/leave/request/ajax/calculateDaysAndHours',(req,res)=>req.query.eid===`100${req.params.id}`?res.json({numberOfWorkingDays:req.params.id==='1'&&req.query.leaveFromDate==='01-Jan-2027'?'0':'1',numberOfWorkingHours:scheduleFailure?'NaN':req.params.id==='1'&&req.query.leaveFromDate==='01-Jan-2027'?'0':'8.00'}):res.sendStatus(400));
   const server=createServer(app);await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
   const address=server.address();assert.ok(address&&typeof address!=='string');
   try {
-    const code="import sys,json;sys.path.insert(0,'tools/availability');from ipayroll import Client;from normalize import normalize;c=Client(sys.argv[1],now=lambda:59);c.login(json.load(sys.stdin));r=c.collect_team('2026-12-31','2027-01-01');print(json.dumps(normalize(dict(source='ipayroll',complete=True,observedAt='2026-12-15T00:00:00.000Z',coverageStart='2026-12-31',coverageEnd='2027-01-01',entries=r['entries']))))";
+    const code="import sys,json;sys.path.insert(0,'tools/availability');from ipayroll import Client;from normalize import normalize;c=Client(sys.argv[1],now=lambda:59);c.login(json.load(sys.stdin));r=c.collect_team('2026-12-31','2027-01-01');print(json.dumps(normalize(dict(source='ipayroll',complete=True,observedAt='2026-12-15T00:00:00.000Z',coverageStart='2026-12-31',coverageEnd='2027-01-01',entries=r['entries'],schedules=r['schedules']))))";
     const child=spawn('/usr/bin/python3',['-c',code,`http://127.0.0.1:${address.port}`]);
     let output='',errors='';child.stdout.on('data',chunk=>output+=chunk);child.stderr.on('data',chunk=>errors+=chunk);
     child.stdin.end(JSON.stringify({username:'fixture-user',password:'fixture-password',totp_key:'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'}));
     const status=await new Promise<number|null>((resolve,reject)=>{child.on('exit',resolve);child.on('error',reject);});
     assert.equal(status,0,errors);
-    const records=JSON.parse(output).records;
+    const schedules=JSON.parse(output).records.filter((r:{kind:string})=>r.kind==='work-schedule');
+    assert.equal(schedules.length,3);
+    assert.deepEqual(schedules[0].days,[{workingHours:8,workingDays:1},{workingHours:0,workingDays:0}]);
+    assert.equal(schedules[0].externalPersonId,'42:1');
+    assert.deepEqual(schedules[2].days,[{workingHours:8,workingDays:1},{workingHours:8,workingDays:1}],'a member without previous leave requests still has verified workdays');
+    const records=JSON.parse(output).records.filter((r:{kind:string})=>r.kind!=='work-schedule');
     assert.equal(records.length,2);
     assert.equal(records[0].externalPersonId,'42:1');assert.equal(records[0].startDate,'2026-12-31');assert.equal(records[0].partialDuration,undefined);
     assert.equal(records[1].externalPersonId,'42:2');assert.deepEqual(records[1].partialDuration,{amount:0.5,unit:'days'});
     for(const sensitive of ['fixture-password','fixture-csrf','Example One','Sick Leave'])assert.ok(!output.includes(sensitive));
-    for(const failure of ['incomplete','transition']) {
-    incomplete=failure==='incomplete';transition=failure==='transition';calendarSeen=false;
+    for(const failure of ['incomplete','transition','schedule','projection']) {
+    incomplete=failure==='incomplete';transition=failure==='transition';scheduleFailure=failure==='schedule';projectionMismatch=failure==='projection';calendarSeen=false;
     const failed=spawn('/usr/bin/python3',['-B','-c',code,`http://127.0.0.1:${address.port}`]);
     let failedOutput='';failed.stdout.on('data',chunk=>failedOutput+=chunk);failed.stderr.resume();
     failed.stdin.end(JSON.stringify({username:'fixture-user',password:'fixture-password',totp_key:'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'}));

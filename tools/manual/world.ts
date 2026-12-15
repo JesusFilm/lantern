@@ -203,7 +203,9 @@ export async function startWorld(clientDirectory: string, { objectiveIdeas = fal
     for (const [source, externalPersonId, memberId, records] of [
       ['ipayroll', 'synthetic-staff-peer', ids.peer, [{ sourceId: 'synthetic-leave', externalPersonId: 'synthetic-staff-peer', kind: 'leave', startDate: '2026-11-02', endDate: '2026-11-06' },
         { sourceId: 'synthetic-member-leave', externalPersonId: 'synthetic-staff-member', kind: 'leave', startDate: '2026-11-09', endDate: '2026-11-13' },
-        { sourceId: 'synthetic-member-half-day', externalPersonId: 'synthetic-staff-member', kind: 'leave', startDate: '2026-11-02', endDate: '2026-11-02', partialDuration: { amount: 0.5, unit: 'days' } }]],
+        { sourceId: 'synthetic-member-half-day', externalPersonId: 'synthetic-staff-member', kind: 'leave', startDate: '2026-11-02', endDate: '2026-11-02', partialDuration: { amount: 0.5, unit: 'days' } },
+        { sourceId: 'synthetic-peer-workdays', externalPersonId: 'synthetic-staff-peer', kind: 'work-schedule', startDate: '2026-11-02', endDate: '2026-11-08',
+          days: [5,5,0,0,0,0,0].map(workingHours=>({workingHours,workingDays:workingHours?1:0})) }]],
       ['slack', 'synthetic-slack-member', ids.member, [
         { sourceId: 'synthetic-remote', externalPersonId: 'synthetic-slack-member', kind: 'remote', startDate: '2026-11-02', endDate: '2026-11-02' },
         { sourceId: 'synthetic-offline', externalPersonId: 'synthetic-slack-member', kind: 'offline', startDate: '2026-11-02', endDate: '2026-11-02', startTime: '10:30', endTime: '13:00' },

@@ -42,7 +42,7 @@ export function teamAPIRoutes(db:Pool,requireUser:(req:Request)=>Promise<{id:str
   if(Object.keys(req.query).some(key=>key!=='date') || typeof req.query.date!=='string')
     throw new AccessError(400,'Choose a valid calendar date.');
   const view=await availabilityStore(db).read(user.id,req.query.date,false,user.departmentId);
-  const result:TeamAvailabilityView={date:view.date,sources:view.sources,notices:view.notices.map(notice=>({
+  const result:TeamAvailabilityView={date:view.date,workdays:view.workdays,sources:view.sources,notices:view.notices.map(notice=>({
     memberId:notice.memberId,source:notice.source,kind:notice.kind,startDate:notice.startDate,endDate:notice.endDate,
     startTime:notice.startTime,endTime:notice.endTime,sourceUrl:notice.sourceUrl,observedAt:notice.observedAt,evidence:notice.evidence,partialDuration:notice.partialDuration,
   }))};

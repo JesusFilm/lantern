@@ -353,3 +353,23 @@ test('archive can retry after an in-flight Slack send and other departments rema
   await bot.tick();
   assert.equal(external.messages.length, 1);
 });
+
+test('reminders use payroll workdays instead of a saved manual fallback in both scheduling and final delivery checks',async()=>{
+ const external=slack(),features=resolveFeatureConfig({},'local');
+ let time=new Date('2026-11-29T21:00:00Z'); // Monday 10 am Auckland.
+ const f=await coachingFixture(undefined,features,{flagOwnerEmail:'member@example.test',slack:external.connection,now:()=>time});
+ try{
+  await f.request('member','/api/slack/preferences','PUT',{timezone:'Pacific/Auckland',workdays:[2],notificationsEnabled:true});
+  await f.request('member','/api/slack/bot','PUT',{mode:'engineer',channelId:'CENGINEERING',engineerId:f.ids.member});
+  await f.request('lead','/api/availability-mappings','PUT',{source:'ipayroll',externalPersonId:'fixture-staff',memberId:f.ids.member});
+  const importer=await (await f.request('lead','/api/availability-tokens','POST',{name:'Collector'})).json();
+  const posted=await fetch(f.origin+'/api/v1/availability-imports',{method:'POST',headers:{Authorization:'Bearer '+importer.token,'Content-Type':'application/json'},body:JSON.stringify({source:'ipayroll',complete:true,observedAt:new Date().toISOString(),coverageStart:'2026-11-30',coverageEnd:'2026-12-06',records:[{sourceId:'schedule',externalPersonId:'fixture-staff',kind:'work-schedule',startDate:'2026-11-30',endDate:'2026-12-06',days:[8,0,0,0,0,0,0].map(workingHours=>({workingHours,workingDays:workingHours?1:0}))}]})});
+  assert.equal(posted.status,201);
+  await createSlackBot({db:f.runtime,connection:external.connection,origin:f.origin,ownerEmail:'member@example.test',features,now:()=>time}).tick();
+  assert.equal(external.messages.length,1);
+  assert.equal((await f.request('member','/api/slack/preferences','PUT',{timezone:'America/Los_Angeles',workdays:[0],notificationsEnabled:true})).status,200);
+  time=new Date('2026-11-30T21:00:00Z'); // NZ Tuesday off; Los Angeles Monday at 1 pm.
+  await createSlackBot({db:f.runtime,connection:external.connection,origin:f.origin,ownerEmail:'member@example.test',features,now:()=>time}).tick();
+  assert.equal(external.messages.length,1,'payroll dates remain Auckland dates when reminder timezone differs');
+ }finally{await f.close();}
+});

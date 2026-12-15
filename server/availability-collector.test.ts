@@ -79,3 +79,13 @@ test('payroll collection retains partial quantities, excludes unapproved request
     assert.equal(rejected.status,1);assert.equal(rejected.stdout,'');
   }
 });
+
+test('payroll normalizes dated work schedules independently of leave, retaining zero and short days',()=>{
+ const input={source:'ipayroll',complete:true,observedAt:'2026-12-16T00:00:00.000Z',coverageStart:'2026-12-14',coverageEnd:'2026-12-16',entries:[],schedules:[{externalPersonId:'private-staff',startDate:'2026-12-14',endDate:'2026-12-16',days:[{workingHours:5,workingDays:1},{workingHours:5,workingDays:1},{workingHours:0,workingDays:0}]}]};
+ const run=(value:unknown)=>spawnSync('/usr/bin/python3',['-B','tools/availability/normalize.py'],{encoding:'utf8',input:JSON.stringify(value)});
+ const result=run(input);assert.equal(result.status,0,result.stderr);
+ assert.deepEqual(JSON.parse(result.stdout).records,[{sourceId:'work-schedule:private-staff',externalPersonId:'private-staff',kind:'work-schedule',startDate:'2026-12-14',endDate:'2026-12-16',days:input.schedules[0]!.days}]);
+ for(const days of [input.schedules[0]!.days.slice(0,2),[{workingHours:null,workingDays:0}],[{workingHours:0,workingDays:1}]]){
+  const failed=run({...input,schedules:[{...input.schedules[0],days}]});assert.equal(failed.status,1);assert.equal(failed.stdout,'');
+ }
+});
