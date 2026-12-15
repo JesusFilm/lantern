@@ -12,7 +12,7 @@ Open `/whats-new` directly or follow a permanent `/whats-new#<id>` link. Members
 
 After sign-in, return to the fixed page path. Reach a published entry on direct visits and refresh. Unknown or removed IDs reveal no details. Show the date, title, summary, formatted explanation and screenshots in reading order, with an optional labelled action. Support keyboard, phone and desktop navigation. Use meaningful alternative text and keep the explanation readable if an image fails. Distinguish loading, no updates and a failure with a retry action.
 
-**Selected design, awaiting implementation.** Scan month groups of new features and improvements. Each preview includes a type label, date, title, benefit and optional first illustration. **See how** opens one story in place at its permanent link. **Show less** returns focus to the preview. Keep fixes out of the timeline.
+**Selected design, awaiting implementation in [#409](https://github.com/JesusFilm/lantern/pull/409).** Read complete entries grouped by month on a white background, including when Lantern uses dark mode. Every entry shows its date, type, title, summary, instructions and images immediately. Include an optional labelled action after the body only when there is a useful destination. Title links still focus the matching article. See the [updated specification](../plans/whats-new-highlights.md).
 
 ## WN-02 — Apply the same audience everywhere
 
@@ -34,13 +34,13 @@ The Markdown `date` is the publication date chosen by the engineer. Display the 
 
 Each entry carries `id`, `type`, `title`, `summary`, `date` (YYYY-MM-DD), an absolute permalink `url`, ordered `body` blocks, `images` with absolute URLs and alt text, and an optional `action` with label and absolute URL. Image blocks reference the image list by index. Exclude rollout state, source paths and account information. Document and test the exact block vocabulary with the first feed.
 
-**Open compatibility question for Highlights.** The pilot catalogue contains no fixes. If a historical `fix` exists, the proposal is to keep its v1 record and authorised direct link while omitting it from browsing. This would qualify the pilot’s page and feed parity rule. Confirm that exception with the owner before changing parity.
+**Selected compatibility for the monthly timeline.** Preserve historical `fix` records in v1 and their authorised direct links while omitting them from browsing. The current catalogue contains none.
 
 ## WN-05 — Author and validate once
 
 Publish new capabilities and substantial improvements that make a familiar task easier or more useful. Skip fixes, routine maintenance, internal changes and minor wording corrections. Use `whats-new/<id>/index.md` with a stable unique slug matching the folder. YAML frontmatter supplies `id`, `title`, `date`, `type` (feature, improvement or fix), `summary` and optional `action`.
 
-Make the title and summary useful as a preview. Explain how to try the change in the body. Support paragraphs, headings, lists, emphasis, Lantern links and multiple local WebP screenshots. Illustrate visual changes. Choose a first screenshot that reads well as a thumbnail. The v1 validator still accepts `fix`. Reject invalid metadata including flag fields, unsupported markup, unsafe links, missing alt text, inconsistent IDs and invalid, missing, oversized or escaping assets with file-specific diagnostics. CI validates every PR without refreshing historical images.
+Make the title and summary explain the task and benefit. Explain how to try the change in the body. Support paragraphs, headings, lists, emphasis, Lantern links and multiple local WebP screenshots. Illustrate visual changes. Keep full screenshots legible on a phone. The v1 validator still accepts `fix`. Reject invalid metadata including flag fields, unsupported markup, unsafe links, missing alt text, inconsistent IDs and invalid, missing, oversized or escaping assets with file-specific diagnostics. CI validates every PR without refreshing historical images.
 
 ## WN-06 — Preserve the release illustration
 

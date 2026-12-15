@@ -10,14 +10,16 @@ Start with a returning member’s question. **What can I do now, or what just go
 
 Leave fixes out for now. The v1 format still recognises `fix` for compatibility. Keep the departmental Changelog and GitHub deployment notes separate.
 
-## Write for the first glance
+## Write a complete entry
 
-The [Highlights design](../plans/whats-new-highlights.md) uses the title, summary and first screenshot as a preview. Write them to stand on their own. These fields also appear in the current page and feed.
+The [monthly timeline](../plans/whats-new-highlights.md) shows every entry in full on a white page. Members read the benefit, instructions and illustrations together.
 
-1. **Title.** Name the task in the member’s words. Try “Look back at last week” instead of “Weekly history improvements.” The page supplies the type and date.
-2. **Summary.** Add one sentence explaining the payoff. “See where you left off last Friday as you plan this week.” Avoid repeating the title, listing changes or naming the PR.
-3. **First image.** Show the result or the control people will recognise. Keep the important detail near the top so a small, cropped preview still reads clearly. Check the full image and write alt text for the detail that matters.
-4. **Expanded story.** Start with the shortest useful path. Use the visible control names, put each image next to its step and finish with a labelled action such as **Open My week** when there is a useful destination. The planned timeline supplies **See how** and **Show less**.
+1. **Title.** Name the task in the member’s words, such as “Look back at last week.” The page supplies the type and date.
+2. **Summary.** Add one sentence explaining the payoff. “See where you left off last Friday as you plan this week.” Avoid repeating the title or listing implementation changes.
+3. **Steps and images.** Start with the shortest useful path. Use visible control names and place each full illustration next to the step it explains. Choose screenshots that remain legible on a phone and describe the important detail in alt text.
+4. **Optional CTA.** Finish with one labelled action when there is a useful destination where members can try the change. Use specific labels such as **Open My week**, **Open the Guide** or **Open Account**. Omit the entire action when there is no useful destination. Confirm that the intended readers can access the linked feature.
+
+The page shows the whole story immediately. Authors do not supply teaser copy, a thumbnail, “See how” or “Show less”.
 
 **This repository is public.** Anyone can read committed copy and see screenshots before rollout. Use fictional data throughout, including names, links and text in the background. Keep confidential changes out of these files.
 
@@ -33,7 +35,7 @@ npm run whats-new:generate -- --pr 78 --date 2026-12-15
 
 Omit `--date` for today's local date. The command reads the Lantern PR title, description and client diff, then looks for a matching visible label in the current [QA manual scenes](../../tools/manual/content.ts). It uses the current slide's summary and steps and runs its browser interactions with fictional data. PR text stays out of the draft. An older PR illustrates today's interface.
 
-The generator starts with `improvement` and borrows QA wording. Choose the right type, replace test instructions with member steps and check the first image at thumbnail size. Discard a draft that does not meet the publishing criteria.
+The generator starts with `improvement` and borrows QA wording. Choose the right type, replace test instructions with member steps and review every image at phone width. Discard a draft that does not meet the publishing criteria.
 
 Check the reported revision and inspect `whats-new/pr-78/index.md` and the WebP together. Verify the instructions, action, audience, date, screenshot description and feature availability yourself. Edit the draft as needed and follow [Validate and submit](#validate-and-submit). The command runs `npm run whats-new:check` and leaves files locally. Repeating a PR number refuses to replace an existing folder.
 
@@ -78,7 +80,7 @@ Use the [local test setup](testing.md#run-locally), including PostgreSQL and pin
 
 ## Validate and submit
 
-Run `npm run whats-new:check` and `npm run build`. Fix any file-specific errors. Compare the page, `/whats-new.json` and direct image URLs as an active member. Read the title and summary together at phone width. Follow the title link, reload and try the action. Once Highlights ships, check the first image in the timeline, expand **See how** and return with **Show less**. A signed-out visitor should enter sign-in from the page and receive 401 for the feed and images.
+Run `npm run whats-new:check` and `npm run build`. Fix any file-specific errors. Compare the page, `/whats-new.json` and direct image URLs as an active member. Read the title and summary together at phone width. Follow the title link, reload and try the action. Check the entire entry in the monthly timeline, including full images and any optional action. A signed-out visitor should enter sign-in from the page and receive 401 for the feed and images.
 
 Regenerate and check the [QA manual](manual.md) separately. Commit the Markdown and any scene and reviewed WebPs together and report the checks in the PR. CI validates existing images without replacing them.
 
