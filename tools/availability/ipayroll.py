@@ -151,11 +151,15 @@ class Client:
                             if match:
                                 self.closed_requests.setdefault(match[1], link)
                     request_path = self.closed_requests.get(employee)
-                if not request_path or not re.fullmatch(rf'/{self.organisation}/approver/{employee}/leave/request/\d+', request_path):
-                    raise ValueError('A source request is needed to verify the payroll schedule identity.')
+                projection = request_path is None
+                if projection:
+                    # The source's read-only projection form exists even without a prior leave request.
+                    request_path = f'/{self.organisation}/people/{employee}/leave/project'
+                elif not re.fullmatch(rf'/{self.organisation}/approver/{employee}/leave/request/\d+', request_path):
+                    raise ValueError('The source request did not match the payroll identity.')
                 person = self.page(request_path)
                 ids = {item.get('value') for item in person.inputs if item.get('id') == 'EID' and str(item.get('value', '')).isdigit()}
-                if len(ids) != 1 or urlsplit(self.url).path != request_path:
+                if len(ids) != 1 or urlsplit(self.url).path != request_path or projection and not any(form['action'] == request_path for form in person.forms):
                     raise ValueError('The payroll schedule identity was not verified.')
                 self.employee_entities[employee] = next(iter(ids))
             query = urlencode({'eid': self.employee_entities[employee], 'leaveFromDate': display_date(start), 'leaveToDate': display_date(end)})

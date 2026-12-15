@@ -98,7 +98,8 @@ both accounts so one cannot clear the other's data. Keep inspection output local
 The team calendar's hidden dates repeat its first month across month boundaries.
 The collector verifies the echoed filter and complete visible month/day headings
 before assigning dates. It resolves the calculation identity through an observed
-source request and reads iPayroll's working-hours calculation. A quantity below
+source request or the employee-specific read-only leave-projection form, verifying
+the selected employee path and form action, then reads iPayroll's working-hours calculation. A quantity below
 that person's schedule becomes `partialDuration`; no clock times or standard day
 length are invented. Unknown quantities, schedules, approval states, incomplete
 pages or inconsistent date headings withhold the complete payroll snapshot.
