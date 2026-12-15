@@ -7,6 +7,7 @@ import { useAppearance } from './workspace/appearance.js';
 import './whats-new.css';
 
 const calendar = new Intl.DateTimeFormat('en-NZ', { dateStyle: 'long', timeZone: 'UTC' });
+const month = new Intl.DateTimeFormat('en-NZ', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const labels = { feature: 'New feature', improvement: 'Improvement', fix: 'Fix' };
 const fragment = () => location.hash.slice(1);
 
@@ -16,11 +17,12 @@ function Screenshot({ url, alt }: WhatsNewEntry['images'][number]) {
   return <img className="update-image" src={url} alt={alt} onError={() => setFailed(true)} />;
 }
 
-function Update({ entry, targeted }: { entry: WhatsNewEntry; targeted: boolean }) {
+function Update({ entry, target }: { entry: WhatsNewEntry; target: string }) {
+  const targeted = entry.id === target;
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const article = ref.current;
-    if (!targeted || !article) return;
+    if (!article || !targeted) return;
     article.focus({ preventScroll: true });
     article.scrollIntoView();
     // Earlier screenshots can push the target below the viewport as they load.
@@ -30,29 +32,52 @@ function Update({ entry, targeted }: { entry: WhatsNewEntry; targeted: boolean }
       if (document.activeElement === article) article.scrollIntoView();
     };
     above.forEach(image => image.addEventListener('load', align));
-    return () => above.forEach(image => image.removeEventListener('load', align));
-  }, [targeted]);
+    return () => {
+      above.forEach(image => image.removeEventListener('load', align));
+    };
+  }, [target, targeted]);
 
-  return (
+  return <div className="update-expanded">
     <article ref={ref} id={entry.id} tabIndex={-1} aria-label={entry.title}>
       <div className="update-meta">
         <time dateTime={entry.date}>{calendar.format(new Date(entry.date))}</time>
         <span>{labels[entry.type]}</span>
       </div>
-      <h2 aria-label={entry.title}>
+      <h3 className="update-title" aria-label={entry.title}>
         <a href={entry.url} aria-label={'Permalink to ' + entry.title}>
           {entry.title} <Link2 aria-hidden="true" size={20} />
         </a>
-      </h2>
+      </h3>
       <p className="update-summary">{entry.summary}</p>
       {entry.body.map((block, index) => block.type === 'markdown'
-        ? <Markdown key={index} components={{ h1: 'h3', h2: 'h3' }} skipHtml>{block.markdown}</Markdown>
+        ? <Markdown key={index} components={{ h1: 'h4', h2: 'h4', h3: 'h4' }} skipHtml>{block.markdown}</Markdown>
         : <Screenshot key={entry.images[block.index]!.url} {...entry.images[block.index]!} />)}
       {entry.action && <a className="update-action" href={entry.action.url}>
         {entry.action.label} <ArrowRight size={18} aria-hidden="true" />
       </a>}
     </article>
-  );
+  </div>;
+}
+
+function Timeline({ entries, target }: { entries: WhatsNewEntry[]; target: string }) {
+  const months = new Map<string, WhatsNewEntry[]>();
+  for (const entry of entries) {
+    // Keep existing links readable without listing fixes in the timeline.
+    if (entry.type === 'fix' && entry.id !== target) continue;
+    const label = month.format(new Date(entry.date));
+    const group = months.get(label);
+    if (group) group.push(entry);
+    else months.set(label, [entry]);
+  }
+
+  if (!target && !months.size) return <p role="status">No updates yet.</p>;
+  return <>
+    {target && !entries.some(entry => entry.id === target) && <p role="status">This update is unavailable.</p>}
+    {[...months].map(([label, updates]) => <section key={label} className="update-month">
+      <h2>{label}</h2>
+      <div>{updates.map(entry => <Update key={entry.id} entry={entry} target={target} />)}</div>
+    </section>)}
+  </>;
 }
 
 type Result = WhatsNewFeed | 'loading' | 'failed' | 'forbidden' | 'expired';
@@ -101,7 +126,10 @@ export function WhatsNew() {
 
   return (
     <main className="updates">
-      <a className="updates-back" href="/"><ArrowLeft size={18} aria-hidden="true" /> Back to Lantern</a>
+      <header>
+        <a href="/"><img src="/lantern.svg" width="32" alt="" />Lantern</a>
+        <a className="updates-back" href="/"><ArrowLeft size={16} aria-hidden="true" /> Back to Lantern</a>
+      </header>
       <h1>What’s New in Lantern</h1>
       {result === 'loading' && <p role="status">Loading updates…</p>}
       {result === 'expired' && <p role="alert">Your session has expired. <a href="/whats-new">Sign in again</a></p>}
@@ -112,11 +140,7 @@ export function WhatsNew() {
           setAttempt(n => n + 1);
         }}>Try again</button>
       </div>}
-      {typeof result === 'object' && <>
-        {target && !result.entries.some(entry => entry.id === target) && <p role="status">This update is unavailable.</p>}
-        {!target && !result.entries.length && <p role="status">No updates yet.</p>}
-        {result.entries.map(entry => <Update key={entry.id} entry={entry} targeted={entry.id === target} />)}
-      </>}
+      {typeof result === 'object' && <Timeline entries={result.entries} target={target} />}
     </main>
   );
 }

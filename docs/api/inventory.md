@@ -141,7 +141,7 @@ Agent access is the per-person setting described in the [API and MCP guide](READ
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| WN-1 | Read published announcements | R | Active member | UI | `GET /whats-new`, `GET /whats-new.json` | — | — | [Session-only feed v1](whats-new.md), identical across departments |
+| WN-1 | Read published announcements | R | Active member | UI | `GET /whats-new`, `GET /whats-new.json` | — | — | [Session-only feed v1](whats-new.md), identical across departments. Monthly timeline shows full features and improvements. Direct links resolve all published types. |
 | WN-2 | Read a published screenshot | R | Active member | UI | `GET /whats-new/images/<id>/<filename>` | — | — | Rechecks access and the entry’s image list on each request |
 
 ## Department changelog
