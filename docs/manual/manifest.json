@@ -1,14 +1,14 @@
 {
-  "edition": 138,
-  "editionDate": "2026-12-15",
-  "deck": "18bb043be9312b16c798d95c77eeb3e019fbe1130c95d9946b057450a0623a84",
+  "edition": 139,
+  "editionDate": "2026-12-16",
+  "deck": "1108245b1b2f93f8f2a41d6134fad42130ef8445fddf51bba9cf436ffe39de0c",
   "sources": {
-    "fingerprint": "76b19fd0f9a42740a73d443bcc18a2bb331de242b59bd1c8a06d1954ce096bf0",
+    "fingerprint": "d7f9771a95dbad268559b13022118f69cf55218bea510ea183a648b1276194cf",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
       "client/Guide.tsx": "2a04cd56387e9f740924df4e873a67677f3da6c162bc9dac57b06d80c6287250",
-      "client/WhatsNew.tsx": "ce15c0b75ff381bc9a6981111f7ccce582b5c79c309ed77c0e538aa0cad109fd",
+      "client/WhatsNew.tsx": "a3ae1dbe046a3a5c783d0f0bbd694df115794902c227713049da550a04280ef0",
       "client/browser-diagnostics.ts": "e5616b555dfbbdbc92427199d68d8df38cdc143747bc3b3730bf81c2a2ab3d64",
       "client/coach/CoachPreparing.tsx": "fcaea5aaff1bda71289ddbc9f3b3946c93adc5308d14e1e6daa58129c7d0bbe3",
       "client/coach/CoachWorkspace.tsx": "ecb22be309cdf71478c7d880ce0cf14b2fb908ac5c329cffb8475e44904d2fe1",
@@ -19,7 +19,7 @@
       "client/guide.css": "edf26307fb3cfafaa9477b3b6437b4a83e30ba2dd0ca7ecc19646984022e8e64",
       "client/main.tsx": "2351add26273b792ec3cac1a788c9912d46521ac169e5ff957611b8d1ef5620b",
       "client/style.css": "cf9c9dbcfc34cf5f143cd5366c2db06538eb4359fb8d8905a49bbbff2631ef92",
-      "client/whats-new.css": "44877478c059c53961e00da7b2c82e6aeb7e7be22f107af73ed3612289be848a",
+      "client/whats-new.css": "64276f954f90abaa991765ea593807dffb0666a9d808a9db833b3070dfd7b93d",
       "client/workspace/Account.tsx": "ad0911bc193926e2f59efbe2b282f6e63ccd190f0d53ec83bde31b94a22d252a",
       "client/workspace/AvailabilityNotice.tsx": "a10841f18c5bb450733d13de9a078ac9bc8910455748ad074339cfceae182619",
       "client/workspace/Changelog.tsx": "78ce60e740819e0fea77790f908d90c4b6c951286dc47a1550a5b617001a0c91",
@@ -253,7 +253,7 @@
       "shared/whats-new.ts": "3f41742048bac7a76cc9ab453ed93e6a39dd4f67f77a73a929388956f8a64df4",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "ecca5cc520b3c4db9a940844ddbe00da9ab2c45cf0bb415ae738eb2387b3da87",
+      "tools/manual/content.ts": "f425f9af49b429726378814f0180e2fb7f3964bb08bda7aa71e6b0cee0de49d7",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/fixtures/weekly-goals/plan.webp": "8c1eb8d8f58b07e74159daac03542785fbc8be932bca8dc9182a853f9156777e",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
@@ -358,7 +358,7 @@
     "phone-picker.png": "e637629c1fbdf2d9d85cd5ddb80865bc38357e6ec9dc1b85dd9d6bea94f15f58",
     "phone-progress.png": "53da0d2c501ed8bc367efc565cfc131477668bd2ad85ea8541659ed7959215a0",
     "phone-sidebar-collapsed.png": "0c9ad23734c4dcd2439314e49c28dc77320ebe0b086b1c7d07b05b1138267020",
-    "phone-whats-new.png": "64fddf7ec59f9bc2e39200b333b21c7a0a877c5853e06eda91039d7d30b47fda",
+    "phone-whats-new.png": "497edcca3dd0616210dab5c6c8f38b633163fd84e5fc6cbbc85e943ae8af1df7",
     "progress-activity-1.png": "b1e21316fd00262805238d36bd667335210b5a180c51828c4132360733a70326",
     "progress-activity-2.png": "b6dc7b10e812c707ae68f2b811cc70bbf88520e20d6c068b0c7e8adf7c7c77eb",
     "progress-edit.png": "6d5f09a18f55d9d6f4462abb1d8d9c8529aa2e3b54cd73071ad14f33796e0fa1",
@@ -388,7 +388,7 @@
     "weekly-privacy.png": "897df0e931a269d70871aa6807e290bdf20223d2995e0153f2197590dd6975f0",
     "weekly-retained-update.png": "b96729aa22bfc5ca147d792c9dcc1e1b3c763e16249d3cb125f5cf75c85c5943",
     "weekly-update-draft.png": "a08b25df1f622b1216ccc700ffc9b3610d047a8b0b107d2e522f672d361621e1",
-    "whats-new.png": "492a58b268bea8ffe72741a4dbf9659e112b674618b4f1ee2002de3d4786d16b"
+    "whats-new.png": "bb43155e95cb6b94c0484db3b07059cdf6fc92b4f2747bb0638e7c642de6d915"
   },
   "supplied": {
     "jesusfilm-sign-in": {
@@ -423,15 +423,15 @@
       }
     }
   },
-  "pdf": "d372036a131244395bf9297040bd98d3e0b45172faf6d46fad0b1093b4c8ad74",
+  "pdf": "5d1b869e9ce61f32e6179e379d8f9246d50429718d0be6bcbd51d4c370dc3eab",
   "verification": {
-    "generatedAt": "2026-12-15T04:33:38.664Z",
+    "generatedAt": "2026-12-15T23:00:54.420Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
       "client/Guide.tsx": "2a04cd56387e9f740924df4e873a67677f3da6c162bc9dac57b06d80c6287250",
-      "client/WhatsNew.tsx": "ce15c0b75ff381bc9a6981111f7ccce582b5c79c309ed77c0e538aa0cad109fd",
+      "client/WhatsNew.tsx": "a3ae1dbe046a3a5c783d0f0bbd694df115794902c227713049da550a04280ef0",
       "client/browser-diagnostics.ts": "e5616b555dfbbdbc92427199d68d8df38cdc143747bc3b3730bf81c2a2ab3d64",
       "client/coach/CoachPreparing.tsx": "fcaea5aaff1bda71289ddbc9f3b3946c93adc5308d14e1e6daa58129c7d0bbe3",
       "client/coach/CoachWorkspace.tsx": "ecb22be309cdf71478c7d880ce0cf14b2fb908ac5c329cffb8475e44904d2fe1",
@@ -442,7 +442,7 @@
       "client/guide.css": "edf26307fb3cfafaa9477b3b6437b4a83e30ba2dd0ca7ecc19646984022e8e64",
       "client/main.tsx": "2351add26273b792ec3cac1a788c9912d46521ac169e5ff957611b8d1ef5620b",
       "client/style.css": "cf9c9dbcfc34cf5f143cd5366c2db06538eb4359fb8d8905a49bbbff2631ef92",
-      "client/whats-new.css": "44877478c059c53961e00da7b2c82e6aeb7e7be22f107af73ed3612289be848a",
+      "client/whats-new.css": "64276f954f90abaa991765ea593807dffb0666a9d808a9db833b3070dfd7b93d",
       "client/workspace/Account.tsx": "ad0911bc193926e2f59efbe2b282f6e63ccd190f0d53ec83bde31b94a22d252a",
       "client/workspace/AvailabilityNotice.tsx": "a10841f18c5bb450733d13de9a078ac9bc8910455748ad074339cfceae182619",
       "client/workspace/Changelog.tsx": "78ce60e740819e0fea77790f908d90c4b6c951286dc47a1550a5b617001a0c91",
@@ -676,7 +676,7 @@
       "shared/whats-new.ts": "3f41742048bac7a76cc9ab453ed93e6a39dd4f67f77a73a929388956f8a64df4",
       "tools/manual/capture.ts": "873830b455b7e1ae42732f265b4540a899a4ddd3873f10e753f71fd4e17eeb88",
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
-      "tools/manual/content.ts": "ecca5cc520b3c4db9a940844ddbe00da9ab2c45cf0bb415ae738eb2387b3da87",
+      "tools/manual/content.ts": "f425f9af49b429726378814f0180e2fb7f3964bb08bda7aa71e6b0cee0de49d7",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
       "tools/manual/fixtures/weekly-goals/plan.webp": "8c1eb8d8f58b07e74159daac03542785fbc8be932bca8dc9182a853f9156777e",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
