@@ -1,6 +1,6 @@
 # What’s New in Lantern
 
-Agreed for the pilot, pending delivery · 15 December 2026 · [Parent issue #384](https://github.com/JesusFilm/lantern/issues/384) · [Specification PR #383](https://github.com/JesusFilm/lantern/pull/383)
+Agreed for the pilot · 15 December 2026 · [Parent issue #384](https://github.com/JesusFilm/lantern/issues/384) · [Specification PR #383](https://github.com/JesusFilm/lantern/pull/383)
 
 A member following a shared link can see what to try, recognise the change and open it. Engineers decide when to announce a change.
 
@@ -38,7 +38,7 @@ Explain the benefit and how to try it. Support paragraphs, headings, lists, emph
 
 ## WN-06 — Preserve the release illustration
 
-Run `npm run whats-new:capture -- <id>` for a named scene on a real Lantern screen with fictional fixtures. Inspect the WebPs, run `npm run whats-new:check` and commit the reviewed files beside the Markdown. A failed capture leaves prior files intact. Replacement requires explicit intent. Capturing another entry or refreshing the QA manual leaves historical images untouched.
+Follow the [contributor guide](../development/whats-new.md). Run `npm run whats-new:capture -- <id>` for a named scene on a real Lantern screen with fictional fixtures. Inspect the WebPs, run `npm run whats-new:check` and commit the reviewed files beside the Markdown. A failed capture leaves prior files intact. Replacement requires explicit intent. Capturing another entry or refreshing the QA manual leaves historical images untouched.
 
 ## WN-07 — Pilot boundary
 

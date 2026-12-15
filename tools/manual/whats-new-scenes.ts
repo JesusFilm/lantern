@@ -4,6 +4,14 @@ import type { Shot } from "./manual.js";
 export type AnnouncementShot = Pick<Shot, "id" | "persona" | "device" | "path" | "ready" | "act" | "mode">;
 
 export const announcementScenes: ReadonlyMap<string, AnnouncementShot[]> = new Map([
+  ["introducing-whats-new", [{
+    id: "example",
+    persona: "member",
+    device: "phone",
+    path: "/whats-new",
+    ready: (page) => page.getByRole("heading", { name: "Plan your week", level: 2 }),
+    mode: { kind: "element", target: "#weekly-goals" },
+  }]],
   ["collapsible-sidebar", [{
     id: "collapsed",
     persona: "member",

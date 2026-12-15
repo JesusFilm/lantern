@@ -65,7 +65,7 @@ The synthetic world in [world.ts](../../tools/manual/world.ts) seeds people, dep
 
 ## Separate What’s New captures
 
-The manual and What’s New share the synthetic world and [photograph helper](../../tools/manual/photograph.ts). Regenerating this deck leaves announcement images alone. To try the [example scene](../../tools/manual/whats-new-scenes.ts), create `whats-new/collapsible-sidebar/index.md` referencing `collapsed.webp` and run `npm run whats-new:capture -- collapsible-sidebar` with the same local database and Chromium setup. The file can be missing on first capture. Inspect the WebP for clarity and public-safe fictional data. Only use `--overwrite` to deliberately replace the named entry’s images. CI exercises capture in temporary folders.
+The manual and What’s New share the synthetic world and [photograph helper](../../tools/manual/photograph.ts). Regenerating this deck leaves announcement images alone. Follow the [What’s New guide](whats-new.md) to capture a named entry separately, inspect its WebPs and validate the announcement.
 
 ## Reliable screenshots
 
