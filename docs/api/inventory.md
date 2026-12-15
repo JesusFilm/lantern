@@ -162,6 +162,17 @@ Drafting uses the primary Qwen endpoint only. Weekly goal selections are supplie
 | CHG-6 | Draft entries from a week of merged PRs | R | Active department member | UI | `POST /api/changelog/drafts` | — | — | Streams progress and ephemeral review entries. Sends discovered public/private GitHub context and department products to Qwen. Retry regenerates entries with missing wording or incomplete context, retaining member edits and goal selections; a failed attempt retains the old drafts. Optional `regenerating` PR URLs return replacement entries instead of attaching to retained groups; only discovered PRs are processed. |
 | CHG-7 | Publish reviewed entries | C | Active department member | UI | `POST /api/changelog/batches` | — | — | Validates each entry and commits the batch together. Each entry has its own replay key. |
 
+## Imported availability
+
+| ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| AVL-1 | Read dated department availability | R | Active member; integration uses department-scoped Team API token. `team-availability`, plus `team-api` for bearer reads | UI, integration | `GET /api/team-availability?date=YYYY-MM-DD`, `GET /api/v1/team-availability?date=YYYY-MM-DD` | v1 | candidate | Shared scoped read; dashboard projection omits external identity/record IDs. Source freshness and reconciled evidence included; original source history retained. |
+| AVL-2 | Inspect own imported records and provenance | R | Active member, `team-availability` | UI | `GET /api/my-availability` | — | candidate | No member or department selector. Latest complete snapshot per source. |
+| AVL-3 | Read import settings and connect source identities | R C | Career lead, `team-availability` | Agent setup | `GET /api/availability-settings`, `PUT /api/availability-mappings` | — | candidate | Explicit one-to-one source identities; no display-name guessing. |
+| AVL-4 | Issue, list and revoke availability import credentials | C R U | Career lead, `team-availability` | Agent setup | `GET/POST /api/availability-tokens`, `DELETE /api/availability-tokens/:id` | — | — | Separate 90-day token, digest only; no authority granted by read-only Team API tokens. |
+| AVL-5 | Import a complete availability snapshot | C | Active approved career lead's department-scoped import token, `team-availability` | Integration | `POST /api/v1/availability-imports` | v1 | — | Atomic append-only snapshots, explicit coverage, replay detection and source reconciliation. |
+| AVL-6 | Normalize calendar/Slack collections and publish snapshots | R C | Operator-configured local collector | Integration | `python3 tools/availability/normalize.py`, `python3 tools/availability/publish.py` | Uses AVL-5 | — | Read-only at source; private local keyring configuration; no active schedule yet. |
+
 ## Team API tokens
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |

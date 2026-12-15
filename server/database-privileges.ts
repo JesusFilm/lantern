@@ -104,6 +104,11 @@ export async function grantApplicationPrivileges(db: Database, roles: DatabaseRo
   await db.query(`GRANT SELECT, INSERT ON team_api_tokens TO ${runtime}`);
   await db.query(`GRANT UPDATE (revoked_at) ON team_api_tokens TO ${runtime}`);
   await db.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON team_api_tokens TO ${admin}`);
+  await db.query(`GRANT SELECT, INSERT ON availability_tokens TO ${runtime}`);
+  await db.query(`GRANT UPDATE (revoked_at) ON availability_tokens TO ${runtime}`);
+  await db.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON availability_tokens TO ${admin}`);
+  await db.query(`GRANT SELECT, INSERT ON availability_mappings, availability_imports TO ${runtime}`);
+  await db.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON availability_mappings, availability_imports TO ${admin}`);
   await db.query(`GRANT SELECT, INSERT ON weekly_plans, daily_updates, daily_update_drafts, daily_update_points TO ${runtime}`);
   await db.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON weekly_plans, daily_updates, daily_update_drafts, daily_update_points TO ${admin}`);
   await db.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON coach_checkpoints, focus_review_requests, focus_review_notes, focus_note_reads, focus_request_reads TO ${admin}`);

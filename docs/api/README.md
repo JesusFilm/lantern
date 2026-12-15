@@ -92,3 +92,7 @@ The owner's current goals, reflected in the inventory's MCP column:
 
 - When a change adds, removes or changes a route, `access:ops` command, operator script or other data operation, update its inventory row in the same change.
 - To add an API or MCP path, check that the inventory marks it as wanted, put its logic in a shared domain operation, keep the adapter thin, and test it like other HTTP interfaces: isolated real PostgreSQL schemas, access isolation and failure paths. Update the inventory and the relevant contract document.
+
+## Availability imports
+
+A separate department-scoped credential accepts complete source snapshots; the existing read-only Team API serves dashboard availability. See [availability](availability.md) for setup, identity mapping and snapshot contracts.

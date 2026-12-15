@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+
+test('calendar collection preserves all-day dates, converts exclusive ends and keeps birthdays separate', () => {
+  const result = spawnSync('/usr/bin/python3', ['tools/availability/normalize.py'], { encoding: 'utf8', input: JSON.stringify({
+    source: 'google-calendar', complete: true, observedAt: '2026-12-14T00:00:00.000Z', coverageStart: '2026-12-01', coverageEnd: '2027-01-31',
+    subjects: [{ externalPersonId: 'calendar-sam', aliases: ['Sam'] }],
+    events: [
+      { id: 'leave-sam', summary: 'Sam Out', status: 'confirmed', event_type: 'default', transparency: 'transparent', start_date: '2026-12-11', end_date: '2026-12-15' },
+      { id: 'birthday-sam-20261214', summary: 'Birthday - Sam', status: 'confirmed', event_type: 'default', start_date: '2026-12-14', end_date: '2026-12-15' },
+      { id: 'office-day', summary: 'DS In Office Day', status: 'confirmed', start_date: '2026-12-14', end_date: '2026-12-15' },
+      { id: 'cancelled', summary: 'Sam Out', status: 'cancelled', start_date: '2026-12-20', end_date: '2026-12-21' },
+    ],
+  }) });
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.complete, true);
+  assert.deepEqual(output.records, [
+    { sourceId: 'leave-sam', externalPersonId: 'calendar-sam', kind: 'out-of-office', startDate: '2026-12-11', endDate: '2026-12-14' },
+    { sourceId: 'birthday-sam-20261214', externalPersonId: 'calendar-sam', kind: 'birthday', startDate: '2026-12-14', endDate: '2026-12-14' },
+  ]);
+  assert.ok(!result.stdout.includes('Sam'), 'person names and original titles are not imported');
+});
+
+test('incomplete calendar pages and ambiguous Slack notices cannot produce a clearing snapshot', () => {
+  for (const input of [
+    { source: 'google-calendar', complete: true, next_page_token: 'more-pages', events: [] },
+    { source: 'slack', complete: true, channelId: 'C02KWLU5DRT', observedAt: '2026-12-14T00:00:00.000Z', coverageStart: '2026-12-14', coverageEnd: '2026-12-14', subjects: [{ externalPersonId: 'U_SYNTHETIC' }], messages: [{ ts: '1797192000.000000', user: 'U_SYNTHETIC', text: 'I will be offline for a short while today.' }] },
+  ]) {
+    const result = spawnSync('/usr/bin/python3', ['tools/availability/normalize.py'], { encoding: 'utf8', input: JSON.stringify(input) });
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+  }
+});
+
+test('Slack collection anchors today to the message date and extracts only explicit availability', () => {
+  const result = spawnSync('/usr/bin/python3', ['tools/availability/normalize.py'], { encoding: 'utf8', input: JSON.stringify({
+    source: 'slack', complete: true, observedAt: '2026-12-14T00:00:00.000Z', coverageStart: '2026-12-14', coverageEnd: '2026-12-14',
+    channelId: 'C02KWLU5DRT', subjects: [{ externalPersonId: 'U_SYNTHETIC' }], messages: [
+      { ts: '1797192000.000000', user: 'U_SYNTHETIC', text: 'I’m working from home today. I’ll be offline from 10:30 am to 1 pm. I’ll make up the time afterwards.' },
+      { ts: '1797105600.000000', user: 'U_SYNTHETIC', text: 'Offline for a short while today.' },
+    ],
+  }) });
+  assert.equal(result.status, 0, result.stderr);
+  const records = JSON.parse(result.stdout).records;
+  assert.equal(records.length, 2);
+  assert.deepEqual(records.map((record: {kind: string}) => record.kind), ['remote', 'offline']);
+  assert.equal(records[0].startDate, '2026-12-14');
+  assert.equal(records[1].startTime, '10:30');
+  assert.equal(records[1].endTime, '13:00');
+  assert.ok(!result.stdout.includes('make up'));
+});

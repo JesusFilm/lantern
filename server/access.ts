@@ -24,6 +24,7 @@ import type { GitHubConnection } from './github.js';
 import { githubAvatarRoutes } from './github-avatar-http.js';
 import type { AvatarOptions } from './github-avatars.js';
 import { teamAPIRoutes } from './team-api-http.js';
+import { availabilityRoutes } from './availability-http.js';
 import { teamWeeklyRoutes } from './team-weekly-http.js';
 import { teamPointsRoutes } from './team-points-http.js';
 import { weeklyRoutes } from './weekly-http.js';
@@ -57,7 +58,8 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   });
   router.use((req, _res, next) => {
     if (req.headers.authorization && !req.path.startsWith("/api/v1/")) return next(new AccessError(401, "Bearer tokens are accepted only by the read-only team API."));
-    if (req.method !== 'GET' && req.headers.origin !== config.origin) return next(new AccessError(403, 'Request origin is not allowed.'));
+    const availabilityImport = req.method === 'POST' && req.path === '/api/v1/availability-imports' && /^Bearer \S+$/i.test(req.headers.authorization ?? '') && !req.headers.origin;
+    if (req.method !== 'GET' && req.headers.origin !== config.origin && !availabilityImport) return next(new AccessError(403, 'Request origin is not allowed.'));
     next();
   });
   async function currentUser(req: Request) {
@@ -201,6 +203,7 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   router.use(directionRoutes(db, requireUser));
   router.use(weeklyRoutes(db, requireUser, coachAdmission, features, config.now, () => config.slack?.goalCoaching?.memberIds, config.coach));
   router.use(teamWeeklyRoutes(db, requireUser));
+  router.use(availabilityRoutes(db, requireUser, features));
   router.use(teamPointsRoutes(db, requireUser, features, '/api/team-points', config.now));
   router.use(teamAPIRoutes(db, requireUser, features, config.githubAvatars, config.localUserId, config.now, config.slack));
   router.use(githubAvatarRoutes(db, requireUser, config.githubAvatars));

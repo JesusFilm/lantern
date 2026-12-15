@@ -51,6 +51,7 @@ export function Sidebar({ session, activePage, onNavigate, hrefForPage }: {
       { id: "focuses", label: "Position focuses", icon: FileText },
       ...(session.department ? [{ id: "week", label: "My week", icon: CalendarDays }] : []),
       ...(session.department ? [{ id: "team", label: "My team", icon: UsersRound }] : []),
+      ...(session.department && session.features.includes("team-availability") ? [{ id: "availability", label: "My availability", icon: CalendarDays }] : []),
       ...(session.department && session.features?.includes("changelog") ? [{ id: "changelog", label: "Changelog", icon: NotebookText }] : []),
       ...(session.department?.role === "career-lead" ? [{ id: "reviews", label: "Review requests", icon: ClipboardCheck }] : []),
       { id: "guide", label: "Guide", icon: BookOpen },
