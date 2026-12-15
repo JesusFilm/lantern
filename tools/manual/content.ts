@@ -152,6 +152,28 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "feature",
+        title: "What’s New in Lantern",
+        roles: ["Member", "Career lead"],
+        summary: "Open /whats-new directly to read product updates. All active members see the same list. There’s no sidebar entry or feature flag.",
+        tryIt: [
+          "Visit /whats-new signed out. Sign in and check you return to the page.",
+          "Follow a title link and reload on your phone.",
+          "Tab to an action, open it and go back.",
+          "Choose **Back to Lantern**.",
+        ],
+        check: [
+          "Newest dates come first. The linked title stays in view.",
+          "Missing links reveal no details. If an image fails, its description remains.",
+          "An empty list differs from a failed load with **Try again**.",
+          "After membership ends, reload the page, feed and image. Each denies access.",
+        ],
+        shots: [
+          { id: "whats-new", persona: "member", path: "/whats-new", ready: heading("Plan your week", 2), mode: { kind: "viewport", crop: ".updates" }, caption: "Example announcements and a link to My week" },
+          { id: "phone-whats-new", persona: "member", device: "phone", path: "/whats-new", ready: heading("Plan your week", 2), caption: "Shared page" },
+        ],
+      },
+      {
+        kind: "feature",
         title: "Sidebar navigation",
         roles: ["Member", "Career lead"],
         summary: "The Lantern mark and icons identify the main destinations. Navigation flag: sidebar-collapse; hidden in production until released.",

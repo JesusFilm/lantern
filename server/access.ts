@@ -85,9 +85,12 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     if (!config.provider || config.hostingOnly || 'signInError' in req.query || await currentUser(req)) return next();
     res.redirect('/auth/jesusfilm');
   });
-  router.get('/auth/jesusfilm', async (_req, res) => {
+  router.get('/auth/jesusfilm', async (req, res) => {
     if (config.hostingOnly || !config.provider) throw new AccessError(503, 'Jesus Film sign-in is not configured.', true);
-    const state = random(), nonce = random(), verifier = random();
+    // The entire state is bound to a single login attempt and browser.
+    // A dot cannot occur in the ordinary base64url state.
+    const state = (req.query.from === 'whats-new' ? 'news.' : '') + random();
+    const nonce = random(), verifier = random();
     await db.query('DELETE FROM login_attempts WHERE expires_at<=now()');
     await db.query("INSERT INTO login_attempts VALUES($1,$2,$3,now()+interval '10 minutes')", [hash(state), nonce, verifier]);
     res.cookie(loginCookie, state, { ...options, maxAge: 600000 });
@@ -111,7 +114,7 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
       return res.redirect('/?signInError=1');
     }
     res.cookie(sessionCookie, token, { ...options, maxAge: 7 * 86400000 });
-    res.redirect('/');
+    res.redirect(state.startsWith('news.') ? '/whats-new' : '/');
   });
   router.post('/api/sign-out', async (req, res) => {
     const token = cookie(req, sessionCookie);
@@ -119,10 +122,32 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     res.clearCookie(sessionCookie, options).sendStatus(204);
   });
   const announcements = config.whatsNew ?? packagedAnnouncements();
-  // Match the raw path without Express decoding untrusted path parameters.
-  router.get(/^\/whats-new(?:\.json|\/images)/i, async (req, res) => {
+  async function authorizeAnnouncements(req: Request) {
     const user = await requireUser(req);
     await requireWhatsNewMember(db, user.id);
+  }
+  router.get(/^\/whats-new$/, async (req, res, next) => {
+    try {
+      await authorizeAnnouncements(req);
+    } catch (error) {
+      if (error instanceof AccessError && error.status === 401 && config.provider && !config.hostingOnly) {
+        // Clear the incoming fragment before leaving Lantern for sign-in.
+        return res.redirect('/auth/jesusfilm?from=whats-new#');
+      }
+      if (error instanceof AccessError && error.status === 403) {
+        return res.status(403).type('html').send(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Access required — Lantern</title><main><h1>Access required</h1>
+          <p>Only active department members can read these updates.</p><a href="/">Back to Lantern</a></main></html>`);
+      }
+      throw error;
+    }
+    // Use the same document in Vite and the compiled static client.
+    req.url = '/index.html';
+    next();
+  });
+  // Match the raw path without Express decoding untrusted path parameters.
+  router.get(/^\/whats-new(?:\.json|\/images)/i, async (req, res) => {
+    await authorizeAnnouncements(req);
     if (req.path === '/whats-new.json') {
       return res.json(whatsNewFeed(await announcements.entries(), config.origin));
     }

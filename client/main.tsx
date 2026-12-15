@@ -1,3 +1,4 @@
+import { WhatsNew } from "./WhatsNew.js";
 import { observeBrowserErrors } from './browser-diagnostics.js';
 import { useAppearance } from "./workspace/appearance.js";
 import {CoachWorkspace} from "./coach/CoachWorkspace.js";
@@ -243,8 +244,12 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(
+const mount = document.getElementById("root")!;
+const whatsNew = location.pathname === "/whats-new";
+// The slug "root" is a valid announcement fragment.
+if (whatsNew) mount.removeAttribute("id");
+createRoot(mount).render(
   <StrictMode>
-    <App />
+    {whatsNew ? <WhatsNew /> : <App />}
   </StrictMode>,
 );

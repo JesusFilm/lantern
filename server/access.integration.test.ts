@@ -95,6 +95,23 @@ test('OIDC boundary, persistent access, assignment restrictions and browser jour
       assert.equal((await request('/lantern.svg')).status, 200);
       assert.equal((await request('/api/focuses')).status, 401);
     });
+    await t.test('What’s New binds only its fixed return to the validated login attempt', async () => {
+      nextIdentity = 'lead';
+      const page = await request('/whats-new?signInError=1&returnTo=//example.test');
+      assert.equal(page.status, 302);
+      assert.equal(page.headers.get('cache-control'), 'private, no-store');
+      assert.doesNotMatch(await page.text(), /id="root"/);
+      const start = await request(page.headers.get('location')!);
+      const cookie = start.headers.get('set-cookie')!.split(';')[0]!;
+      const callback = start.headers.get('location')!;
+      const signedIn = await request(callback + '&returnTo=//example.test', cookie);
+      assert.equal(signedIn.headers.get('location'), '/whats-new');
+      assert.equal((await request(callback, cookie)).headers.get('location'), '/?signInError=1');
+      const ordinary = await request('/auth/jesusfilm?from=//example.test');
+      const result = await request(ordinary.headers.get('location')! + '&from=whats-new',
+        ordinary.headers.get('set-cookie')!.split(';')[0]!);
+      assert.equal(result.headers.get('location'), '/');
+    });
     await t.test('server entry honors valid sessions, expiry and revoked admission', async () => {
       const account = await login('other');
       assert.equal((await request('/', account.cookie)).status, 200);
@@ -134,6 +151,9 @@ test('OIDC boundary, persistent access, assignment restrictions and browser jour
         await page.goto(origin + '/?page=guide');
         const { expect } = await import('@playwright/test');
         await expect(page.getByRole('heading', { name: 'Identity provider' })).toBeVisible();
+        await page.goto(origin + '/whats-new#example');
+        await expect(page.getByRole('heading', { name: 'Identity provider' })).toBeVisible();
+        assert.equal(page.url(), authorizationPage);
         assert.deepEqual(assets, [], 'Lantern must redirect before its application or appearance scripts load');
       } finally {
         authorizationPage = undefined;
@@ -174,6 +194,19 @@ test('OIDC boundary, persistent access, assignment restrictions and browser jour
       assert.equal((await request('/api/department/members', member.cookie, { userId: memberId })).status, 403);
       const department = await (await request('/api/department', lead.cookie)).json() as { members: { id: string }[] };
       assert.equal(department.members.filter((u: { id: string }) => u.id === memberId).length, 1);
+    });
+    await t.test('a signed-out member returns to the fixed page through Vite', async () => {
+      const entryBrowser = await chromium.launch();
+      try {
+        nextIdentity = 'member';
+        const page = await entryBrowser.newPage();
+        const response = await page.goto(origin + '/whats-new?returnTo=//example.test#example');
+        assert.equal(page.url(), origin + '/whats-new');
+        assert.equal(response!.headers()['cache-control'], 'private, no-store');
+        await page.getByRole('heading', { name: 'What’s New in Lantern' }).waitFor();
+      } finally {
+        await entryBrowser.close();
+      }
     });
     await t.test('backend removal retains membership history and immediately blocks existing sessions and rejoining', async () => {
       await removeMember(admin, memberId);
