@@ -242,3 +242,138 @@ test("QA examples use one current period and dated goal in both focus and review
     }
   } finally { await f.close(); }
 });
+
+const now = () => new Date("2026-12-13T12:00:00Z"); // Monday in Auckland.
+const participants = ["sharon", "sushma", "esther", "judy"].map(name => name + "@example.test");
+const judy = participants[3]!;
+const thisWeek = "2026-12-14";
+
+async function registeredQa(t: import("node:test").TestContext) {
+  const f = await coachingFixture(undefined, undefined, { now });
+  t.after(() => f.close());
+  for (const email of participants) {
+    const id = randomUUID();
+    await f.admin.query("INSERT INTO users(id,google_sub,email,name) VALUES($1,$1::uuid::text,$2,'QA')", [id, email]);
+    await f.admin.query("INSERT INTO approved_emails VALUES($1)", [email]);
+    await f.admin.query("INSERT INTO sessions VALUES($1,$2,now()+interval '1 hour')", [hash(email), id]);
+  }
+  await resetQaDepartment(f.migration, { participants, lead: participants[0], now });
+  async function addGoal(email: string, week: string, version = 0) {
+    const saved = await f.request(email, "/api/weeks/" + week + "/plans", "POST", {
+      version, goals: [{ text: "Private goal", visibility: "private", links: [] }],
+    });
+    assert.equal(saved.status, 201);
+  }
+  async function read(email: string, path: string) {
+    const response = await f.request(email, path);
+    assert.equal(response.status, 200);
+    return response.json();
+  }
+  const week = (date: string) => read(judy, "/api/weeks/" + date);
+  const focuses = () => read(judy, "/api/focuses");
+  const others = () => Promise.all(participants.slice(0, 3).map(email => Promise.all([
+    read(email, "/api/focuses"), read(email, "/api/weeks/" + thisWeek), read(email, "/api/department/direction"),
+  ])));
+  for (const email of participants) await addGoal(email, thisWeek);
+  return { ...f, addGoal, week, focuses, others, read };
+}
+
+test("clearing Judy's recent goals disables suggestions for her alone and keeps plan and update history", async t => {
+  const f = await registeredQa(t);
+  const availability = () => f.read(judy, "/api/weekly-lookback/availability");
+  const recent = ["2026-11-23", "2026-11-30", "2026-12-07", thisWeek];
+  const older = "2026-11-16", future = "2026-12-21";
+  for (const date of [older, ...recent.slice(0, 3), future]) await f.addGoal(judy, date);
+  const posted = await f.request(judy, "/api/weeks/" + thisWeek + "/updates", "POST",
+    { date: thisWeek, planVersion: 1, body: "QA update", goalStatuses: [] });
+  assert.equal(posted.status, 201);
+  const before = await f.week(thisWeek);
+  const preserved = () => Promise.all([f.week(older), f.week(future), f.focuses(), f.others()]);
+  const untouched = await preserved();
+  assert.deepEqual(await availability(), { hasHistory: true });
+
+  const clear = () => resetQaDepartment(f.migration, { participants, now, action: "clear-judy-recent-goals", judy });
+  await clear();
+  assert.deepEqual(await availability(), { hasHistory: false });
+  await clear();
+  for (const date of recent) {
+    const saved = await f.week(date);
+    assert.equal(saved.plans.length, 2);
+    assert.deepEqual(saved.plans[1].goals, []);
+  }
+  const after = await f.week(thisWeek);
+  assert.deepEqual(after.plans[0], before.plans[0]);
+  assert.deepEqual(after.updates, before.updates);
+  assert.deepEqual(await preserved(), untouched);
+
+  await f.addGoal(judy, thisWeek, 2);
+  assert.deepEqual(await availability(), { hasHistory: true });
+});
+
+test("clearing Judy's position focuses removes her reviews without reseeding or touching weekly plans", async t => {
+  const f = await registeredQa(t);
+  const before = await f.focuses();
+  assert.equal(before.length, 3);
+  const reviews = async () => (await f.migration.query(
+    "SELECT id FROM focus_review_requests WHERE focus_id=ANY($1::uuid[])",
+    [before.map((focus: { id: string }) => focus.id)],
+  )).rowCount;
+  assert.equal(await reviews(), 2);
+  const linked = await f.request(judy, "/api/weeks/" + thisWeek + "/plans", "POST", {
+    version: 1, goals: [{ text: "Review release", links: [{ kind: "focus", focusId: before[0].id }] }],
+  });
+  assert.equal(linked.status, 201);
+  const preserved = () => Promise.all([f.week(thisWeek), f.others()]);
+  const untouched = await preserved();
+
+  const clear = () => resetQaDepartment(f.migration, { participants, action: "clear-judy-focuses", judy });
+  await clear();
+  assert.deepEqual(await f.focuses(), []);
+  assert.equal(await reviews(), 0);
+  await clear();
+  assert.deepEqual(await f.focuses(), []);
+  assert.deepEqual(await preserved(), untouched);
+
+  await resetQaDepartment(f.migration, { participants, now });
+  assert.equal((await f.focuses()).length, 3);
+});
+
+test("Judy-only actions refuse a missing, suspended or non-member account without falling back to a full restore", async t => {
+  const f = await registeredQa(t);
+  const preserved = () => Promise.all([f.focuses(), f.week(thisWeek), f.others()]);
+  const untouched = await preserved();
+  for (const action of ["clear-judy-recent-goals", "clear-judy-focuses"] as const) {
+    for (const target of ["absent@example.test", participants[0]!]) {
+      await assert.rejects(resetQaDepartment(f.migration, { participants, action, judy: target }), /active QA member/);
+    }
+    await f.migration.query("UPDATE users SET suspended_at=now() WHERE email=$1", [judy]);
+    await assert.rejects(resetQaDepartment(f.migration, { participants, action, judy }), /active QA member/);
+    await f.migration.query("UPDATE users SET suspended_at=NULL WHERE email=$1", [judy]);
+  }
+  assert.deepEqual(await preserved(), untouched);
+});
+
+test("Judy's weekly reset follows her own Monday boundary and skips weeks without goals", async t => {
+  const f = await registeredQa(t);
+  // Still Sunday in Los Angeles. The Auckland current week is in her future.
+  await f.migration.query(`INSERT INTO slack_preferences(user_id, department_id, timezone, workdays)
+    SELECT u.id,m.department_id,'America/Los_Angeles','[1]' FROM users u JOIN memberships m ON m.user_id=u.id WHERE u.email=$1`, [judy]);
+  await f.addGoal(judy, "2026-11-16");
+  const future = await f.week(thisWeek);
+  const available = () => f.read(judy, "/api/weekly-lookback/availability");
+  assert.deepEqual(await available(), { hasHistory: true });
+  await resetQaDepartment(f.migration, { participants, now, action: "clear-judy-recent-goals", judy });
+  assert.deepEqual(await available(), { hasHistory: false });
+  assert.deepEqual(await f.week(thisWeek), future);
+  assert.deepEqual((await f.week("2026-12-07")).plans, []);
+});
+
+test("a foreign review on Judy's focus prevents the entire deletion", async t => {
+  const f = await registeredQa(t);
+  const focuses = await f.focuses();
+  await f.migration.query(`INSERT INTO focus_review_notes(id, request_id, author_id, body)
+    SELECT $1,id,$2,'Foreign note' FROM focus_review_requests WHERE focus_id=ANY($3::uuid[]) LIMIT 1`,
+    [randomUUID(), f.ids.outsider, focuses.map((focus: { id: string }) => focus.id)]);
+  await assert.rejects(resetQaDepartment(f.migration, { participants, judy, action: "clear-judy-focuses" }), /unexpected note author/i);
+  assert.deepEqual(await f.focuses(), focuses);
+});
