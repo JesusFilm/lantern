@@ -49,17 +49,17 @@
   font-weight: 600;
   color: var(--accent);
 }
-.update-expanded h3 {
+.update-title {
   margin: .6rem 0 .4rem;
   font-size: clamp(1.45rem, 4vw, 1.9rem);
   line-height: 1.25;
   letter-spacing: -.025em;
 }
-.update-expanded h3 a {
+.update-title a {
   color: inherit;
   text-decoration: none;
 }
-.update-expanded h3 svg {
+.update-title svg {
   color: var(--accent);
   vertical-align: middle;
 }
@@ -169,4 +169,19 @@ body:has(.updates) {
 @media (max-width: 920px) {
   .update-month { grid-template-columns: minmax(0, 1fr); padding-left: 1.7rem; gap: 1.5rem; }
   .update-month > h2 { margin-left: -1.7rem; }
+}
+
+/* The reading palette also applies to failure states under a dark app theme. */
+body:has(.updates) main.updates [role="alert"] {
+  background: var(--surface);
+  color: var(--ink);
+}
+body .updates button {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--border);
+}
+body .updates button:hover {
+  background: var(--surface-subtle);
+  color: var(--ink);
 }

@@ -164,3 +164,35 @@ test('a full story stays readable on a white phone page when its image is missin
   await expect(page.getByText('See how', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Show less', { exact: true })).toHaveCount(0);
 });
+
+test('dark device preferences retain readable session alerts and retry hover', async t => {
+  let fail = true;
+  const { f, page } = await visit(t, async () => {
+    if (fail) throw Error('unavailable');
+    return [focus];
+  });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/whats-new');
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await retry.hover();
+  await expect(retry).toHaveCSS('background-color', 'rgb(245, 248, 250)');
+  await expect(retry).toHaveCSS('color', 'rgb(25, 51, 78)');
+  fail = false;
+  await retry.click();
+  await expect(page.getByRole('article')).toBeVisible();
+  await f.admin.query('UPDATE sessions SET expires_at=now() WHERE user_id=$1', [f.ids.member]);
+  await page.evaluate("window.dispatchEvent(new Event('focus'))");
+  await expect(page.getByRole('alert')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.getByRole('link', { name: 'Sign in again' })).toHaveCSS('color', 'rgb(0, 117, 138)');
+});
+
+test('authored third-level headings stay below the announcement title', async t => {
+  const { page } = await visit(t, async () => [{
+    ...focus, body: [{ type: 'markdown', markdown: '### Steps\n\nChoose a goal.' }],
+  }]);
+  await page.goto('/whats-new');
+  await expect(page.getByRole('heading', { name: focus.title, level: 3 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Steps', level: 4 })).toBeVisible();
+  assert.equal(await page.getByRole('heading', { name: 'Steps' }).evaluate(el =>
+    parseFloat(getComputedStyle(el).fontSize) < parseFloat(getComputedStyle(document.querySelector('article h3')!).fontSize)), true);
+});

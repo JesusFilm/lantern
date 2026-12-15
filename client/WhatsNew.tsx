@@ -43,14 +43,14 @@ function Update({ entry, target }: { entry: WhatsNewEntry; target: string }) {
         <time dateTime={entry.date}>{calendar.format(new Date(entry.date))}</time>
         <span>{labels[entry.type]}</span>
       </div>
-      <h3 aria-label={entry.title}>
+      <h3 className="update-title" aria-label={entry.title}>
         <a href={entry.url} aria-label={'Permalink to ' + entry.title}>
           {entry.title} <Link2 aria-hidden="true" size={20} />
         </a>
       </h3>
       <p className="update-summary">{entry.summary}</p>
       {entry.body.map((block, index) => block.type === 'markdown'
-        ? <Markdown key={index} components={{ h1: 'h4', h2: 'h4' }} skipHtml>{block.markdown}</Markdown>
+        ? <Markdown key={index} components={{ h1: 'h4', h2: 'h4', h3: 'h4' }} skipHtml>{block.markdown}</Markdown>
         : <Screenshot key={entry.images[block.index]!.url} {...entry.images[block.index]!} />)}
       {entry.action && <a className="update-action" href={entry.action.url}>
         {entry.action.label} <ArrowRight size={18} aria-hidden="true" />
