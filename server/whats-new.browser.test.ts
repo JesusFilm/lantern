@@ -193,6 +193,6 @@ test('authored third-level headings stay below the announcement title', async t 
   await page.goto('/whats-new');
   await expect(page.getByRole('heading', { name: focus.title, level: 3 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Steps', level: 4 })).toBeVisible();
-  assert.equal(await page.getByRole('heading', { name: 'Steps' }).evaluate(el =>
-    parseFloat(getComputedStyle(el).fontSize) < parseFloat(getComputedStyle(document.querySelector('article h3')!).fontSize)), true);
+  await expect(page.getByRole('heading', { name: 'Steps' })).toHaveCSS('font-size', '18px');
+  await expect(page.getByRole('heading', { name: focus.title })).not.toHaveCSS('font-size', '18px');
 });
