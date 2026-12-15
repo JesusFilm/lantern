@@ -154,7 +154,7 @@ export const chapters: Chapter[] = [
         kind: "feature",
         title: "What’s New in Lantern",
         roles: ["Member", "Career lead"],
-        summary: "Open /whats-new directly to read product updates. All active members see the same list. There’s no sidebar entry or feature flag.",
+        summary: "What’s New replaces the department Changelog. All active members share one list at /whats-new. No sidebar link or flag.",
         tryIt: [
           "Visit /whats-new signed out. Sign in and check you return to the page.",
           "Follow a title link and reload on your phone.",
@@ -286,36 +286,15 @@ export const chapters: Chapter[] = [
         tryIt:["Open **My team**; browse weeks and return to today.","Compare dates and the elapsed time under names.","Check weekly circles and today’s crowns; return tomorrow."],
         check:["Only active peers and permitted goals appear.","Missing updates show No update yet.","Completed goals stay last, without a leading gap.","Crowns reset daily; weekly totals remain. Check Retry."],
         shots:[{id:"team-updates",publishing:true,publishingHistory:true,mutates:true,persona:"member",path:"/?page=team&week=2026-11-02",act:async(p)=>{await p.clock.setFixedTime(new Date("2026-11-05T10:00:00+13:00"));await p.reload();},ready:(p)=>p.getByRole("heading",{name:"My team",exact:true}),mode:{kind:"viewport",crop:".workspace"},caption:"Latest weekly team updates"}]},
-      {kind:"feature",title:"Department changelog",roles:["Member","Career lead"],summary:"Share what changed and why it helps. The changelog flag is hidden in production until released.",
-        tryIt:["Choose Write an entry. Select a week and product.","Choose a PR, enter a title, change and benefit, then publish.","Check Team and Mine.","Edit in two tabs and save each in turn."],
-        check:["Suggestions match your username and week. Retry partial searches. Correct missing PR links.","Only verified default-branch merges publish. Retrying publishes once. A stale edit keeps your draft.","Peers see PR titles and reuse products. Only authors edit. Former members’ entries stay."],
-        shots:[{id:"changelog-editor",mutates:true,persona:"member",path:"/?page=changelog",act:async(p)=>{await p.request.patch(new URL("/api/integrations/github/profile",p.url()).href,{data:{username:"manual-member"},headers:{Origin:new URL(p.url()).origin}});await p.getByRole("button",{name:"Write an entry"}).click();await p.getByRole("checkbox",{name:"Publish the release recovery guide"}).check();await p.getByLabel("Title",{exact:true}).fill("Document caption recovery");await p.getByLabel("What changed").fill("Added steps to restore missing captions.");await p.getByLabel("Why it helps").fill("Editors can restore captions for viewers.");},ready:p=>p.getByRole("link",{name:"Improve caption contrast"}),mode:{kind:"tall",crop:".workspace"},caption:"Write a manual changelog entry"}]},
-      {kind:"feature",title:"Draft a weekly changelog with AI",roles:["Member","Career lead"],
-        summary:"Review grouped updates from merged PRs. The changelog flag is hidden in production until released.",
-        tryIt:["Choose Draft with AI and save your GitHub username if prompted.","Check the PRs for each change. Edit the product, type, week and benefit.","Link saved weekly goals if relevant, then choose Publish all."],
-        check:["Related PRs share an outcome; unrelated work stays separate. Review the wording and type.","Public and private PRs supply context. Review Why it helps.",
-          "Retry incomplete drafts; edits and goals survive, including on failure.","A failed publication keeps the batch open. Discard all leaves no saved entries."],
-        shots:[{id:"changelog-ai",persona:"member",mutates:true,path:"/?page=changelog",act:async p=>{
-          await p.request.patch(new URL("/api/integrations/github/profile",p.url()).href,{data:{username:"manual-member"},headers:{Origin:new URL(p.url()).origin}});
-          await p.getByRole("button",{name:"Draft with AI"}).click();
-        },ready:p=>p.getByRole("link",{name:"Improve caption contrast"}),mode:{kind:"tall",crop:".workspace"},caption:"Review a suggested changelog entry"}]},
-      {kind:"feature",title:"Link a changelog entry to weekly goals",roles:["Member","Career lead"],
-        summary:"Weekly goal links are optional. The changelog flag is hidden in production until released.",
-        tryIt:["Choose an entry week and check a goal from that week.","Open the published snippet to read its formatted description. Press Escape to return.","Rename the goal in My Week. Edit the entry and check that it still shows the linked title.","Compare the entry as its author, a peer and a career lead."],
-        check:["Only the author sees a restricted link and its lock.","Tightening privacy hides a historical link from peers and leads. Widening it keeps an originally restricted link private.","Unlinking leaves goal progress unchanged."],
-        shots:[{id:"changelog-goal-panel",persona:"member",mutates:true,path:"/?page=changelog",act:async(p)=>{
-          const post=async(path:string,data:unknown)=>{
-            const res=await p.request.post(new URL(path,p.url()).href,{data,headers:{Origin:new URL(p.url()).origin}});
-            if(!res.ok()) throw new Error(`Goal panel fixture failed with HTTP ${res.status()}`);
-            return res.json();
-          };
-          const week="2026-11-02", text="Review caption recovery with the release team";
-          const plan=await post(`/api/weeks/${week}/plans`,{version:1,goals:[{text,visibility:"private",description:"Walk through the **recovery steps** and record any instructions that need clarification.",links:[]}]});
-          const product=await post("/api/changelog/products",{name:"Film library"});
-          await post("/api/changelog/entries",{publicationKey:"369c2125-00f4-4b21-80e2-f453bf65ee33",week,productId:product.id,title:"Document caption recovery",changed:"Added steps to restore missing captions.",benefit:"Editors can restore captions for viewers.",links:["https://github.com/JesusFilm/library/pull/12"],goalIds:[plan.plans.at(-1).goals[0].id]});
-          await p.reload();
-          await p.getByRole("button",{name:new RegExp(text)}).click();
-        },ready:p=>p.getByText("Only you can see this goal link."),mode:{kind:"viewport"},caption:"The author reads a restricted goal from the changelog"}]},
+      {kind:"feature",title:"Availability on team cards",roles:["Member","Career lead"],summary:"Approved leave, working location, offline intervals and birthdays. Flag: team-availability; hidden in production until released.",
+        tryIt:["Open **My team** in the current week.","Compare leave dates and working-from-home notices.","Check a birthday and an offline interval."],
+        check:["Matching full-day calendar/payroll absence appears once; birthday stays separate.","Dashboard API: dated notices, same Team API token; no payroll IDs. Requires team-api too.","Partial leave shows its quantity without invented times; historical weeks hide today's notices.","Overdue imports are identified; updates and goals stay visible."],
+        shots:[{id:"team-availability",persona:"member",path:"/?page=team&week=2026-11-02",ready:(p)=>p.getByText("Birthday today",{exact:true}),mode:{kind:"frames",crop:".workspace",maxFrames:2},caption:"Source-attributed notices alongside weekly updates"}]},
+      {kind:"feature",title:"My imported availability",roles:["Member","Career lead"],summary:"Inspect records imported on your behalf. Flag: team-availability; hidden in production until released.",
+        tryIt:["Open **My availability**.","Review record titles and dates.","Use the source icon to open the original record when linked."],
+        check:["Only your own records; no teammate selector.","Matching payroll/calendar absences combine, keeping both source icons.","Dates within the rolling 12-month window omit the year; others use '27.","Dates sit below titles on the left: 10:30am - 1pm | 2 Nov. No helper text or import setup controls."],
+        shots:[{id:"my-availability",persona:"member",path:"/?page=availability",ready:(p)=>p.getByRole("heading",{name:"My availability",exact:true}),mode:{kind:"frames",crop:".workspace",maxFrames:2},caption:"Record titles, dates and source icons"},
+          {id:"my-availability-phone",persona:"member",device:"phone",path:"/?page=availability",ready:(p)=>p.getByRole("heading",{name:"My availability",exact:true}),caption:"Records and source icons on a phone"}]},
       {kind:"feature",title:"Team API access",roles:["Member","Career lead"],summary:"Issue a read-only integration token for your department. Flag: team-api; hidden in production until released.",
         tryIt:["Open **Account → Team API access**.","Name and create a token; copy its one-time value privately.","Use it from the integration backend, then revoke it."],
         check:["Reload hides the full token; its name remains listed.","Revocation, expiry and ended membership stop access.","The token cannot edit data or read another department.","Slack reads require an operator-selected public channel."],

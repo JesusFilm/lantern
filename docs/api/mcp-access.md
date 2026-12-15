@@ -6,7 +6,7 @@
 
 **First time?** Ask the owner to [approve your exact email](#owner-authorization) first. Then sign in to the [staging app](https://lantern-staging.up.railway.app) or [production app](https://ds-lantern.jesusfilm.org) through JFP One to link your account. For member access, confirm enrollment and the desired grants. Register one entry below, log in with that same JFP One account and [test access](#test-access).
 
-> **Production rollout.** Follow the [schema 31 release](../operations/releasing.md#review-requests-schema-31). Keep `member-send-mcp` off in production until owner activation. Preserve the existing read and draft settings. Test on staging with synthetic data first.
+> **Production rollout.** Follow the [schema 33 release](../operations/releasing.md#review-requests-through-mcp). Keep `member-send-mcp` off in production until owner activation. Preserve the existing read and draft settings. Test on staging with synthetic data first.
 
 ## Choose a connection
 
@@ -175,7 +175,7 @@ Verify **Staging Lantern**, **Read my position focuses**, **Edit my position foc
 
 ## Add Send to an existing login
 
-1. Check the [environment and scope table](#choose-a-connection). Verify [Forge Auth](https://github.com/JesusFilm/forge/pull/3725), Lantern schema 31 and the matching rollout. Save the original settings and [audit the grants](#audit-grants) privately. Keep the admin and read-only control connections unchanged.
+1. Check the [environment and scope table](#choose-a-connection). Verify [Forge Auth](https://github.com/JesusFilm/forge/pull/3725), Lantern schema 33 and the matching rollout. Save the original settings and [audit the grants](#audit-grants) privately. Keep the admin and read-only control connections unchanged.
 2. Use [owner authorization](#owner-authorization) for the exact linked account. Only with permission, add missing `focusRead` and `reviewRequest` grants. Recheck both account reports and `agentAccess.listReviewRequest`. A career lead sending their own work follows the same steps.
 3. Choose **focus read + review request** to send a draft already saved in Lantern. To keep editing or Guide, include the matching scopes and grants. The examples below retain both. Use the matching entry name and URL for your environment. For a fresh entry skip logout and removal.
 
@@ -275,7 +275,7 @@ Follow the [owner denial check](owner-onboarding.md#sign-in-with-codex-on-a-mac)
 | A member entry asks for admin consent or reports owner access required | Stop. With only `owner-api` on, a member login can receive HTTP 403. Non-owners can see an owner requirement and owners can see `insufficient_scope` for `lantern:admin`. Check the member rollout. Never add admin consent to a member entry to fix this. |
 | An admin entry asks for member scopes | With only `member-focus-mcp` on, admin-only login can return HTTP 403 `insufficient_scope`. Check `owner-api` and preview access before retrying. Keep the owner entry admin-only. |
 | Owner gets HTTP 403 | Verify `lantern:admin`, the linked browser identity, suspension and the environment’s owner allowlist. Resolve [ambiguous identities](../operations/identity-cutover.md) before continuing. |
-| Reads work but Send is absent | Check schema 31, Auth registration, both Send flags for the sender and administrator, both grants and fresh consent to both scopes. Draft access alone never enables Send. |
+| Reads work but Send is absent | Check schema 33, Auth registration, both Send flags for the sender and administrator, both grants and fresh consent to both scopes. Draft access alone never enables Send. |
 | Reads work but writing is absent | Verify schema 30 and Forge Auth support, then `member-draft-mcp` for the author and grant administrator, both focus grants and explicit write consent. Check [cached registrations](#add-draft-access-to-an-existing-login). |
 | `stale_version`, `confirmed` or `invalid_preview` | Reopen the focus and show the current choices. Never replay by number on a later version. A confirmed focus is locked. Preview again after cancellation, expiry or any proposed change. |
 | Missing member tool or HTTP 403 | Check that account’s grant, active membership, approval, suspension, preview eligibility and the scopes consented to on this entry. A combined login can still connect with one permission. |

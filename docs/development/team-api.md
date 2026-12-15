@@ -62,6 +62,91 @@ are `on-track`, `at-risk`, `blocked`, and `done`. Goals can also include Markdow
 `firstDate` is the earliest update date, or `null` when there are no updates.
 Polling once every 90 seconds matches the current TV prototype.
 
+## Read team availability
+
+`GET /api/v1/team-availability?date=YYYY-MM-DD` uses the same read-only Team API
+bearer token as the office dashboard's team updates. Both `team-api` and
+`team-availability` must be enabled for the token's issuing account. No import
+credential is needed to read availability, and the import credential cannot call
+this endpoint.
+
+```js
+const response = await fetch(
+  `${process.env.LANTERN_URL}/api/v1/team-availability?date=2026-12-15`,
+  { headers: { Authorization: `Bearer ${process.env.LANTERN_TEAM_API_TOKEN}` } },
+);
+if (!response.ok) throw new Error(`Lantern returned ${response.status}`);
+const availability = await response.json();
+```
+
+The response is the [`TeamAvailabilityView`](../../shared/availability.ts) contract:
+
+```json
+{
+  "date": "2026-12-15",
+  "notices": [{
+    "memberId": "member-uuid",
+    "source": "ipayroll",
+    "kind": "leave",
+    "startDate": "2026-12-14",
+    "endDate": "2026-12-18",
+    "observedAt": "2026-12-15T00:00:00.000Z",
+    "evidence": [{
+      "source": "ipayroll", "kind": "leave",
+      "startDate": "2026-12-14", "endDate": "2026-12-18",
+      "observedAt": "2026-12-15T00:00:00.000Z"
+    }]
+  }],
+  "sources": [
+    {"source": "ipayroll", "observedAt": "2026-12-15T00:00:00.000Z", "stale": false},
+    {"source": "slack", "observedAt": null, "stale": true},
+    {"source": "google-calendar", "observedAt": null, "stale": true}
+  ]
+}
+```
+
+Join `memberId` to `members[].id` from team updates for names and avatars. Only
+active members of the credential's original department appear. No payroll staff
+IDs, source record IDs, emails, reasons, payroll amounts or birth years are
+returned. `sourceUrl` is optional and links to an original Slack/Calendar record.
+Kinds are `leave`, `remote`, `offline`, `out-of-office` (calendar days off) and
+`birthday`. Each notice includes an `evidence` array of original source intervals
+with `source`, `kind`, dates, optional times/link and `observedAt`. It contains no
+external identity or source record IDs. `source` at notice level is the primary
+source; a combined absence uses iPayroll as primary. Deduplicate source icons by
+`evidence[].source`, while retaining every interval as evidence.
+
+Matching all-day calendar/payroll absences reconcile into one notice when their
+outer dates agree and payroll covers the range, allowing Saturday/Sunday gaps
+only where an explicit calendar range supplies the absence. A Friday/Monday
+payroll pair plus a Friday–Monday calendar event becomes one notice with three
+evidence entries. Conflicting ranges, missing weekdays, partial days, different
+people and unrelated notice kinds stay separate. Calendar-only absences use
+`out-of-office`; display Day off/Days off. Only iPayroll evidence confirms payroll
+leave, and the evidence retains exactly which dates payroll covers. A cancelled
+payroll record cannot leave approval behind on a remaining calendar notice.
+
+Dates are inclusive New Zealand calendar dates. Optional `startTime`/`endTime`
+use 24-hour `HH:MM` in Pacific/Auckland. For today's display, calculate the date
+in Pacific/Auckland and hide intervals after their end time on their final day;
+the endpoint returns every notice overlapping the requested date, including
+intervals that have already ended that day. Missing times mean no precise time
+was supplied. `partialDuration` may contain `{ amount: 0.5, unit: "days" }` or an
+hour quantity for partial payroll leave without known clock times. Display
+Part-day leave with the quantity and dates; never invent start or return times.
+The same quantity is retained in source evidence. Partial records do not merge
+with full-day calendar absences. Birthdays are occurrence dates, not absence indicators.
+
+`observedAt` reports source collection time. `sources` always contains all three
+sources; no successful snapshot covering the date gives `observedAt: null` and
+`stale: true`. A covering snapshot is stale after 36 hours for iPayroll and two
+hours for Slack/Calendar. Do not label a stale or missing source as confirming
+that everybody is available. A storage failure returns 503, not an empty success.
+No department/member selectors or additional query fields are accepted. Existing
+expiry, revocation, approval and active-membership rules apply. Polling every 90
+seconds alongside team updates is sufficient; keep the bearer token in the
+dashboard backend and proxy the result to its browser.
+
 ## Read a profile picture
 
 `GET /api/v1/github-avatars/:githubUsername`

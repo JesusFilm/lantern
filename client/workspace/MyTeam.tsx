@@ -7,6 +7,8 @@ import type { TeamWeek, TeamDayMember } from '../../shared/weekly.js';
 import { goalStatusLabels } from '../../shared/weekly.js';
 import { WorkLinkIcon, workLinkLabel } from './WorkLinkIcon.js';
 import { api } from './api.js';
+import type { AvailabilityNotice as Notice, AvailabilityView } from '../../shared/availability.js';
+import { AvailabilityNotice, availabilityDay, currentAvailability } from './AvailabilityNotice.js';
 import './weekly.css';
 import './team-weekly.css';
 
@@ -43,7 +45,7 @@ function elapsedTime(timestamp: string, now: number) {
   const days=Math.floor(hours/24);
   return `${days} day${days===1?'':'s'} ago`;
 }
-function MemberUpdate({member,now,points,scoreDate}:{member:TeamDayMember;now:number;points?:TeamPointsMember;scoreDate:string}) {
+function MemberUpdate({member,now,points,scoreDate,notices=[]}:{member:TeamDayMember;now:number;points?:TeamPointsMember;scoreDate:string;notices?:Notice[]}) {
   const [failedAvatar, setFailedAvatar] = useState<string>();
   const flags=new Map(member.update?.goalStatuses.map(flag=>[flag.goalId,flag.status]));
   const isCompleted = (goal: TeamDayMember['goals'][number]) => {
@@ -73,6 +75,7 @@ function MemberUpdate({member,now,points,scoreDate}:{member:TeamDayMember;now:nu
         <WeeklyPointsRing points={points.weeklyPoints} compact />
       </span>}
     </header>
+    {!!notices.length && <div className="team-availability" aria-label={`Availability for ${member.name}`}>{notices.map(notice => <AvailabilityNotice key={notice.source+':'+notice.sourceId} notice={notice} />)}</div>}
     <div className="week-day-content week-day-entry team-member-card">
       <div className="team-update">{!member.update && <p className="team-no-update">No update yet</p>}{member.update?.body && <p className="week-day-body team-update-body">{member.update.body}</p>}</div>
       <div className="team-goals-column">{!!activeGoals.length && renderGoals(activeGoals)}
@@ -82,12 +85,22 @@ function MemberUpdate({member,now,points,scoreDate}:{member:TeamDayMember;now:nu
   </article>;
 }
 
-export function MyTeam({pointsEnabled=false}:{pointsEnabled?:boolean}) {
+export function MyTeam({pointsEnabled=false,availabilityEnabled=false}:{pointsEnabled?:boolean;availabilityEnabled?:boolean}) {
   const today = pointsEnabled ? teamCalendarDay() : calendarDay();
   const [points,setPoints] = useState<TeamPoints>();
   const [week,setWeek]=useState(() => initialWeek(today)),[view,setView]=useState<TeamWeek>(),[error,setError]=useState(''),[retry,setRetry]=useState(0);
   const [now,setNow]=useState(Date.now);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),60_000);return ()=>clearInterval(timer);},[]);
+  const [availability,setAvailability]=useState<AvailabilityView>(),[availabilityError,setAvailabilityError]=useState('');
+  const day=availabilityDay(now),availabilityRefresh=Math.floor(now/300_000);
+  useEffect(() => {
+    const controller = new AbortController();
+    if (!availabilityEnabled || week !== monday(day)) { setAvailability(undefined); setAvailabilityError(''); return; }
+    void api<AvailabilityView>('/api/team-availability?date=' + day, 'GET', undefined, controller.signal)
+      .then(value => { if (!controller.signal.aborted) { setAvailability(value); setAvailabilityError(''); } })
+      .catch(error => { if (!controller.signal.aborted) { setAvailability(undefined); setAvailabilityError((error as Error).message); } });
+    return () => controller.abort();
+  }, [availabilityEnabled, week, day, availabilityRefresh, retry]);
   const currentWeek=monday(today);
   const requestedDate = new URLSearchParams(location.search).get("date");
   const scoreDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) && requestedDate >= week && requestedDate <= shift(week,6) ? requestedDate : week === currentWeek ? today : shift(week,6);
@@ -109,8 +122,10 @@ export function MyTeam({pointsEnabled=false}:{pointsEnabled?:boolean}) {
         <button type="button" aria-label="Next week" disabled={!view || week>=currentWeek} onClick={()=>choose(shift(week,7))}><ChevronRight size={18}/></button>
       </div>
     </div></header>
+    {availabilityError && <p role="alert">Availability is unavailable. {availabilityError} <button onClick={() => setRetry(value => value + 1)}>Retry availability</button></p>}
+    {availability?.sources.some(source => source.observedAt && source.stale) && <p className="muted" role="status">Some availability sources are overdue for an update. Check the original source for recent changes.</p>}
     {error ? <p role="alert">{error} <button type="button" onClick={()=>setRetry(value=>value+1)}>Retry</button></p>
       : !view ? <p role="status">Loading team updates…</p>
-      : <div className="team-members">{view.members.map(member=><MemberUpdate key={member.id} member={member} now={now} points={points?.members.find(person=>person.id===member.id)} scoreDate={scoreDate}/>)}</div>}
+      : <div className="team-members">{view.members.map(member=><MemberUpdate key={member.id} member={member} now={now} points={points?.members.find(person=>person.id===member.id)} scoreDate={scoreDate} notices={week===monday(day) && availability?.date===day ? availability.notices.filter(notice=>notice.memberId===member.id && currentAvailability(notice,now)) : []}/>)}</div>}
   </div>;
 }

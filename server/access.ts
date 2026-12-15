@@ -5,7 +5,6 @@ import type {SlackConnection} from './slack-bot.js';
 import {memberTimezone} from './slack-preferences.js';
 import {slackSettingsRoutes} from './slack-settings-http.js';
 import type {CoachProvider} from './coach-provider.js';
-import {changelogRoutes} from './changelog-http.js';
 import {reviewActivityRoutes} from './review-activity-http.js';
 import { CoachAdmission } from './coach-admission.js';
 import {coachRoutes} from './coach-http.js';
@@ -24,6 +23,7 @@ import type { GitHubConnection } from './github.js';
 import { githubAvatarRoutes } from './github-avatar-http.js';
 import type { AvatarOptions } from './github-avatars.js';
 import { teamAPIRoutes } from './team-api-http.js';
+import { availabilityRoutes } from './availability-http.js';
 import { teamWeeklyRoutes } from './team-weekly-http.js';
 import { teamPointsRoutes } from './team-points-http.js';
 import { weeklyRoutes } from './weekly-http.js';
@@ -38,7 +38,7 @@ const random = () => randomBytes(32).toString('base64url');
 function cookie(request: Request, name: string) {
   return request.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1);
 }
-export interface AccessConfig { whatsNew?: WhatsNewSource; logging?: ApplicationLogging; slack?:SlackConnection; now?: () => Date; pullContext?: import("./changelog-drafting.js").PullContext; writeChangelog?: import("./changelog-drafting.js").WriteChangelog; discoverPullRequests?: import("./changelog-pr.js").DiscoverPullRequests; pullRequest?: import("./changelog-pr.js").PullRequestLookup; origin: string; progressLog?: (event:ProgressDiagnostic)=>void; githubAvatars?: AvatarOptions; provider?: IdentityProvider; localUserId?: string; hostingOnly?: boolean; coach?: CoachProvider; features?: FeatureConfig; flagOwnerEmail?: string; github?: { ownerId: string; source: GitHubConnection } }
+export interface AccessConfig { whatsNew?: WhatsNewSource; logging?: ApplicationLogging; slack?:SlackConnection; now?: () => Date; origin: string; progressLog?: (event:ProgressDiagnostic)=>void; githubAvatars?: AvatarOptions; provider?: IdentityProvider; localUserId?: string; hostingOnly?: boolean; coach?: CoachProvider; features?: FeatureConfig; flagOwnerEmail?: string; github?: { ownerId: string; source: GitHubConnection } }
 export function cacheControl(path: string) {
   return /^\/whats-new(?:[./]|$)/i.test(path) ? 'private, no-store' : 'no-store';
 }
@@ -57,7 +57,8 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   });
   router.use((req, _res, next) => {
     if (req.headers.authorization && !req.path.startsWith("/api/v1/")) return next(new AccessError(401, "Bearer tokens are accepted only by the read-only team API."));
-    if (req.method !== 'GET' && req.headers.origin !== config.origin) return next(new AccessError(403, 'Request origin is not allowed.'));
+    const availabilityImport = req.method === 'POST' && req.path === '/api/v1/availability-imports' && /^Bearer \S+$/i.test(req.headers.authorization ?? '') && !req.headers.origin;
+    if (req.method !== 'GET' && req.headers.origin !== config.origin && !availabilityImport) return next(new AccessError(403, 'Request origin is not allowed.'));
     next();
   });
   async function currentUser(req: Request) {
@@ -179,7 +180,7 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
         throw new AccessError(429, 'Browser report limit reached.');
       reports.set(user.id, count + 1);
       const view = req.get('X-Lantern-View') ?? '';
-      const pages = ['focuses','department','reviews','week','team','account','guide','changelog'];
+      const pages = ['focuses','department','reviews','week','team','account','guide'];
       logRequest(req, 'browser.exception', 'browser.' + (pages.includes(view) ? view : 'runtime'));
       res.sendStatus(204);
     });
@@ -193,7 +194,6 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     res.json({ browserDiagnostics: user && config.logging ? true : undefined, timezone, slackBotOwner, coachAvailable: !!config.coach && featureEnabled(features, 'coach', user?.email), features: enabledFeatures(features, user?.email).filter(name => name !== 'weekly-goal-guidance' || !!(user && department && config.slack?.goalCoaching?.memberIds.has(user.id) && featureEnabled(features,'slack-updates',user.email))), user: user ?? null, department, signInAvailable: !config.hostingOnly && !!config.provider, localAccess: !!config.localUserId });
   });
   router.use(slackSettingsRoutes(db, requireUser, features, config.flagOwnerEmail, config.slack, config.origin, config.now));
-  router.use(changelogRoutes(db, requireUser, features, config.pullRequest, config.discoverPullRequests, config.pullContext, config.writeChangelog));
   router.use(reviewActivityRoutes(db, requireUser, features));
   const coachAdmission = new CoachAdmission();
   router.use(coachRoutes(db, requireUser, coachAdmission, config.coach, (user) => featureEnabled(features, 'coach', user.email), (user) => featureEnabled(features, 'coach-redesign', user.email), config.now, user => featureEnabled(features, 'objective-ideas', user.email), user => featureEnabled(features, 'smart-goal-target-date', user.email)));
@@ -201,6 +201,7 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
   router.use(directionRoutes(db, requireUser));
   router.use(weeklyRoutes(db, requireUser, coachAdmission, features, config.now, () => config.slack?.goalCoaching?.memberIds, config.coach));
   router.use(teamWeeklyRoutes(db, requireUser));
+  router.use(availabilityRoutes(db, requireUser, features));
   router.use(teamPointsRoutes(db, requireUser, features, '/api/team-points', config.now));
   router.use(teamAPIRoutes(db, requireUser, features, config.githubAvatars, config.localUserId, config.now, config.slack));
   router.use(githubAvatarRoutes(db, requireUser, config.githubAvatars));

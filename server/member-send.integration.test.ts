@@ -322,6 +322,32 @@ test('A lead can submit their own focus, never a teammate’s. Peers and former 
   await member.error(send, { id, version }, 'focus_not_found');
 });
 
+test('Department purge removes the review, keeps account grants and leaves other availability intact', async (t) => {
+  const f = await draftFixture(t);
+  const { id, version } = await save(f);
+  await f.grant('grantReviewRequest');
+  const sender = await f.connection('member', scopes);
+  const { requestId, noteId } = await sender.run<Receipt>(send, { id, version, note: 'Check the scope' });
+  assert.ok(noteId);
+  const other = await f.db.admin.query(
+    "INSERT INTO departments(id,name) VALUES(gen_random_uuid(),'Other department') RETURNING id",
+  );
+  const { runtime } = f.db;
+  const imported = await runtime.query(
+    `INSERT INTO availability_imports(id,department_id,source,observed_at,coverage_start,coverage_end,records,content_hash,imported_by)
+     VALUES(gen_random_uuid(),$1,'ipayroll',now(),current_date,current_date,'[]',repeat('a',64),$2) RETURNING id`,
+    [other.rows[0].id, f.lead.id],
+  );
+  await f.admin.run('departments.archive', { id: departmentId, revision: 1 });
+  await f.admin.run('departments.delete', { id: departmentId, revision: 2 });
+  assert.equal((await sender.call(send, { id, version })).status, 403);
+  assert.equal((await runtime.query('SELECT id FROM focus_review_requests WHERE id=$1', [requestId])).rowCount, 0);
+  assert.equal((await runtime.query('SELECT id FROM focus_review_notes WHERE id=$1', [noteId])).rowCount, 0);
+  assert.deepEqual((await runtime.query('SELECT id FROM availability_imports')).rows, imported.rows);
+  const grants = await runtime.query('SELECT account_id FROM review_request_grants WHERE revoked_at IS NULL');
+  assert.deepEqual(grants.rows, [{ account_id: f.member.id }]);
+});
+
 test('A goal must belong to a Contribution objective and note failure rolls back the whole send', async (t) => {
   const f = await draftFixture(t);
   await f.grant('grantReviewRequest');

@@ -12,7 +12,7 @@ import { FocusWorkspace } from "./workspace/FocusWorkspace.js";
 import { LearningGuide } from "./workspace/LearningGuide.js";
 import { Sidebar } from "./workspace/Sidebar.js";
 import { Account } from "./workspace/Account.js";
-import { Changelog } from "./workspace/Changelog.js";
+import { MyAvailability } from "./workspace/MyAvailability.js";
 import { MyTeam } from "./workspace/MyTeam.js";
 import { MyWeek } from "./workspace/MyWeek.js";
 import { Department } from "./workspace/Department.js";
@@ -25,7 +25,7 @@ history.replaceState(
 );
 function currentPage(): keyof typeof pageTitles {
   const page = new URLSearchParams(location.search).get("page");
-  return page === "changelog" || page === "department" || page === "guide" || page === "account" || page === "reviews" || page === "week" || page === "team"
+  return page === "department" || page === "guide" || page === "account" || page === "reviews" || page === "week" || page === "team" || page === "availability"
     ? page
     : "focuses";
 }
@@ -33,7 +33,7 @@ const pageTitles = {
   focuses: "Position focuses",
   week: "My week",
   team: "My team",
-  changelog: "Changelog",
+  availability: "My availability",
   guide: "Guide",
   account: "Account",
   department: "Department",
@@ -41,7 +41,6 @@ const pageTitles = {
 };
 function showsFocusWorkspace(page: keyof typeof pageTitles, session?: SessionView) {
   return page === "focuses" ||
-    (page === "changelog" && !session?.features.includes("changelog")) ||
     (page === "department" && session?.department?.role !== "career-lead");
 }
 function pageHref(page: string, clearFocus = false) {
@@ -71,7 +70,7 @@ function App() {
   const { appearance, choose } = useAppearance();
   const [session, setSession] = useState<SessionView>(),
     [error, setError] = useState(""),
-    [requestedPage, setPage] = useState(currentPage),
+    [page, setPage] = useState(currentPage),
     [sessionScope, setSessionScope] = useState("signed-out"),
     [startDraft, setStartDraft] = useState(false);
   useEffect(() => {
@@ -133,7 +132,6 @@ function App() {
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, [session]);
-  const page = requestedPage === "changelog" && !session?.features?.includes("changelog") ? "focuses" : requestedPage;
   const activePage = session?.user ? page : "";
   const pageTitle = !session?.user ? "Lantern" : `${pageTitles[page]} — Lantern`;
   useEffect(() => { document.title = pageTitle; }, [pageTitle]);
@@ -217,10 +215,10 @@ function App() {
                   </p>
                   <button onClick={() => void refresh()}>Check access</button>
                 </section>
-              ) : page === "changelog" ? (
-                <Changelog userId={session.user.id} />
               ) : page === "team" ? (
-                <MyTeam pointsEnabled={session.features.includes("weekly-publishing")} />
+                <MyTeam pointsEnabled={session.features.includes("weekly-publishing")} availabilityEnabled={session.features.includes("team-availability")} />
+              ) : page === "availability" && session.features.includes("team-availability") ? (
+                <MyAvailability />
               ) : page === "week" ? (
                 <MyWeek guidanceEnabled={session.features.includes("weekly-goal-guidance") && session.features.includes("slack-updates")} timezone={session.timezone} publishingEnabled={session.features.includes("weekly-publishing")} targetEnabled={session.features.includes("weekly-focus-links")} privacyEnabled={session.features.includes("weekly-goal-privacy")} />
               ) : showsFocusWorkspace(page, session) ? (

@@ -1,5 +1,5 @@
 import { migrateOwnerPeople } from './owner-people-migration.js';
-import { migrateDepartmentLifecycle } from './department-migration.js';
+import { installDepartmentChange, migrateDepartmentLifecycle } from './department-migration.js';
 import type { Pool, PoolClient } from 'pg';
 import { grantApplicationPrivileges, type DatabaseRoles } from './database-privileges.js';
 import { migrateEnrollment, migrateEmailEnrollment } from './enrollment-migration.js';
@@ -398,6 +398,30 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
       `);
     }
     if (!(await client.query('SELECT version FROM schema_migrations WHERE version=31')).rowCount) {
+      await client.query(`CREATE TABLE availability_tokens (
+        id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users(id), department_id uuid NOT NULL REFERENCES departments(id),
+        name text NOT NULL CHECK(length(name) BETWEEN 1 AND 80), token_hash text UNIQUE NOT NULL CHECK(token_hash ~ '^[0-9a-f]{64}$'),
+        created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL, revoked_at timestamptz
+      );
+      CREATE TABLE availability_mappings (
+        department_id uuid NOT NULL REFERENCES departments(id), source text NOT NULL CHECK(source IN ('ipayroll','slack','google-calendar')),
+        external_person_id text NOT NULL CHECK(length(external_person_id) BETWEEN 1 AND 200), user_id uuid NOT NULL REFERENCES users(id),
+        PRIMARY KEY(department_id,source,external_person_id), UNIQUE(department_id,source,user_id)
+      );
+      CREATE TABLE availability_imports (
+        id uuid PRIMARY KEY, department_id uuid NOT NULL REFERENCES departments(id), source text NOT NULL CHECK(source IN ('ipayroll','slack','google-calendar')),
+        observed_at timestamptz NOT NULL, imported_at timestamptz NOT NULL DEFAULT now(), coverage_start date NOT NULL, coverage_end date NOT NULL CHECK(coverage_end>=coverage_start),
+        records jsonb NOT NULL CHECK(jsonb_typeof(records)='array'), content_hash text NOT NULL, imported_by uuid NOT NULL REFERENCES users(id),
+        UNIQUE(department_id,source,observed_at)
+      );
+      INSERT INTO schema_migrations(version) VALUES(31);`);
+    }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version=32')).rowCount) {
+      await installDepartmentChange(client);
+      await client.query(`DROP TABLE changelog_entries, changelog_products;
+        INSERT INTO schema_migrations(version) VALUES (32)`);
+    }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version=33')).rowCount) {
       await client.query(`
         CREATE TABLE review_request_grants (
           grant_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -407,7 +431,7 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
           CHECK ((revoked_by IS NULL) = (revoked_at IS NULL))
         );
         CREATE UNIQUE INDEX active_review_request_grant ON review_request_grants(account_id) WHERE revoked_at IS NULL;
-        INSERT INTO schema_migrations(version) VALUES (31)
+        INSERT INTO schema_migrations(version) VALUES (33)
       `);
     }
     if (roles) await grantApplicationPrivileges(client, roles);
@@ -419,8 +443,8 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
 }
 
 export async function assertSchemaReady(database: Pool | PoolClient) {
-  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31)');
-  if (result.rowCount !== 31) throw new Error('Required migration is missing.');
+  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33)');
+  if (result.rowCount !== 33) throw new Error('Required migration is missing.');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM focus_read_grants LIMIT 0');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM guide_read_grants LIMIT 0');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM focus_write_grants LIMIT 0');
@@ -443,7 +467,9 @@ export async function assertSchemaReady(database: Pool | PoolClient) {
   if (!identityGuard.rowCount) throw new Error('Membership identity guard is missing.');
   await database.query('SELECT subject,email,verified_at FROM auth_identity_candidates LIMIT 0');
   await database.query('SELECT token_hash,revoked_at,expires_at FROM team_api_tokens LIMIT 0');
-  await database.query('SELECT e.change_type,e.links,e.goal_refs,e.revision,e.publication_key,e.publication_hash,p.name FROM changelog_entries e,changelog_products p LIMIT 0');
+  await database.query('SELECT token_hash,revoked_at,expires_at FROM availability_tokens LIMIT 0');
+  await database.query('SELECT department_id,source,external_person_id,user_id FROM availability_mappings LIMIT 0');
+  await database.query('SELECT department_id,source,observed_at,records FROM availability_imports LIMIT 0');
   await database.query('SELECT request_id,user_id FROM focus_request_reads LIMIT 0');
   await database.query('SELECT id FROM daily_update_drafts LIMIT 0');
   await database.query('SELECT rank,points,posted_at FROM daily_update_points LIMIT 0');

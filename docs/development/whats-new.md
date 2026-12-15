@@ -1,8 +1,26 @@
 # Write a What’s New announcement
 
-Choose when to announce a new capability, meaningful improvement or noteworthy fix. The announcement can ship in its own PR. Ask what a returning member can now do and how they can try it. Skip maintenance, internal refactors and minor wording corrections. Keep the departmental Changelog and GitHub deployment notes separate.
+[What’s New](../rules/whats-new.md) replaces the department Changelog. Publish product updates here for members across all departments.
+
+Choose when to announce a new capability, meaningful improvement or noteworthy fix. The announcement can ship in its own PR. Ask what a returning member can now do and how they can try it. Skip maintenance, internal refactors and minor wording corrections. Keep GitHub deployment notes separate from member announcements.
 
 **This repository is public.** Anyone can read committed copy and see screenshots before rollout. Use fictional data throughout, including names, links and text in the background. Keep confidential changes out of these files.
+
+## Generate a draft from a pull request
+
+Use Node from `.nvmrc`, authenticated GitHub CLI (`gh`), a full Git clone and the [local PostgreSQL and Chromium setup](testing.md#run-locally). Run from a trusted checkout. For an open PR, check out its reviewed head first. For a merged PR, start from current main. Fetch the latest history before running. The command checks the product files against that revision and never switches branches.
+
+For example, to draft an announcement about appearance settings from #78, run
+
+```sh
+npm run whats-new:generate -- --pr 78 --date 2026-12-15
+```
+
+Omit `--date` for today's local date. The command reads the Lantern PR title, description and client diff, then looks for a matching visible label in the current [QA manual scenes](../../tools/manual/content.ts). It uses the current slide's summary and steps and runs its browser interactions with fictional data. PR text stays out of the draft. An older PR illustrates today's interface.
+
+Check the reported revision and inspect `whats-new/pr-78/index.md` and the WebP together. Verify the instructions, action, audience, date, screenshot description and feature availability yourself. Edit the draft as needed and follow [Validate and submit](#validate-and-submit). The command runs `npm run whats-new:check` and leaves files locally. Repeating a PR number refuses to replace an existing folder.
+
+Generation supports a single identifiable member workflow with a runnable screenshot. If the PR is unavailable, check your GitHub access and PR number. If the checkout differs, use a clean matching branch. If the feature has changed, several screens match or capture fails, review the current controls and manual scene. Skip obsolete changes. Use the manual steps below for unsupported workflows or text-only fixes.
 
 ## Write once
 
