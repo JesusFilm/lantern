@@ -88,6 +88,8 @@ def calendar_records(payload):
             alias, kind = title[len("birthday - "):].strip(), "birthday"
         elif title.endswith(" out"):
             alias, kind = title[:-4].strip(), "out-of-office"
+        elif re.fullmatch(r".+ out \([^()]+\)", title):
+            alias, kind = title.split(" out (", 1)[0].strip(), "out-of-office"
         elif " out on " in title:
             alias, kind = title.split(" out on ", 1)[0].strip(), "out-of-office"
         else:

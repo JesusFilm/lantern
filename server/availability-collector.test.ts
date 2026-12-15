@@ -5,10 +5,11 @@ import { test } from 'node:test';
 test('calendar collection preserves all-day dates, converts exclusive ends and keeps birthdays separate', () => {
   const result = spawnSync('/usr/bin/python3', ['tools/availability/normalize.py'], { encoding: 'utf8', input: JSON.stringify({
     source: 'google-calendar', complete: true, observedAt: '2026-12-14T00:00:00.000Z', coverageStart: '2026-12-01', coverageEnd: '2027-01-31',
-    subjects: [{ externalPersonId: 'calendar-sam', aliases: ['Sam'] }],
+    subjects: [{ externalPersonId: 'calendar-sam', aliases: ['Sam', 'SJ'] }],
     events: [
       { id: 'leave-sam', summary: 'Sam Out', status: 'confirmed', event_type: 'default', transparency: 'transparent', start_date: '2026-12-11', end_date: '2026-12-15' },
       { id: 'birthday-sam-20261214', summary: 'Birthday - Sam', status: 'confirmed', event_type: 'default', start_date: '2026-12-14', end_date: '2026-12-15' },
+      { id: 'course', summary: 'SJ out (First aid course)', status: 'confirmed', start_date: '2026-12-07', end_date: '2026-12-08' },
       { id: 'office-day', summary: 'DS In Office Day', status: 'confirmed', start_date: '2026-12-14', end_date: '2026-12-15' },
       { id: 'cancelled', summary: 'Sam Out', status: 'cancelled', start_date: '2026-12-20', end_date: '2026-12-21' },
     ],
@@ -19,7 +20,9 @@ test('calendar collection preserves all-day dates, converts exclusive ends and k
   assert.deepEqual(output.records, [
     { sourceId: 'leave-sam', externalPersonId: 'calendar-sam', kind: 'out-of-office', startDate: '2026-12-11', endDate: '2026-12-14' },
     { sourceId: 'birthday-sam-20261214', externalPersonId: 'calendar-sam', kind: 'birthday', startDate: '2026-12-14', endDate: '2026-12-14' },
+    { sourceId: 'course', externalPersonId: 'calendar-sam', kind: 'out-of-office', startDate: '2026-12-07', endDate: '2026-12-07' },
   ]);
+  assert.ok(!result.stdout.includes('First aid'));
   assert.ok(!result.stdout.includes('Sam'), 'person names and original titles are not imported');
 });
 
