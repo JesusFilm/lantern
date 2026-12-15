@@ -1,17 +1,11 @@
+import type { WhatsNewEntry } from '../shared/whats-new.js';
 import sharp from 'sharp';
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { parse } from 'yaml';
 
-export interface Announcement {
-  id: string;
-  type: 'feature' | 'improvement' | 'fix';
-  title: string;
-  summary: string;
-  date: string;
-  action?: { label: string; url: string };
-  body: ({ type: 'markdown'; markdown: string } | { type: 'image'; index: number })[];
+export interface Announcement extends Omit<WhatsNewEntry, 'url' | 'images'> {
   images: { filename: string; alt: string }[];
 }
 
