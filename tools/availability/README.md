@@ -156,6 +156,21 @@ after staging verification. Ensure coverage includes the whole current Auckland
 week, and size the worker timeout for one date calculation per person per day.
 Verify both account scopes and the full window before calling it complete.
 
+`scheduled_payroll.py` is the versioned daily worker. Install it beside `ipayroll.py`,
+`normalize.py` and `publish.py` in the immutable release and have the user service
+run that pinned path. It uses the existing private Team API token and verified
+mapping files plus the collector/publisher keyrings. Allow a 2,400-second service
+timeout: collection is bounded at 1,800 seconds, followed by publication and dated
+read-back. Keep the existing daily 07:00 Pacific/Auckland timer.
+
+The worker skips a same-day collection only when every configured payroll member
+also has fresh, known workdays from that same observation. A fresh leave-only
+import does not qualify. Before publication it checks mapped schedule coverage;
+after publication it checks every schedule date by stable member ID, hours,
+status and observation, independently of leave evidence. Its private run receipt
+and journal expose only status, timestamps and counts. Source failures retain the
+last successful import.
+
 Read back `workdays` from the Team API for a known zero-hour day and a positive-hour
 day, and verify a contractor's manual selection and an unconfigured member's
 unknown state. Check each workday's source freshness independently of the notice
