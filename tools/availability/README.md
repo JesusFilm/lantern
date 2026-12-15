@@ -66,15 +66,38 @@ general natural-language availability classifier.
 
 The approved Calendar source is the owner's work-account **JF Solutions Team**.
 It includes ordinary/free all-day “Out” entries and recurring birthdays. Verify
-aliases and Lantern membership before importing any real person. iPayroll
-collection is not implemented: inspect the signed-in approved-leave view, its
-identity fields, pagination, approval status and cancellation semantics first.
-Team-account sign-in has now been verified using the stored Secret Service
-credentials and a generated authenticator code through the site's normal HTTPS
-form flow. The authenticated leave calendar is accessible. The local process
-kept credentials and session cookies in memory; no credential was printed.
-Full request ranges, partial-day semantics and complete collection still need
-verification before an import can be treated as complete.
+aliases and Lantern membership before importing any real person.
+
+## Collect iPayroll
+
+The collector signs in through iPayroll's ordinary HTTPS forms and authenticator
+challenge. It reads processed leave from the team calendar, explicitly approved
+requests, and the personal account's processed history and every request page.
+It does not change requests or approvals. Public holidays are excluded. The two
+accounts must cover disjoint identities; an overlap withholds the snapshot.
+
+```sh
+/usr/bin/python3 -B tools/availability/ipayroll.py --start 2026-12-01 --end 2027-01-31 --inspect
+# After verifying every source identity against the Lantern department:
+/usr/bin/python3 -B tools/availability/ipayroll.py --start 2026-12-01 --end 2027-01-31 |
+  /usr/bin/python3 tools/availability/publish.py publish
+```
+
+Use `set -o pipefail` for the publication pipeline. `--inspect` outputs source
+identities and counts rather than an import payload. `--account team` and
+`--account personal` support isolated source diagnosis; ordinary publication uses
+both accounts so one cannot clear the other's data. Keep inspection output local.
+
+The team calendar's hidden dates repeat its first month across month boundaries.
+The collector verifies the echoed filter and complete visible month/day headings
+before assigning dates. It resolves the calculation identity through an observed
+source request and reads iPayroll's working-hours calculation. A quantity below
+that person's schedule becomes `partialDuration`; no clock times or standard day
+length are invented. Unknown quantities, schedules, approval states, incomplete
+pages or inconsistent date headings withhold the complete payroll snapshot.
+Only sign-in, authenticator verification and the read-only calendar filter permit
+POST. Other source writes and cross-origin redirects are rejected. Credentials
+and cookies stay in memory. A local lock prevents overlapping payroll runs.
 
 ## Publish
 
@@ -104,3 +127,7 @@ need more frequent refreshes to keep same-day notices current. Only one instance
 may collect/publish a given source at a time. Record source-specific failures and
 leave other sources independent; do not claim an entire run succeeded when a
 source failed. Never log passwords, authenticator keys, tokens or raw HR data.
+
+Payroll collection verifies request lists before and after reading processed leave.
+If requests change during collection, it withholds the snapshot and retains the
+previous successful import.

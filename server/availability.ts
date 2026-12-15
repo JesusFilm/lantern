@@ -20,7 +20,7 @@ function snapshot(value: unknown) {
     || Date.parse(value.coverageEnd) - Date.parse(value.coverageStart) > 366 * 86400_000 || !Array.isArray(value.records) || value.records.length > 1000) throw invalid();
   const ids = new Set<string>();
   const records: AvailabilityRecord[] = value.records.map((record: unknown) => {
-    if (!object(record) || !only(record, ['sourceId', 'externalPersonId', 'kind', 'startDate', 'endDate', 'startTime', 'endTime', 'sourceUrl'])
+    if (!object(record) || !only(record, ['sourceId', 'externalPersonId', 'kind', 'startDate', 'endDate', 'startTime', 'endTime', 'sourceUrl', 'partialDuration'])
       || !externalId(record.sourceId) || ids.has(record.sourceId) || !externalId(record.externalPersonId)
       || !calendarDate(record.startDate) || !calendarDate(record.endDate) || record.startDate > record.endDate
       || record.startDate > String(value.coverageEnd) || record.endDate < String(value.coverageStart)
@@ -30,6 +30,14 @@ function snapshot(value: unknown) {
     if ((record.startTime !== undefined && !time(record.startTime))
       || (record.endTime !== undefined && (!time(record.endTime) || !time(record.startTime) || record.startDate === record.endDate && String(record.endTime) <= String(record.startTime)))
       || (record.kind === 'birthday' && (record.startDate !== record.endDate || record.startTime !== undefined))) throw invalid();
+    if (record.partialDuration !== undefined) {
+      const duration = record.partialDuration;
+      const days = (Date.parse(record.endDate) - Date.parse(record.startDate)) / 86400_000 + 1;
+      if (value.source !== 'ipayroll' || record.startTime !== undefined || record.endTime !== undefined
+        || !object(duration) || !only(duration, ['amount', 'unit']) || typeof duration.amount !== 'number'
+        || !Number.isFinite(duration.amount) || duration.amount <= 0 || !['hours', 'days'].includes(String(duration.unit))
+        || duration.amount > days * (duration.unit === 'hours' ? 24 : 1)) throw invalid();
+    }
     if (record.sourceUrl !== undefined) {
       if (typeof record.sourceUrl !== 'string' || record.sourceUrl.length > 1000) throw invalid();
       let url: URL;

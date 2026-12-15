@@ -301,7 +301,7 @@ outside that window they use an apostrophe and two-digit year. Matching all-day
 calendar and payroll absences reconcile into one notice with supporting source
 intervals, as specified in AV-07. Calendar-only entries display Day off or Days
 off. Calendar and Slack never approve payroll leave. Conflicting ranges and
-partial-day intervals remain separate.
+partial-day intervals remain separate. Partial payroll leave without clock times displays **Part-day leave**, its source quantity in hours/days and the dates; it never gains invented times or merges with a full-day calendar absence.
 Import setup belongs to the background agent, with no product settings screen.
 The internal API retains explicit source identities for active department members
 and a separate revocable 90-day import credential issued by a career lead. Ordinary read-only
@@ -315,9 +315,7 @@ API token. Both `team-api` and `team-availability` must be enabled. Results incl
 active department member IDs, dates/times, source links and freshness, with no
 external person/record IDs or payroll details. See the [Team API contract](development/team-api.md#read-team-availability).
 
-The application and synthetic collection tools are in development; iPayroll
-source inspection, verified person mappings, a live import and recurring
-collection still require verification before activation. No reminder suppression
+The collection tools support signed-in team and personal iPayroll accounts, including scheduled partial-day quantities. Verified person mappings, a live end-to-end import and recurring collection still require verification before activation. No reminder suppression
 is part of this feature.
 
 ### Unread review activity

@@ -51,3 +51,28 @@ test('Slack collection anchors today to the message date and extracts only expli
   assert.equal(records[1].endTime, '13:00');
   assert.ok(!result.stdout.includes('make up'));
 });
+
+test('payroll collection retains partial quantities, excludes unapproved requests and holidays, and withholds unknown schedules', () => {
+  const input = {
+    source:'ipayroll',complete:true,observedAt:'2026-12-15T00:00:00.000Z',coverageStart:'2026-12-01',coverageEnd:'2026-12-31',
+    entries:[
+      {id:'processed-full',employeeId:'staff-1',status:'processed',startDate:'2026-12-11',endDate:'2026-12-11',amount:8,unit:'hours',workingHours:8,workingDays:1,reason:'Private explanation'},
+      {id:'processed-half',employeeId:'staff-2',status:'processed',startDate:'2026-12-14',endDate:'2026-12-14',amount:0.5,unit:'days',workingHours:8,workingDays:1},
+      {id:'approved',employeeId:'staff-1',status:'approved',startDate:'2026-12-16',endDate:'2026-12-16',amount:2,unit:'hours',workingHours:6,workingDays:1},
+      {id:'pending',employeeId:'staff-1',status:'pending',startDate:'2026-12-17',endDate:'2026-12-17',amount:8,unit:'hours'},
+      {id:'holiday',employeeId:'staff-1',status:'processed',publicHoliday:true,startDate:'2026-12-25',endDate:'2026-12-25',amount:1,unit:'days'},
+    ],
+  };
+  const run=(value:unknown)=>spawnSync('/usr/bin/python3',['tools/availability/normalize.py'],{encoding:'utf8',input:JSON.stringify(value)});
+  const result=run(input);assert.equal(result.status,0,result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).records,[
+    {sourceId:'processed-full',externalPersonId:'staff-1',kind:'leave',startDate:'2026-12-11',endDate:'2026-12-11'},
+    {sourceId:'processed-half',externalPersonId:'staff-2',kind:'leave',startDate:'2026-12-14',endDate:'2026-12-14',partialDuration:{amount:0.5,unit:'days'}},
+    {sourceId:'approved',externalPersonId:'staff-1',kind:'leave',startDate:'2026-12-16',endDate:'2026-12-16',partialDuration:{amount:2,unit:'hours'}},
+  ]);
+  assert.ok(!result.stdout.includes('Private explanation'));
+  for (const change of [{workingHours:null},{amount:10},{status:'unknown'}]) {
+    const rejected=run({...input,entries:[{...input.entries[0],...change}]});
+    assert.equal(rejected.status,1);assert.equal(rejected.stdout,'');
+  }
+});

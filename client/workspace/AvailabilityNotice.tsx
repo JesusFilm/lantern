@@ -33,19 +33,20 @@ function SourceIndicator({ notice }: { notice: Pick<Notice, 'source' | 'sourceUr
     : <span className="availability-source-icon" role="img" aria-label={name} title={name}>{icon}</span>;
 }
 export function AvailabilityNotice({ notice, detail = false }: { notice: Notice; detail?: boolean }) {
-  const label = { leave: 'On leave', remote: 'Working from home', offline: 'Offline', 'out-of-office': notice.startDate === notice.endDate ? 'Day off' : 'Days off', birthday: detail ? 'Birthday' : 'Birthday today' }[notice.kind];
+  const label = { leave: notice.partialDuration ? 'Part-day leave' : 'On leave', remote: 'Working from home', offline: 'Offline', 'out-of-office': notice.startDate === notice.endDate ? 'Day off' : 'Days off', birthday: detail ? 'Birthday' : 'Birthday today' }[notice.kind];
   const sources = [...new Map(notice.evidence.map(item => [item.source, item])).values()];
   const dates = dateLabel(notice.startDate) + (notice.startDate !== notice.endDate ? '–' + dateLabel(notice.endDate) : '');
   const times = notice.startTime ? notice.startDate !== notice.endDate
     ? `${dateLabel(notice.startDate)} ${timeLabel(notice.startTime)}–${dateLabel(notice.endDate)} ${notice.endTime ? timeLabel(notice.endTime) : '(end of day)'}`
     : notice.endTime ? `${timeLabel(notice.startTime)}–${timeLabel(notice.endTime)}` : `from ${timeLabel(notice.startTime)}` : '';
-  const summary = label + (times ? ' · ' + times : notice.kind === 'leave' || notice.kind === 'out-of-office' ? ' · ' + dates : '');
+  const duration = notice.partialDuration ? `${notice.partialDuration.amount} ${notice.partialDuration.unit === 'days' ? notice.partialDuration.amount === 1 ? 'day' : 'days' : notice.partialDuration.amount === 1 ? 'hour' : 'hours'}` : '';
+  const summary = label + (duration ? ' · ' + duration : '') + (times ? ' · ' + times : notice.kind === 'leave' || notice.kind === 'out-of-office' ? ' · ' + dates : '');
   const detailTimes = notice.startTime ? timeLabel(notice.startTime).replace(' ', '')
     + (notice.endTime ? ' - ' + timeLabel(notice.endTime).replace(' ', '') : ' onwards') : '';
   if (detail) return <div className={`availability-notice availability-${notice.kind} availability-detail`}>
     <div className="availability-detail-content">
       <strong>{label}</strong>
-      <span className="availability-dates">{detailTimes && `${detailTimes} | `}{dates}</span>
+      <span className="availability-dates">{(detailTimes || duration) && `${detailTimes || duration} | `}{dates}</span>
     </div>
     <div className="availability-source-icons">{sources.map(source => <SourceIndicator key={source.source} notice={source} />)}</div>
   </div>;

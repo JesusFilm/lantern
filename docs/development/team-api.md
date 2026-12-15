@@ -131,7 +131,11 @@ use 24-hour `HH:MM` in Pacific/Auckland. For today's display, calculate the date
 in Pacific/Auckland and hide intervals after their end time on their final day;
 the endpoint returns every notice overlapping the requested date, including
 intervals that have already ended that day. Missing times mean no precise time
-was supplied. Birthdays are occurrence dates, not absence indicators.
+was supplied. `partialDuration` may contain `{ amount: 0.5, unit: "days" }` or an
+hour quantity for partial payroll leave without known clock times. Display
+Part-day leave with the quantity and dates; never invent start or return times.
+The same quantity is retained in source evidence. Partial records do not merge
+with full-day calendar absences. Birthdays are occurrence dates, not absence indicators.
 
 `observedAt` reports source collection time. `sources` always contains all three
 sources; no successful snapshot covering the date gives `observedAt: null` and

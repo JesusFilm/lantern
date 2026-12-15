@@ -44,7 +44,7 @@ export function teamAPIRoutes(db:Pool,requireUser:(req:Request)=>Promise<{id:str
   const view=await availabilityStore(db).read(user.id,req.query.date,false,user.departmentId);
   const result:TeamAvailabilityView={date:view.date,sources:view.sources,notices:view.notices.map(notice=>({
     memberId:notice.memberId,source:notice.source,kind:notice.kind,startDate:notice.startDate,endDate:notice.endDate,
-    startTime:notice.startTime,endTime:notice.endTime,sourceUrl:notice.sourceUrl,observedAt:notice.observedAt,evidence:notice.evidence,
+    startTime:notice.startTime,endTime:notice.endTime,sourceUrl:notice.sourceUrl,observedAt:notice.observedAt,evidence:notice.evidence,partialDuration:notice.partialDuration,
   }))};
   res.json(result);
  });

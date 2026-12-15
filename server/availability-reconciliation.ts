@@ -1,10 +1,10 @@
 import type { AvailabilityEvidence, AvailabilityNotice } from '../shared/availability.js';
 
 type SourceNotice = Omit<AvailabilityNotice, 'evidence'>;
-const allDay = (notice: SourceNotice) => !notice.startTime && !notice.endTime;
+const allDay = (notice: SourceNotice) => !notice.startTime && !notice.endTime && !notice.partialDuration;
 function evidence(notice: SourceNotice): AvailabilityEvidence {
-  const { source, kind, startDate, endDate, startTime, endTime, sourceUrl, observedAt } = notice;
-  return { source, kind, startDate, endDate, startTime, endTime, sourceUrl, observedAt };
+  const { source, kind, startDate, endDate, startTime, endTime, sourceUrl, observedAt, partialDuration } = notice;
+  return { source, kind, startDate, endDate, startTime, endTime, sourceUrl, observedAt, partialDuration };
 }
 
 // Only an explicit calendar range can bridge payroll days. Never infer a weekday

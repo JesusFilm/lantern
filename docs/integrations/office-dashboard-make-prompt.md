@@ -44,6 +44,7 @@ type Evidence = {
   endDate: string;   // YYYY-MM-DD, inclusive
   startTime?: string; // HH:MM in Pacific/Auckland
   endTime?: string;
+  partialDuration?: { amount: number; unit: 'hours' | 'days' };
   sourceUrl?: string;
   observedAt: string; // ISO timestamp
 };
@@ -128,3 +129,5 @@ Verify one-source absence, reconciled two-source absence, WFH plus timed offline
 birthday plus absence, unknown end time, stale/missing sources, request failure,
 New Zealand midnight rollover and narrow screens. Do not show payroll reasons,
 medical details, amounts or other personal explanations.
+
+Payroll notices may include `partialDuration: {amount: 0.5, unit: "days"}` (or hours). Display **Part-day leave** with that quantity and its dates. These records have no clock times; do not invent a start or return time, or merge them with a full-day calendar absence.

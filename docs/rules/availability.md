@@ -12,6 +12,10 @@ On a day covered by approved iPayroll leave, the member's My team card shows an
 absence notice and its inclusive date range. It does not replace their update or
 goals. End dates do not establish the next working day. Only approved leave is
 collected; Lantern never approves leave or acts as the member's own approver.
+When iPayroll supplies only a partial quantity, preserve its hours/days and
+inclusive dates. Show Part-day leave without inventing clock times. The collector
+compares the source quantity with that person's source-reported schedule; it
+does not assume an eight-hour day.
 
 ## AV-02 — Availability notices retain their source
 

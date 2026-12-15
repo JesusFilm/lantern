@@ -186,3 +186,28 @@ test('suspending an issuer invalidates their unattended availability credential'
     assert.equal((await submit(f, credential, { ...snapshot, observedAt: new Date().toISOString() })).status, 401);
   } finally { await f.close(); }
 });
+
+test('partial payroll leave retains its quantity without inventing clock times or merging a full calendar day', async () => {
+  const f = await coachingFixture();
+  try {
+    const credential = await token(f);
+    for (const source of ['ipayroll', 'google-calendar']) {
+      assert.equal((await f.request('lead', '/api/availability-mappings', 'PUT', {source, externalPersonId:'member', memberId:f.ids.member})).status, 200);
+    }
+    const base = { complete:true, observedAt:new Date().toISOString(), coverageStart:'2026-12-01', coverageEnd:'2026-12-31' };
+    const record = { sourceId:'half-day', externalPersonId:'member', kind:'leave', startDate:'2026-12-15', endDate:'2026-12-15', partialDuration:{amount:0.5,unit:'days'} };
+    assert.equal((await submit(f, credential, {...base,source:'ipayroll',records:[record]})).status, 201);
+    assert.equal((await submit(f, credential, {...base,source:'google-calendar',records:[{sourceId:'calendar-day',externalPersonId:'member',kind:'out-of-office',startDate:'2026-12-15',endDate:'2026-12-15'}]})).status, 201);
+    const view = await (await f.request('member','/api/my-availability')).json();
+    assert.equal(view.notices.length, 2);
+    const partial = view.notices.find((n: {source:string}) => n.source==='ipayroll');
+    assert.deepEqual(partial.partialDuration,{amount:0.5,unit:'days'});
+    assert.deepEqual(partial.evidence[0].partialDuration,{amount:0.5,unit:'days'});
+    assert.equal(partial.startTime,undefined);
+    assert.equal(partial.endTime,undefined);
+    const later = new Date(Date.now()+1000).toISOString();
+    for (const partialDuration of [{amount:0,unit:'days'},{amount:-1,unit:'hours'},{amount:25,unit:'hours'},{amount:1,unit:'weeks'}]) {
+      assert.equal((await submit(f,credential,{...base,observedAt:later,source:'ipayroll',records:[{...record,partialDuration}]})).status,400);
+    }
+  } finally { await f.close(); }
+});

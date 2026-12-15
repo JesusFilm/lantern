@@ -3,6 +3,7 @@
 
 import datetime as dt
 import json
+import math
 import re
 import sys
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -126,15 +127,46 @@ def calendar_records(payload):
     return records
 
 
+def payroll_records(payload):
+    records = []
+    ids = set()
+    for entry in payload["entries"]:
+        if entry["status"] not in {"processed", "approved", "pending", "declined", "cancelled"}:
+            raise ValueError("Unknown payroll approval state.")
+        if entry.get("publicHoliday") or entry["status"] in {"pending", "declined", "cancelled"}:
+            continue
+        start, end = day(entry["startDate"]), day(entry["endDate"])
+        if end < start:
+            raise ValueError("Invalid payroll interval.")
+        if start.isoformat() > payload["coverageEnd"] or end.isoformat() < payload["coverageStart"]:
+            continue
+        unit = entry["unit"]
+        if unit not in {"hours", "days"}:
+            raise ValueError("Unknown payroll quantity unit.")
+        amount = entry["amount"]
+        expected = entry["workingHours" if unit == "hours" else "workingDays"]
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0 for value in [amount, expected]) or amount > expected:
+            raise ValueError("Payroll quantity needs a verified working schedule.")
+        if entry["id"] in ids:
+            raise ValueError("Duplicate payroll record.")
+        ids.add(entry["id"])
+        record = {"sourceId": entry["id"], "externalPersonId": entry["employeeId"], "kind": "leave",
+                  "startDate": start.isoformat(), "endDate": end.isoformat()}
+        if amount < expected:
+            record["partialDuration"] = {"amount": amount, "unit": unit}
+        records.append(record)
+    return records
+
+
 def normalize(payload):
     if payload.get("complete") is not True or payload.get("next_page_token"):
         raise ValueError("Finish every source page before normalizing a complete collection.")
     start, end = day(payload["coverageStart"]), day(payload["coverageEnd"])
     if end < start or (end - start).days > 366:
         raise ValueError("Use a valid collection window of at most 367 inclusive dates.")
-    if payload["source"] not in {"google-calendar", "slack"}:
-        raise ValueError("This collector supports Google Calendar and Slack.")
-    records = calendar_records(payload) if payload["source"] == "google-calendar" else slack_records(payload)
+    if payload["source"] not in {"google-calendar", "slack", "ipayroll"}:
+        raise ValueError("Unsupported availability source.")
+    records = {"google-calendar": calendar_records, "slack": slack_records, "ipayroll": payroll_records}[payload["source"]](payload)
     return {"source": payload["source"], "complete": True, "observedAt": payload["observedAt"],
             "coverageStart": start.isoformat(), "coverageEnd": end.isoformat(), "records": records}
 

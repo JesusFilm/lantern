@@ -152,3 +152,25 @@ test('a reconciled absence is one record with both source icons', async () => {
     }
   } finally { await browser.close(); await vite.close(); await f.close(); }
 });
+
+test('half-day payroll leave displays its quantity on the member card and personal record without guessed times', async () => {
+  const f = await coachingFixture();
+  const importer = await (await f.request('lead','/api/availability-tokens','POST',{name:'Collector'})).json();
+  await f.request('lead','/api/availability-mappings','PUT',{source:'ipayroll',externalPersonId:'member',memberId:f.ids.member});
+  assert.equal((await fetch(f.origin+'/api/v1/availability-imports',{method:'POST',headers:{Authorization:'Bearer '+importer.token,'Content-Type':'application/json'},body:JSON.stringify({source:'ipayroll',complete:true,observedAt:new Date().toISOString(),coverageStart:'2026-12-01',coverageEnd:'2026-12-31',records:[{sourceId:'half-day',externalPersonId:'member',kind:'leave',startDate:'2026-12-14',endDate:'2026-12-14',partialDuration:{amount:0.5,unit:'days'}}]})})).status,201);
+  const vite=await createServer({server:{middlewareMode:{server:f.server},hmr:{server:f.server}},appType:'spa'});f.app.use(vite.middlewares);
+  const browser=await chromium.launch();
+  try {
+    const context=await browser.newContext({timezoneId:'Pacific/Auckland'});
+    await context.clock.install({time:new Date('2026-12-14T10:00:00+13:00')});
+    await context.addCookies([{name:'lantern-session',value:'member',url:f.origin}]);
+    const page=await context.newPage();page.setDefaultTimeout(5000);
+    await page.goto(f.origin+'/?page=team');
+    await expect(page.getByRole('article',{name:'member',exact:true}).getByText('Part-day leave · 0.5 days · 14 Dec',{exact:true})).toBeVisible();
+    await page.getByRole('link',{name:'My availability',exact:true}).click();
+    await expect(page.getByText('Part-day leave',{exact:true})).toBeVisible();
+    await expect(page.getByText('0.5 days | 14 Dec',{exact:true})).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('0.5 days | 14 Dec',{exact:true})).toBeVisible();
+  } finally {await browser.close();await vite.close();await f.close();}
+});

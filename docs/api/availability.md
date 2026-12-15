@@ -55,6 +55,13 @@ coverage dates are accepted in a 1 MB request. Dates are inclusive ISO calendar
 dates. Optional `startTime`/`endTime` are 24-hour `HH:MM` in Pacific/Auckland;
 an end time requires a start time, and the complete interval must be positive.
 All-day dates retain their calendar meaning without timezone conversion.
+
+Payroll records may include `partialDuration: { "amount": 0.5, "unit": "days" }`
+(or `hours`) when the source confirms less leave than the person's scheduled
+working period but supplies no clock times. Quantities must be positive finite
+numbers within the stated date span. This field is exclusive to iPayroll and
+cannot be combined with clock times. It is preserved in notices and evidence;
+partial records stay separate from all-day calendar absences.
 Convert Google's exclusive all-day end to the previous inclusive date.
 
 Kinds: iPayroll accepts `leave` only (the collector must verify approval); Slack

@@ -11,6 +11,7 @@ export interface AvailabilityRecord {
   startTime?: string;
   endTime?: string;
   sourceUrl?: string;
+  partialDuration?: { amount: number; unit: 'hours' | 'days' };
 }
 export interface AvailabilityNotice extends AvailabilityRecord {
   memberId: string;
@@ -19,7 +20,7 @@ export interface AvailabilityNotice extends AvailabilityRecord {
   importedAt: string;
   evidence: AvailabilityEvidence[];
 }
-export interface AvailabilityEvidence extends Pick<AvailabilityRecord, 'kind' | 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'sourceUrl'> {
+export interface AvailabilityEvidence extends Pick<AvailabilityRecord, 'kind' | 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'sourceUrl' | 'partialDuration'> {
   source: AvailabilitySource;
   observedAt: string;
 }
@@ -30,7 +31,7 @@ export interface AvailabilityView {
 }
 export interface TeamAvailabilityView {
   date: string;
-  notices: Array<Pick<AvailabilityNotice, 'memberId' | 'source' | 'kind' | 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'sourceUrl' | 'observedAt' | 'evidence'>>;
+  notices: Array<Pick<AvailabilityNotice, 'memberId' | 'source' | 'kind' | 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'sourceUrl' | 'partialDuration' | 'observedAt' | 'evidence'>>;
   sources: AvailabilityView['sources'];
 }
 export interface AvailabilityMapping { source: AvailabilitySource; externalPersonId: string; memberId: string }

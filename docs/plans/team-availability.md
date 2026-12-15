@@ -1,13 +1,12 @@
 # Team availability and birthdays
 
 Status: Implementation authorized; separate import credential agreed in
-[ADR 0030](../adrs/0030-local-availability-import.md). Source inspection remains
-open. No import or schedule is active.
+[ADR 0030](../adrs/0030-local-availability-import.md). The signed-in payroll collector is implemented and verified against both stored
+accounts. Production import and scheduling are not yet active.
 
 Tracked in [#380](https://github.com/JesusFilm/lantern/issues/380). The local
 application, source normalizers and secure publisher are implemented behind
-`team-availability`; live source collection and scheduling still need the
-prerequisites below.
+`team-availability`; production activation still needs the prerequisites below.
 
 ## Requested behavior
 
@@ -45,7 +44,8 @@ source supplies enough information.
 Keep collection on this machine, separate from Lantern's web process. Read the
 team iPayroll account from Secret Service using application=lantern,
 service=ipayroll, account=team and schema org.lantern.iPayroll. Credentials stay
-on this machine. The personal account is not used by the team importer. Never
+on this machine. Read the separate personal account through the same keyring schema using
+account=personal. Combine only disjoint, explicitly mapped source identities. Never
 change requests or approvals in iPayroll.
 
 Import normalized records through a narrow versioned Lantern HTTP operation.
@@ -58,8 +58,7 @@ The recommended credential is a separate revocable, expiring availability-import
 token issued by the department's career lead. Store only its digest in Lantern;
 keep the full token in the local keyring. Check approval, active membership,
 career-lead role and the original department on every import. The existing
-read-only Team API token keeps its current authority. This adds a new trust
-boundary and requires an agreed ADR before implementation.
+read-only Team API token keeps its current authority. The agreed trust boundary is recorded in ADR 0030.
 
 Store source identity, mapped member, effective dates/times, source record ID,
 source link when available, observation time and import-run provenance in
@@ -94,29 +93,19 @@ Inspect desktop and phone card layouts, update the product requirements and
 operation inventory, and regenerate the QA manual. Run typecheck, build and the
 full local suite. Schema changes follow the manual release procedure.
 
-## Open prerequisites
+## Remaining activation work
 
-- Inspect a signed-in team iPayroll approved-leave view: record identifiers,
-  statuses, date/time semantics, pagination, export availability and coverage.
-- Verify staff-to-Lantern mappings and Slack-to-Lantern mappings.
-- Confirm handling of ambiguous Slack messages and corrections against real
-  examples before enabling automatic imports. Do not turn guesses into notices.
-- Build the durable collector around the verified local login path: Secret
-  Service credentials, the normal HTTPS login form and a generated authenticator
-  code. Team sign-in and leave-calendar access were verified on 15 December;
-  the interactive browser tool is not needed to transfer credentials.
+- Verify payroll, Slack and calendar source identities against active Lantern
+  department membership and configure explicit mappings.
+- Confirm ambiguous Slack notices and corrections before automatic imports.
+- Complete release checks and staging verification, then release schema 31 and
+  enable the feature for the intended department.
+- Issue and store the narrow import token locally, publish complete source
+  snapshots, and verify the personal view, team notices and read-only dashboard API.
 - Select and test scheduling, overlap prevention and failure reporting after
   one end-to-end import works. No reminder suppression is part of this request.
 
-### Current-source verification, 15 December
-
-The team account's default request filter is Pending. The observed request
-filter also offers Current, Approved and Closed; all rows are rendered into a
-client-side table. Current and Approved were empty at inspection. Closed
-contained 86 historical requests with stable employee/request links, first/last
-dates and requested/processed hours or days. Read-only request details retain the
-original dates. Verify how Closed relates to processed approval before using it
-as approved evidence. Do not publish an empty payroll snapshot merely because
-the Approved filter is empty: the leave calendar contains processed absences.
-Partial quantities still need an accurate representation before the collection
-can be complete. No live source data has been published.
+The collector reads processed calendar/history and explicitly approved requests,
+verifies pagination and date coverage, and checks request lists before and after
+collection. A source change during collection withholds the snapshot. Scheduled
+hours/days distinguish full-day from partial-day leave without inventing times.
