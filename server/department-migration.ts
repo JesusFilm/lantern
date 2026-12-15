@@ -28,8 +28,16 @@ export async function migrateDepartmentLifecycle(client: PoolClient) {
     CREATE FUNCTION create_owner_department(target uuid, label text) RETURNS void LANGUAGE sql ${definer} AS $$
       INSERT INTO departments(id,name) VALUES(target,label)
     $$;
-    CREATE FUNCTION change_owner_department(target uuid, expected integer, action text, label text) RETURNS void
-    LANGUAGE plpgsql ${definer} AS $$
+    REVOKE ALL ON FUNCTION create_owner_department(uuid,text) FROM PUBLIC;
+    INSERT INTO schema_migrations(version) VALUES(26)`);
+  await installDepartmentChange(client);
+}
+
+export async function installDepartmentChange(client: PoolClient) {
+  const schema = identifier((await client.query('SELECT current_schema() AS name')).rows[0].name);
+  await client.query(`
+    CREATE OR REPLACE FUNCTION change_owner_department(target uuid, expected integer, action text, label text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, ${schema}, pg_temp AS $$
     DECLARE dept departments%ROWTYPE;
     BEGIN
       PERFORM pg_advisory_xact_lock(603106);
@@ -57,8 +65,6 @@ export async function migrateDepartmentLifecycle(client: PoolClient) {
           DELETE FROM daily_update_drafts WHERE department_id=target;
           DELETE FROM daily_updates WHERE department_id=target;
           DELETE FROM weekly_plans WHERE department_id=target;
-          DELETE FROM changelog_entries WHERE department_id=target;
-          DELETE FROM changelog_products WHERE department_id=target;
           DELETE FROM team_api_tokens WHERE department_id=target;
           DELETE FROM position_focuses WHERE department_id=target;
           DELETE FROM department_direction WHERE department_id=target;
@@ -66,6 +72,5 @@ export async function migrateDepartmentLifecycle(client: PoolClient) {
           DELETE FROM departments WHERE id=target;
       END CASE;
     END $$;
-    REVOKE ALL ON FUNCTION create_owner_department(uuid,text),change_owner_department(uuid,integer,text,text) FROM PUBLIC;
-    INSERT INTO schema_migrations(version) VALUES(26)`);
+    REVOKE ALL ON FUNCTION change_owner_department(uuid,integer,text,text) FROM PUBLIC`);
 }

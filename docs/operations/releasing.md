@@ -60,6 +60,12 @@ Use the manual schema-change release and the [staging agent journey and rollback
 3. After replacement, remove the obsolete `changelog` flag setting and the three `CHANGELOG_GITHUB_*` settings. Confirm no other consumers before retiring dedicated installations and keys. Preserve separate GitHub integrations for team profiles, projects and deployment notes.
 4. Keep the destructive migration out of main until both environments meet these conditions. A push to main runs staging migrations before application replacement.
 
+### Schema 32 cleanup
+
+1. Before merging, verify the [compatibility release](https://github.com/JesusFilm/lantern/pull/404) is live in both environments using the recorded revisions and deployment IDs. Confirm a recoverable backup. If either environment still has a reader that queries Changelog, stop. Merging triggers staging migration.
+2. Migration 32 updates department purge and permanently drops the Changelog entries, their goal links and the product catalogue in one transaction. It retains weekly goals and availability data. Verify staging readiness at 32, acceptance and cleanup, then use the manual schema release below for production.
+3. If migration fails before commit, verify the ledger and readiness on the recorded compatibility revision before retrying. After commit, the verified compatibility reader can continue serving. Fix forward using the checked schema 32 revision or a tested successor. Do not rerun schema 31 migrations or select a recovery build by schema number alone. Restoring a pre-compatibility build requires restoring the pre-migration database and reconciling subsequent writes.
+
 ## Manual release and schema changes
 
 1. Review compatibility with the application still serving: migrations run **before** app replacement. Check expected schema settings in both workflows when adding a migration. Destructive changes may need a compatibility release first and a production backup; for installations still before schema 6, use the [legacy domain-removal procedure](remove-hosted-domain.md). Staging cannot prove a production backfill is safe.
