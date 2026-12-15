@@ -7,7 +7,6 @@ import { useAppearance } from './workspace/appearance.js';
 import './whats-new.css';
 
 const calendar = new Intl.DateTimeFormat('en-NZ', { dateStyle: 'long', timeZone: 'UTC' });
-const shortDate = new Intl.DateTimeFormat('en-NZ', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const month = new Intl.DateTimeFormat('en-NZ', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const labels = { feature: 'New feature', improvement: 'Improvement', fix: 'Fix' };
 const fragment = () => location.hash.slice(1);
@@ -18,42 +17,12 @@ function Screenshot({ url, alt }: WhatsNewEntry['images'][number]) {
   return <img className="update-image" src={url} alt={alt} onError={() => setFailed(true)} />;
 }
 
-function Preview({ entry }: { entry: WhatsNewEntry }) {
-  const [failed, setFailed] = useState(false);
-  const image = entry.images[0];
-  return <a className="update-preview" href={'#' + entry.id}>
-    <div>
-      <div className="preview-meta">
-        <span className={entry.type}>{labels[entry.type]}</span>
-        <time dateTime={entry.date}>{shortDate.format(new Date(entry.date))}</time>
-      </div>
-      <h3>{entry.title}</h3>
-      <p>{entry.summary}</p>
-      <strong>See how <ArrowRight aria-hidden="true" size={16} /></strong>
-    </div>
-    {image && !failed && <figure>
-      <img src={image.url} alt="" onError={() => setFailed(true)} />
-    </figure>}
-  </a>;
-}
-
 function Update({ entry, target }: { entry: WhatsNewEntry; target: string }) {
   const targeted = entry.id === target;
-  const wasOpen = useRef(false);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const article = ref.current;
-    if (!article) return;
-    const restore = wasOpen.current && !target;
-    wasOpen.current = targeted;
-    if (!targeted) {
-      if (restore) {
-        const preview = article.querySelector('a');
-        preview?.focus({ preventScroll: true });
-        preview?.scrollIntoView({ block: 'center' });
-      }
-      return;
-    }
+    if (!article || !targeted) return;
     article.focus({ preventScroll: true });
     article.scrollIntoView();
     // Earlier screenshots can push the target below the viewport as they load.
@@ -63,12 +32,10 @@ function Update({ entry, target }: { entry: WhatsNewEntry; target: string }) {
       if (document.activeElement === article) article.scrollIntoView();
     };
     above.forEach(image => image.addEventListener('load', align));
-    return () => above.forEach(image => image.removeEventListener('load', align));
+    return () => {
+      above.forEach(image => image.removeEventListener('load', align));
+    };
   }, [target, targeted]);
-
-  if (!targeted) return <article ref={ref} id={entry.id} aria-label={entry.title}>
-    <Preview entry={entry} />
-  </article>;
 
   return <div className="update-expanded">
     <article ref={ref} id={entry.id} tabIndex={-1} aria-label={entry.title}>
@@ -89,7 +56,6 @@ function Update({ entry, target }: { entry: WhatsNewEntry; target: string }) {
         {entry.action.label} <ArrowRight size={18} aria-hidden="true" />
       </a>}
     </article>
-    <a href="#">Show less</a>
   </div>;
 }
 

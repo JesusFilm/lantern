@@ -4,9 +4,9 @@
 
 ## Browser page
 
-Open `/whats-new` directly. An authorized request returns the standalone HTML client with `Cache-Control: private, no-store`. The timeline groups features and improvements by publication month in feed order. It uses the first image as a decorative preview when available. The v1 feed still includes any published `fix` entries. A signed-in member can open them by direct link.
+Open `/whats-new` directly. An authorized request returns the standalone HTML client with `Cache-Control: private, no-store`. The timeline groups features and improvements by publication month in feed order. Every listed entry includes its full body and images immediately on a white reading surface. The v1 feed still includes any published `fix` entries. A signed-in member can open them by direct link.
 
-Selecting **See how** or visiting `/whats-new#<id>` opens one complete entry in place. **Show less** returns to the timeline. Unknown and withdrawn IDs show the same unavailable message.
+Visiting `/whats-new#<id>` focuses that article in the timeline. An optional labelled action follows its body when the author supplies a useful destination. Unknown and withdrawn IDs show the same unavailable message.
 
 Hosted signed-out requests enter JFP One sign-in before receiving the application. The server binds a fixed page return to the single-use login attempt. The fragment and query are discarded during sign-in. Once signed in, follow the original link again to jump to the entry. Ordinary sign-in returns to `/`. A suspended or unenrolled account gets HTTP 403.
 

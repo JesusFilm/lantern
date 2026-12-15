@@ -157,19 +157,19 @@ export const chapters: Chapter[] = [
         summary: "Browse features and improvements by month. All active members see the same highlights. No sidebar entry or flag.",
         tryIt: [
           "Visit /whats-new signed out and sign in.",
-          "Tab to **See how** and press Enter.",
-          "Reload the title link on a phone. Try the action.",
-          "Return, use **Show less**, then Back and Forward.",
+          "Read the full entry and its screenshots.",
+          "Reload the title link on a phone. Try an optional action.",
+          "Use the title link and return with Back.",
         ],
         check: [
-          "Newest first. One story opens. Focus returns to its preview on collapse.",
+          "Newest first. All entries are readable immediately on a white page.",
           "Missing links reveal nothing. Failed images retain their descriptions in the story.",
           "Only a failed load offers **Try again**.",
           "After membership ends, the page, feed and images deny access.",
         ],
         shots: [
-          { id: "whats-new", persona: "member", path: "/whats-new", ready: heading("Plan your week", 3), mode: { kind: "viewport", crop: ".updates" }, caption: "Monthly highlights with a screenshot preview" },
-          { id: "phone-whats-new", persona: "member", device: "phone", path: "/whats-new#weekly-goals", ready: heading("Plan your week", 3), caption: "Expanded story" },
+          { id: "whats-new", persona: "member", path: "/whats-new", ready: heading("Plan your week", 3), mode: { kind: "viewport", crop: ".updates" }, caption: "Complete entries grouped by month" },
+          { id: "phone-whats-new", persona: "member", device: "phone", path: "/whats-new#weekly-goals", ready: heading("Plan your week", 3), caption: "Full entry on a phone" },
         ],
       },
       {

@@ -64,29 +64,12 @@ test('desktop and phone share the feed order, calendar dates and keyboard-access
     await expect(article.locator('strong')).toHaveText('goal');
     await expect(article.getByRole('link', { name: /permalink/i })).toHaveAttribute('href', destination);
     const first = page.getByRole('article').first();
-    const preview = first.getByRole('link', { name: /Read the Guide/ });
-    await expect(preview).toContainText('See how');
-    await expect(preview.locator('img')).toHaveAttribute('alt', '');
-    await expect(first.getByRole('listitem')).toHaveCount(0);
-    await preview.focus();
-    await page.keyboard.press('Enter');
-    await expect(first).toBeFocused();
-    await expect(page).toHaveURL(feed.entries[0]!.url);
-    await expect(article.getByRole('link', { name: 'Open position focuses' })).toHaveCount(0);
+    await expect(first.getByRole('listitem')).toHaveCount(1);
+    await expect(article.getByRole('link', { name: 'Open position focuses' })).toBeVisible();
     await expect(first.getByRole('listitem').getByRole('link')).toHaveAttribute('href', '/?page=guide');
     await expect(first.getByRole('img', { name: 'List of topics' })).toBeVisible();
     await expect(first.getByText(/Screenshot unavailable.*Selected topic/)).toBeVisible();
     assert.deepEqual(await first.locator('ul,img,em').evaluateAll(items => items.map(item => item.tagName)), ['UL', 'IMG', 'EM']);
-    await page.getByRole('link', { name: 'Show less' }).click();
-    await expect(preview).toBeFocused();
-    await expect(preview).toBeInViewport();
-    assert.equal(new URL(page.url()).hash, '');
-    await page.goBack();
-    await expect(first).toBeFocused();
-    await page.goForward();
-    await expect(preview).toBeFocused();
-    await article.getByRole('link', { name: /Find your next goal/ }).click();
-    await expect(article).toBeFocused();
     assert.equal(await page.locator('html').evaluate(element => element.scrollWidth), width);
     await page.keyboard.press('Tab');
     await expect(article.getByRole('link', { name: /permalink/i })).toBeFocused();
@@ -160,7 +143,7 @@ test('highlights group by publication month across years and keep historical fix
   await expect(page.getByRole('status')).toHaveText('No updates yet.');
 });
 
-test('a single long story stays readable on a phone when its thumbnail is missing', async t => {
+test('a full story stays readable on a white phone page when its image is missing', async t => {
   const entry: Announcement = {
     ...focus, action: undefined,
     title: 'Read your previous weekly updates while planning the week ahead',
@@ -171,13 +154,13 @@ test('a single long story stays readable on a phone when its thumbnail is missin
   await page.setViewportSize({ width: 320, height: 720 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/whats-new');
-  const preview = page.getByRole('link', { name: new RegExp(entry.title) });
-  await expect(preview).toBeVisible();
-  await expect(preview.locator('img')).toHaveCount(0);
-  await expect(preview).toContainText(entry.summary);
-  assert.equal(await page.locator('html').evaluate(element => element.scrollWidth), 320);
-  await preview.click();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('main')).toHaveCSS('color', 'rgb(25, 51, 78)');
+  const article = page.getByRole('article');
+  await expect(article).toContainText(entry.summary);
   await expect(page.getByText('Screenshot unavailable — Previous updates beside your weekly plan')).toBeVisible();
-  await expect(page.getByRole('article').getByRole('link')).toHaveCount(1);
-  await expect(page.getByText('Show less')).toBeVisible();
+  assert.equal(await page.locator('html').evaluate(element => element.scrollWidth), 320);
+  await expect(article.getByRole('link')).toHaveCount(1);
+  await expect(page.getByText('See how', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Show less', { exact: true })).toHaveCount(0);
 });
