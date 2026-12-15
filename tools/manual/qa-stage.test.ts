@@ -46,7 +46,7 @@ test("stage labels cannot authorize a self-consistent connection to an unpinned 
         LANTERN_DB_RUNTIME_ROLE: "lantern_stage_runtime", LANTERN_DB_MIGRATION_ROLE: "lantern_stage_migration", LANTERN_DB_ADMIN_ROLE: "lantern_stage_admin",
         MIGRATION_DATABASE_URL: `postgresql://lantern_stage_migration:synthetic-only@${endpoint}/railway`,
         MIGRATION_DATABASE_CA: readFileSync(join(directory, "ca.pem"), "utf8"),
-        QA_SHARON: "qa0@example.test", QA_SUSHMA: "qa1@example.test", QA_ESTHER: "qa2@example.test", QA_JUDY: "qa3@example.test", QA_LEAD: "SharonQA",
+        QA_SHARON: "qa0@example.test", QA_SUSHMA: "qa1@example.test", QA_ESTHER: "qa2@example.test", QA_JUDY: "qa3@example.test", QA_ACTION: "restore", QA_LEAD: "SharonQA",
       },
       timeout: 5000,
     });
@@ -62,4 +62,33 @@ test("stage labels cannot authorize a self-consistent connection to an unpinned 
     await new Promise<void>((resolve) => server.close(() => resolve()));
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("the staging workflow offers only the full restore and two Judy-only resets", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { parse } = await import("yaml");
+  const workflow = parse(readFileSync(".github/workflows/qa-stage.yml", "utf8"));
+  const inputs = workflow.on.workflow_dispatch.inputs;
+  assert.deepEqual(Object.keys(inputs).sort(), ["action", "lead"]);
+  assert.equal(inputs.action.type, "choice");
+  assert.equal(inputs.action.default, "restore");
+  assert.deepEqual(inputs.action.options, ["restore", "clear-judy-recent-goals", "clear-judy-focuses"]);
+  assert.equal(workflow.jobs.restore.env.QA_ACTION, "${{ inputs.action }}");
+  assert.equal(workflow.jobs.restore.env.QA_JUDY, "${{ secrets.QA_JUDY_EMAIL }}");
+
+  const { qaStageOptions } = await import("./qa-fixture.js");
+  const env = {
+    QA_SHARON: "qa0@example.test", QA_SUSHMA: "qa1@example.test",
+    QA_ESTHER: "qa2@example.test", QA_JUDY: "qa3@example.test", QA_LEAD: "keep",
+  };
+  const participants = [env.QA_SHARON, env.QA_SUSHMA, env.QA_ESTHER, env.QA_JUDY];
+  for (const action of ["clear-judy-recent-goals", "clear-judy-focuses"]) {
+    assert.deepEqual(qaStageOptions({ ...env, QA_ACTION: action }), { action, judy: env.QA_JUDY, participants });
+    assert.throws(() => qaStageOptions({ ...env, QA_ACTION: action, QA_LEAD: "SharonQA" }));
+    assert.throws(() => qaStageOptions({ ...env, QA_ACTION: action, QA_JUDY: env.QA_ESTHER.toUpperCase() }));
+  }
+  assert.equal(qaStageOptions({ ...env, QA_ACTION: "restore", QA_LEAD: "EstherQA" }).lead, env.QA_ESTHER);
+  assert.throws(() => qaStageOptions({ ...env, QA_ACTION: "restore", QA_LEAD: "JudyQA" }));
+  assert.throws(() => qaStageOptions({ ...env, QA_ACTION: "clear-all" }));
+  assert.throws(() => qaStageOptions(env));
 });

@@ -2,8 +2,18 @@ name: Restore QA staging data
 on:
   workflow_dispatch:
     inputs:
+      action:
+        description: Restore all QA examples or clear only Judy's data
+        type: choice
+        required: true
+        default: restore
+        options:
+          - restore
+          - clear-judy-recent-goals
+          - clear-judy-focuses
       lead:
-        description: Career lead (keep current on later resets)
+        description: Career lead (select keep for Judy-only actions)
+        default: keep
         type: choice
         required: true
         options:
@@ -38,6 +48,7 @@ jobs:
       QA_SUSHMA: ${{ secrets.QA_SUSHMA_EMAIL }}
       QA_ESTHER: ${{ secrets.QA_ESTHER_EMAIL }}
       QA_JUDY: ${{ secrets.QA_JUDY_EMAIL }}
+      QA_ACTION: ${{ inputs.action }}
       QA_LEAD: ${{ inputs.lead }}
     steps:
       - uses: actions/checkout@v7
