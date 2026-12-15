@@ -64,10 +64,29 @@ test('desktop and phone share the feed order, calendar dates and keyboard-access
     await expect(article.locator('strong')).toHaveText('goal');
     await expect(article.getByRole('link', { name: /permalink/i })).toHaveAttribute('href', destination);
     const first = page.getByRole('article').first();
+    const preview = first.getByRole('link', { name: /Read the Guide/ });
+    await expect(preview).toContainText('See how');
+    await expect(preview.locator('img')).toHaveAttribute('alt', '');
+    await expect(first.getByRole('listitem')).toHaveCount(0);
+    await preview.focus();
+    await page.keyboard.press('Enter');
+    await expect(first).toBeFocused();
+    await expect(page).toHaveURL(feed.entries[0]!.url);
+    await expect(article.getByRole('link', { name: 'Open position focuses' })).toHaveCount(0);
     await expect(first.getByRole('listitem').getByRole('link')).toHaveAttribute('href', '/?page=guide');
     await expect(first.getByRole('img', { name: 'List of topics' })).toBeVisible();
     await expect(first.getByText(/Screenshot unavailable.*Selected topic/)).toBeVisible();
     assert.deepEqual(await first.locator('ul,img,em').evaluateAll(items => items.map(item => item.tagName)), ['UL', 'IMG', 'EM']);
+    await page.getByRole('link', { name: 'Show less' }).click();
+    await expect(preview).toBeFocused();
+    await expect(preview).toBeInViewport();
+    assert.equal(new URL(page.url()).hash, '');
+    await page.goBack();
+    await expect(first).toBeFocused();
+    await page.goForward();
+    await expect(preview).toBeFocused();
+    await article.getByRole('link', { name: /Find your next goal/ }).click();
+    await expect(article).toBeFocused();
     assert.equal(await page.locator('html').evaluate(element => element.scrollWidth), width);
     await page.keyboard.press('Tab');
     await expect(article.getByRole('link', { name: /permalink/i })).toBeFocused();
@@ -119,4 +138,46 @@ test('returning to the tab after session expiry clears the feed and offers sign-
   await expect(page.getByRole('alert')).toContainText('Your session has expired.');
   await expect(page.getByRole('article')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/whats-new');
+});
+
+test('highlights group by publication month across years and keep historical fixes reachable only by link', async t => {
+  const fix: Announcement = { ...focus, id: 'dates', title: 'Corrected dates', type: 'fix', date: '2027-02-01' };
+  const january: Announcement = { ...focus, id: 'alpha', title: 'Plan ahead', type: 'feature', date: '2027-01-01' };
+  const other = { ...january, id: 'beta', title: 'Share a goal' };
+  const december = { ...focus, date: '2026-12-31' };
+  let entries = [other, december, fix, january];
+  const { page } = await visit(t, async () => entries);
+  await page.goto('/whats-new');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['January 2027', 'December 2026']);
+  await expect(page.getByRole('article')).toHaveCount(3);
+  assert.deepEqual(await page.getByRole('article').evaluateAll(rows => rows.map(row => row.id)), ['alpha', 'beta', 'root']);
+  await expect(page.getByText(fix.title)).toHaveCount(0);
+  await page.goto('/whats-new#dates');
+  await expect(page.getByRole('article', { name: fix.title })).toBeFocused();
+  entries = [fix];
+  await page.goto('/whats-new');
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText('No updates yet.');
+});
+
+test('a single long story stays readable on a phone when its thumbnail is missing', async t => {
+  const entry: Announcement = {
+    ...focus, action: undefined,
+    title: 'Read your previous weekly updates while planning the week ahead',
+    images: [{ filename: 'unavailable.webp', alt: 'Previous updates beside your weekly plan' }],
+    body: [{ type: 'image', index: 0 }, ...focus.body],
+  };
+  const { page } = await visit(t, async () => [entry]);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/whats-new');
+  const preview = page.getByRole('link', { name: new RegExp(entry.title) });
+  await expect(preview).toBeVisible();
+  await expect(preview.locator('img')).toHaveCount(0);
+  await expect(preview).toContainText(entry.summary);
+  assert.equal(await page.locator('html').evaluate(element => element.scrollWidth), 320);
+  await preview.click();
+  await expect(page.getByText('Screenshot unavailable — Previous updates beside your weekly plan')).toBeVisible();
+  await expect(page.getByRole('article').getByRole('link')).toHaveCount(1);
+  await expect(page.getByText('Show less')).toBeVisible();
 });
