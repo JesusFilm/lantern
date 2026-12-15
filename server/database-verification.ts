@@ -29,8 +29,9 @@ export async function verifyDatabase(db: Pool, config: DatabaseRoles & {expected
         AND has_table_privilege('focus_read_grants','SELECT')
         AND has_table_privilege('guide_read_grants','SELECT')
         AND has_table_privilege('focus_write_grants','SELECT')
+        AND has_table_privilege('review_request_grants','SELECT')
         AND NOT EXISTS (
-          SELECT FROM pg_attribute WHERE attrelid IN ('focus_read_grants'::regclass, 'guide_read_grants'::regclass, 'focus_write_grants'::regclass) AND attnum>0 AND NOT attisdropped
+          SELECT FROM pg_attribute WHERE attrelid IN ('focus_read_grants'::regclass, 'guide_read_grants'::regclass, 'focus_write_grants'::regclass, 'review_request_grants'::regclass) AND attnum>0 AND NOT attisdropped
           AND (has_column_privilege(attrelid,attnum,'INSERT') <> (attname IN ('account_id','granted_by'))
             OR has_column_privilege(attrelid,attnum,'UPDATE') <> (attname IN ('revoked_by','revoked_at')))
         )
@@ -47,7 +48,7 @@ export async function verifyDatabase(db: Pool, config: DatabaseRoles & {expected
         AND has_table_privilege('department_creation_keys','INSERT')
         AND NOT has_any_column_privilege('department_creation_keys','UPDATE')
         AND NOT EXISTS (
-          SELECT FROM unnest(ARRAY['owner_audit','owner_rate_limits','department_creation_keys','focus_read_grants','guide_read_grants','focus_write_grants','draft_creation_keys','draft_removal_previews']) AS t(name)
+          SELECT FROM unnest(ARRAY['owner_audit','owner_rate_limits','department_creation_keys','focus_read_grants','guide_read_grants','focus_write_grants','review_request_grants','draft_creation_keys','draft_removal_previews']) AS t(name)
           WHERE has_table_privilege(name,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
              OR has_any_column_privilege(name,'REFERENCES')
         )

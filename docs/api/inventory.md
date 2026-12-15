@@ -5,7 +5,7 @@ Every create, read, update and delete operation Lantern performs on its data, ho
 ## Priorities
 
 1. **Owner administration**: The [owner access contract](owner-people.md) covers approvals, career leads and account suspension. Ordinary enrollment stays with the career lead. The [foundation design](https://github.com/JesusFilm/lantern/issues/252) tracks remaining API-wide decisions.
-2. **Members' own work and team updates through MCP**: AGT-1 to AGT-3 cover separate focus read (FOC-1, FOC-2), draft write (FOC-3, FOC-4) and Guide (GDE-1, DEP-10) grants. Weekly work remains wanted.
+2. **Members' own work and team updates through MCP**: AGT-1 to AGT-3 cover separate focus read (FOC-1, FOC-2), draft write (FOC-3, FOC-4), review request (REV-1) and Guide (GDE-1, DEP-10) grants. Weekly work remains wanted.
 
 Other operations wait for a need. The owner sets this order; record changes here.
 
@@ -34,13 +34,13 @@ Other operations wait for a need. The owner sets this order; record changes here
 
 ## Agent access
 
-Agent access is the per-person setting described in the [API and MCP guide](README.md#ways-in). Schema 28 implements own-focus read grants. Schema 29 adds independent Guide and department direction grants. Schema 30 adds `focusWrite` for own drafts. Broader capabilities are part of [#252](https://github.com/JesusFilm/lantern/issues/252).
+Agent access is the per-person setting described in the [API and MCP guide](README.md#ways-in). Schema 28 implements own-focus read grants. Schema 29 adds independent Guide and department direction grants. Schema 30 adds `focusWrite` for own drafts. Schema 33 adds `reviewRequest` for sending a chosen version. Broader capabilities are part of [#252](https://github.com/JesusFilm/lantern/issues/252).
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AGT-1 | List people's agent access | R | Owner | API, MCP | `GET /api/v1/agent-access/focus-read`, `GET /api/v1/agent-access/guide-read`, `GET /api/v1/agent-access/focus-write` | v1 | `agentAccess.listFocusRead`, `agentAccess.listGuideRead`, `agentAccess.listFocusWrite` | One capability per call. |
-| AGT-2 | Grant agent access to a person | C | Owner | API, MCP | `PUT /api/v1/agent-access/focus-read/:id`, `PUT /api/v1/agent-access/guide-read/:id`, `PUT /api/v1/agent-access/focus-write/:id` | v1 | `agentAccess.grantFocusRead`, `agentAccess.grantGuideRead`, `agentAccess.grantFocusWrite` | One capability per call. Records who granted it and when. |
-| AGT-3 | Revoke a person's agent access | U | Owner | API, MCP | `DELETE /api/v1/agent-access/focus-read/:id`, `DELETE /api/v1/agent-access/guide-read/:id`, `DELETE /api/v1/agent-access/focus-write/:id` | v1 | `agentAccess.revokeFocusRead`, `agentAccess.revokeGuideRead`, `agentAccess.revokeFocusWrite` | Applies from the next request, even while the agent's token is still valid; keeps history. |
+| AGT-1 | List people's agent access | R | Owner | API, MCP | `GET /api/v1/agent-access/focus-read`, `GET /api/v1/agent-access/guide-read`, `GET /api/v1/agent-access/focus-write`, `GET /api/v1/agent-access/review-request` | v1 | `agentAccess.listFocusRead`, `agentAccess.listGuideRead`, `agentAccess.listFocusWrite`, `agentAccess.listReviewRequest` | One capability per call. |
+| AGT-2 | Grant agent access to a person | C | Owner | API, MCP | `PUT /api/v1/agent-access/focus-read/:id`, `PUT /api/v1/agent-access/guide-read/:id`, `PUT /api/v1/agent-access/focus-write/:id`, `PUT /api/v1/agent-access/review-request/:id` | v1 | `agentAccess.grantFocusRead`, `agentAccess.grantGuideRead`, `agentAccess.grantFocusWrite`, `agentAccess.grantReviewRequest` | One capability per call. Records who granted it and when. |
+| AGT-3 | Revoke a person's agent access | U | Owner | API, MCP | `DELETE /api/v1/agent-access/focus-read/:id`, `DELETE /api/v1/agent-access/guide-read/:id`, `DELETE /api/v1/agent-access/focus-write/:id`, `DELETE /api/v1/agent-access/review-request/:id` | v1 | `agentAccess.revokeFocusRead`, `agentAccess.revokeGuideRead`, `agentAccess.revokeFocusWrite`, `agentAccess.revokeReviewRequest` | Applies from the next request, even while the agent's token is still valid; keeps history. |
 | AGT-4 | Read own agent access | R | Signed-in person | Not built | — | — | candidate | Lets a person, or their agent, see what it may do. |
 | AGT-5 | List registered accounts with their grants | R | Linked owner | API, MCP | `GET /api/v1/agent-access/accounts` | v1 | `accounts.list` | Includes accounts with no grants. Requires grant administration. [Audit agent access](owner-people.md#audit-agent-access) |
 
@@ -92,7 +92,7 @@ Agent access is the per-person setting described in the [API and MCP guide](READ
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| REV-1 | Request a review, with an optional note | C | Member | UI | `POST /api/coach/focuses/:id/request` | — | — | |
+| REV-1 | Request a review, with an optional note | C | Member | UI, MCP | `POST /api/coach/focuses/:id/request` | — | `focuses.requestReview` | Own saved version only. Requires focus read and review request consent and grants behind `member-focus-mcp` and `member-send-mcp`. [Send contract](member-focus-reads.md#send-for-review) |
 | REV-2 | Add a review note | C | Member or career lead | UI | `POST /api/coach/focuses/:id/notes` | — | — | |
 | REV-3 | Remove a review note | U | Note author | UI | `DELETE /api/coach/focuses/:id/notes/:note` | — | — | Marks the note deleted and keeps the record. |
 | REV-4 | Mark review notes read | C | Member or career lead | UI | `POST /api/coach/focuses/:id/read` | — | — | |
