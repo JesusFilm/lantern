@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawn } from 'node:child_process';
 import { Writable } from 'node:stream';
+import { createServer } from 'node:http';
 import { coachingFixture } from './coach-test-support.js';
 import { resolveFeatureConfig } from './features.js';
 
@@ -68,6 +69,18 @@ test('failed, stale and partial imports preserve notices while complete correcti
 
 test('the local publisher imports through the real HTTP interface without exposing its credential', async () => {
   const f = await coachingFixture();
+  const gateway = createServer(async (req, res) => {
+    if (req.headers['user-agent'] !== 'Lantern-Availability-Importer/1.0') { res.writeHead(403); res.end(); return; }
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(Buffer.from(chunk));
+    const upstream = await fetch(f.origin + req.url, { method: 'POST', headers: {
+      Authorization: req.headers.authorization ?? '', 'Content-Type': 'application/json',
+    }, body: Buffer.concat(chunks) });
+    res.writeHead(upstream.status, { 'Content-Type': 'application/json' }); res.end(await upstream.text());
+  });
+  await new Promise<void>(resolve => gateway.listen(0, '127.0.0.1', resolve));
+  const address = gateway.address(); assert.ok(address && typeof address !== 'string');
+  const publishOrigin = `http://127.0.0.1:${address.port}`;
   try {
     const credential = await token(f);
     await f.request('lead', '/api/availability-mappings', 'PUT', { source: 'ipayroll', externalPersonId: 'publisher-peer', memberId: f.ids.peer });
@@ -81,7 +94,7 @@ test('the local publisher imports through the real HTTP interface without exposi
       child.stderr!.on('data', chunk => { error += String(chunk); });
       const finished = new Promise<number | null>((resolve, reject) => { child.on('error', reject); child.on('close', resolve); });
       const configPipe = child.stdio[3]; assert.ok(configPipe instanceof Writable);
-      configPipe.end(JSON.stringify({ origin: f.origin, token: credential }));
+      configPipe.end(JSON.stringify({ origin: publishOrigin, token: credential }));
       child.stdin!.end(JSON.stringify(body));
       return { code: await finished, output, error };
     }
@@ -95,7 +108,7 @@ test('the local publisher imports through the real HTTP interface without exposi
     const failed = await publish({ ...snapshot, complete: false });
     assert.equal(failed.code, 1);
     assert.ok(!failed.output.includes('imported'));
-  } finally { await f.close(); }
+  } finally { gateway.closeAllConnections(); await new Promise<void>(resolve => gateway.close(() => resolve())); await f.close(); }
 });
 
 test('each member can inspect only their own imported records and source, including Google Calendar', async () => {

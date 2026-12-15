@@ -77,6 +77,7 @@ def main():
             raise ValueError("Only complete snapshots may be published.")
         request = Request(config["origin"] + "/api/v1/availability-imports", data=json.dumps(payload).encode(), method="POST", headers={
             "Authorization": "Bearer " + config["token"], "Content-Type": "application/json",
+            "User-Agent": "Lantern-Availability-Importer/1.0",
         })
         with build_opener(NoRedirect).open(request, timeout=30) as response:
             if response.status not in {200, 201}:
