@@ -129,10 +129,8 @@ A dated record of progress, changed expectations or requests for help within a p
 **Workdays**:
 The weekdays on which a member receives missing-update reminders, evaluated in that member’s configured timezone.
 
-**Changelog entry**:
-A planned, member-reviewed record of one member's product or work change and why it helps. A published entry identifies a product. It links to at least one related pull request merged into its repository's default branch and can group related pull requests. A default-branch merge does not necessarily mean the change is live.
-
-An entry can be matched to a **Weekly goal**. Team-visible goals may inform its description; non-team-visible goals are used only to suggest links, which are shown only to the goal's owner. Linking does not widen the goal's visibility. The entry remains part of the **Department**'s history after the member leaves.
+**What’s New announcement**:
+An engineer-written update about a Lantern change, why it helps and how to try it. [What’s New](docs/rules/whats-new.md) replaces the department Changelog for product updates. All active members see the same announcements.
 
 **Daily update draft**:
 Behind `weekly-publishing`, a private autosaved revision of today's text and goal

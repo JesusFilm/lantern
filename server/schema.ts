@@ -451,7 +451,6 @@ export async function assertSchemaReady(database: Pool | PoolClient) {
   await database.query('SELECT token_hash,revoked_at,expires_at FROM availability_tokens LIMIT 0');
   await database.query('SELECT department_id,source,external_person_id,user_id FROM availability_mappings LIMIT 0');
   await database.query('SELECT department_id,source,observed_at,records FROM availability_imports LIMIT 0');
-  await database.query('SELECT e.change_type,e.links,e.goal_refs,e.revision,e.publication_key,e.publication_hash,p.name FROM changelog_entries e,changelog_products p LIMIT 0');
   await database.query('SELECT request_id,user_id FROM focus_request_reads LIMIT 0');
   await database.query('SELECT id FROM daily_update_drafts LIMIT 0');
   await database.query('SELECT rank,points,posted_at FROM daily_update_points LIMIT 0');
