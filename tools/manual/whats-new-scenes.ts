@@ -8,8 +8,8 @@ export const announcementScenes: ReadonlyMap<string, AnnouncementShot[]> = new M
     id: "example",
     persona: "member",
     device: "phone",
-    path: "/whats-new",
-    ready: (page) => page.getByRole("heading", { name: "Plan your week", level: 2 }),
+    path: "/whats-new#weekly-goals",
+    ready: (page) => page.getByRole("heading", { name: "Plan your week", level: 3 }),
     mode: { kind: "element", target: "#weekly-goals" },
   }]],
   ["collapsible-sidebar", [{

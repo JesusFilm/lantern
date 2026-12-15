@@ -64,6 +64,8 @@ test('desktop and phone share the feed order, calendar dates and keyboard-access
     await expect(article.locator('strong')).toHaveText('goal');
     await expect(article.getByRole('link', { name: /permalink/i })).toHaveAttribute('href', destination);
     const first = page.getByRole('article').first();
+    await expect(first.getByRole('listitem')).toHaveCount(1);
+    await expect(article.getByRole('link', { name: 'Open position focuses' })).toBeVisible();
     await expect(first.getByRole('listitem').getByRole('link')).toHaveAttribute('href', '/?page=guide');
     await expect(first.getByRole('img', { name: 'List of topics' })).toBeVisible();
     await expect(first.getByText(/Screenshot unavailable.*Selected topic/)).toBeVisible();
@@ -119,4 +121,78 @@ test('returning to the tab after session expiry clears the feed and offers sign-
   await expect(page.getByRole('alert')).toContainText('Your session has expired.');
   await expect(page.getByRole('article')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/whats-new');
+});
+
+test('highlights group by publication month across years and keep historical fixes reachable only by link', async t => {
+  const fix: Announcement = { ...focus, id: 'dates', title: 'Corrected dates', type: 'fix', date: '2027-02-01' };
+  const january: Announcement = { ...focus, id: 'alpha', title: 'Plan ahead', type: 'feature', date: '2027-01-01' };
+  const other = { ...january, id: 'beta', title: 'Share a goal' };
+  const december = { ...focus, date: '2026-12-31' };
+  let entries = [other, december, fix, january];
+  const { page } = await visit(t, async () => entries);
+  await page.goto('/whats-new');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['January 2027', 'December 2026']);
+  await expect(page.getByRole('article')).toHaveCount(3);
+  assert.deepEqual(await page.getByRole('article').evaluateAll(rows => rows.map(row => row.id)), ['alpha', 'beta', 'root']);
+  await expect(page.getByText(fix.title)).toHaveCount(0);
+  await page.goto('/whats-new#dates');
+  await expect(page.getByRole('article', { name: fix.title })).toBeFocused();
+  entries = [fix];
+  await page.goto('/whats-new');
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText('No updates yet.');
+});
+
+test('a full story stays readable on a white phone page when its image is missing', async t => {
+  const entry: Announcement = {
+    ...focus, action: undefined,
+    title: 'Read your previous weekly updates while planning the week ahead',
+    images: [{ filename: 'unavailable.webp', alt: 'Previous updates beside your weekly plan' }],
+    body: [{ type: 'image', index: 0 }, ...focus.body],
+  };
+  const { page } = await visit(t, async () => [entry]);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/whats-new');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('main')).toHaveCSS('color', 'rgb(25, 51, 78)');
+  const article = page.getByRole('article');
+  await expect(article).toContainText(entry.summary);
+  await expect(page.getByText('Screenshot unavailable — Previous updates beside your weekly plan')).toBeVisible();
+  assert.equal(await page.locator('html').evaluate(element => element.scrollWidth), 320);
+  await expect(article.getByRole('link')).toHaveCount(1);
+  await expect(page.getByText('See how', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Show less', { exact: true })).toHaveCount(0);
+});
+
+test('dark device preferences retain readable session alerts and retry hover', async t => {
+  let fail = true;
+  const { f, page } = await visit(t, async () => {
+    if (fail) throw Error('unavailable');
+    return [focus];
+  });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/whats-new');
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await retry.hover();
+  await expect(retry).toHaveCSS('background-color', 'rgb(245, 248, 250)');
+  await expect(retry).toHaveCSS('color', 'rgb(25, 51, 78)');
+  fail = false;
+  await retry.click();
+  await expect(page.getByRole('article')).toBeVisible();
+  await f.admin.query('UPDATE sessions SET expires_at=now() WHERE user_id=$1', [f.ids.member]);
+  await page.evaluate("window.dispatchEvent(new Event('focus'))");
+  await expect(page.getByRole('alert')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.getByRole('link', { name: 'Sign in again' })).toHaveCSS('color', 'rgb(0, 117, 138)');
+});
+
+test('authored third-level headings stay below the announcement title', async t => {
+  const { page } = await visit(t, async () => [{
+    ...focus, body: [{ type: 'markdown', markdown: '### Steps\n\nChoose a goal.' }],
+  }]);
+  await page.goto('/whats-new');
+  await expect(page.getByRole('heading', { name: focus.title, level: 3 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Steps', level: 4 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Steps' })).toHaveCSS('font-size', '18px');
+  await expect(page.getByRole('heading', { name: focus.title })).not.toHaveCSS('font-size', '18px');
 });

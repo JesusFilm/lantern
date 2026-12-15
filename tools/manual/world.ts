@@ -161,13 +161,17 @@ export async function startWorld(clientDirectory: string, { objectiveIdeas = fal
       // Keep both the manual and the introductory announcement independent of
       // published screenshots (including any pictures of this page itself).
       whatsNew: {
-        directory: "whats-new",
+        directory: "tools/manual/fixtures",
         entries: async () => [
           {
             id: "weekly-goals", type: "feature", date: "2026-11-02", title: "Plan your week",
             summary: "Keep your weekly goals beside your daily updates.",
-            body: [{ type: "markdown", markdown: "Open **My week** and choose **Goals**. Add a goal for the week, then switch to **Updates** to tell your team how it’s going." }],
-            images: [], action: { label: "Open My week", url: "/?page=week" },
+            body: [
+              { type: "markdown", markdown: "Open **My week** and choose **Goals**. Add a goal for the week, then switch to **Updates** to tell your team how it’s going." },
+              { type: "image", index: 0 },
+            ],
+            images: [{ filename: "plan.webp", alt: "Today’s update with status choices beside two weekly goals." }],
+            action: { label: "Open My week", url: "/?page=week" },
           },
           {
             id: "appearance", type: "improvement", date: "2026-10-26", title: "Choose a reading theme",

@@ -1,10 +1,8 @@
-[data-theme="light"] .updates {
-  --accent: #00758a;
-}
 .updates {
-  max-width: 49rem;
+  --wash: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  max-width: 69rem;
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 5rem;
+  padding: 1.5rem 1.25rem 8rem;
   line-height: 1.65;
 }
 .updates a {
@@ -24,16 +22,16 @@
   text-decoration: none;
 }
 .updates h1 {
-  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  font-size: clamp(2rem, 5vw, 3rem);
   letter-spacing: -.035em;
-  margin: 1rem 0 2rem;
+  margin: 2.5rem 0;
+  line-height: 1.15;
 }
 .updates article {
-  border-top: 1px solid var(--border);
-  padding: 2rem 0 2.75rem;
+  min-width: 0;
   scroll-margin-top: 1rem;
 }
-.updates article:focus-visible {
+.updates article:focus {
   outline: 2px solid var(--accent);
   outline-offset: .4rem;
 }
@@ -51,27 +49,29 @@
   font-weight: 600;
   color: var(--accent);
 }
-.updates h2 {
+.update-title {
   margin: .6rem 0 .4rem;
   font-size: clamp(1.45rem, 4vw, 1.9rem);
   line-height: 1.25;
   letter-spacing: -.025em;
 }
-.updates h2 a {
+.update-title a {
   color: inherit;
   text-decoration: none;
 }
-.updates h2 svg {
+.update-title svg {
   color: var(--accent);
   vertical-align: middle;
 }
-.updates h3 {
+.updates article h4 {
   font-size: 1.125rem;
   margin-top: 1.4rem;
 }
 .updates :is(ul,ol) {
   padding-left: 1.4rem;
 }
+.update-expanded article p { margin: .8rem 0; }
+.update-image { max-height: 28rem; }
 .update-summary {
   font-size: 1.15rem;
   color: var(--muted);
@@ -80,7 +80,7 @@
 .update-image, .update-missing {
   display: block;
   max-width: 100%;
-  margin: 1.5rem auto;
+  margin: 1.3rem 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -99,8 +99,89 @@
 .update-action svg {
   flex: none;
 }
+/* Announcements use a consistent white reading surface in every app theme. */
+body:has(.updates) {
+  color-scheme: light;
+  --ink: #19334e;
+  --muted: #536984;
+  --accent: #00758a;
+  --border: #d8e1e8;
+  --surface: #fff;
+  --canvas: #f4f6f8;
+  --surface-subtle: #f5f8fa;
+  background: #fff;
+  color: var(--ink);
+}
+.updates header, .updates header a {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+}
+.updates header {
+  justify-content: space-between;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.updates header a:first-child { font-size: 1.25rem; font-weight: 700; color: inherit; text-decoration: none; }
+.update-month {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  position: relative;
+  padding-bottom: 2.5rem;
+}
+.update-month::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 1rem;
+  bottom: -1rem;
+  border-left: 1px solid var(--border);
+}
+.update-month:last-child::before { bottom: 2.5rem; }
+.update-month > h2 {
+  position: relative;
+  margin: .2rem 0 0;
+  padding-left: 1.7rem;
+  font-size: 1.05rem;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+}
+.update-month > h2::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: .35rem;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 5px var(--wash);
+}
+.update-month > div > * { padding-bottom: 2rem; border-bottom: 1px solid var(--border); }
+.update-month > div > * + * { padding-top: 2rem; }
+@media (max-width: 760px) {
+  .updates h1 { margin: 1.6rem 0; }
+  .updates header .updates-back { font-size: .8rem; }
+}
 @media (max-width: 480px) {
   .updates { padding-top: .5rem; }
-  .updates h1 { margin: .5rem 0 1.25rem; }
-  .updates article { padding: 1.4rem 0 2rem; }
+}
+@media (max-width: 920px) {
+  .update-month { grid-template-columns: minmax(0, 1fr); padding-left: 1.7rem; gap: 1.5rem; }
+  .update-month > h2 { margin-left: -1.7rem; }
+}
+
+/* The reading palette also applies to failure states under a dark app theme. */
+body:has(.updates) main.updates [role="alert"] {
+  background: var(--surface);
+  color: var(--ink);
+}
+body .updates button {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--border);
+}
+body .updates button:hover {
+  background: var(--surface-subtle);
+  color: var(--ink);
 }
