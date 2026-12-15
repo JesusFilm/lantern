@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { spawn } from 'node:child_process';
 import { Writable } from 'node:stream';
 import { createServer } from 'node:http';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { coachingFixture } from './coach-test-support.js';
 import { resolveFeatureConfig } from './features.js';
 
@@ -15,6 +16,42 @@ async function submit(f: Awaited<ReturnType<typeof coachingFixture>>, credential
     Authorization: 'Bearer ' + credential, 'Content-Type': 'application/json',
   }, body: JSON.stringify(body) });
 }
+
+test('an operator-provisioned member credential imports only while its sponsor remains approved and active in its original department', async () => {
+  const f = await coachingFixture();
+  try {
+    const credential = 'lantern_availability_' + randomBytes(32).toString('base64url');
+    const tokenId = randomUUID();
+    await f.admin.query(`INSERT INTO availability_tokens(id,user_id,department_id,name,token_hash,expires_at)
+      SELECT $1,user_id,department_id,'Operator provisioned',$3,now()+interval '90 days'
+      FROM memberships WHERE user_id=$2 AND deleted_at IS NULL`,
+    [tokenId, f.ids.member, createHash('sha256').update(credential).digest('hex')]);
+    const mapping = { source: 'ipayroll', externalPersonId: 'payroll-member', memberId: f.ids.member };
+    assert.equal((await f.request('lead', '/api/availability-mappings', 'PUT', mapping)).status, 200);
+    const snapshot = { source: 'ipayroll', complete: true, observedAt: new Date().toISOString(),
+      coverageStart: '2026-12-15', coverageEnd: '2026-12-15', records: [
+        { sourceId: 'approved-leave', externalPersonId: 'payroll-member', kind: 'leave', startDate: '2026-12-15', endDate: '2026-12-15' },
+      ] };
+    assert.equal((await submit(f, credential, snapshot)).status, 201);
+    assert.equal((await (await f.request('member', '/api/my-availability')).json()).notices.length, 1);
+    assert.equal((await f.request('member', '/api/availability-tokens', 'POST', { name: 'Self issued' })).status, 403);
+    assert.equal((await f.request('member', '/api/availability-mappings', 'PUT', mapping)).status, 403);
+    assert.equal((await fetch(f.origin + '/api/v1/team-availability?date=2026-12-15', { headers: { Authorization: 'Bearer ' + credential } })).status, 401);
+    for (const [disable, restore] of [
+      ["DELETE FROM approved_emails WHERE email=(SELECT lower(btrim(email)) FROM users WHERE id=$1)", "INSERT INTO approved_emails(email) SELECT lower(btrim(email)) FROM users WHERE id=$1"],
+      ["UPDATE availability_tokens SET department_id=(SELECT id FROM departments WHERE name='Other') WHERE user_id=$1", 'UPDATE availability_tokens SET department_id=(SELECT department_id FROM memberships WHERE user_id=$1 AND deleted_at IS NULL) WHERE user_id=$1'],
+      ['UPDATE users SET suspended_at=now() WHERE id=$1', 'UPDATE users SET suspended_at=NULL WHERE id=$1'],
+      ['UPDATE memberships SET deleted_at=now() WHERE user_id=$1', 'UPDATE memberships SET deleted_at=NULL WHERE user_id=$1'],
+      ["UPDATE availability_tokens SET expires_at=now()-interval '1 second' WHERE user_id=$1", "UPDATE availability_tokens SET expires_at=now()+interval '90 days' WHERE user_id=$1"],
+      ['UPDATE availability_tokens SET revoked_at=now() WHERE user_id=$1', 'UPDATE availability_tokens SET revoked_at=NULL WHERE user_id=$1'],
+    ]) {
+      await f.admin.query(disable!, [f.ids.member]);
+      assert.equal((await submit(f, credential, snapshot)).status, 401);
+      await f.admin.query(restore!, [f.ids.member]);
+      assert.equal((await submit(f, credential, snapshot)).status, 200);
+    }
+  } finally { await f.close(); }
+});
 
 test('only a career lead can create a separate revocable availability import token', async () => {
   const f = await coachingFixture();

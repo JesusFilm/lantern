@@ -3,6 +3,9 @@
 Date: 2026-12-14
 Status: Accepted by the repository owner in the 14 December chat.
 
+Partially superseded: 2026-12-15 — career-lead sponsorship is replaced by
+[ADR 0031](0031-operator-provisioned-availability-token.md). Other decisions remain current.
+
 ## Decision
 
 Collect approved leave from iPayroll and availability notices from Slack on the
@@ -12,8 +15,8 @@ team account for collection; the personal account remains separate. Collection
 does not change leave requests or approvals.
 
 Use a separate, revocable, expiring availability-import token, scoped to the
-issuing career lead and their original department. Lantern stores its digest and
-checks the issuer's approval, active career-lead membership and department on
+associated account and its original department. Lantern stores its digest and
+checks the account's approval, active membership and department on
 every import. A token may submit availability only; it cannot change goals,
 updates, membership or credentials. The existing Team API remains read-only as
 decided in [ADR 0020](0020-team-api-bearer-tokens.md).

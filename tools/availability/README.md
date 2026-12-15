@@ -1,8 +1,10 @@
 # Local availability imports
 
 Work in progress, tracked in [#380](https://github.com/JesusFilm/lantern/issues/380).
-No live collection schedule is active. The application is behind
-`team-availability` and needs schema 31 and a manual release. See the
+The application is behind `team-availability` and needs schema 31. Collection
+schedules and activation are environment-specific; verify the installed release
+and successful read-back. This workday extension uses the existing JSON snapshot
+storage and needs no schema change. See the
 [contract](../../docs/api/availability.md), [rules](../../docs/rules/availability.md)
 and [implementation plan](../../docs/plans/team-availability.md).
 
@@ -12,9 +14,14 @@ Use the system Python with PyGObject and Secret Service bindings. The current
 Linux host already provides these. The desktop keyring must be available and
 unlocked to run unattended; a locked keyring is a failed run, not empty data.
 
-There is no availability import settings screen. Agent setup must use the
-internal authenticated API to connect verified source identities and create an
-availability import token on behalf of an active career lead (see the contract).
+There is no availability import settings screen. An authorized database operator
+can provision the import token for an approved active member and connect verified
+source identities without browser sign-in (see the contract's
+[operator mapping procedure](../../docs/api/availability.md#explicit-identities)).
+That procedure verifies the active sponsor, original department and source/person
+pairings under the membership transaction lock, rejects cross-department or
+reassigned identities, and reads every mapping back before committing. Career leads can
+also use the internal authenticated API for setup.
 The import token itself cannot read or change mappings. Automated setup is not
 yet implemented. Once issued, store the Lantern origin and token in the encrypted
 keyring:
@@ -91,7 +98,8 @@ both accounts so one cannot clear the other's data. Keep inspection output local
 The team calendar's hidden dates repeat its first month across month boundaries.
 The collector verifies the echoed filter and complete visible month/day headings
 before assigning dates. It resolves the calculation identity through an observed
-source request and reads iPayroll's working-hours calculation. A quantity below
+source request or the employee-specific read-only leave-projection form, verifying
+the selected employee path and form action, then reads iPayroll's working-hours calculation. A quantity below
 that person's schedule becomes `partialDuration`; no clock times or standard day
 length are invented. Unknown quantities, schedules, approval states, incomplete
 pages or inconsistent date headings withhold the complete payroll snapshot.
@@ -131,3 +139,51 @@ source failed. Never log passwords, authenticator keys, tokens or raw HR data.
 Payroll collection verifies request lists before and after reading processed leave.
 If requests change during collection, it withholds the snapshot and retains the
 previous successful import.
+
+## Workday sync and rollout
+
+Ordinary iPayroll collection now also resolves each roster member's hours/days
+for every date in the declared window, even without leave. Both team and personal
+accounts supply `work-schedule` records. The source calculation's identity must be
+verified; missing identities, unknown quantities, inconsistent zero days and source
+failures withhold the snapshot. Nothing substitutes zero for a failed lookup.
+Verify every roster identity against configured Lantern mappings before publication.
+Contractors without a payroll setting keep their manually saved Account weekdays.
+
+Deploy the compatible application before installing this collector release. Older
+applications reject the new record kind. Preserve the local keyring and install a
+new immutable collector release; update the scheduled worker's release path only
+after staging verification. Ensure coverage includes the whole current Auckland
+week, and size the worker timeout for one date calculation per person per day.
+Verify both account scopes and the full window before calling it complete.
+
+`scheduled_payroll.py` is the versioned daily worker. Install it beside `ipayroll.py`,
+`normalize.py` and `publish.py` in the immutable release and have the user service
+run that pinned path. It uses the existing private Team API token and verified
+mapping files plus the collector/publisher keyrings. Allow a 2,400-second service
+timeout: collection is bounded at 1,800 seconds, followed by publication and dated
+read-back. Keep the existing daily 07:00 Pacific/Auckland timer.
+
+The worker skips a same-day collection only when every configured payroll member
+also has fresh, known workdays from that same observation. A fresh leave-only
+import does not qualify. Before publication it checks mapped schedule coverage;
+after publication it checks every schedule date by stable member ID, hours,
+status and observation, independently of leave evidence. Its private run receipt
+and journal expose only status, timestamps and counts. Source failures retain the
+last successful import.
+
+Read back `workdays` from the Team API for a known zero-hour day and a positive-hour
+day, and verify a contractor's manual selection and an unconfigured member's
+unknown state. Check each workday's source freshness independently of the notice
+snapshot. Schedule records must not appear in `notices`. Any local read-back loop
+that currently assumes every payroll record has leave evidence must branch on
+`kind`: verify `work-schedule` against `workdays` by stable member ID/date/hours,
+and leave against `notices[].evidence`. Do not publish synthetic records to live
+production or modify source schedules to make a read-back pass.
+
+Payroll ownership is retained across older leave-only refreshes. Verify source
+removal before an operator removes a payroll mapping. A failed scrape never
+means the payroll setting disappeared. Roll back the application and collector
+together: an older application can misinterpret the new record kind as a notice.
+Keep the updated reader while restoring a previous collector; leave history and
+manual fallback selections intact.

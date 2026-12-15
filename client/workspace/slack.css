@@ -26,6 +26,7 @@
 .slack-bot-control fieldset > p { margin: var(--space-2) 0 0; font-size: var(--text-small); }
 .slack-settings fieldset { padding: 0; border: 0; margin: var(--space-6) 0; }
 .slack-settings legend { font-weight: 600; margin-bottom: var(--space-3); }
+.slack-settings .slack-workdays-note { margin: 0 0 var(--space-3); font-size: var(--text-small); }
 .slack-workdays { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .slack-workdays label,
 .slack-settings .slack-enable {

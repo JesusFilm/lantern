@@ -8,7 +8,7 @@ import {AccessError} from './membership.js';
 import {slackPreferencesStore} from './slack-preferences.js';
 
 export function slackSettingsRoutes(db: Pool, requireUser: (req: Request) => Promise<{id:string;email:string}>, features: FeatureConfig, ownerEmail?:string,connection?:SlackConnection,origin?:string,now?:()=>Date) {
-  const router = Router(), store = slackPreferencesStore(db);
+  const router = Router(), store = slackPreferencesStore(db,now);
   async function member(req: Request) {
     const user = await requireUser(req);
     requireFeature(features,'slack-updates',user.email);

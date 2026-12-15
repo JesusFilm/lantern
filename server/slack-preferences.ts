@@ -1,5 +1,6 @@
 import {featureEnabled,type FeatureConfig} from './features.js';
 import type {Pool, PoolClient} from 'pg';
+import {payrollSchedules,payrollWeek} from './workdays.js';
 import type {SlackAccountSettings, SlackPreferences} from '../shared/slack.js';
 import {AccessError, membership, membershipWrite} from './membership.js';
 import {localCalendarDay} from '../shared/team-points.js';
@@ -31,7 +32,7 @@ export function validateSlackPreferences(input: SlackPreferences): SlackPreferen
 }
 
 /** The caller supplies a resolved principal; membership and department remain authoritative. */
-export function slackPreferencesStore(db: Pool) {
+export function slackPreferencesStore(db: Pool, now:()=>Date=()=>new Date()) {
   async function owned<T>(userId: string, work: (client: PoolClient, departmentId: string) => Promise<T>) {
     return membershipWrite(db, async client => {
       const department = await membership(client, userId);
@@ -43,12 +44,24 @@ export function slackPreferencesStore(db: Pool) {
     const result = await client.query<SlackPreferences>(`SELECT timezone,workdays,notifications_enabled AS "notificationsEnabled"
       FROM slack_preferences WHERE user_id=$1 AND department_id=$2`, [userId,departmentId]);
     const account=await client.query('SELECT 1 FROM slack_accounts WHERE user_id=$1',[userId]);
-    return {...(result.rows[0] ?? {timezone:'Pacific/Auckland',workdays:[0,1,2,3,4],notificationsEnabled:true}),connected:!!account.rowCount};
+    const payroll=(await payrollSchedules(client,departmentId)).get(userId);
+    const manual=result.rows[0];
+    return {...(manual ?? {timezone:'Pacific/Auckland',workdays:[0,1,2,3,4],notificationsEnabled:true}),
+      ...(payroll?payrollWeek(payroll,now()):{}),connected:!!account.rowCount};
   }
   return {
     get: (userId: string) => owned(userId, (client,department) => read(client,userId,department)),
     put: (userId: string, input: SlackPreferences) => owned(userId, async(client,department) => {
-      const value = validateSlackPreferences(input);
+      const current=await read(client,userId,department);
+      if(current.workdaySchedule && (!Array.isArray(input.workdays) || JSON.stringify([...input.workdays].sort((a,b)=>a-b))!==JSON.stringify(current.workdays)))
+        throw new AccessError(409,'Your workdays are managed by iPayroll. Refresh your settings.');
+      const value = validateSlackPreferences(current.workdaySchedule?{...input,workdays:[0]}:input);
+      // Keep the manual fallback intact while payroll owns the selection.
+      if(current.workdaySchedule){
+        await client.query(`INSERT INTO slack_preferences(user_id,department_id,timezone,workdays,notifications_enabled)
+          VALUES($1,$2,$3,'[]',true) ON CONFLICT(user_id,department_id) DO UPDATE SET timezone=EXCLUDED.timezone`,[userId,department,value.timezone]);
+        return read(client,userId,department);
+      }
       await client.query(`INSERT INTO slack_preferences(user_id,department_id,timezone,workdays,notifications_enabled)
         VALUES($1,$2,$3,$4,$5) ON CONFLICT(user_id,department_id) DO UPDATE
         SET timezone=EXCLUDED.timezone,workdays=EXCLUDED.workdays,notifications_enabled=EXCLUDED.notifications_enabled`,

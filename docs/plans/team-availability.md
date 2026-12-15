@@ -55,9 +55,11 @@ member in that department; do not match by display name. Reject unknown or
 ambiguous mappings without silently assigning records to somebody else.
 
 The recommended credential is a separate revocable, expiring availability-import
-token issued by the department's career lead. Store only its digest in Lantern;
-keep the full token in the local keyring. Check approval, active membership,
-career-lead role and the original department on every import. The existing
+token issued by the department's career lead or provisioned by an authorized database operator. Store only its digest in Lantern;
+keep the full token in the local keyring. Check approval, active membership and
+the original department on every import. Operator setup can associate the token
+with the owner’s existing member account without browser sign-in, as agreed in
+[ADR 0031](../adrs/0031-operator-provisioned-availability-token.md). The existing
 read-only Team API token keeps its current authority. The agreed trust boundary is recorded in ADR 0030.
 
 Store source identity, mapped member, effective dates/times, source record ID,

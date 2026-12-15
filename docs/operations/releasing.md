@@ -51,6 +51,32 @@ Use the manual schema-change release and the [staging agent journey and rollback
 3. Verify staging revision, schema 30, acceptance and cleanup. Complete real JFP One staging sign-in before manual promotion. Use synthetic accounts for [Prepare my draft](../api/member-focus-reads.md#prepare-my-draft) with both member flags enabled and `owner-api` for grant administration. Record the owner’s outstanding tests separately.
 4. Follow the manual release procedure for that SHA and verify production evidence, schema 30 and unchanged read behavior. Restore automatic promotion only as authorized. Activation and hosted grant changes remain the owner’s decision.
 
+## Department changelog retirement
+
+[What’s New](../development/whats-new.md) replaces the department Changelog for product announcements. Ship the compatibility release separately before deleting any tables.
+
+1. Deploy the compatibility release to staging and production. It keeps availability schema 31, the changelog tables, their grants and department purge support. It removes the Changelog interface and routes and no longer queries those tables during startup or health checks. Follow the [availability rollout](#imported-availability-schema-31) if production is still on schema 30.
+2. Check readiness, acceptance and cleanup. Verify that an old bookmark opens Position focuses, retired API requests return 404, and members can read What’s New. Check availability with its existing settings. Record the full deployed compatibility SHA and deployment ID for each environment. Confirm all earlier instances have drained. Schema 31 alone cannot distinguish compatible readers from older builds.
+3. After replacement, remove the obsolete `changelog` flag setting and the three `CHANGELOG_GITHUB_*` settings. Confirm no other consumers before retiring dedicated installations and keys. Preserve separate GitHub integrations for team profiles, projects and deployment notes.
+4. Keep the destructive migration out of main until both environments meet these conditions. A push to main runs staging migrations before application replacement.
+
+### Schema 32 cleanup
+
+1. Before merging, verify the [compatibility release](https://github.com/JesusFilm/lantern/pull/404) is live in both environments using the recorded revisions and deployment IDs. Confirm a recoverable backup. If either environment still has a reader that queries Changelog, stop. Merging triggers staging migration.
+2. Migration 32 updates department purge and permanently drops the Changelog entries, their goal links and the product catalogue in one transaction. It retains weekly goals and availability data. Verify staging readiness at 32, acceptance and cleanup, then use the manual schema release below for production.
+3. If migration fails before commit, verify the ledger and readiness on the recorded compatibility revision before retrying. After commit, the verified compatibility reader can continue serving. Fix forward using the checked schema 32 revision or a tested successor. Do not rerun schema 31 migrations or select a recovery build by schema number alone. Restoring a pre-compatibility build requires restoring the pre-migration database and reconciling subsequent writes.
+
+## Review requests through MCP
+
+1. Obtain explicit owner approval for [#366](https://github.com/JesusFilm/lantern/issues/366), including [ADR 0032](../adrs/0032-member-review-requests.md), and independent inspection of the exact heads including protected CI and readiness checks. Release [Forge Auth #3725](https://github.com/JesusFilm/forge/pull/3725) first. Verify its revision, health and scope seed. Older registrations retain their scope lists. Use [fresh registration and consent](../api/mcp-access.md#add-send-to-an-existing-login).
+2. Before merging Lantern, verify the [schema 32 cleanup](#schema-32-cleanup) has been released separately to **both** environments. Record each serving revision, deployment ID, readiness and migration ledger through 32. Stop if either still needs the destructive cleanup. Merging triggers staging migration. Hold automatic production promotion and check pending runs as described below. Keep production `member-send-mcp` off. Preserve read, draft and availability settings.
+3. Migration 33 creates an empty `review_request_grants` table and a unique index for active grants. Check staging revision, schema 33, acceptance and cleanup. Verify existing grants and availability tokens, mappings and imports remain intact. Use existing synthetic drafts for the [Send walkthrough](../api/member-focus-reads.md#send-for-review) after real JFP One staging sign-in. Confirm fresh consent, independent read-only access, retries, version selection and revocation. Automated sessions cannot establish consent.
+4. Follow the manual procedure below for that main SHA. Check production evidence, schema 33 and existing tools. Restore automatic promotion only as authorized. The owner controls activation and grants.
+
+For withdrawal, revoke the individual grant while enabled or disable `member-send-mcp` for everyone. Refresh discovery and check reads and Draft. Disabling Send cannot undo a request or prevent browser confirmation. If migration fails, check the ledger and readiness before retrying. After commit the recorded schema 32 application can read the upgraded database. Retain the new table, grants, requests and notes. Do not rerun old migrations. Fix forward with a verified revision.
+
+Department purge cascades through a deleted focus to its requests and notes. Account grants survive. Existing availability foreign keys can block permanent deletion of a department with retained availability records. Leave those records intact and keep department cleanup separate from Send verification.
+
 ## Manual release and schema changes
 
 1. Review compatibility with the application still serving: migrations run **before** app replacement. Check expected schema settings in both workflows when adding a migration. Destructive changes may need a compatibility release first and a production backup; for installations still before schema 6, use the [legacy domain-removal procedure](remove-hosted-domain.md). Staging cannot prove a production backfill is safe.
@@ -157,41 +183,6 @@ weekly goals. Turn the choices off to stop new privacy changes while keeping
 saved visibility enforced, or fix forward. `weekly-focus-links` and
 `review-activity` also remain hidden in production until explicitly released.
 
-### Schemas 19–20 and the department changelog
-
-Schema 19 adds the department product catalogue and published changelog entries.
-Schema 20 adds a revision (existing entries start at 1) and nullable publication
-keys and request hashes. The unique key is scoped to the department and author.
-Applications built for schemas 18 and 19 can keep serving during migration.
-Use the manual schema-release procedure, verify schema 20 in health, and retain
-the tables and columns on rollback. Retry and stale-edit protection require the
-schema-20 app. The `changelog` flag controls visibility. Publication requires an
-installation of the [changelog GitHub App](../adrs/0022-changelog-github-app.md).
-For staging and production, install separate GitHub Apps on **All repositories**
-in JesusFilm with read-only Pull requests, Issues and Metadata. Disable webhooks.
-Approve Issues access for each installation to include linked issue context in
-changelog drafts. Installations awaiting approval can still use PR descriptions.
-
-1. On each environment's Railway web service, set `CHANGELOG_GITHUB_APP_ID` and
-   `CHANGELOG_GITHUB_INSTALLATION_ID` for that environment's App.
-2. Generate a separate private key for each App. On its web service, set
-   `CHANGELOG_GITHUB_PRIVATE_KEY` to the multiline PEM and choose **Seal** in the
-   variable's menu. Sealing keeps the key out of the release preflight's
-   `railway variables --json` output and prevents Railway from copying the key
-   into PR previews. Exclude all three App settings from previews.
-   [Railway sealed variables](https://docs.railway.com/variables#sealed-variables)
-3. Use the existing source-build pipeline. Railway's trusted builder can receive
-   sealed values. Keep the key out of the Dockerfile, build commands, build
-   context and image. The running server reads `CHANGELOG_GITHUB_PRIVATE_KEY`
-   at startup.
-
-Verify staging with two flagged members who have saved GitHub usernames and
-known default-branch merges in the same week. Open both editors and check that
-each member sees their own matches. Check the three-minute freshness window
-against a new merge, then select a PR and publish to exercise fresh verification.
-Without the connection, members can prepare entries and add products, and
-publication waits for verification.
-
 ### Schema 21 and daily publishing
 
 Schema 21 adds append-only private daily-update drafts and immutable daily point
@@ -209,13 +200,6 @@ than the latest publication. Verify private draft reloads, explicit Post/Update,
 `/api/v1/team-points` podium and daily/weekly counts. Daily boundaries use
 Pacific/Auckland. No awards are backfilled for earlier published history.
 
-### Schema 22 and changelog goal links
-
-Schema 22 adds goal references to changelog entries. Existing entries and inserts
-from the previous application default to an empty list. Keep the column on
-rollback. Use the manual schema release and verify that staging advertises 22.
-Production takes its expected schema from the selected staging evidence.
-
 ### Schema 23 and production Slack control
 
 Schema 23 adds personal Slack preferences, department bot settings, verified
@@ -229,13 +213,6 @@ Keep `slack-updates` hidden until production transports and signed input are
 configured and staging journeys pass. The existing independent pilot remains
 responsible for live delivery until the replacement is verified. Stop the pilot timer and wait until its service is inactive. Export and reconcile the final sent receipts only after the pilot has stopped. Use `npm run access:ops -- import-slack-pilot PRIVATE_JSON` to import verified account mappings (including the owner-confirmed alias), personal schedules and final sent receipts with their digest cutoff, then enable application delivery. Verify the engineer DM before selecting team delivery.
 Never run both schedulers for the same department during cutover.
-
-### Schema 24 and changelog drafting
-
-Schema 24 adds an optional change type to changelog entries. Existing entries
-retain their links and goals. Use the manual schema release and verify that
-staging readiness advertises 24. Production uses the selected staging evidence.
-The schema-23 app can continue serving during migration. Retain the column on rollback.
 
 ### Reconcile an ambiguous Slack delivery
 

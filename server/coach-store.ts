@@ -1,8 +1,9 @@
+import { requestReview } from "./review-request.js";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type { CoachRecord, CoachCheckpoint } from "../shared/coach.js";
 import { AccessError, membership, membershipWrite } from "./membership.js";
-import { readOwnedFocus } from "./focus.js";
+import { DraftConflict, readOwnedFocus } from "./focus.js";
 
 export function coachStore(db: Pool) {
   async function access(
@@ -174,39 +175,20 @@ export function coachStore(db: Pool) {
         true,
       );
     },
-    request(actor: string, id: string, version: number, note?: string, onRequested?: () => void) {
-      return change(
-        actor,
-        id,
-        async (client, a) => {
-          const focus = await readOwnedFocus(client, actor, a.dept.id, id);
-          if (focus.status !== "draft" || focus.version !== version)
-            throw new AccessError(
-              409,
-              "Save and reopen your latest draft before requesting review.",
-            );
-          if (
-            !focus.sections.some((s) => s.kind === "normal" && s.goals.length)
-          )
-            throw new AccessError(
-              400,
-              "Add an objective and goal before requesting review.",
-            );
-          const inserted = await client.query(
-            `INSERT INTO focus_review_requests(id,focus_id,version,document) VALUES($1,$2,$3,$4) ON CONFLICT(focus_id,version) DO NOTHING RETURNING id`,
-            [randomUUID(), id, version, JSON.stringify(focus)],
-          );
-          // Replaying the request cannot create duplicate notes.
-          if (note && inserted.rowCount)
-            await client.query(
-              "INSERT INTO focus_review_notes(id,request_id,author_id,body) VALUES($1,$2,$3,$4)",
-              [randomUUID(), inserted.rows[0].id, actor, note],
-            );
-          return inserted.rowCount === 1;
-        },
-        true,
-        onRequested,
-      );
+    async request(actor: string, id: string, version: number, note?: string, onRequested?: () => void) {
+      const receipt = await membershipWrite(db, async client => {
+        const dept = await membership(client, actor);
+        if (!dept) throw new AccessError(403, "Active department membership is required.");
+        try {
+          return await requestReview(client, { userId: actor, departmentId: dept.id }, id, version, note);
+        } catch (error) {
+          if (error instanceof DraftConflict)
+            throw new AccessError(409, "Save and reopen your latest draft before requesting review.");
+          throw error;
+        }
+      });
+      if (receipt.created) onRequested?.();
+      return record(actor, id);
     },
     addNote(actor: string, id: string, version: number, body: string) {
       return change(actor, id, async (client, a) => {
