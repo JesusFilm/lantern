@@ -13,12 +13,12 @@ export const announcementScenes: ReadonlyMap<string, AnnouncementShot[]> = new M
     mode: { kind: "element", target: "#weekly-goals" },
   }]],
   ["monthly-product-updates", [{
-    id: "monthly-timeline",
+    id: "monthly-timeline-desktop",
     persona: "member",
-    device: "phone",
+    device: "desktop",
     path: "/whats-new",
     ready: (page) => page.getByRole("heading", { name: "Plan your week", level: 3 }),
-    mode: { kind: "element", target: ".update-month:first-of-type", padding: 24 },
+    mode: { kind: "tall" },
   }]],
   ["collapsible-sidebar", [{
     id: "collapsed",

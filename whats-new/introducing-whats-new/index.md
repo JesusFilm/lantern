@@ -1,15 +1,15 @@
 ---
 id: introducing-whats-new
-title: Welcome to What’s New
+title: 'Introducing: What’s New'
 date: 2026-12-15
 type: feature
-summary: A place to discover new features and useful improvements, with a few ideas to try with your team.
+summary: Discover the latest additions to Lantern in one place.
 ---
+
+Meet **What’s New**, your place to catch up on new features and useful improvements. Each update explains what’s changed and how it can help, with screenshots to show you around.
 
 ![A teal lantern casts a warm golden glow across floating update cards and fresh green leaves.](welcome.webp)
 
-Lantern keeps growing, and we’d love to help you make the most of it. This is where we’ll share new features and improvements that could make your day a little easier.
+Open **What’s new** in the sidebar whenever you’re curious about the latest additions. On your phone, you’ll find it in the menu. Where there’s a useful place to go next, an update includes a link straight to the feature.
 
-You’ll find a look at what’s changed, why it might be useful and enough detail to give it a try. Screenshots bring the changes to life, and useful links take you to the feature when there’s somewhere to explore.
-
-Spot something a teammate might like? Every update has its own title link to share. We’re looking forward to showing you what’s next.
+Every update has its own link, too. Select its **title** to copy a link you can bookmark or share with a teammate who uses Lantern.
