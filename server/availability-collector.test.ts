@@ -7,8 +7,8 @@ test('calendar collection excludes worker-published payroll events to preserve p
     source: 'google-calendar', complete: true, observedAt: '2026-12-16T00:00:00Z', coverageStart: '2026-12-01', coverageEnd: '2026-12-31',
     subjects: [{externalPersonId: 'calendar-sam', aliases: ['Sam Example']}],
     events: [
-      {id: 'worker', status: 'confirmed', summary: 'Sam Example Out (2 hours, part-day)', description: 'Approved iPayroll leave. Managed by Lantern.\nLantern payroll key: synthetic-key\nPayroll observed: 2026-12-16T00:00:00Z', start_date: '2026-12-18', end_date: '2026-12-19'},
-      {id: 'manual', status: 'confirmed', summary: 'Sam Example Out', start_date: '2026-12-20', end_date: '2026-12-21'},
+      {id: 'worker', status: 'confirmed', summary: 'Sam Example Out (2 hours, part-day)', description: 'Approved iPayroll leave. Managed by Lantern.\nLantern payroll key: ' + 'a'.repeat(64) + '\nPayroll observed: 2026-12-16T00:00:00Z', start_date: '2026-12-18', end_date: '2026-12-19'},
+      {id: 'manual', description: '', status: 'confirmed', summary: 'Sam Example Out', start_date: '2026-12-20', end_date: '2026-12-21'},
     ],
   })});
   assert.equal(result.status, 0, result.stderr);
@@ -20,11 +20,11 @@ test('calendar collection preserves all-day dates, converts exclusive ends and k
     source: 'google-calendar', complete: true, observedAt: '2026-12-14T00:00:00.000Z', coverageStart: '2026-12-01', coverageEnd: '2027-01-31',
     subjects: [{ externalPersonId: 'calendar-sam', aliases: ['Sam', 'SJ'] }],
     events: [
-      { id: 'leave-sam', summary: 'Sam Out', status: 'confirmed', event_type: 'default', transparency: 'transparent', start_date: '2026-12-11', end_date: '2026-12-15' },
-      { id: 'birthday-sam-20261214', summary: 'Birthday - Sam', status: 'confirmed', event_type: 'default', start_date: '2026-12-14', end_date: '2026-12-15' },
-      { id: 'course', summary: 'SJ out (First aid course)', status: 'confirmed', start_date: '2026-12-07', end_date: '2026-12-08' },
-      { id: 'office-day', summary: 'DS In Office Day', status: 'confirmed', start_date: '2026-12-14', end_date: '2026-12-15' },
-      { id: 'cancelled', summary: 'Sam Out', status: 'cancelled', start_date: '2026-12-20', end_date: '2026-12-21' },
+      { id: 'leave-sam', description: '', summary: 'Sam Out', status: 'confirmed', event_type: 'default', transparency: 'transparent', start_date: '2026-12-11', end_date: '2026-12-15' },
+      { id: 'birthday-sam-20261214', description: '', summary: 'Birthday - Sam', status: 'confirmed', event_type: 'default', start_date: '2026-12-14', end_date: '2026-12-15' },
+      { id: 'course', description: '', summary: 'SJ out (First aid course)', status: 'confirmed', start_date: '2026-12-07', end_date: '2026-12-08' },
+      { id: 'office-day', description: '', summary: 'DS In Office Day', status: 'confirmed', start_date: '2026-12-14', end_date: '2026-12-15' },
+      { id: 'cancelled', description: '', summary: 'Sam Out', status: 'cancelled', start_date: '2026-12-20', end_date: '2026-12-21' },
     ],
   }) });
   assert.equal(result.status, 0, result.stderr);

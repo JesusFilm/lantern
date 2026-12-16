@@ -6,6 +6,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {configDirectory, cacheDirectory, savePrivate, readJson, withLock, instant, nzParts, plusDays, dates, requireValue, boundedResponse, mainModule} from './runtime.ts';
 import {publish} from './publish.ts';
+import {signals} from './stdio.ts';
 import {keyring} from './keyring.ts';
 const execute = promisify(execFile);
 const ORIGIN = 'https://ds-lantern.jesusfilm.org';
@@ -38,7 +39,7 @@ export async function verify(snapshot: Snapshot, people: Record<string, string>,
         requireValue(work?.source === 'ipayroll' && work.stale === false && work.observedAt === observed && work.status === (hours > 0 ? 'working' : 'non-working') && work.scheduledHours === hours);
       }
     } else if (record.kind === 'leave') {
-      requireValue((await dated(record.startDate)).notices.some(notice => notice.memberId === member && notice.evidence.some(evidence => evidence.source === 'ipayroll' && evidence.startDate === record.startDate && evidence.endDate === record.endDate && isDeepStrictEqual(evidence.partialDuration ?? null, record.partialDuration ?? null))));
+      requireValue((await dated(record.startDate < snapshot.coverageStart ? snapshot.coverageStart : record.startDate)).notices.some(notice => notice.memberId === member && notice.evidence.some(evidence => evidence.source === 'ipayroll' && evidence.startDate === record.startDate && evidence.endDate === record.endDate && isDeepStrictEqual(evidence.partialDuration ?? null, record.partialDuration ?? null))));
     } else throw new Error('Unexpected payroll kind.');
   }
   return {schedules: schedules.length, verifiedDates: views.size};
@@ -51,16 +52,20 @@ interface WorkerDependencies {
   send: (snapshot: Snapshot, signal: AbortSignal) => Promise<unknown>;
   today?: string;
   cache?: string;
+  signal?: AbortSignal;
 }
-export async function runWorker({people, read, collect, send, today = nzParts(Date.now()).date, cache = cacheDirectory()}: WorkerDependencies) {
-  return withLock('run-payroll.lock', async signal => {
-    const state = (status: string, values: Record<string, unknown> = {}) => savePrivate('last-payroll-run.json', {status, checkedAt: new Date().toISOString(), ...values}, cache);
+export async function runWorker({people, read, collect, send, today = nzParts(Date.now()).date, cache = cacheDirectory(), signal: externalSignal = new AbortController().signal}: WorkerDependencies) {
+  const state = (status: string, values: Record<string, unknown> = {}, signal?: AbortSignal) => savePrivate('last-payroll-run.json', {status, checkedAt: new Date().toISOString(), ...values}, cache, signal);
+  return withLock('run-payroll.lock', async lockSignal => {
+    const signal = AbortSignal.any([lockSignal, externalSignal]);
     try {
+      signal.throwIfAborted();
       const view = await read(today);
+      signal.throwIfAborted();
       const cached = await readJson<Snapshot>(join(cache, 'verified-payroll.json')).catch(() => null);
       const source = view.sources.find(item => item.source === 'ipayroll');
       if (source && current(view, people, today) && cached?.observedAt === source.observedAt) {
-        await state('already-current', {observedAt: source.observedAt}); return {status: 'already-current'};
+        await state('already-current', {observedAt: source.observedAt}, signal); signal.throwIfAborted(); return {status: 'already-current'};
       }
       const first = plusDays(today, -7), last = plusDays(today, 60);
       const snapshot = await collect(first, last, signal);
@@ -71,15 +76,18 @@ export async function runWorker({people, read, collect, send, today = nzParts(Da
       await send(snapshot, signal);
       const verified = await verify(snapshot, people, read, today);
       signal.throwIfAborted();
-      await savePrivate('verified-payroll.json', snapshot, cache);
-      await state('passed', {observedAt: snapshot.observedAt, records: snapshot.records.length, coverageStart: first, coverageEnd: last, ...verified});
+      await savePrivate('verified-payroll.json', snapshot, cache, signal);
+      signal.throwIfAborted();
+      await state('passed', {observedAt: snapshot.observedAt, records: snapshot.records.length, coverageStart: first, coverageEnd: last, ...verified}, signal);
+      signal.throwIfAborted();
       return {status: 'passed', records: snapshot.records.length, ...verified};
     } catch {
-      await state('failed'); throw new Error('Payroll import or verification failed. Previous verified export retained.');
+      throw new Error('Payroll import or verification failed. No successful run recorded.');
     }
-  }, cache);
+  }, cache, async () => {await state('failed');});
 }
 if (mainModule(import.meta.url)) {
+  const interrupted = signals();
   try {
     const mappings = await readJson<Mapping[]>(join(configDirectory(), 'verified-mappings.json'));
     const payroll = mappings.filter(item => item.source === 'ipayroll');
@@ -89,7 +97,7 @@ if (mainModule(import.meta.url)) {
     requireValue(tokenFile && isAbsolute(tokenFile), 'Bind the private Team API token file.');
     const token = (await readFile(tokenFile, 'utf8')).trim();
     requireValue(token);
-    const result = await runWorker({people,
+    const result = await runWorker({people, signal: interrupted.signal,
       read: async date => JSON.parse(await boundedResponse(await fetch(ORIGIN + '/api/v1/team-availability?date=' + date, {redirect: 'manual', signal: AbortSignal.timeout(30000), headers: {Authorization: 'Bearer ' + token, 'User-Agent': 'Lantern-Availability-Importer/1.0'}}))),
       collect: async (first, last, signal) => {
         const {stdout} = await execute(process.execPath, [new URL('./ipayroll.ts', import.meta.url).pathname, '--start', first, '--end', last], {signal, timeout: 1800000, maxBuffer: 1000000}); return JSON.parse(stdout);
@@ -98,4 +106,5 @@ if (mainModule(import.meta.url)) {
     });
     console.log(JSON.stringify(result));
   } catch { console.error('Payroll import or verification failed. No successful run was recorded.'); process.exitCode = 1; }
+  finally {interrupted.close();}
 }

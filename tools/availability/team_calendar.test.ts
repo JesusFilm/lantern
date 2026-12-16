@@ -164,3 +164,44 @@ test('rollback probe rejects reimporting and dropping readers and accepts marker
     await checkReader(new URL('./normalize.ts', import.meta.url));
   } finally { await rm(directory, {recursive: true}); }
 });
+test('Calendar import requires authoritative descriptions and preserves manual marker lookalikes', async () => {
+  const {normalize, HEADER} = await import('./normalize.ts');
+  const payload = {source: 'google-calendar', complete: true, observedAt: new Date().toISOString(), coverageStart: '2026-12-11', coverageEnd: '2026-12-11', subjects: [{externalPersonId: 'staff', aliases: ['Example']}], events: [{id: 'manual', status: 'confirmed', summary: 'Example Out', start_date: '2026-12-11', end_date: '2026-12-12'}]};
+  assert.throws(() => normalize(payload), 'description-free collections cannot exclude payroll projections');
+  assert.equal(normalize({...payload, events: [{...payload.events[0], description: HEADER}]}).records.length, 1);
+});
+test('Calendar imports distinguish exact midnight from subsecond overlap and reject prototype source names', async () => {
+  const {normalize} = await import('./normalize.ts');
+  const payload = {source: 'google-calendar', complete: true, observedAt: new Date().toISOString(), coverageStart: '2026-12-11', coverageEnd: '2026-12-11', subjects: [{externalPersonId: 'staff', aliases: ['Example']}], events: [{id: 'manual', status: 'confirmed', summary: 'Example Out', description: '', start: '2026-12-10T10:00:00Z', end: '2026-12-10T11:00:00.500Z'}]};
+  assert.equal(normalize(payload).records.length, 1);
+  assert.equal(normalize({...payload, events: [{...payload.events[0], end: '2026-12-10T11:00:00.000Z'}]}).records.length, 0);
+  for (const source of ['toString', '__proto__', 'constructor']) assert.throws(() => normalize({...payload, source}));
+});
+test('session cannot verify before plan or restore consumed authorization by replanning', async () => {
+  const f = fixture(); let saved = false;
+  const session = new CalendarSession(f.snapshot, f.subjects, {load: async () => [f.snapshot, f.subjects], save: async () => {saved = true;}});
+  const authority = {sessionId: session.prepared.sessionId, checkedObservedAt: f.snapshot.observedAt};
+  const event = applied(plan(f.snapshot, f.subjects, f.collection)[0]!); delete event.transparency;
+  await assert.rejects(session.request({command: 'verify', ...authority, collection: {...f.collection, events: [event]}}));
+  assert.equal(saved, false);
+  const {actions} = await session.request({command: 'plan', ...authority, collection: f.collection});
+  await session.request({command: 'authorize', ...authority, action: actions[0]!});
+  await assert.rejects(session.request({command: 'plan', ...authority, collection: f.collection}));
+});
+test('interruption during authority reload or receipt save cannot retain Calendar success', async () => {
+  for (const phase of ['load', 'save']) {
+    const f = fixture(), controller = new AbortController(); let interrupt = false, receipt: unknown;
+    const session = new CalendarSession(f.snapshot, f.subjects, {
+      signal: controller.signal,
+      load: async () => {if (interrupt && phase === 'load') controller.abort(Error('interrupted')); return [f.snapshot, f.subjects];},
+      save: async (_, value) => {receipt = value; if (phase === 'save') controller.abort(Error('interrupted'));},
+      removeReceipt: async () => {receipt = undefined;},
+    });
+    const authority = {sessionId: session.prepared.sessionId, checkedObservedAt: f.snapshot.observedAt};
+    f.collection.events = [applied(plan(f.snapshot, f.subjects, f.collection)[0]!)];
+    await session.request({command: 'plan', ...authority, collection: f.collection});
+    interrupt = true;
+    await assert.rejects(session.request({command: 'verify', ...authority, collection: f.collection}));
+    assert.equal(receipt, undefined);
+  }
+});

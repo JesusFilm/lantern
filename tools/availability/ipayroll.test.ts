@@ -29,12 +29,13 @@ test('missing and empty source schedule quantities never become zero workdays', 
   }
 });
 test('source destination and POST allowlist reject writes and cross-origin redirects', async t => {
-  let reached = 0;
+  let reached = 0, forbiddenPosts = 0;
   const foreign = createServer((_req, res) => {reached++; res.end('forbidden');}); foreign.listen(0, '127.0.0.1'); await once(foreign, 'listening');
-  const server = createServer((_req, res) => {res.writeHead(302, {Location: origin(foreign) + "/secret"});res.end();}); server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const server = createServer((req, res) => {if (req.url === '/change-request') forbiddenPosts++; res.writeHead(302, {Location: origin(foreign) + "/secret"});res.end();}); server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(() => {for (const s of [server, foreign]) {s.closeAllConnections(); s.close();}});
   const client = new Client(origin(server));
   await assert.rejects(client.request('/change-request', {approve: 'yes'}));
   await assert.rejects(client.request('/redirect'));
+  assert.equal(forbiddenPosts, 0);
   assert.equal(reached, 0);
 });

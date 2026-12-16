@@ -1,6 +1,8 @@
 import type {SourceCollection, AvailabilityRecord, Snapshot} from './contracts.ts';
 import {day, plusDays, dates, instant, nzParts, requireValue, readLimited, emit, mainModule} from './runtime.ts';
 export const HEADER = 'Approved iPayroll leave. Managed by Lantern.';
+const MARKER = /^Approved iPayroll leave\. Managed by Lantern\.\nLantern payroll key: ([0-9a-f]{64})\nPayroll observed: ([^\n]+)$/;
+export const marker = (event: {description?: string | null}) => MARKER.exec(event.description ?? '');
 
 function calendarRecords(payload: SourceCollection): AvailabilityRecord[] {
   requireValue(payload.subjects && payload.events);
@@ -11,7 +13,9 @@ function calendarRecords(payload: SourceCollection): AvailabilityRecord[] {
   }}
   const records: AvailabilityRecord[] = [];
   for (const event of payload.events) {
-    if (event.status !== 'confirmed' || event.description?.startsWith(HEADER)) continue;
+    if (event.status !== 'confirmed') continue;
+    requireValue(Object.hasOwn(event, 'description') && (event.description === null || typeof event.description === 'string'), 'Authoritative Calendar description required.');
+    if (marker(event)) continue;
     const title = (event.summary ?? '').trim().toLocaleLowerCase('en');
     const birthday = /^birthday - (.+)$/.exec(title);
     const out = /^(.+?) out(?:$| \([^()]+\)$| on .+)/.exec(title);
@@ -28,8 +32,9 @@ function calendarRecords(payload: SourceCollection): AvailabilityRecord[] {
       const first = instant(event.start), last = instant(event.end);
       requireValue(last > first);
       const start = nzParts(first), end = nzParts(last);
-      Object.assign(record, {startDate: start.date, endDate: end.time === '00:00' && end.second === '00' ? plusDays(end.date, -1) : end.date, startTime: start.time});
-      if (end.time !== '00:00' || end.second !== '00') record.endTime = end.time;
+      const exactMidnight = end.time === '00:00' && end.second === '00' && !/\.\d*[1-9]\d*(?:Z|[+-])/.test(event.end!);
+      Object.assign(record, {startDate: start.date, endDate: exactMidnight ? plusDays(end.date, -1) : end.date, startTime: start.time});
+      if (!exactMidnight) record.endTime = end.time;
     }
     requireValue(record.startDate && record.endDate);
     requireValue(!birthday || record.startDate === record.endDate && !record.startTime);
@@ -110,7 +115,7 @@ export function normalize(payload: SourceCollection): Snapshot {
   dates(payload.coverageStart, payload.coverageEnd);
   const readers: Record<string, (input: SourceCollection) => AvailabilityRecord[]> = {'google-calendar': calendarRecords, slack: slackRecords, ipayroll: payrollRecords};
   const reader = readers[payload.source];
-  requireValue(reader);
+  requireValue(Object.hasOwn(readers, payload.source) && reader);
   return {source: payload.source, complete: true, observedAt: payload.observedAt, coverageStart: payload.coverageStart, coverageEnd: payload.coverageEnd, records: reader(payload)};
 }
 if (mainModule(import.meta.url)) {

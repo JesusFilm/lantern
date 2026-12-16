@@ -63,19 +63,28 @@ export async function readJson<T = unknown>(path: string, limit = 1000000) {
   try { return JSON.parse(await readLimited(file.createReadStream({autoClose: false}), limit)) as T; }
   finally { await file.close(); }
 }
-export async function savePrivate(name: string, value: unknown, directory = cacheDirectory()) {
+export async function savePrivate(name: string, value: unknown, directory = cacheDirectory(), signal?: AbortSignal) {
+  signal?.throwIfAborted();
   await mkdir(directory, {recursive: true, mode: 0o700});
   const temporary = join(directory, `${name}.${process.pid}.tmp`);
   const file = await open(temporary, 'wx', 0o600);
-  try { await file.writeFile(JSON.stringify(value)); }
-  finally { await file.close(); }
-  try { await rename(temporary, join(directory, name)); }
-  finally { await unlink(temporary).catch(() => {}); }
+  let renamed = false;
+  try {
+    try { await file.writeFile(JSON.stringify(value)); }
+    finally { await file.close(); }
+    signal?.throwIfAborted();
+    await rename(temporary, join(directory, name));
+    renamed = true;
+    signal?.throwIfAborted();
+  } catch (error) {
+    if (renamed && signal?.aborted) await unlink(join(directory, name)).catch(() => {});
+    throw error;
+  } finally { await unlink(temporary).catch(() => {}); }
 }
 
 // util-linux flock uses the same kernel advisory lock as the installed worker.
 // The child owns the descriptor; closing its stdin or parent death releases it.
-export async function withLock<T>(name: string, operation: (signal: AbortSignal) => Promise<T>, directory = cacheDirectory()) {
+export async function withLock<T>(name: string, operation: (signal: AbortSignal) => Promise<T>, directory = cacheDirectory(), onFailure?: () => Promise<void>) {
   await mkdir(directory, {recursive: true, mode: 0o700});
   const path = join(directory, name);
   const file = await open(path, 'a', 0o600); await file.chmod(0o600); await file.close();
@@ -83,7 +92,13 @@ export async function withLock<T>(name: string, operation: (signal: AbortSignal)
   const child = spawn('flock', ['--nonblock', '--no-fork', path, process.execPath, '-e', script], {stdio: ['pipe', 'pipe', 'ignore']});
   const controller = new AbortController();
   let released = false;
-  const closed = new Promise(resolve => child.once('close', resolve));
+  let acquired = false;
+  let hasClosed = false;
+  let exitCode: number | null = null;
+  const closed = new Promise<void>(resolve => {
+    child.once('close', code => {exitCode = code; hasClosed = true; resolve();});
+    child.once('error', () => {hasClosed = true; resolve();});
+  });
   child.once('exit', () => { if (!released) controller.abort(new Error('Worker lock was lost.')); });
   try {
     await new Promise<void>((resolve, reject) => {
@@ -91,11 +106,25 @@ export async function withLock<T>(name: string, operation: (signal: AbortSignal)
       child.stdout.once('data', data => data.toString() === 'locked\n' ? resolve() : reject(new Error('Lock failed.')));
       child.once('exit', () => reject(new Error('Worker lock unavailable.')));
     });
-    return await operation(controller.signal);
+    acquired = true;
+    const result = await operation(controller.signal);
+    controller.signal.throwIfAborted();
+    return result;
+  } catch (error) {
+    if (acquired) await onFailure?.();
+    throw error;
   } finally {
     released = true;
     child.stdin.end();
-    await closed;
+    let timer: NodeJS.Timeout | undefined;
+    try { await Promise.race([closed, new Promise<void>(resolve => {timer = setTimeout(resolve, 1000);})]); }
+    finally { clearTimeout(timer); }
+    if (!hasClosed) {
+      try { if (acquired) await onFailure?.(); }
+      finally {child.kill('SIGKILL'); await closed;}
+      throw new Error('Worker lock required forced cleanup.');
+    }
+    if (exitCode !== 0) {if (acquired) await onFailure?.(); throw new Error('Worker lock holder failed.');}
   }
 }
 

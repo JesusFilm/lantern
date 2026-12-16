@@ -4,13 +4,13 @@ import {isDeepStrictEqual} from 'node:util';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import {HEADER} from './normalize.ts';
+import {unlink} from 'node:fs/promises';
+import {HEADER, marker} from './normalize.ts';
+export {marker} from './normalize.ts';
 import {dates, instant, day, plusDays, nzMidnight, requireValue, configDirectory, cacheDirectory, readJson, readLimited, savePrivate, withLock, emit, mainModule} from './runtime.ts';
 import {JsonLines, signals} from './stdio.ts';
 
 export const CALENDAR_ID = 'cru.org_98fjl9d7p3nsa4j3jc762dkvt4@group.calendar.google.com';
-const MARKER = /^Approved iPayroll leave\. Managed by Lantern\.\nLantern payroll key: ([0-9a-f]{64})\nPayroll observed: ([^\n]+)$/;
-export const marker = (event: CalendarEvent) => MARKER.exec(event.description ?? '');
 export function validate(snapshot: Snapshot, subjects: Record<string, string>, now = Date.now()) {
   requireValue(snapshot.source === 'ipayroll' && snapshot.complete === true);
   const age = now - instant(snapshot.observedAt);
@@ -99,6 +99,8 @@ export function preparation(snapshot: Snapshot, subjects: Record<string, string>
   return {calendarId: CALENDAR_ID, observedAt: snapshot.observedAt, coverageStart: snapshot.coverageStart, coverageEnd: snapshot.coverageEnd, timeMin: nzMidnight(snapshot.coverageStart), timeMax: nzMidnight(plusDays(snapshot.coverageEnd, 1)), desiredCount: keys.length, identityKeys: keys};
 }
 interface SessionDependencies {
+  signal?: AbortSignal;
+  removeReceipt?: () => Promise<void>;
   load?: () => Promise<[Snapshot, Record<string, string>]>;
   save?: (name: string, value: unknown) => Promise<void>;
 }
@@ -108,11 +110,21 @@ export class CalendarSession {
   load: () => Promise<[Snapshot, Record<string, string>]>;
   save: (name: string, value: unknown) => Promise<void>;
   pending: Action[];
+  planned = false;
   done: boolean;
   prepared: SessionPrepared;
-  constructor(snapshot: Snapshot, subjects: Record<string, string>, {load = loadVerified, save = savePrivate}: SessionDependencies = {}) {
+  signal: AbortSignal;
+  removeReceipt: () => Promise<void>;
+  receiptAttempted = false;
+  constructor(snapshot: Snapshot, subjects: Record<string, string>, {load = loadVerified, save, signal = new AbortController().signal, removeReceipt}: SessionDependencies = {}) {
     this.snapshot = structuredClone(snapshot); this.subjects = structuredClone(subjects);
-    this.load = load; this.save = save; this.pending = []; this.done = false;
+    this.signal = signal;
+    this.removeReceipt = removeReceipt ?? (async () => {
+      const path = join(cacheDirectory(), 'last-payroll-calendar-run.json');
+      const receipt = await readJson<{sessionId?: string}>(path).catch(error => {if (error.code !== 'ENOENT') throw error; return null;});
+      if (receipt?.sessionId === this.prepared.sessionId) await unlink(path);
+    });
+    this.load = load; this.save = save ?? ((name, value) => savePrivate(name, value, undefined, this.signal)); this.pending = []; this.done = false;
     this.prepared = {...preparation(snapshot, subjects), sessionId: randomBytes(16).toString('hex')};
   }
   request(request: PlanRequest): Promise<PlanReply>;
@@ -120,16 +132,20 @@ export class CalendarSession {
   request(request: VerifyRequest): Promise<VerifyReply>;
   request(request: SessionRequest): Promise<SessionReply>;
   async request(request: SessionRequest): Promise<SessionReply> {
+    this.signal.throwIfAborted();
     requireValue(!this.done);
     if (request.command === 'abort') { this.done = true; return null; }
     requireValue(request.sessionId === this.prepared.sessionId && request.checkedObservedAt === this.snapshot.observedAt);
     const [snapshot, subjects] = await this.load();
+    this.signal.throwIfAborted();
     // JSON object prototypes differ between disk and injected synthetic fixtures.
     requireValue(isDeepStrictEqual(snapshot, this.snapshot) && isDeepStrictEqual({...subjects}, {...this.subjects}), 'Payroll authority changed.');
     validate(snapshot, subjects);
     const authority = {observedAt: snapshot.observedAt, sessionId: this.prepared.sessionId};
     if (request.command === 'plan') {
+      requireValue(!this.planned, 'Session already planned.');
       this.pending = plan(snapshot, subjects, request.collection);
+      this.planned = true;
       return {...authority, actions: structuredClone(this.pending)};
     }
     if (request.command === 'authorize') {
@@ -143,25 +159,37 @@ export class CalendarSession {
       return {...authority, authorized: structuredClone(request.action)};
     }
     if (request.command === 'verify') {
-      requireValue(this.pending.length === 0, 'Planned actions remain unauthorized.');
+      requireValue(this.planned && this.pending.length === 0, 'Planned actions remain unauthorized.');
       requireValue(plan(snapshot, subjects, request.collection, Date.now(), {verification: true}).length === 0);
       const wanted = desired(snapshot, subjects);
       const events = [...request.collection.events, ...Object.values(request.collection.identityLookups ?? {}).flatMap(lookup => lookup?.events ?? [])];
       const unverified = events.some(event => event.status !== 'cancelled' && wanted.has(marker(event)?.[1] ?? '') && event.transparency == null);
       const limitations = unverified ? {unverifiedFields: ['transparency']} : {};
-      await this.save('last-payroll-calendar-run.json', {status: 'passed', checkedAt: new Date().toISOString(), observedAt: snapshot.observedAt, coverageStart: snapshot.coverageStart, coverageEnd: snapshot.coverageEnd, records: wanted.size, ...limitations});
+      this.receiptAttempted = true;
+      try {
+        await this.save('last-payroll-calendar-run.json', {sessionId: this.prepared.sessionId, status: 'passed', checkedAt: new Date().toISOString(), observedAt: snapshot.observedAt, coverageStart: snapshot.coverageStart, coverageEnd: snapshot.coverageEnd, records: wanted.size, ...limitations});
+        this.signal.throwIfAborted();
+      } catch (error) {
+        this.done = true;
+        await this.removeReceipt();
+        throw error;
+      }
       this.done = true;
       return {status: 'passed', observedAt: snapshot.observedAt, ...limitations};
     }
     throw new Error('Unknown session command.');
   }
 }
-export async function heldSession<T>(operation: (current: CalendarSession, signal: AbortSignal) => Promise<T>) {
-  return withLock('run-payroll.lock', async signal => {
-    const current = new CalendarSession(...await loadVerified());
-    try { return await operation(current, signal); }
+export async function heldSession<T>(operation: (current: CalendarSession, signal: AbortSignal) => Promise<T>, externalSignal = new AbortController().signal) {
+  let current: CalendarSession | undefined;
+  return withLock('run-payroll.lock', async lockSignal => {
+    const signal = AbortSignal.any([lockSignal, externalSignal]);
+    signal.throwIfAborted();
+    current = new CalendarSession(...await loadVerified(), {signal});
+    signal.throwIfAborted();
+    try { const result = await operation(current, signal); signal.throwIfAborted(); return result; }
     finally { current.done = true; }
-  });
+  }, undefined, async () => {if (current?.receiptAttempted) await current.removeReceipt();});
 }
 export async function checkReader(reader: string | URL) {
   const event = {id: 'projection', status: 'confirmed', summary: 'Example Out (2 hours, part-day)', start_date: '2026-12-18', end_date: '2026-12-19', description: `${HEADER}\nLantern payroll key: ${'a'.repeat(64)}\nPayroll observed: 2026-12-16T00:00:00Z`};
@@ -182,11 +210,12 @@ if (mainModule(import.meta.url)) {
       const interrupted = signals();
       try { await heldSession(async (session, lockSignal) => {
         const lines = new JsonLines(process.stdin, AbortSignal.any([lockSignal, interrupted.signal]));
+        session.signal = lines.signal;
         try {
           emit(session.prepared);
           while (!session.done) { const result = await session.request(await lines.next(300000) as SessionRequest); if (result !== null) emit(result); }
         } finally { lines.close(); }
-      }); } finally { interrupted.close(); }
+      }, interrupted.signal); } finally { interrupted.close(); }
     }
   } catch { console.error('Calendar planning or verification failed. No success was recorded.'); process.exitCode = 1; }
 }

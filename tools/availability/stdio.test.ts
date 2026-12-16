@@ -23,3 +23,14 @@ test('malformed batched oversized EOF and aborted replies fail closed', async ()
     await pending; lines.close(); input.destroy();
   }
 });
+test('stored framing failure cancels the protocol before another connector request is emitted', async () => {
+  const {ConnectorBridge} = await import('./calendar_caller.ts');
+  const input = new PassThrough(), signal = new AbortController().signal, lines = new JsonLines(input, signal);
+  try {
+    input.write('invalid json\n');
+    const bridge = new ConnectorBridge(lines, signal);
+    await assert.rejects(bridge.call('delete_event', {}));
+    assert.equal(bridge.sequence, 0, 'no relay request can be emitted after framing failure');
+    assert.equal(lines.signal.aborted, true);
+  } finally {lines.close(); input.destroy();}
+});

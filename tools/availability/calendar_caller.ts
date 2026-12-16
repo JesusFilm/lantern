@@ -14,6 +14,7 @@ export class ConnectorBridge implements Connector {
   constructor(lines: JsonLines, signal: AbortSignal) { this.lines = lines; this.signal = signal; this.sequence = 0; }
   async call(method: string, args: ConnectorArgs): Promise<ConnectorResult> {
     this.signal.throwIfAborted();
+    this.lines.signal.throwIfAborted();
     const id = ++this.sequence;
     emit({id, method, args});
     const reply = await this.lines.next() as RelayReply;
@@ -63,6 +64,7 @@ async function checkedSource(bridge: Connector, prepared: Prepared) {
   return source.observedAt;
 }
 export async function run(bridge: Connector, session: CalendarSession, linkId: string | undefined, calendarId: string | undefined, signal: AbortSignal): Promise<CallerResult> {
+  session.signal = AbortSignal.any([session.signal, signal]);
   const prepared = session.prepared;
   requireValue(calendarId === prepared.calendarId && typeof linkId === 'string' && linkId && !linkId.startsWith('<'));
   const account = {link_id: linkId, calendar_id: calendarId};
@@ -88,6 +90,7 @@ export async function run(bridge: Connector, session: CalendarSession, linkId: s
   await checkedSource(bridge, prepared);
   signal.throwIfAborted();
   const verified = await session.request({command: 'verify', ...authority, collection: readback});
+  signal.throwIfAborted();
   return {status: 'passed', writes, ...(verified.unverifiedFields ? {unverifiedFields: verified.unverifiedFields} : {})};
 }
 if (mainModule(import.meta.url)) {
@@ -97,9 +100,9 @@ if (mainModule(import.meta.url)) {
     const result = await heldSession(async (session, lockSignal) => {
       const signal = AbortSignal.any([lockSignal, interrupted.signal]);
       const lines = new JsonLines(process.stdin, signal);
-      try { return await run(new ConnectorBridge(lines, signal), session, values['link-id'], values['calendar-id'], signal); }
+      try { return await run(new ConnectorBridge(lines, lines.signal), session, values['link-id'], values['calendar-id'], lines.signal); }
       finally { lines.close(); }
-    });
+    }, interrupted.signal);
     emit(result);
   } catch { console.error('Calendar caller failed; no success recorded. Stop writes and restart with fresh collection.'); process.exitCode = 1; }
   finally { interrupted.close(); }

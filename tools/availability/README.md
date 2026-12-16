@@ -106,11 +106,14 @@ fully inside complete payroll coverage can be cancelled; manual entries and
 uncovered history are preserved. Separate manually entered absences can coexist
 with payroll entries; the task does not adopt those entries by name.
 
-Preserve `description` when collecting Calendar into Lantern. The normalizer
-excludes payroll-published projections so a partial-day display cannot feed back
+Fetch full details and preserve an explicit `description` (string or null) on
+every confirmed Calendar event; missing descriptions fail normalization. The
+normalizer and publisher share the exact managed-marker rule. A heading alone
+is a manual lookalike and remains importable. The normalizer excludes payroll-published projections so a partial-day display cannot feed back
 as a full-day calendar absence. After mutations, collect every page and required
 identity lookup again and send a `verify` request with the same session authority
-and fresh `collection`. Verification must see no remaining operations before it
+and fresh `collection`. A session permits one successful plan, then ordered single-use authorization.
+Verification requires that plan and no remaining operations before it
 writes the private sanitized `last-payroll-calendar-run.json` receipt and exits,
 releasing the worker lock. Managed timed/missing/invalid bounds withhold planning
 and success; only proven all-day bounds can establish cancellation coverage.
@@ -254,7 +257,8 @@ Google Calendar input contains `source: "google-calendar"`, `observedAt`,
 `coverageStart`, `coverageEnd`, `complete`, `subjects` and `events`. A subject has
 an `externalPersonId` and explicitly verified `aliases`. Event fields follow the
 connected Calendar tools: `id`, `summary`, `status`, `start_date`/`end_date` for
-all-day events or offset-bearing `start`/`end` for timed events, and optional
+all-day events or offset-bearing `start`/`end` for timed events, required
+authoritative `description` (string or null), and optional
 `display_url`/`url`. Only confirmed named “Out”, “Out on …” and “Birthday - …”
 events matching a configured alias are collected. Office days and closures do
 not identify an individual's absence. Do not use the shared calendar organizer

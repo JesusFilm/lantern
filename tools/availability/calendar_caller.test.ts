@@ -282,3 +282,25 @@ test('helper standalone commands cannot authorize and session abort releases the
   child.stdin.write('{"command":"abort"}\n');
   assert.equal((await ended)[0], 0); assert.equal(lockAvailable(f), true);
 });
+test('held session removes success receipts on lock loss during save and forced release after verification', async t => {
+  for (const phase of ['save', 'release']) {
+    const f = await setup(t);
+    const code = `import {heldSession} from './tools/availability/team_calendar.ts';
+import {readFile} from 'node:fs/promises';
+await heldSession(async (session, signal) => {
+ const ids=(await readFile('/proc/self/task/'+process.pid+'/children','utf8')).trim().split(/\\s+/);const holder=Number(ids[0]);
+ const authority={sessionId:session.prepared.sessionId,checkedObservedAt:session.snapshot.observedAt};
+ const collection={complete:true,coverageStart:session.snapshot.coverageStart,coverageEnd:session.snapshot.coverageEnd,events:[],identityLookups:Object.fromEntries(session.prepared.identityKeys.map(k=>[k,{complete:true,events:[]}]))};
+ const {actions}=await session.request({command:'plan',...authority,collection});
+ for(const action of actions){await session.request({command:'authorize',...authority,action});collection.events.push({id:'synthetic',status:'confirmed',summary:action.args.title,...action.args});}
+ if(process.argv[1]==='save'){const save=session.save;session.save=async (...args)=>{process.kill(holder,'SIGKILL');await new Promise(r=>signal.addEventListener('abort',r,{once:true}));await save(...args);};}
+ await session.request({command:'verify',...authority,collection});
+ if(process.argv[1]==='release')process.kill(holder,'SIGSTOP');
+});`;
+    const child = spawn(process.execPath, ['--input-type=module', '-e', code, phase], {env: {...process.env, HOME: f.home}});
+    const ended = once(child, 'close'); child.stdout.resume(); child.stderr.resume();
+    assert.equal((await ended)[0], 1);
+    await assert.rejects(stat(join(f.cache, 'last-payroll-calendar-run.json')), {code: 'ENOENT'});
+    assert.equal(lockAvailable(f), true);
+  }
+});

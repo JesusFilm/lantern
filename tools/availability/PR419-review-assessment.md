@@ -126,3 +126,47 @@ Free/busy cannot be independently verified when omitted by the connector; write
 responses must acknowledge it and completion explicitly reports the limitation.
 Every search hit requires a detail read, and unknown free/busy causes quiet
 updates on subsequent runs. Validate the live task's execution budget accordingly.
+
+## Final TypeScript review follow-up
+
+The subsequent review's fourteen inline findings and two import architecture
+findings were reproduced or confirmed from their call paths and corrected:
+
+- Calendar normalization now requires authoritative descriptions on confirmed
+  events, shares the publisher's exact marker rule and preserves heading-only
+  manual lookalikes. Subsecond midnight overlap remains inside coverage; inherited
+  object names cannot select a source reader.
+- Sessions require one successful plan before verification and cannot replan to
+  restore consumed authorization. Cancellation propagates through framing,
+  authority reload, receipt save and caller completion. Framing failures prevent
+  even emitting the next relay request.
+- Lock survival is checked after the callback and at holder close. Cleanup has a
+  one-second EOF grace period, then kills and confirms holder exit, reporting
+  failure. Failure cleanup runs before intentional release; receipt cleanup only
+  removes a receipt carrying that session's ID. Interrupted private writes clean
+  their temporary files and cannot retain an interrupted success receipt.
+- Worker read-back queries overlapping leave inside snapshot coverage while
+  matching its original evidence dates. Already-current and final status saves
+  honor cancellation. A verified export interrupted during its atomic rename
+  can be withheld; a later run recollects if no matching export remains.
+- Origin validation canonicalizes compatible host/default-port spellings while
+  retaining path/credential/query/fragment restrictions. Child collectors wait
+  for stream close; the nested runner overrides inherited sharding. The source
+  write-allowlist test separately checks the initial server receives no POST.
+
+New behavior regressions were observed failing before their implementation.
+On Node 26.13.1 the final direct tool suite passed 55 tests; the caller flow
+includes actual Linux lock-holder loss during receipt save and a stopped holder
+at release, with no success receipt and confirmed lock availability afterward.
+The focused server plus isolated PostgreSQL/HTTP availability suites passed 29
+outer tests after the final cleanup refinement; the complete CI run at the
+pushed head remains the final repository gate. Typecheck, production build, manual
+freshness and diff whitespace checks also passed locally. No dependencies were
+installed. Existing supplied-manual-capture and bundle-size warnings remain.
+
+The import boundary rejects description-free snapshots instead of converting
+payroll projections to full-day evidence. Any preexisting Calendar-source
+projection evidence requires a complete authoritative reimport over its covered
+dates; source history outside that coverage is not cleared. Hosted Calendar
+free/busy omission, non-atomic remote operations and the unobserved next
+unattended model run retain the limits described above.

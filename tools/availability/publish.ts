@@ -7,13 +7,13 @@ import {boundedResponse, requireValue, readLimited, mainModule} from './runtime.
 
 export function validateConfig(config: PublisherConfig) {
   const url = new URL(config.origin);
-  requireValue(config.origin === url.origin && !url.username && !url.password && !url.search && !url.hash);
+  requireValue(/^https?:\/\/[^/?#]+$/.test(config.origin) && url.pathname === '/' && !url.username && !url.password && !url.search && !url.hash);
   requireValue(url.protocol === 'https:' || url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
   requireValue(typeof config.token === 'string' && config.token.startsWith('lantern_availability_') && config.token.length === 64);
-  return config;
+  return {...config, origin: url.origin};
 }
 export async function publish(payload: Snapshot, config: PublisherConfig, transport: typeof fetch = fetch) {
-  validateConfig(config);
+  config = validateConfig(config);
   const raw = JSON.stringify(payload);
   requireValue(payload && typeof payload === 'object' && !Array.isArray(payload) && payload.complete === true && Buffer.byteLength(raw) <= 1000000);
   const response = await transport(config.origin + '/api/v1/availability-imports', {method: 'POST', body: raw, redirect: 'manual', signal: AbortSignal.timeout(30000), headers: {Authorization: 'Bearer ' + config.token, 'Content-Type': 'application/json', 'User-Agent': 'Lantern-Availability-Importer/1.0'}});

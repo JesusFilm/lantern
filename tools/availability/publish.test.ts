@@ -59,3 +59,6 @@ test('missing keyring adapter fails with sanitized output', async t => {
   assert.equal((await ended)[0], 1); assert.equal(output, '');
   assert.match(error, /^Importer could not complete\./); assert.doesNotMatch(error, /node:|ENOENT|at /);
 });
+test('publisher canonicalizes previously accepted origin spellings without permitting URL extras', () => {
+  for (const origin of ['https://example.com:443', 'https://EXAMPLE.com']) assert.equal(validateConfig({origin, token: TOKEN}).origin, 'https://example.com');
+});

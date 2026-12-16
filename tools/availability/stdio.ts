@@ -15,6 +15,7 @@ type Input = Readable & Partial<Pick<ReadStream, 'isTTY' | 'isRaw' | 'setRawMode
 export class JsonLines {
   input: Input;
   signal: AbortSignal;
+  controller = new AbortController();
   limit: number;
   buffer: Buffer<ArrayBufferLike> = Buffer.alloc(0);
   queue: unknown[] = [];
@@ -25,7 +26,7 @@ export class JsonLines {
   onEnd: () => void;
   onAbort: () => void;
   constructor(input: Input, signal: AbortSignal, limit = 2000000) {
-    this.input = input; this.signal = signal; this.limit = limit;
+    this.input = input; this.signal = AbortSignal.any([signal, this.controller.signal]); this.limit = limit;
     this.buffer = Buffer.alloc(0); this.queue = []; this.failure = null;
     this.wasRaw = input.isRaw;
     if (input.isTTY) input.setRawMode?.(true);
@@ -45,12 +46,12 @@ export class JsonLines {
       } catch (error) { this.fail(error); }
     };
     this.onEnd = () => this.fail(new Error('Session ended without completion.'));
-    this.onAbort = () => this.fail(signal.reason);
+    this.onAbort = () => this.fail(this.signal.reason);
     input.on('data', this.onData); input.on('end', this.onEnd); input.on('error', this.onEnd);
-    signal.addEventListener('abort', this.onAbort, {once: true});
-    if (signal.aborted) this.onAbort();
+    this.signal.addEventListener('abort', this.onAbort, {once: true});
+    if (this.signal.aborted) this.onAbort();
   }
-  fail(error: unknown) { this.failure = error; this.wake?.(); }
+  fail(error: unknown) { this.failure ??= error; this.controller.abort(error); this.wake?.(); }
   async next(timeout = 120000): Promise<unknown> {
     let timer: NodeJS.Timeout | undefined;
     try {
