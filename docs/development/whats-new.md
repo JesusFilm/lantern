@@ -14,11 +14,13 @@ Leave fixes out for now. The v1 format still recognises `fix` for compatibility.
 
 ## Write a complete entry
 
-The [monthly timeline](../plans/whats-new-highlights.md) shows every entry in full on a white page. Members read the benefit, instructions and illustrations together.
+The [monthly timeline](../plans/whats-new-highlights.md) shows every entry in full on a white page. Members read the benefit, story and illustrations together.
+
+Write a warm invitation to discover something useful. Give members a reason to care and a sense of what they might try or share with their team. Use natural, conversational language and restrained enthusiasm. Keep claims specific and grounded in what shipped; avoid hype and a dry inventory of changes.
 
 1. **Title.** Name the task in the member’s words, such as “Look back at last week.” The page supplies the type and date.
 2. **Summary.** Add one sentence explaining the payoff. “See where you left off last Friday as you plan this week.” Avoid repeating the title or listing implementation changes.
-3. **Steps and images.** Start with the shortest useful path. Use visible control names and place each full illustration next to the step it explains. Choose screenshots that remain legible on a phone and describe the important detail in alt text.
+3. **Body and images.** Tell the short story of what members can enjoy or do more easily. Include steps only when they help someone use the change; an announcement does not need to read like a manual. When instructions are useful, keep them brief, use visible control names and place each full illustration next to the detail it explains. Choose screenshots that remain legible on a phone and describe the important detail in alt text.
 4. **Optional CTA.** Finish with one labelled action when there is a useful destination where members can try the change. Use specific labels such as **Open My week**, **Open the Guide** or **Open Account**. Omit the entire action when there is no useful destination. Confirm that the intended readers can access the linked feature.
 
 The page shows the whole story immediately. Authors do not supply teaser copy, a thumbnail, “See how” or “Show less”.
@@ -37,7 +39,7 @@ npm run whats-new:generate -- --pr 78 --date 2026-12-15
 
 Omit `--date` for today's local date. The command reads the Lantern PR title, description and client diff, then looks for a matching visible label in the current [QA manual scenes](../../tools/manual/content.ts). It uses the current slide's summary and steps and runs its browser interactions with fictional data. PR text stays out of the draft. An older PR illustrates today's interface.
 
-The generator starts with `improvement` and borrows QA wording. Choose the right type, replace test instructions with member steps and review every image at phone width. Discard a draft that does not meet the publishing criteria.
+The generator starts with `improvement` and borrows QA wording. Choose the right type and rewrite the test instructions as a member announcement using the tone above. Keep only the steps readers need and review every image at phone width. Discard a draft that does not meet the publishing criteria.
 
 Check the reported revision and inspect `whats-new/pr-78/index.md` and the WebP together. Verify the instructions, action, audience, date, screenshot description and feature availability yourself. Edit the draft as needed and follow [Validate and submit](#validate-and-submit). The command runs `npm run whats-new:check` and leaves files locally. Repeating a PR number refuses to replace an existing folder.
 
@@ -61,16 +63,16 @@ action:
   url: /?page=focuses
 ---
 
-Select **Collapse sidebar** above your profile. You can still use the icons to move between pages.
+Your position focus has a little more room to breathe. Collapse the sidebar when you want more space to write, with familiar page icons still close at hand.
 
 ![The narrow sidebar with the Expand sidebar button above the member profile](collapsed.webp)
 
-Select **Expand sidebar** to bring the labels back.
+The **Collapse sidebar** control sits above your profile. Select **Expand sidebar** whenever you’d like the labels back.
 ```
 
 Write the publication date as `YYYY-MM-DD` and choose `feature` or `improvement` for new announcements. Quote YAML strings containing a colon followed by a space. Omit the whole action if there is no useful destination. Use root-relative Lantern links for actions and inline links. Destination access rules still apply.
 
-Use paragraphs, headings, lists, emphasis and links. Put each image on a separate line with blank lines around it. Describe the control or result a reader should notice. Interleave as many steps and pictures as needed. Illustrate visual changes. When there is no useful visual, let the copy stand alone. The validator rejects raw HTML, external links and embedded media.
+Use paragraphs, headings, lists, emphasis and links. Put each image on a separate line with blank lines around it. Describe the control or result a reader should notice. Interleave the story, any useful steps and pictures as needed. Illustrate visual changes. When there is no useful visual, let the copy stand alone. The validator rejects raw HTML, external links and embedded media.
 
 ## Capture and review
 
