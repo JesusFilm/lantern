@@ -3,7 +3,7 @@
   "editionDate": "2026-12-16",
   "deck": "09c34ad9c2da9ea47958e9790ecc5c5afac0b3399c8f313dc67f74e7a91cb269",
   "sources": {
-    "fingerprint": "7eb85d724f8a5543fb2c860ffe0277801fae877caf1bf66e0d29677dcd5b9748",
+    "fingerprint": "5499d0af83ade3e8ad5ee318491d7540be02e8dba69ee83fbea19e42936385fd",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -257,7 +257,7 @@
       "tools/manual/render.ts": "29d7077b41b5f35e8b8756d8e450c9b72875d946f4699ef60100e251cf83591c",
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",
       "tools/manual/whats-new-generate.ts": "4436e43685eec266b52ddf963328871f4a6fe7f2f5dcbd66059257f98743e4a3",
-      "tools/manual/whats-new-scenes.ts": "b460295518997029d397579a48ab8304d47733346e082610478524826eb1f1d2",
+      "tools/manual/whats-new-scenes.ts": "7ea73126d14eca829a5711463d4d03301e2fc1064eb511896b18f5fabfb5f641",
       "tools/manual/whats-new-source.ts": "d5e4f7da583d28906da414815ce2ed857ccb36b4831bb14442672f160c51935c",
       "tools/manual/whats-new.ts": "9fedd2ca0545fea2d12d936ef0337dcc9b3162de8547c415b4996131096c1a64",
       "tools/manual/world.ts": "1b7a7f2fc8b2ddadbdbea547f9bab99b879751707e8847e4efd884fde250c208",
@@ -413,7 +413,7 @@
   },
   "pdf": "31990b1277b98a885e2d3b34c58637546be256306a26b86e28555c2a35a4f8b2",
   "verification": {
-    "generatedAt": "2026-12-15T23:44:27.341Z",
+    "generatedAt": "2026-12-16T00:02:02.804Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
@@ -668,7 +668,7 @@
       "tools/manual/render.ts": "29d7077b41b5f35e8b8756d8e450c9b72875d946f4699ef60100e251cf83591c",
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",
       "tools/manual/whats-new-generate.ts": "4436e43685eec266b52ddf963328871f4a6fe7f2f5dcbd66059257f98743e4a3",
-      "tools/manual/whats-new-scenes.ts": "b460295518997029d397579a48ab8304d47733346e082610478524826eb1f1d2",
+      "tools/manual/whats-new-scenes.ts": "7ea73126d14eca829a5711463d4d03301e2fc1064eb511896b18f5fabfb5f641",
       "tools/manual/whats-new-source.ts": "d5e4f7da583d28906da414815ce2ed857ccb36b4831bb14442672f160c51935c",
       "tools/manual/whats-new.ts": "9fedd2ca0545fea2d12d936ef0337dcc9b3162de8547c415b4996131096c1a64",
       "tools/manual/world.ts": "1b7a7f2fc8b2ddadbdbea547f9bab99b879751707e8847e4efd884fde250c208",
