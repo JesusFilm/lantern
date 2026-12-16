@@ -77,6 +77,14 @@ For withdrawal, revoke the individual grant while enabled or disable `member-sen
 
 Department purge cascades through a deleted focus to its requests and notes. Account grants survive. Existing availability foreign keys can block permanent deletion of a department with retained availability records. Leave those records intact and keep department cleanup separate from Send verification.
 
+## Lead view through MCP
+
+1. Require explicit owner approval for [#367](https://github.com/JesusFilm/lantern/issues/367), [ADR 0033](../adrs/0033-lead-submission-reads.md), migration and [protected changes](review-gate.md#protected-changes) at the independently reviewed heads. Check both environments have schema 33, that 34 remains available on main and that no competing migration or manual edition has landed. Verify the Forge Auth release, first-party seed and health first. Older dynamic clients may need fresh registration.
+2. Preserve the flag baseline. Keep `lead-read-mcp` off for initial production delivery. Migration 34 adds empty `lead_read_grants` and a partial unique index with the same privileges as Send. No backfill or changes to reviews. The serving schema 33 revision can continue with the additional table. After a failure check the ledger and readiness before retry. Keep the additive table on application rollback.
+3. Verify the exact staging revision, schema, readiness, acceptance and cleanup evidence. Complete real staging JFP One sign-in and [Discuss the focus](../api/member-focus-reads.md#discuss-the-focus). Record Auth and Lantern revisions, consent, flags, grant transitions, denials, activity comparison and limitations privately. PR checks and seeded staging sessions cannot establish real OAuth.
+4. After authorization use the manual schema procedure below for that main SHA. Verify production schema 34 and existing tools before any separately approved preview. Use only an approved existing self-review for production checks. Keep two-person and denial checks on staging.
+5. To withdraw, revoke individual grants while enabled or hide `lead-read-mcp`. Verify the existing connection loses all three reads. Hiding the flag retains grant history and stored permissions, which can become effective again. Preserve personal tools and review records.
+
 ## Manual release and schema changes
 
 1. Review compatibility with the application still serving: migrations run **before** app replacement. Check expected schema settings in both workflows when adding a migration. Destructive changes may need a compatibility release first and a production backup; for installations still before schema 6, use the [legacy domain-removal procedure](remove-hosted-domain.md). Staging cannot prove a production backfill is safe.

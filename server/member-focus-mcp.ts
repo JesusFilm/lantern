@@ -1,3 +1,4 @@
+import { leadTools, isLeadAction, readAsLead } from './lead-read.js';
 import { sendForReview, sendTool } from './member-send.js';
 import { cancelRemoval, createDraft, draftTools, updateDraft } from './member-draft.js';
 import type { PositionFocus } from '../shared/focus.js';
@@ -10,6 +11,7 @@ import { DraftConflict, listOwnedFocuses, readOwnedFocus } from './focus.js';
 import { AccessError, membership, membershipWrite } from './membership.js';
 import { findLinkedAccount, type LinkedAccount } from './delegated-account.js';
 
+export const leadReadScope = 'lantern:lead:read';
 export const memberSendScope = 'lantern:review:request';
 export const memberWriteScope = 'lantern:focus:write';
 export const memberFocusScope = 'lantern:focus:read';
@@ -41,13 +43,14 @@ const guideTool = {
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 } as const;
 
-type MemberAction = typeof sendTool.name | (typeof focusTools)[number]['name'] | typeof guideTool.name | (typeof draftTools)[number]['name'];
+type MemberAction = typeof leadTools[number]['name'] | typeof sendTool.name | (typeof focusTools)[number]['name'] | typeof guideTool.name | (typeof draftTools)[number]['name'];
 
 function isDraftAction(action: MemberAction): action is (typeof draftTools)[number]['name'] {
   return draftTools.some(tool => tool.name === action);
 }
 
-export function memberReadDenied(scope: typeof memberGuideScope | typeof memberFocusScope) {
+export function memberReadDenied(scope: typeof leadReadScope | typeof memberGuideScope | typeof memberFocusScope) {
+  if (scope === leadReadScope) return new DepartmentError(403, 'lead_access_required', 'Current career lead read access is required.');
   return scope === memberGuideScope
     ? new DepartmentError(403, 'guide_access_required', 'Guide read access is required.')
     : new DepartmentError(403, 'focus_access_required', 'Focus read access is required.');
@@ -58,20 +61,28 @@ async function eligibleMember(db: Pool | PoolClient, account: LinkedAccount | nu
     || !(await isAdmitted(db, account))) return;
   const department = await membership(db, account.id);
   if (!department) return;
-  const { rows: [grants] } = await db.query<{ focus: boolean; guide: boolean; write: boolean; send: boolean }>(`SELECT
+  const { rows: [grants] } = await db.query<{ focus: boolean; guide: boolean; write: boolean; send: boolean; lead: boolean }>(`SELECT
+    EXISTS (SELECT FROM lead_read_grants WHERE account_id=$1 AND revoked_at IS NULL) AS lead,
     EXISTS (SELECT FROM focus_read_grants WHERE account_id=$1 AND revoked_at IS NULL) AS focus,
     EXISTS (SELECT FROM focus_write_grants WHERE account_id=$1 AND revoked_at IS NULL) AS write,
     EXISTS (SELECT FROM review_request_grants WHERE account_id=$1 AND revoked_at IS NULL) AS send,
     EXISTS (SELECT FROM guide_read_grants WHERE account_id=$1 AND revoked_at IS NULL) AS guide`, [account.id]);
-  if (grants) return { userId: account.id, departmentId: department.id, grants };
+  if (grants) return {
+    userId: account.id, departmentId: department.id, grants,
+    lead: grants.lead && department.role === 'career-lead' && featureEnabled(features, 'lead-read-mcp', account.email),
+  };
 }
 
 // A missing scope is actionable only when there is a single eligible read.
 // Discovery and execution still require the actual scope on a verified token.
-export async function memberScopeHint(db: Pool, account: LinkedAccount | null, features: FeatureConfig) {
+export async function eligibleReadScopes(db: Pool, account: LinkedAccount | null, features: FeatureConfig) {
   const member = await eligibleMember(db, account, features);
-  if (!member || member.grants.focus === member.grants.guide) return;
-  return member.grants.guide ? memberGuideScope : memberFocusScope;
+  if (!member) return [];
+  return [
+    ...(member.grants.guide ? [memberGuideScope] : []),
+    ...(member.grants.focus ? [memberFocusScope] : []),
+    ...(member.lead ? [leadReadScope] : []),
+  ];
 }
 
 export function memberConsent(scopes: readonly string[]) {
@@ -80,6 +91,7 @@ export function memberConsent(scopes: readonly string[]) {
     focus: scopes.includes(memberFocusScope),
     guide: scopes.includes(memberGuideScope),
     send: scopes.includes(memberSendScope),
+    lead: scopes.includes(leadReadScope),
   } as const;
 }
 
@@ -90,6 +102,7 @@ async function memberAuthority(db: Pool | PoolClient, account: LinkedAccount | n
   if (!member || !account) return;
   const { userId, departmentId, grants } = member;
   const tools = [
+    ...(member.lead && consent.lead ? leadTools : []),
     ...(grants.focus && consent.focus ? focusTools : []),
     ...(grants.focus && consent.focus && grants.write && consent.write &&
       featureEnabled(features, 'member-draft-mcp', account.email) ? draftTools : []),
@@ -161,12 +174,15 @@ export async function memberAccess(
     try {
       await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
       const current = await memberAuthority(client, await findLinkedAccount(client, subject), features, consent);
-      if (!current || current.userId !== account?.id || !current.tools.some(tool => tool.name === action)) {
+      if (!current || current.userId !== userId || current.departmentId !== departmentId || !current.tools.some(tool => tool.name === action)) {
+        if (isLeadAction(action)) throw memberReadDenied(leadReadScope);
         throw memberReadDenied(action === 'guide.get' ? memberGuideScope : memberFocusScope);
       }
       if (!isObject(args)) throw new DepartmentError(400, 'invalid_input', 'Supply member tool arguments.');
       let result;
-      if (action === 'guide.get') {
+      if (isLeadAction(action)) {
+        result = await readAsLead(client, current.departmentId, action, args);
+      } else if (action === 'guide.get') {
         if (Object.keys(args).length) throw new DepartmentError(400, 'invalid_input', 'The Guide takes no arguments.');
         result = await readMemberGuide(client, current.userId);
       } else if (action === 'focuses.list') {
