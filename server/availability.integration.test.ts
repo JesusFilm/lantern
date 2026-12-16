@@ -125,7 +125,7 @@ test('the local publisher imports through the real HTTP interface without exposi
       { sourceId: 'publisher-leave', externalPersonId: 'publisher-peer', kind: 'leave', startDate: '2026-12-14', endDate: '2026-12-18' },
     ] };
     async function publish(body: unknown) {
-      const child = spawn('/usr/bin/python3', ['tools/availability/publish.py', 'publish', '--config-fd', '3'], { stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
+      const child = spawn(process.execPath, ['tools/availability/publish.ts', 'publish', '--config-fd', '3'], { stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
       let output = '', error = '';
       child.stdout!.on('data', chunk => { output += String(chunk); });
       child.stderr!.on('data', chunk => { error += String(chunk); });
