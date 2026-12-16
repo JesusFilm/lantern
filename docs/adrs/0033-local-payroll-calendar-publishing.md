@@ -27,6 +27,29 @@ in the snapshot's bounded coverage, apply creates/updates before cancellations,
 and read the calendar back through the planner before recording success. Published
 payroll projections are excluded from Calendar-to-Lantern normalization.
 
+Hold the existing payroll worker lock in a planner session from preparation
+through final read-back. Bind planning and each action authorization to the
+observation checked in Lantern, the session identity and unchanged verified
+snapshot/member mappings. Standalone planning cannot authorize writes. A failed
+or ended session revokes its unexecuted actions; restart with fresh collection.
+This reuses the worker's local serialization boundary without adding credentials
+or moving connected Calendar operations into Python.
+
+Version the automation's [relay template](../../tools/availability/calendar-caller-automation.md)
+with a runnable stdio caller. The caller owns the held session in its own process,
+including complete bounded/all-date pagination, source checks, action authorization
+and verification. The automation relays connector requests serially rather than
+implementing that state machine in its prompt. Existing connected tools perform
+the remote operations; Python holds no connector token or network client. Process
+termination releases its OS lock without leaving a detached helper behind.
+
+Keep the marker-aware Calendar normalizer when rolling back worker/task changes.
+Before resuming imports, probe the exact retained reader for projection exclusion
+and manual-event preservation. Restore Calendar collection with descriptions
+intact; reconcile Calendar-source evidence if an older reader already imported
+projections. The [rollback procedure](../../tools/availability/README.md#rollback-compatibility)
+describes this compatibility requirement.
+
 ## Rationale and consequences
 
 The owner already has a working Calendar connection in the existing local Codex
@@ -37,7 +60,11 @@ requires the desktop app and the local scheduled task to run.
 Calendar writes are not transactional with Lantern imports, and the connector
 does not expose conditional If-Match writes. The task rereads each managed event
 before changing it, checks its planned identity/version, and stops on visible
-conflicts. It cannot eliminate a simultaneous edit after that check. A partial
+conflicts. It cannot eliminate a simultaneous Calendar edit after that check.
+The held advisory lock coordinates cooperating local payroll workers; it cannot
+serialize external writers that bypass it or make connector calls transactional.
+The caller must use authorizations only while their session remains alive.
+A partial
 failure may leave some changes applied; marker-based retries and complete
 read-back make the next run converge without blindly repeating creates.
 

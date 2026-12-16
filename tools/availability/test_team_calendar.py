@@ -18,6 +18,20 @@ from team_calendar import plan
 NOW = dt.datetime(2026, 12, 16, tzinfo=dt.timezone.utc)
 
 
+def run_calendar_cli(home, command, collection):
+    script = str(Path(__file__).with_name('team_calendar.py'))
+    env = {**os.environ, 'HOME': str(home)}
+    if command == 'prepare':
+        return subprocess.run([sys.executable, '-B', script, command], text=True, capture_output=True, env=env, timeout=5)
+    with subprocess.Popen([sys.executable, '-B', script, 'session'], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env) as process:
+        prepared = json.loads(process.stdout.readline())
+        request = {'command': command, 'checkedObservedAt': prepared['observedAt'],
+                   'sessionId': prepared['sessionId'], 'collection': collection}
+        output, error = process.communicate(json.dumps(request) + '\n' + json.dumps({'command': 'abort'}) + '\n', timeout=5)
+        return subprocess.CompletedProcess(process.args, process.returncode, output, error)
+
+
 class ConnectorBoundary(unittest.TestCase):
     def setUp(self):
         self.subjects = {'staff-1': 'Sam Example'}
@@ -27,6 +41,8 @@ class ConnectorBoundary(unittest.TestCase):
                          'coverageStart': '2026-12-09', 'coverageEnd': '2027-02-14',
                          'records': [self.leave, {'kind': 'work-schedule', 'externalPersonId': 'staff-1'}]}
         self.collection = {'complete': True, 'coverageStart': '2026-12-09', 'coverageEnd': '2027-02-14', 'events': []}
+        self.key = 'cc82e9f8b40f288d958866bbcd8e36505fd48679ca11696fee75432e38f78273'
+        self.collection['identityLookups'] = {self.key: {'complete': True, 'events': []}}
 
     def planned(self, snapshot=None, collection=None):
         return plan(snapshot or self.snapshot, self.subjects, collection or self.collection, now=NOW)
@@ -91,6 +107,58 @@ class ConnectorBoundary(unittest.TestCase):
         self.assertNotIn('start_time', args)
         self.assertNotIn('end_time', args)
 
+    def test_managed_bounds_must_be_provable_even_when_leave_is_withdrawn(self):
+        self.apply(self.planned())
+        event = self.collection['events'][0]
+        self.snapshot['records'] = [self.snapshot['records'][1]]
+        for bounds in ({'start_date': None}, {'end_date': None}, {'end_date': '2026-12-18'},
+                       {'end_date': '2026-12-17'}, {'start_date': '20261218'},
+                       {'start': '2026-12-18T09:00:00+13:00'}):
+            with self.subTest(bounds=bounds), self.assertRaises(ValueError):
+                self.planned(collection={**self.collection, 'events': [{**event, **bounds}]})
+
+    def test_request_moved_into_window_updates_its_original_event(self):
+        self.leave.update(startDate='2026-12-09', endDate='2026-12-09')
+        self.apply(self.planned())
+        old = copy.deepcopy(self.collection['events'][0])
+        key = re.search(r'key: ([a-f0-9]+)', old['description'])[1]
+        self.leave.update(startDate='2026-12-18', endDate='2026-12-18')
+        later = NOW + dt.timedelta(days=2)
+        self.snapshot.update(observedAt=later.isoformat(), coverageStart='2026-12-11', coverageEnd='2027-02-16')
+        self.collection.update(coverageStart='2026-12-11', coverageEnd='2027-02-16', events=[],
+                               identityLookups={key: {'complete': True, 'events': [old]}})
+        actions = plan(self.snapshot, self.subjects, self.collection, now=later)
+        self.assertEqual([action['action'] for action in actions], ['update'])
+        self.assertEqual(actions[0]['args']['event_id'], old['id'])
+        self.assertEqual(actions[0]['args']['end_date'], '2026-12-19')
+        self.collection['events'] = [old]
+        self.apply(actions)
+        self.assertEqual(plan(self.snapshot, self.subjects, self.collection, now=later), [])
+
+    def test_missing_identity_requires_complete_unambiguous_all_date_lookup(self):
+        for lookup in (None, {}, {'complete': False, 'events': []},
+                       {'complete': True, 'events': [], 'next_page_token': 'more'}):
+            collection = {**self.collection, 'identityLookups': {self.key: lookup} if lookup is not None else {}}
+            with self.subTest(lookup=lookup), self.assertRaises(ValueError):
+                self.planned(collection=collection)
+        self.apply(self.planned())
+        old = self.collection['events'].pop()
+        old.update(start_date='2026-11-01', end_date='2026-11-02')
+        unrelated = {**old, 'id': 'unrelated', 'description': old['description'].replace(self.key, 'a' * 64)}
+        self.collection['identityLookups'][self.key]['events'] = [old, unrelated]
+        self.assertEqual([action['args']['event_id'] for action in self.planned()], [old['id']])
+        for candidates in ([old, {**old, 'id': 'duplicate'}], [{**old, 'recurring_event_id': 'series'}],
+                           [{**old, 'description': old['description'].replace(NOW.isoformat(), '2026-12-17T00:00:00Z')}]):
+            self.collection['identityLookups'][self.key]['events'] = candidates
+            with self.subTest(candidates=candidates), self.assertRaises(ValueError):
+                self.planned()
+        self.collection['identityLookups'][self.key]['events'] = [{**old, 'status': 'cancelled'}, unrelated]
+        self.assertEqual([action['action'] for action in self.planned()], ['create'])
+        # A history lookup must never expand cancellation authority.
+        self.snapshot['records'] = [self.snapshot['records'][1]]
+        self.collection['events'] = [old]
+        self.assertEqual(self.planned(), [])
+
     def test_partial_stale_unmapped_or_ambiguous_inputs_withhold_all_actions(self):
         cases = [
             ({**self.snapshot, 'complete': False}, self.collection),
@@ -140,15 +208,13 @@ class ConnectorBoundary(unittest.TestCase):
             (config / 'production-setup.json').write_text(json.dumps({'members': [{'id': 'member-1', 'name': 'Sam Example'}]}))
             fresh = {**self.snapshot, 'observedAt': dt.datetime.now(dt.timezone.utc).isoformat()}
             (cache / 'verified-payroll.json').write_text(json.dumps(fresh))
-            script = str(Path(__file__).with_name('team_calendar.py'))
-
             def run(command):
-                return subprocess.run([sys.executable, '-B', script, command], input=json.dumps(self.collection),
-                                      text=True, capture_output=True, env={**os.environ, 'HOME': directory}, timeout=5)
+                return run_calendar_cli(directory, command, self.collection)
 
             prepared = run('prepare')
             self.assertEqual(prepared.returncode, 0, prepared.stderr)
             self.assertEqual(json.loads(prepared.stdout)['desiredCount'], 1)
+            self.assertEqual(json.loads(prepared.stdout)['identityKeys'], [self.key])
             pending = run('verify')
             self.assertEqual(pending.returncode, 1)
             receipt = cache / 'last-payroll-calendar-run.json'
