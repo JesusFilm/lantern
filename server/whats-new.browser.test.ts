@@ -69,6 +69,12 @@ test('desktop and phone share the feed order, calendar dates and keyboard-access
     await expect(article.getByRole('link', { name: 'Open position focuses' })).toBeVisible();
     await expect(first.getByRole('listitem').getByRole('link')).toHaveAttribute('href', '/?page=guide');
     await expect(first.getByRole('img', { name: 'List of topics' })).toBeVisible();
+    const screenshot = first.getByRole('img', { name: 'List of topics' });
+    await screenshot.evaluate(async image => { await (image as unknown as { decode(): Promise<void> }).decode(); });
+    const imageBox = (await screenshot.boundingBox())!;
+    const postBox = (await first.boundingBox())!;
+    assert.ok(Math.abs(imageBox.x + imageBox.width / 2 - postBox.x - postBox.width / 2) < 1,
+      `Screenshot should be centered within its post at ${width}px`);
     await expect(first.getByText(/Screenshot unavailable.*Selected topic/)).toBeVisible();
     assert.deepEqual(await first.locator('ul,img,em').evaluateAll(items => items.map(item => item.tagName)), ['UL', 'IMG', 'EM']);
     assert.equal(await page.locator('html').evaluate(element => element.scrollWidth), width);

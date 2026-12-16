@@ -162,7 +162,7 @@ export const chapters: Chapter[] = [
           "Open and reload it on a phone; try an action.",
         ],
         check: [
-          "Newest first on white; no post focus box.",
+          "Newest first on white; centred images, no post focus box.",
           "Missing IDs hide details; failed images keep alt text.",
           "Collapse off keeps the link; reduced motion stops twinkle.",
           "Ended membership denies page, feed and images.",
