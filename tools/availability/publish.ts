@@ -12,13 +12,16 @@ export function validateConfig(config: PublisherConfig) {
   requireValue(typeof config.token === 'string' && config.token.startsWith('lantern_availability_') && config.token.length === 64);
   return {...config, origin: url.origin};
 }
-export async function publish(payload: Snapshot, config: PublisherConfig, transport: typeof fetch = fetch) {
+export async function publish(payload: Snapshot, config: PublisherConfig, transport: typeof fetch = fetch, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   config = validateConfig(config);
   const raw = JSON.stringify(payload);
   requireValue(payload && typeof payload === 'object' && !Array.isArray(payload) && payload.complete === true && Buffer.byteLength(raw) <= 1000000);
-  const response = await transport(config.origin + '/api/v1/availability-imports', {method: 'POST', body: raw, redirect: 'manual', signal: AbortSignal.timeout(30000), headers: {Authorization: 'Bearer ' + config.token, 'Content-Type': 'application/json', 'User-Agent': 'Lantern-Availability-Importer/1.0'}});
+  const response = await transport(config.origin + '/api/v1/availability-imports', {method: 'POST', body: raw, redirect: 'manual', signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30000)]), headers: {Authorization: 'Bearer ' + config.token, 'Content-Type': 'application/json', 'User-Agent': 'Lantern-Availability-Importer/1.0'}});
+  signal?.throwIfAborted();
   requireValue([200, 201].includes(response.status));
   await boundedResponse(response, 1000000);
+  signal?.throwIfAborted();
   return response.status;
 }
 async function hiddenToken() {

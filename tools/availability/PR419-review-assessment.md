@@ -147,7 +147,7 @@ findings were reproduced or confirmed from their call paths and corrected:
   their temporary files and cannot retain an interrupted success receipt.
 - Worker read-back queries overlapping leave inside snapshot coverage while
   matching its original evidence dates. Already-current and final status saves
-  honor cancellation. A verified export interrupted during its atomic rename
+  honor cancellation; the keyring-backed publisher checks cancellation before its HTTP write and propagates it to the request. A verified export interrupted during its atomic rename
   can be withheld; a later run recollects if no matching export remains.
 - Origin validation canonicalizes compatible host/default-port spellings while
   retaining path/credential/query/fragment restrictions. Child collectors wait
@@ -155,7 +155,7 @@ findings were reproduced or confirmed from their call paths and corrected:
   write-allowlist test separately checks the initial server receives no POST.
 
 New behavior regressions were observed failing before their implementation.
-On Node 26.13.1 the final direct tool suite passed 55 tests; the caller flow
+On Node 26.13.1 the final direct tool suite passed 56 tests; the caller flow
 includes actual Linux lock-holder loss during receipt save and a stopped holder
 at release, with no success receipt and confirmed lock availability afterward.
 The focused server plus isolated PostgreSQL/HTTP availability suites passed 29

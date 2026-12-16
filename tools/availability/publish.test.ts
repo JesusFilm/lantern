@@ -62,3 +62,10 @@ test('missing keyring adapter fails with sanitized output', async t => {
 test('publisher canonicalizes previously accepted origin spellings without permitting URL extras', () => {
   for (const origin of ['https://example.com:443', 'https://EXAMPLE.com']) assert.equal(validateConfig({origin, token: TOKEN}).origin, 'https://example.com');
 });
+test('cancelled publication never starts an HTTP write', async () => {
+  const {publish} = await import('./publish.ts');
+  const controller = new AbortController(); controller.abort(Error('interrupted'));
+  let requests = 0;
+  await assert.rejects(publish({source: 'ipayroll', complete: true, observedAt: '2026-12-16T00:00:00Z', coverageStart: '2026-12-16', coverageEnd: '2026-12-16', records: []}, {origin: 'https://example.com', token: TOKEN}, async () => {requests++; return new Response('{}', {status: 201});}, controller.signal));
+  assert.equal(requests, 0);
+});

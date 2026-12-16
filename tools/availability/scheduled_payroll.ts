@@ -102,7 +102,7 @@ if (mainModule(import.meta.url)) {
       collect: async (first, last, signal) => {
         const {stdout} = await execute(process.execPath, [new URL('./ipayroll.ts', import.meta.url).pathname, '--start', first, '--end', last], {signal, timeout: 1800000, maxBuffer: 1000000}); return JSON.parse(stdout);
       },
-      send: async snapshot => {const config = await keyring<PublisherConfig>('availability-import'); requireValue(config); return publish(snapshot, config);},
+      send: async (snapshot, signal) => {const config = await keyring<PublisherConfig>('availability-import'); requireValue(config); return publish(snapshot, config, fetch, signal);},
     });
     console.log(JSON.stringify(result));
   } catch { console.error('Payroll import or verification failed. No successful run was recorded.'); process.exitCode = 1; }
