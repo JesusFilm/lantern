@@ -1,164 +1,123 @@
-# PR 419 isolated fixes and verification
+# PR 419 Node availability tooling review evidence
 
-Base: f04e56fb8686e6efe1e9bfa078a3cfda2d24b011.
-Review: https://github.com/JesusFilm/lantern/pull/419#pullrequestreview-6367860237
-Worktree branch: codex/payroll-calendar-window-fix.
+The availability runtime and tests are strict TypeScript ES modules, run directly by
+Node’s native type stripping. The collector,
+normalizer, publisher, scheduled worker, planner and connector caller have one
+implementation each; no secondary-language scripts or compatibility wrappers
+remain in this directory. Commands and activation instructions are in [README](README.md).
+Runtime choice and host prerequisites are recorded in [ADR 0034](../../docs/adrs/0034-node-availability-workers.md).
 
-## Prepared fixes
+## Preserved safety boundaries
 
-Caller integration is included as calendar_caller.py, the sanitized
-calendar-caller-automation.md relay template and README installation/migration
-steps. The caller owns the held helper session in the same Python process as
-its stdio bridge. The model relays serial requests/results; pagination, source
-checks, authorization, cancellation and read-back are executable behavior.
-No machine-local account identifiers, credential paths or event data were copied
-into these new sources. Bind placeholders privately during later rollout.
+- A desired identity missing from the bounded collection requires a complete,
+  paginated all-date exact-marker lookup before creation. Older moved identities
+  update their original connector-generated ID. Lookups do not extend cancellation
+  authority beyond complete payroll coverage.
+- Calendar normalization excludes payroll projections while preserving independent
+  manual absence evidence. The synthetic `check-reader` probe enforces both.
+- A held session owns the worker lock across connector calls. Planning, every
+  authorization and verification bind the checked Lantern observation to the same
+  session, unchanged export and resolved names. Standalone commands cannot authorize.
+- Each update/deletion rereads eligibility, recurrence, lock flags and known all-day
+  bounds immediately before authorization, including when ETag is absent. Explicit
+  unknown ends and timed/missing/reversed/noncanonical bounds stop planning and
+  verification. Creates/updates precede cancellations; every write is single-use.
+- Complete fresh read-back and another real source-observation check are required
+  before a sanitized private success receipt. Failures, malformed/incomplete pages,
+  repeated pagination, stale authority and uncertain writes stop the run. EOF,
+  interruption and deadlines release the OS lock without reporting success.
+- Search previews are not authoritative event details. Every bounded/all-date hit
+  is fetched by ID before marker matching; failed/mismatched/incomplete detail
+  reads stop collection. Planning refreshes an unknown free/busy setting explicitly;
+  write acknowledgments must confirm `transparent`. Read-back checks all exposed
+  fields and reports omitted transparency in `unverifiedFields`, including in the
+  private receipt. It never substitutes an expected value for a missing read field.
 
-### Duplicate-event fix preserved
+## Synthetic verification
 
-An identity missing from the bounded collection requires a complete lookup across
-all dates. Exact markers reuse the original event ID; only a complete lookup with
-no active match permits creation. Missing/incomplete/paginated lookups fail closed.
-Duplicate, newer and recurring matches still stop planning. Cancellation remains
-limited to managed events fully inside complete payroll coverage. Identity lookups
-do not give unrelated or uncovered history cancellation eligibility.
+The migrated normalizer and collector regressions ran failing before their Node
+executables were implemented. The planner/session suite also initially failed
+without its module. During migration the PTY test exposed a split-response framing
+bug, and an additional failing source-quantity test exposed JavaScript's conversion
+of null/empty values to zero; both now pass after explicit fixes.
 
-### Rollback compatibility
+- TypeScript tool suites: 44 passed, no failures/skips. Direct invocation is
+  `node --test tools/availability/*.test.ts`.
+- Four focused server files (collector, iPayroll, scheduled payroll and
+  team-calendar wrapper): 10 passed, no failures/skips; the wrapper runs the
+  Node tool suites rather than a second-language test runner. These ran using
+  the existing shared dependency tree, temporarily linked into the isolated
+  worktree and removed afterward; no packages were installed for this fix.
+- Tests use synthetic payroll/connector fixtures, temporary private directories,
+  loopback HTTP servers and an actual Linux PTY. They cover moved identities,
+  all-date/bounded pagination, cancellation coverage, uncertain creates/updates,
+  retries, authority replacement/replay, missing ETag, recurrence/lock changes,
+  unknown ends, required read-back, large replies, malformed envelopes, timeouts,
+  lock contention/release, private receipts and failure preservation of exports.
+- The publisher CLI is exercised through real loopback HTTP with a separate private
+  configuration pipe: success, idempotent response, incomplete input, redirects,
+  authentication/reconciliation/server failures and credential-safe output.
+- Synthetic keyring tests use a synthetic executable. A missing adapter returns sanitized
+  failure output; its initially unhandled child-process rejection is fixed.
+- A separate host `exec_command(tty:true)` / `write_stdin` journey retained the
+  actual caller across four synthetic request/reply tool calls, ending with
+  `passed`, zero writes and exit zero. Its temporary HOME was removed. No actual
+  observation read or connector operation ran in that synthetic journey.
+- `npm run availability:typecheck` passes strict checking for every source and
+  test, using the existing shared dependency tree. This script is wired into
+  the repository typecheck. An isolated release copied outside the repository also runs without a loader
+  or build. Runtime contracts are typed without disabling checks
+  or adding explicit `any` types.
 
-The initial assessment executed the merge-base normalizer
-(6ba3d01b564ae3c327a1af06102f412b70c37c3e) and confirmed that a marked two-hour
-projection becomes full-day out-of-office evidence. Preserving markers alone
-does not protect that reader.
+The full PostgreSQL publisher suite could not start: the available dependency tree
+is missing `yaml`. Repository typecheck is also blocked by missing `yaml`/`zod`
+and the resulting application type errors. No dependencies were installed. The
+focused checks ran on the available Node 24.22.1; package.json specifies Node
+26.13.1, which remains a CI/target-host check.
 
-The corrected runbook requires retaining the marker-aware normalizer at its
-immutable path when restoring payroll worker/task paths. Collection must retain
-descriptions and invoke that reader; restoring the task wholesale is unsafe.
-The new check-reader --reader <exact-path> preflight uses synthetic stdin and
-requires projection exclusion plus independent manual-absence preservation.
-Failed compatibility keeps Calendar imports paused. The regression uses an
-external executable fixture reproducing the historical behavior, the real current
-normalizer and a reader dropping all evidence. It needs no Git history in CI.
+## Activation and remaining limits
 
-This is a compatibility guard and procedure, not a patch to historical releases.
-Already-imported Calendar evidence needs a complete source-scoped reconciliation
-through the retained reader over affected dates and read-back in Lantern.
-Restoring the reader alone does not remove it. No recovery was run.
+The owner subsequently authorized activation and completion of the real flow.
+An immutable TypeScript release with content SHA-256
+`55bfc07c4f2de9fdfb78507c76443096c7fe788b6be0b68d75901052207a888f`
+is installed. The existing payroll service now runs that release with Node; its
+07:00 Pacific/Auckland timer is unchanged. Its actual service invocation exited
+zero after collecting/publishing 27 records, including 13 schedules, and verifying
+68 dates through the Team API. Coverage is 10 December 2026–15 February 2027.
 
-### Observation authority through planning and application
+The installed calendar caller then completed a real serial connector round trip:
+14 existing leave events updated, zero creates and zero deletions, followed by
+complete detail read-back and a fresh matching payroll source check. It returned
+`status: passed`, `writes: 14`, `unverifiedFields: ["transparency"]` and exited
+zero. The run performed 162 relay requests, including two searches and 130 event
+fetches. Private receipts retain sanitized counts, status and the shared source
+observation; no real event payloads were added to the repository.
 
-A held JSON-lines session acquires the existing run-payroll.lock before preparing.
-The scheduled worker already acquires this lock before collecting or publishing,
-so a cooperating worker cannot advance the export during the session.
-After opening the session, the caller checks the fresh observation in Lantern.
-Planning, each authorization and verification must carry that checkedObservedAt
-and the unique sessionId.
+The existing hourly automation is active on the same installed TypeScript release.
+Its source-import and calendar phases fetch full details rather than relying on
+search previews. Its cadence, model and failure-only notifications were preserved.
+The connected-run and payroll locks were both confirmed released. Historical
+release files were retained for recovery; active service/task commands contain
+no Python invocation. Repository delivery and its exact CI revision are recorded
+on PR #419 separately from these host activation receipts.
 
-Every request revalidates freshness and compares the current snapshot and resolved
-payroll-name mappings with the captured authority. Same-timestamp content changes
-also stop the session. Authorization accepts only the exact next planned action,
-checks reread event preconditions for update/delete, and is single-use.
-Stale sessions, changed authority, changed Calendar fields and standalone legacy
-plan/verify commands fail closed.
+The release must include every runtime .ts sibling and its `type: module`
+package manifest. The worker's private Team API
+token file is supplied through `LANTERN_TEAM_API_TOKEN_FILE`, never a source-coded
+host path or token argument. Linux `flock` is required. Payroll/keyring operations
+also require `secret-tool` and an unlocked Secret Service keyring. The approved
+`libsecret-tools` package is now installed; actual keyring reads, both source
+sign-ins, fresh publication and dated read-back passed on the installed worker.
 
-Complete fresh read-back must produce no remaining operations before the private
-receipt is written and the lock released. Abort, EOF, termination and five-minute
-idle expiry release the OS lock without manufacturing success. No daemon, lease
-registry, dependency, credential, worker edit or new schedule was introduced.
-
-### Timed or unevaluable managed events
-
-Active managed events require canonical all-day dates, a positive exclusive
-interval and no timed bounds. Connector raw start/end strings equal to the explicit
-all-day dates are accepted; mismatched/timed strings are rejected. This compatibility
-case failed in the initial actual-shape caller regression before the bounds fix.
-Timed, missing, noncanonical or reversed bounds
-stop planning/verification for review. Dates are never invented and cancellation
-coverage is unchanged. Withdrawn timed events no longer generate success receipts.
-
-## Red and green evidence
-
-Each converted finding was run failing before its corresponding implementation:
-
-- Timed event: verify exited 0 where rejection was required.
-- Rollback: the required preflight was unavailable; the diagnostic retained proof
-  that the earlier reader imported the projection as full-day evidence.
-- Authority: the original helper could not supply the required held session.
-  The regression rejects a mismatched checked observation and a returned deletion
-  after export replacement despite unchanged Calendar preconditions. Earlier
-  diagnostics established both unsafe orderings.
-
-Final validation:
-
-- Python discovery with pattern test*calendar*.py: **30 passed** (10 planner/CLI/
-  synthetic-worker tests, 8 architecture regressions and 12 executable-caller tests).
-- Existing Node 26 focused suite across availability collector, iPayroll,
-  scheduled payroll and team-calendar files: **10 passed, 0 failed, 0 skipped**.
-  The calendar wrapper includes all 30 Python regressions.
-- git diff --check passed; new review/test files also whitespace-checked.
-- Separate synthetic preflight against the actual merge-base reader extracted
-  from the existing local Git object: rejected as incompatible; the retained
-  current reader was accepted. No installation or history download was needed.
-
-Coverage includes observation mismatch, subsequent replacement, same-timestamp
-content changes, resolved-name changes, session replay, single-use authorization,
-changed Calendar preconditions, required read-back, lock contention and release
-after verification/abort/EOF/expiry, unsafe legacy commands, rollback filtering,
-manual-event preservation, malformed bounds, duplicate identities and bounded
-cancellation. Idle expiry is tested using its termination signal without sleeping.
-Calendar mutation is simulated solely in synthetic connector collection data.
-
-Caller tests run the actual executable with synthetic connector replies, including
-moved older identities on later all-date pages, unrelated search matches, bounded
-pagination, cancellation coverage, failed/unknown-completeness/missing pages,
-repeated tokens, stale source reads, export replacement immediately before write,
-changed versions, uncertain writes stopping cancellations, convergence on retry,
-failed read-back, malformed relay envelopes, a lost create response converging
-without a duplicate, and lock release on every error.
-The real-PTY test sends replies exceeding 4 KB and asserts no echo/truncation.
-EOF, SIGTERM, SIGKILL and deadline-signal termination release the same-process lock.
-The first caller test failed before the executable existed; its raw all-day shape
-then exposed the bounds compatibility issue. An explicit complete:null page also
-failed before tightening unknown-completeness rejection.
-
-A separate host journey used exec_command(tty=true) and write_stdin across four
-separate synthetic request/reply tool calls, ending with passed/writes=0 and exit
-zero. Its test wrapper supplied a temporary HOME and synthetic observation; no
-real connector, source read or calendar was used. The wrapper removes its fixtures.
-
-## Rollout requirements and residual limits
-
-The installed automation must adopt the versioned serial relay with the compatible
-caller/helper release. Old standalone commands fail closed. No installed task or
-helper was updated. README provides clean-install, migration and rollback steps;
-ADR and API inventory describe the caller/interface. Source code and template
-are staged in this worktree's review diff, not committed or published on PR 419.
-
-The observation adapter remains the automation's existing authorized Lantern read;
-the executable caller enforces its result rather than contacting Lantern itself.
-The advisory lock coordinates cooperating local workers, not external publishers
-or operators bypassing it. Non-cooperating changes are detected on the next
-request, but cannot be made atomic with a remote Calendar call. The caller must
-stop when the session exits and use authorizations immediately within that live
-session. Calendar version checks cannot eliminate a simultaneous edit after
-reread; partial failures still need fresh collection and convergence on retry.
-
-Rollback preflight must target the actual selected reader, and collection must
-retain descriptions. A probe cannot enforce future operator path selection or
-repair previously imported evidence. No real recovery or connected-calendar
-journey was executed. The full PostgreSQL/browser/build suite was not run because
-application source and storage contracts did not change.
-
-Current tool declarations support optional search bounds, pagination and the
-needed fetch/mutation operations. Host PTY persistence and synthetic executable
-behavior are tested. Actual scheduled-model prompt adherence, live response
-serialization, correct private bindings and account permissions remain untested;
-a complete real scheduled-connector flow cannot be faithfully certified by these
-synthetic checks. A host lacking persistent sessions or complete result bodies
-must leave publishing disabled. The relay must check liveness before each write
-and stop after uncertainty; that check cannot be atomic with a remote mutation.
-
-All checks used synthetic data, temporary HOME directories and existing local
-software/dependencies. No downloads/installations, live worker/schedule edits,
-real sync/calendar mutations, push, merge, deployment or thread resolution
-occurred. The only worker execution was the existing regression against synthetic
-loopback HTTP, a temporary HOME and synthetic collector/publisher scripts.
+Calendar remote operations remain in the Codex connector relay, without a new
+Google client or credential. The installed caller and exact serial relay have
+passed live; the next unattended scheduled-model run has not yet been observed.
+Multi-page/moved older identities are covered synthetically; this live run needed
+only one page per bounded search. All-date connector search semantics must remain
+complete on deployment; a host lacking that guarantee must leave publishing disabled.
+Remote writes cannot be atomic with local liveness or event rereads. Stop after
+uncertainty and reconcile with a fresh complete run; never replay saved requests.
+Free/busy cannot be independently verified when omitted by the connector; write
+responses must acknowledge it and completion explicitly reports the limitation.
+Every search hit requires a detail read, and unknown free/busy causes quiet
+updates on subsequent runs. Validate the live task's execution budget accordingly.

@@ -35,8 +35,8 @@ test('payroll collector signs in, verifies the complete calendar window and pres
   const server=createServer(app);await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
   const address=server.address();assert.ok(address&&typeof address!=='string');
   try {
-    const code="import sys,json;sys.path.insert(0,'tools/availability');from ipayroll import Client;from normalize import normalize;c=Client(sys.argv[1],now=lambda:59);c.login(json.load(sys.stdin));r=c.collect_team('2026-12-31','2027-01-01');print(json.dumps(normalize(dict(source='ipayroll',complete=True,observedAt='2026-12-15T00:00:00.000Z',coverageStart='2026-12-31',coverageEnd='2027-01-01',entries=r['entries'],schedules=r['schedules']))))";
-    const child=spawn('/usr/bin/python3',['-c',code,`http://127.0.0.1:${address.port}`]);
+    const code="import {Client} from './tools/availability/ipayroll.ts';import {normalize} from './tools/availability/normalize.ts';import {readLimited} from './tools/availability/runtime.ts';const c=new Client(process.argv[1],()=>59);await c.login(JSON.parse(await readLimited(process.stdin)));const r=await c.collectTeam('2026-12-31','2027-01-01');console.log(JSON.stringify(normalize({source:'ipayroll',complete:true,observedAt:'2026-12-15T00:00:00.000Z',coverageStart:'2026-12-31',coverageEnd:'2027-01-01',entries:r.entries,schedules:r.schedules})));";
+    const child=spawn(process.execPath,['--input-type=module','-e',code,`http://127.0.0.1:${address.port}`]);
     let output='',errors='';child.stdout.on('data',chunk=>output+=chunk);child.stderr.on('data',chunk=>errors+=chunk);
     child.stdin.end(JSON.stringify({username:'fixture-user',password:'fixture-password',totp_key:'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'}));
     const status=await new Promise<number|null>((resolve,reject)=>{child.on('exit',resolve);child.on('error',reject);});
@@ -57,7 +57,7 @@ test('payroll collector signs in, verifies the complete calendar window and pres
       ['0.00 of 2.00 hr(s)', {amount:2,unit:'hours'}],
     ] as const) {
       quantityFormat=format;
-      const approved=spawn('/usr/bin/python3',['-B','-c',code,`http://127.0.0.1:${address.port}`]);
+      const approved=spawn(process.execPath,['--input-type=module','-e',code,`http://127.0.0.1:${address.port}`]);
       let approvedOutput='',approvedErrors='';approved.stdout.on('data',chunk=>approvedOutput+=chunk);approved.stderr.on('data',chunk=>approvedErrors+=chunk);
       approved.stdin.end(JSON.stringify({username:'fixture-user',password:'fixture-password',totp_key:'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'}));
       assert.equal(await new Promise<number|null>((resolve,reject)=>{approved.on('exit',resolve);approved.on('error',reject);}),0,approvedErrors);
@@ -71,7 +71,7 @@ test('payroll collector signs in, verifies the complete calendar window and pres
     for(const failure of ['incomplete','transition','schedule','projection','quantity']) {
     incomplete=failure==='incomplete';transition=failure==='transition';scheduleFailure=failure==='schedule';projectionMismatch=failure==='projection';calendarSeen=false;
     quantityFormat=failure==='quantity'?'2 fortnight(s)':null;
-    const failed=spawn('/usr/bin/python3',['-B','-c',code,`http://127.0.0.1:${address.port}`]);
+    const failed=spawn(process.execPath,['--input-type=module','-e',code,`http://127.0.0.1:${address.port}`]);
     let failedOutput='';failed.stdout.on('data',chunk=>failedOutput+=chunk);failed.stderr.resume();
     failed.stdin.end(JSON.stringify({username:'fixture-user',password:'fixture-password',totp_key:'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'}));
     assert.equal(await new Promise<number|null>((resolve,reject)=>{failed.on('exit',resolve);failed.on('error',reject);}),1);
@@ -102,8 +102,8 @@ test('personal payroll collection reads every request page and processed history
   const server=createServer(app);await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
   const address=server.address();assert.ok(address&&typeof address!=='string');
   try {
-    const code="import sys,json;sys.path.insert(0,'tools/availability');from ipayroll import Client;from normalize import normalize;c=Client(sys.argv[1]);c.login(json.load(sys.stdin));r=c.collect_personal('2026-12-01','2026-12-31');print(json.dumps(normalize(dict(source='ipayroll',complete=True,observedAt='2026-12-15T00:00:00.000Z',coverageStart='2026-12-01',coverageEnd='2026-12-31',entries=r['entries']))))";
-    const child=spawn('/usr/bin/python3',['-B','-c',code,`http://127.0.0.1:${address.port}`]);
+    const code="import {Client} from './tools/availability/ipayroll.ts';import {normalize} from './tools/availability/normalize.ts';import {readLimited} from './tools/availability/runtime.ts';const c=new Client(process.argv[1]);await c.login(JSON.parse(await readLimited(process.stdin)));const r=await c.collectPersonal('2026-12-01','2026-12-31');console.log(JSON.stringify(normalize({source:'ipayroll',complete:true,observedAt:'2026-12-15T00:00:00.000Z',coverageStart:'2026-12-01',coverageEnd:'2026-12-31',entries:r.entries})));";
+    const child=spawn(process.execPath,['--input-type=module','-e',code,`http://127.0.0.1:${address.port}`]);
     let output='',errors='';child.stdout.on('data',chunk=>output+=chunk);child.stderr.on('data',chunk=>errors+=chunk);child.stdin.end(JSON.stringify({username:'fixture-user',password:'fixture-password',totp_key:'JBSWY3DPEHPK3PXP'}));
     const status=await new Promise<number|null>((resolve,reject)=>{child.on('exit',resolve);child.on('error',reject);});
     assert.equal(status,0,errors);assert.deepEqual([...new Set(pages)],[0,1]);
@@ -112,7 +112,7 @@ test('personal payroll collection reads every request page and processed history
     assert.deepEqual(records.map((r:{partialDuration:unknown})=>r.partialDuration),[{amount:0.5,unit:'days'},{amount:2,unit:'hours'}]);
     for(const sensitive of ['fixture-password','Private reason','Annual Leave','999999'])assert.ok(!output.includes(sensitive));
     transition=true;historySeen=false;
-    const failed=spawn('/usr/bin/python3',['-B','-c',code,`http://127.0.0.1:${address.port}`]);let failedOutput='';
+    const failed=spawn(process.execPath,['--input-type=module','-e',code,`http://127.0.0.1:${address.port}`]);let failedOutput='';
     failed.stdout.on('data',chunk=>failedOutput+=chunk);failed.stderr.resume();failed.stdin.end(JSON.stringify({username:'fixture-user',password:'fixture-password',totp_key:'JBSWY3DPEHPK3PXP'}));
     assert.equal(await new Promise<number|null>((resolve,reject)=>{failed.on('exit',resolve);failed.on('error',reject);}),1);
     assert.equal(failedOutput,'','processing a request mid-read must withhold the snapshot');

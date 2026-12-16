@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
 test('calendar collection excludes worker-published payroll events to preserve partial-day authority and avoid feedback', () => {
-  const result = spawnSync('/usr/bin/python3', ['-B', 'tools/availability/normalize.py'], {encoding: 'utf8', input: JSON.stringify({
+  const result = spawnSync(process.execPath, ['tools/availability/normalize.ts'], {encoding: 'utf8', input: JSON.stringify({
     source: 'google-calendar', complete: true, observedAt: '2026-12-16T00:00:00Z', coverageStart: '2026-12-01', coverageEnd: '2026-12-31',
     subjects: [{externalPersonId: 'calendar-sam', aliases: ['Sam Example']}],
     events: [
@@ -16,7 +16,7 @@ test('calendar collection excludes worker-published payroll events to preserve p
 });
 
 test('calendar collection preserves all-day dates, converts exclusive ends and keeps birthdays separate', () => {
-  const result = spawnSync('/usr/bin/python3', ['tools/availability/normalize.py'], { encoding: 'utf8', input: JSON.stringify({
+  const result = spawnSync(process.execPath, ['tools/availability/normalize.ts'], { encoding: 'utf8', input: JSON.stringify({
     source: 'google-calendar', complete: true, observedAt: '2026-12-14T00:00:00.000Z', coverageStart: '2026-12-01', coverageEnd: '2027-01-31',
     subjects: [{ externalPersonId: 'calendar-sam', aliases: ['Sam', 'SJ'] }],
     events: [
@@ -44,14 +44,14 @@ test('incomplete calendar pages and ambiguous Slack notices cannot produce a cle
     { source: 'google-calendar', complete: true, next_page_token: 'more-pages', events: [] },
     { source: 'slack', complete: true, channelId: 'C02KWLU5DRT', observedAt: '2026-12-14T00:00:00.000Z', coverageStart: '2026-12-14', coverageEnd: '2026-12-14', subjects: [{ externalPersonId: 'U_SYNTHETIC' }], messages: [{ ts: '1797192000.000000', user: 'U_SYNTHETIC', text: 'I will be offline for a short while today.' }] },
   ]) {
-    const result = spawnSync('/usr/bin/python3', ['tools/availability/normalize.py'], { encoding: 'utf8', input: JSON.stringify(input) });
+    const result = spawnSync(process.execPath, ['tools/availability/normalize.ts'], { encoding: 'utf8', input: JSON.stringify(input) });
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');
   }
 });
 
 test('Slack collection anchors today to the message date and extracts only explicit availability', () => {
-  const result = spawnSync('/usr/bin/python3', ['tools/availability/normalize.py'], { encoding: 'utf8', input: JSON.stringify({
+  const result = spawnSync(process.execPath, ['tools/availability/normalize.ts'], { encoding: 'utf8', input: JSON.stringify({
     source: 'slack', complete: true, observedAt: '2026-12-14T00:00:00.000Z', coverageStart: '2026-12-14', coverageEnd: '2026-12-14',
     channelId: 'C02KWLU5DRT', subjects: [{ externalPersonId: 'U_SYNTHETIC' }], messages: [
       { ts: '1797192000.000000', user: 'U_SYNTHETIC', text: 'I’m working from home today. I’ll be offline from 10:30 am to 1 pm. I’ll make up the time afterwards.' },
@@ -79,7 +79,7 @@ test('payroll collection retains partial quantities, excludes unapproved request
       {id:'holiday',employeeId:'staff-1',status:'processed',publicHoliday:true,startDate:'2026-12-25',endDate:'2026-12-25',amount:1,unit:'days'},
     ],
   };
-  const run=(value:unknown)=>spawnSync('/usr/bin/python3',['tools/availability/normalize.py'],{encoding:'utf8',input:JSON.stringify(value)});
+  const run=(value:unknown)=>spawnSync(process.execPath,['tools/availability/normalize.ts'],{encoding:'utf8',input:JSON.stringify(value)});
   const result=run(input);assert.equal(result.status,0,result.stderr);
   assert.deepEqual(JSON.parse(result.stdout).records,[
     {sourceId:'processed-full',externalPersonId:'staff-1',kind:'leave',startDate:'2026-12-11',endDate:'2026-12-11'},
@@ -95,7 +95,7 @@ test('payroll collection retains partial quantities, excludes unapproved request
 
 test('payroll normalizes dated work schedules independently of leave, retaining zero and short days',()=>{
  const input={source:'ipayroll',complete:true,observedAt:'2026-12-16T00:00:00.000Z',coverageStart:'2026-12-14',coverageEnd:'2026-12-16',entries:[],schedules:[{externalPersonId:'private-staff',startDate:'2026-12-14',endDate:'2026-12-16',days:[{workingHours:5,workingDays:1},{workingHours:5,workingDays:1},{workingHours:0,workingDays:0}]}]};
- const run=(value:unknown)=>spawnSync('/usr/bin/python3',['-B','tools/availability/normalize.py'],{encoding:'utf8',input:JSON.stringify(value)});
+ const run=(value:unknown)=>spawnSync(process.execPath,['tools/availability/normalize.ts'],{encoding:'utf8',input:JSON.stringify(value)});
  const result=run(input);assert.equal(result.status,0,result.stderr);
  assert.deepEqual(JSON.parse(result.stdout).records,[{sourceId:'work-schedule:private-staff',externalPersonId:'private-staff',kind:'work-schedule',startDate:'2026-12-14',endDate:'2026-12-16',days:input.schedules[0]!.days}]);
  for(const days of [input.schedules[0]!.days.slice(0,2),[{workingHours:null,workingDays:0}],[{workingHours:0,workingDays:1}]]){
