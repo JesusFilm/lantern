@@ -29,7 +29,7 @@ The action is optional for both features and improvements. Authors choose it exp
 
 ## Read and share
 
-Members reach `/whats-new` through **What’s new** above the sidebar collapse control or in the phone menu, as described in [WN-01](../rules/whats-new.md#wn-01--read-and-share-an-update). A plain visit renders every eligible entry in full. Title links retain `/whats-new#<id>`. Following one or reloading it focuses the article and keeps its heading visible as earlier illustrations load. Other entries remain readable. A missing or withdrawn ID shows the existing unavailable message without revealing content.
+Members reach `/whats-new` through **What’s new** above the sidebar collapse control or in the phone menu, as described in [WN-01](../rules/whats-new.md#wn-01--read-and-share-an-update). A plain visit renders every eligible entry in full. Selecting a title copies its `/whats-new#<id>` link and briefly shows “Link copied”. Following a shared link or reloading it focuses the article without a visible focus box and keeps its heading visible as earlier illustrations load. Other entries remain readable. A missing or withdrawn ID shows the existing unavailable message without revealing content.
 
 Keep the existing signed-out return to the fixed page path, session and membership checks, private caching, image authorization and distinct loading, empty, retry, expired-session and denied states.
 

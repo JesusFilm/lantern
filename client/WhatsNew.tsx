@@ -17,7 +17,7 @@ function Screenshot({ url, alt }: WhatsNewEntry['images'][number]) {
   return <img className="update-image" src={url} alt={alt} onError={() => setFailed(true)} />;
 }
 
-function Update({ entry, target }: { entry: WhatsNewEntry; target: string }) {
+function Update({ entry, target, onCopy }: { entry: WhatsNewEntry; target: string; onCopy: (url: string) => Promise<void> }) {
   const targeted = entry.id === target;
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -44,9 +44,9 @@ function Update({ entry, target }: { entry: WhatsNewEntry; target: string }) {
         <span>{labels[entry.type]}</span>
       </div>
       <h3 className="update-title" aria-label={entry.title}>
-        <a href={entry.url} aria-label={'Permalink to ' + entry.title}>
+        <button type="button" onClick={() => void onCopy(entry.url)} aria-label={'Copy link to ' + entry.title}>
           {entry.title} <Link2 aria-hidden="true" size={20} />
-        </a>
+        </button>
       </h3>
       <p className="update-summary">{entry.summary}</p>
       {entry.body.map((block, index) => block.type === 'markdown'
@@ -60,6 +60,44 @@ function Update({ entry, target }: { entry: WhatsNewEntry; target: string }) {
 }
 
 function Timeline({ entries, target }: { entries: WhatsNewEntry[]; target: string }) {
+  const copyAttempt = useRef(0);
+  const [notice, setNotice] = useState<{ text: string }>();
+  const [fading, setFading] = useState(false);
+  useEffect(() => {
+    if (!notice) return;
+    setFading(false);
+    const fade = window.setTimeout(() => setFading(true), 3000);
+    const timer = window.setTimeout(() => setNotice(undefined), 3500);
+    return () => { window.clearTimeout(fade); window.clearTimeout(timer); };
+  }, [notice]);
+  async function copyLink(url: string) {
+    const attempt = ++copyAttempt.current;
+    setNotice(undefined);
+    setFading(false);
+    try {
+      const permalink = new URL(url);
+      const link = new URL(permalink.pathname + permalink.search + permalink.hash, location.origin).href;
+      // HTTP local previews need the browser's selection-based clipboard path.
+      if (navigator.clipboard) await navigator.clipboard.writeText(link);
+      else {
+        const field = document.createElement('textarea');
+        field.value = link;
+        field.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+        const focused = document.activeElement;
+        document.body.append(field);
+        try {
+          field.select();
+          if (!document.execCommand('copy')) throw new Error('Copy failed');
+        } finally {
+          field.remove();
+          if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+        }
+      }
+      if (attempt === copyAttempt.current) setNotice({ text: 'Link copied' });
+    } catch {
+      if (attempt === copyAttempt.current) setNotice({ text: 'Couldn’t copy link. Please try again.' });
+    }
+  }
   const months = new Map<string, WhatsNewEntry[]>();
   for (const entry of entries) {
     // Keep existing links readable without listing fixes in the timeline.
@@ -72,10 +110,11 @@ function Timeline({ entries, target }: { entries: WhatsNewEntry[]; target: strin
 
   if (!target && !months.size) return <p role="status">No updates yet.</p>;
   return <>
+    {notice && <div className={`update-copy-notice${fading ? " is-fading" : ""}`} role="status">{notice.text}</div>}
     {target && !entries.some(entry => entry.id === target) && <p role="status">This update is unavailable.</p>}
     {[...months].map(([label, updates]) => <section key={label} className="update-month">
       <h2>{label}</h2>
-      <div>{updates.map(entry => <Update key={entry.id} entry={entry} target={target} />)}</div>
+      <div>{updates.map(entry => <Update key={entry.id} entry={entry} target={target} onCopy={copyLink} />)}</div>
     </section>)}
   </>;
 }
