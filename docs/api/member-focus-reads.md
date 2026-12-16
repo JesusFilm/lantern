@@ -189,4 +189,6 @@ The [local checks](../development/testing.md#local-and-pr-coverage) use syntheti
 
 ## Release
 
+For Lead view follow the [schema 34 release procedure](../operations/releasing.md#lead-view-through-mcp). Disabling `lead-read-mcp` blocks Lead view but preserves grants. To prevent access from returning when the flag is enabled again, revoke individual grants before disabling it.
+
 For Send follow the [schema 33 release procedure](../operations/releasing.md#review-requests-through-mcp). Disabling `member-send-mcp` preserves requests and grants. For Draft follow the [schema 30 release procedure](../operations/releasing.md#draft-authoring-schema-30). Disabling `member-draft-mcp` hides authoring and the draft grant tools while preserving grant history and read access. Revoke an individual write grant to withdraw one person’s delegated editing access.
