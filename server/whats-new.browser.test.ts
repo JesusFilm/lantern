@@ -19,7 +19,8 @@ async function visit(t: TestContext, entries: WhatsNewSource['entries']) {
   f.app.use(express.static('dist/client'));
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const page = await browser.newPage({ baseURL: f.origin, timezoneId: 'America/Los_Angeles' });
+  const context = await browser.newContext({ baseURL: f.origin, timezoneId: 'America/Los_Angeles' });
+  const page = await context.newPage();
   await page.context().addCookies([{ name: 'lantern-session', value: 'member', url: f.origin }]);
   return { f, page, directory };
 }
@@ -30,7 +31,7 @@ const focus: Announcement = {
   action: { label: 'Open position focuses', url: '/?page=focuses' },
 };
 
-test('desktop and phone share the feed order, calendar dates and keyboard-accessible permalinks', async t => {
+test('desktop and phone share the feed order, calendar dates and keyboard-accessible sharing', async t => {
   const illustrated: Announcement = {
     ...focus, id: 'guide', type: 'feature', title: 'Read the Guide', date: '2026-02-02',
     body: [
@@ -62,7 +63,7 @@ test('desktop and phone share the feed order, calendar dates and keyboard-access
     assert.deepEqual(await page.getByRole('article').evaluateAll(items => items.map(item => item.id)), feed.entries.map(entry => entry.id));
     await expect(article.locator('time')).toHaveText('1 February 2026');
     await expect(article.locator('strong')).toHaveText('goal');
-    await expect(article.getByRole('link', { name: /permalink/i })).toHaveAttribute('href', destination);
+    await expect(article).toHaveCSS('outline-style', 'none');
     const first = page.getByRole('article').first();
     await expect(first.getByRole('listitem')).toHaveCount(1);
     await expect(article.getByRole('link', { name: 'Open position focuses' })).toBeVisible();
@@ -72,7 +73,8 @@ test('desktop and phone share the feed order, calendar dates and keyboard-access
     assert.deepEqual(await first.locator('ul,img,em').evaluateAll(items => items.map(item => item.tagName)), ['UL', 'IMG', 'EM']);
     assert.equal(await page.locator('html').evaluate(element => element.scrollWidth), width);
     await page.keyboard.press('Tab');
-    await expect(article.getByRole('link', { name: /permalink/i })).toBeFocused();
+    await expect(article.getByRole('button', { name: /copy link/i })).toBeFocused();
+    await expect(article.getByRole('button', { name: /copy link/i })).toHaveCSS('outline-style', 'solid');
     await page.keyboard.press('Tab');
     await expect(article.getByRole('link', { name: 'Open position focuses' })).toBeFocused();
     await page.keyboard.press('Enter');
@@ -160,7 +162,7 @@ test('a full story stays readable on a white phone page when its image is missin
   await expect(article).toContainText(entry.summary);
   await expect(page.getByText('Screenshot unavailable — Previous updates beside your weekly plan')).toBeVisible();
   assert.equal(await page.locator('html').evaluate(element => element.scrollWidth), 320);
-  await expect(article.getByRole('link')).toHaveCount(1);
+  await expect(article.getByRole('button', { name: /copy link/i })).toHaveCount(1);
   await expect(page.getByText('See how', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Show less', { exact: true })).toHaveCount(0);
 });
@@ -195,4 +197,43 @@ test('authored third-level headings stay below the announcement title', async t 
   await expect(page.getByRole('heading', { name: 'Steps', level: 4 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Steps' })).toHaveCSS('font-size', '18px');
   await expect(page.getByRole('heading', { name: focus.title })).not.toHaveCSS('font-size', '18px');
+});
+
+test('sharing copies the absolute post URL with a temporary chip and no navigation', async t => {
+  const { page, f } = await visit(t, async () => [focus]);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto('/whats-new');
+    const share = page.getByRole('button', { name: 'Copy link to ' + focus.title });
+    await share.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status')).toHaveText('Link copied');
+    await expect(page.getByRole('status')).toHaveCSS('transition-timing-function', 'ease-out');
+    assert.equal(await page.evaluate('navigator.clipboard.readText()'), f.origin + '/whats-new#root');
+    await expect(page).toHaveURL(f.origin + '/whats-new');
+    await expect(share).toBeFocused();
+    await expect.poll(() => page.evaluate("Number(getComputedStyle(document.querySelector('[role=status]')).opacity)"), { intervals: [50] }).toBeLessThan(1);
+    await expect(page.getByRole('status')).toHaveCount(0, { timeout: 6000 });
+  }
+  await page.evaluate("Object.defineProperty(navigator.clipboard, 'writeText', { value: () => Promise.reject(new Error('denied')) })");
+  await page.getByRole('button', { name: 'Copy link to ' + focus.title }).click();
+  await expect(page.getByRole('status')).toHaveText('Couldn’t copy link. Please try again.');
+});
+
+test('sharing handles unavailable clipboard APIs and reports a failed copy truthfully', async t => {
+  const { page, f } = await visit(t, async () => [focus]);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.addInitScript("Object.defineProperty(navigator, 'clipboard', { value: undefined })");
+  await page.goto('/whats-new');
+  await page.getByRole('button', { name: 'Copy link to ' + focus.title }).click();
+  await expect(page.getByRole('status')).toHaveText('Link copied');
+  const reader = await page.context().newPage();
+  await reader.goto(f.origin + '/whats-new');
+  assert.equal(await reader.evaluate('navigator.clipboard.readText()'), f.origin + '/whats-new#root');
+  await reader.close();
+  await page.evaluate("Object.defineProperty(document, 'execCommand', { value: () => false })");
+  await page.getByRole('button', { name: 'Copy link to ' + focus.title }).click();
+  await expect(page.getByRole('status')).toHaveText('Couldn’t copy link. Please try again.');
+  await expect(page).toHaveURL(f.origin + '/whats-new');
 });

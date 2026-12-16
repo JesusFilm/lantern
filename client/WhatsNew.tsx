@@ -20,6 +20,40 @@ function Screenshot({ url, alt }: WhatsNewEntry['images'][number]) {
 function Update({ entry, target }: { entry: WhatsNewEntry; target: string }) {
   const targeted = entry.id === target;
   const ref = useRef<HTMLElement>(null);
+  const [notice, setNotice] = useState<{ text: string }>();
+  const [fading, setFading] = useState(false);
+  useEffect(() => {
+    if (!notice) return;
+    setFading(false);
+    const fade = window.setTimeout(() => setFading(true), 3000);
+    const timer = window.setTimeout(() => setNotice(undefined), 3500);
+    return () => { window.clearTimeout(fade); window.clearTimeout(timer); };
+  }, [notice]);
+  async function copyLink() {
+    try {
+      const permalink = new URL(entry.url);
+      const link = new URL(permalink.pathname + permalink.search + permalink.hash, location.origin).href;
+      // HTTP local previews need the browser's selection-based clipboard path.
+      if (navigator.clipboard) await navigator.clipboard.writeText(link);
+      else {
+        const field = document.createElement('textarea');
+        field.value = link;
+        field.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+        const focused = document.activeElement;
+        document.body.append(field);
+        try {
+          field.select();
+          if (!document.execCommand('copy')) throw new Error('Copy failed');
+        } finally {
+          field.remove();
+          if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+        }
+      }
+      setNotice({ text: 'Link copied' });
+    } catch {
+      setNotice({ text: 'Couldn’t copy link. Please try again.' });
+    }
+  }
   useEffect(() => {
     const article = ref.current;
     if (!article || !targeted) return;
@@ -44,10 +78,11 @@ function Update({ entry, target }: { entry: WhatsNewEntry; target: string }) {
         <span>{labels[entry.type]}</span>
       </div>
       <h3 className="update-title" aria-label={entry.title}>
-        <a href={entry.url} aria-label={'Permalink to ' + entry.title}>
+        <button type="button" onClick={() => void copyLink()} aria-label={'Copy link to ' + entry.title}>
           {entry.title} <Link2 aria-hidden="true" size={20} />
-        </a>
+        </button>
       </h3>
+      {notice && <div className={`update-copy-notice${fading ? " is-fading" : ""}`} role="status">{notice.text}</div>}
       <p className="update-summary">{entry.summary}</p>
       {entry.body.map((block, index) => block.type === 'markdown'
         ? <Markdown key={index} components={{ h1: 'h4', h2: 'h4', h3: 'h4' }} skipHtml>{block.markdown}</Markdown>

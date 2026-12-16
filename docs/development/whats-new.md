@@ -84,7 +84,7 @@ Use the [local test setup](testing.md#run-locally), including PostgreSQL and pin
 
 ## Validate and submit
 
-Run `npm run whats-new:check` and `npm run build`. Fix any file-specific errors. Compare the page, `/whats-new.json` and direct image URLs as an active member. Read the title and summary together at phone width. Follow the title link, reload and try the action. Check the entire entry in the monthly timeline, including full images and any optional action. A signed-out visitor should enter sign-in from the page and receive 401 for the feed and images.
+Run `npm run whats-new:check` and `npm run build`. Fix any file-specific errors. Compare the page, `/whats-new.json` and direct image URLs as an active member. Read the title and summary together at phone width. Select the title to copy its link and confirm the Link copied chip. Open the copied link, reload and try the action. Check the entire entry in the monthly timeline, including full images and any optional action. A signed-out visitor should enter sign-in from the page and receive 401 for the feed and images.
 
 Regenerate and check the [QA manual](manual.md) separately. Commit the Markdown and any scene and reviewed WebPs together and report the checks in the PR. CI validates existing images without replacing them.
 
