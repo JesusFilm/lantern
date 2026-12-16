@@ -111,6 +111,9 @@ body .updates .update-title button:focus-visible {
   border-radius: var(--radius);
   background: var(--surface);
 }
+.update-image {
+  margin-inline: auto;
+}
 .update-missing {
   padding: 1rem;
 }
