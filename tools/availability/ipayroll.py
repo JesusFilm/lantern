@@ -254,7 +254,8 @@ class Client:
             first, last = date(row[columns['First Day']]['text'].strip()), date(row[columns['Last Day']]['text'].strip())
             if first > end or last < start:
                 continue
-            quantity = re.fullmatch(r'\s*\d+(?:\.\d+)? of (\d+(?:\.\d+)?) (hr\(s\)|day\(s\))\s*', row[columns['Hours/Days']]['text'])
+            quantity_text = ' '.join(row[columns['Hours/Days']]['text'].split())
+            quantity = re.fullmatch(r'(?:\d+(?:\.\d+)? of )?(\d+(?:\.\d+)?) (hr\(s\)|day\(s\))', quantity_text)
             if not quantity:
                 raise ValueError('Approved request quantity is unknown.')
             category = row[columns['Leave Type']]['text'].strip().casefold()

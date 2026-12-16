@@ -171,6 +171,11 @@ Only sign-in, authenticator verification and the read-only calendar filter permi
 POST. Other source writes and cross-origin redirects are rejected. Credentials
 and cookies stay in memory. A local lock prevents overlapping payroll runs.
 
+Approved request quantities support the source's single-total form (`2 hr(s)` or
+`0.5 day(s)`) and processed/total form (`0 of 2 hr(s)`). Normalize source whitespace
+before parsing; require explicit units and retain the existing schedule check.
+Unknown formats still withhold the complete snapshot.
+
 ## Publish
 
 Once the complete collection is reviewed, pipe it through normalization and

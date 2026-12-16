@@ -18,8 +18,8 @@ test('payroll collector signs in, verifies the complete calendar window and pres
   });
   app.use((req,res,next)=>req.headers.cookie==='fixture=signed-in'?next():res.sendStatus(401));
   const requests='<select><option value="approved" selected="selected">Approved</option></select><table id="results"><tr><th>Name</th><th>Leave Type</th><th>Hours/Days</th><th>First Day</th><th>Last Day</th><th>Status</th></tr></table><a href="/42/reports/leave/calendar">Leave Calendar</a>';
-  let transition=false,calendarSeen=false;
-  app.get('/42/people/requests',(req,res)=>res.send(req.query.filter==='closed'?'<table id="results"><tr><th>Request</th></tr><tr><td><a href="/42/approver/1/leave/request/101">Closed</a></td></tr><tr><td><a href="/42/approver/2/leave/request/102">Closed</a></td></tr></table>':transition&&calendarSeen?requests.replace('</table>','<tr><td><a href="/42/approver/1/leave/request/101">Example One</a></td><td>Annual Leave</td><td>0.00 of 8.00 hr(s)</td><td>31-Dec-2026</td><td>31-Dec-2026</td><td>Approved</td></tr></table>'):requests));
+  let transition=false,calendarSeen=false,quantityFormat:string|null=null;
+  app.get('/42/people/requests',(req,res)=>res.send(req.query.filter==='closed'?'<table id="results"><tr><th>Request</th></tr><tr><td><a href="/42/approver/1/leave/request/101">Closed</a></td></tr><tr><td><a href="/42/approver/2/leave/request/102">Closed</a></td></tr></table>':quantityFormat!==null||transition&&calendarSeen?requests.replace('</table>',`<tr><td><a href="/42/approver/1/leave/request/101">Example One</a></td><td>Annual Leave</td><td>${quantityFormat??'0.00 of 8.00 hr(s)'}</td><td>31-Dec-2026</td><td>31-Dec-2026</td><td>Approved</td></tr></table>`):requests));
   let incomplete=false,scheduleFailure=false,projectionMismatch=false;
   const calendar=(start:string,end:string)=>`<form action="/42/reports/leave/calendar" method="post"><input name="dateFrom" value="${start}"><input name="dateTo" value="${end}"><input name="filter" type="hidden" value="0"><input name="_ip" type="hidden" value="fixture-ip"></form><table id="results"><tr><td></td><td></td><td></td><td>December \n 2026</td><td>January \n 2027</td></tr><tr><th>Id</th><th>Name</th><th>Cost Centre</th><th>Leave Approver Group</th><th data-date="2026-12-31">31</th><th data-date="2026-12-1">1</th></tr><tr><td>1</td><td><a href="/42/approver/1/leave/history">Example One</a></td><td>example</td><td>example</td><td><span class="leave-label" title="Tue: AL (Processed Annual Leave) &lt;br /&gt;8h">AL</span></td><td></td></tr><tr><td>2</td><td><a href="/42/approver/2/leave/history">Example Two</a></td><td>example</td><td>example</td><td></td><td><span class="leave-label" title="Wed: SICK (Processed Sick Leave) &lt;br /&gt;0.5d">SICK</span></td></tr></table>`;
   app.get('/42/reports/leave/calendar',(_req,res)=>res.send(calendar('01-Dec-2026','31-Dec-2026')));
@@ -51,8 +51,26 @@ test('payroll collector signs in, verifies the complete calendar window and pres
     assert.equal(records[0].externalPersonId,'42:1');assert.equal(records[0].startDate,'2026-12-31');assert.equal(records[0].partialDuration,undefined);
     assert.equal(records[1].externalPersonId,'42:2');assert.deepEqual(records[1].partialDuration,{amount:0.5,unit:'days'});
     for(const sensitive of ['fixture-password','fixture-csrf','Example One','Sick Leave'])assert.ok(!output.includes(sensitive));
-    for(const failure of ['incomplete','transition','schedule','projection']) {
+    for (const [format, partial] of [
+      ['\n\t\u00a0 2.00   hr(s)\n', {amount:2,unit:'hours'}],
+      ['\n\t0.50   day(s)\n', {amount:0.5,unit:'days'}],
+      ['0.00 of 2.00 hr(s)', {amount:2,unit:'hours'}],
+    ] as const) {
+      quantityFormat=format;
+      const approved=spawn('/usr/bin/python3',['-B','-c',code,`http://127.0.0.1:${address.port}`]);
+      let approvedOutput='',approvedErrors='';approved.stdout.on('data',chunk=>approvedOutput+=chunk);approved.stderr.on('data',chunk=>approvedErrors+=chunk);
+      approved.stdin.end(JSON.stringify({username:'fixture-user',password:'fixture-password',totp_key:'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'}));
+      assert.equal(await new Promise<number|null>((resolve,reject)=>{approved.on('exit',resolve);approved.on('error',reject);}),0,approvedErrors);
+      const leave=JSON.parse(approvedOutput).records.filter((record:{kind:string})=>record.kind==='leave');
+      assert.equal(leave.length,2,'approved request replaces its overlapping processed entry');
+      const request=leave.find((record:{sourceId:string})=>record.sourceId==='request:42:101');
+      assert.deepEqual(request.partialDuration,partial);
+      assert.equal(request.startDate,'2026-12-31');
+    }
+    quantityFormat=null;
+    for(const failure of ['incomplete','transition','schedule','projection','quantity']) {
     incomplete=failure==='incomplete';transition=failure==='transition';scheduleFailure=failure==='schedule';projectionMismatch=failure==='projection';calendarSeen=false;
+    quantityFormat=failure==='quantity'?'2 fortnight(s)':null;
     const failed=spawn('/usr/bin/python3',['-B','-c',code,`http://127.0.0.1:${address.port}`]);
     let failedOutput='';failed.stdout.on('data',chunk=>failedOutput+=chunk);failed.stderr.resume();
     failed.stdin.end(JSON.stringify({username:'fixture-user',password:'fixture-password',totp_key:'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'}));
