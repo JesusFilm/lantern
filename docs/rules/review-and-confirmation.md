@@ -126,6 +126,8 @@ In effect · Owner decision, 25 Nov 2026 · [#206](https://github.com/JesusFilm/
 
 Saved drafts, including Personal development and Leadership objectives, are visible to the member and career lead so they can discuss work in progress. Request review sends the whole focus, including those objectives, for agreement and confirmation. These development types remain optional; they are not private or exempt from whole-focus agreement.
 
+Scope for [MCP Lead view](../api/member-focus-reads.md#discuss-the-focus) under [#367](https://github.com/JesusFilm/lantern/issues/367) · Owner direction, 16 Dec 2026. The browser’s saved-draft visibility stays unchanged. Delegated lead access covers the whole submitted snapshot, including development objectives. It indicates newer unsent changes without revealing them. Access to another person’s unsent drafts through MCP is deferred.
+
 Why: personal development means the member's own growth. It may extend beyond immediate work tasks, but is pursued in work time and should support career development, so the career lead's input and agreement are appropriate.
 
 Exceptions: this concerns saved focus content, not the private coaching checkpoints described in RC-10. Department membership and role boundaries still apply (RC-05).

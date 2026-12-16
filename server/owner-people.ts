@@ -6,13 +6,14 @@ import { DepartmentError, isObject, isId } from './department-lifecycle.js';
 const memberFeatures = ['member-focus-mcp'] as const;
 const draftFeatures = [...memberFeatures, 'member-draft-mcp'] as const;
 const sendFeatures = [...memberFeatures, 'member-send-mcp'] as const;
+const leadFeatures = [...memberFeatures, 'lead-read-mcp'] as const;
 interface PeopleTool {
-  requires?: typeof memberFeatures | typeof draftFeatures | typeof sendFeatures;
+  requires?: typeof memberFeatures | typeof draftFeatures | typeof sendFeatures | typeof leadFeatures;
   method: 'get' | 'post' | 'put' | 'delete';
   path: string;
   fields: readonly string[];
   grant?: {
-    table: 'focus_read_grants' | 'guide_read_grants' | 'focus_write_grants' | 'review_request_grants';
+    table: 'focus_read_grants' | 'guide_read_grants' | 'focus_write_grants' | 'review_request_grants' | 'lead_read_grants';
     operation: 'list' | 'grant' | 'revoke';
   };
   description: string;
@@ -72,6 +73,24 @@ export const peopleTools = {
     grant: { table: 'review_request_grants', operation: 'revoke' },
     method: 'delete', path: '/api/v1/agent-access/review-request/:id', fields: ['id'],
     description: 'Revoke permission to request review for an account.',
+  },
+  'agentAccess.listLeadRead': {
+    requires: leadFeatures,
+    grant: { table: 'lead_read_grants', operation: 'list' },
+    method: 'get', path: '/api/v1/agent-access/lead-read', fields: [],
+    description: 'List active account grants for career leads reading submitted focuses.',
+  },
+  'agentAccess.grantLeadRead': {
+    requires: leadFeatures,
+    grant: { table: 'lead_read_grants', operation: 'grant' },
+    method: 'put', path: '/api/v1/agent-access/lead-read/:id', fields: ['id'],
+    description: 'Grant an account permission to read submitted focuses as an active career lead through MCP.',
+  },
+  'agentAccess.revokeLeadRead': {
+    requires: leadFeatures,
+    grant: { table: 'lead_read_grants', operation: 'revoke' },
+    method: 'delete', path: '/api/v1/agent-access/lead-read/:id', fields: ['id'],
+    description: 'Revoke career lead read access for an account.',
   },
   'agentAccess.listGuideRead': {
     requires: memberFeatures,
@@ -182,7 +201,7 @@ type AccountView = {
   revision: number;
   suspended: boolean;
   approved: boolean;
-  agentAccess?: { focusRead: boolean; guideRead: boolean; focusWrite: boolean; reviewRequest: boolean };
+  agentAccess?: { focusRead: boolean; guideRead: boolean; focusWrite: boolean; reviewRequest: boolean; leadRead: boolean };
 };
 
 const accountColumns = `u.id, u.name, lower(btrim(u.email)) AS email,
@@ -196,6 +215,7 @@ const accountTables = `FROM users u
 const agentAccessColumn = `json_build_object(
   'focusRead', EXISTS (SELECT 1 FROM focus_read_grants WHERE account_id=u.id AND revoked_at IS NULL),
   'focusWrite', EXISTS (SELECT 1 FROM focus_write_grants WHERE account_id=u.id AND revoked_at IS NULL),
+  'leadRead', EXISTS (SELECT 1 FROM lead_read_grants WHERE account_id=u.id AND revoked_at IS NULL),
   'reviewRequest', EXISTS (SELECT 1 FROM review_request_grants WHERE account_id=u.id AND revoked_at IS NULL),
   'guideRead', EXISTS (SELECT 1 FROM guide_read_grants WHERE account_id=u.id AND revoked_at IS NULL)
 ) AS "agentAccess"`;

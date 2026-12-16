@@ -32,7 +32,7 @@ test('empty schema is unready; concurrent and repeated migrations preserve opera
 async function restoreChangelog(db: ReturnType<typeof createDatabase>) {
   await db.query('DELETE FROM schema_migrations WHERE version IN (19,20,22,24)');
   await migrate(db);
-  await db.query('DROP TABLE IF EXISTS review_request_grants; DELETE FROM schema_migrations WHERE version IN (32,33)');
+  await db.query('DROP TABLE IF EXISTS lead_read_grants,review_request_grants; DELETE FROM schema_migrations WHERE version IN (32,33,34)');
 }
 
 test('schema 22 and Slack schema 23 installations upgrade without retaining the changelog',async()=>{
@@ -62,7 +62,7 @@ test('schema 22 and Slack schema 23 installations upgrade without retaining the 
   await assert.rejects(assertSchemaReady(db));
   await Promise.all([migrate(db),migrate(db)]);
   await assertSchemaReady(db);
-  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25},{version:26},{version:27},{version:28},{version:29},{version:30},{version:31},{version:32},{version:33}]);
+  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25},{version:26},{version:27},{version:28},{version:29},{version:30},{version:31},{version:32},{version:33},{version:34}]);
   assert.equal((await db.query("SELECT to_regclass('changelog_products') AS products")).rows[0].products,null);
   await db.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
  } finally {await db.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}
@@ -372,7 +372,7 @@ test('schema 32 retires changelog after availability without losing its data or 
   assert.deepEqual((await db.query(`SELECT to_regclass('changelog_entries') AS entries,
     to_regclass('changelog_products') AS products`)).rows, [{entries:null, products:null}]);
   assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 31 ORDER BY version')).rows,
-    [{version:31},{version:32},{version:33}]);
+    [{version:31},{version:32},{version:33},{version:34}]);
   assert.deepEqual((await f.runtime.query('SELECT id FROM availability_tokens')).rows, [{id:token}]);
   assert.equal((await f.runtime.query('UPDATE availability_tokens SET revoked_at=now() WHERE id=$1', [token])).rowCount, 1);
   await assert.rejects(f.runtime.query('DELETE FROM availability_tokens'), {code:'42501'});
@@ -383,7 +383,7 @@ test('schema 33 keeps availability and existing grants, and starts with no deleg
   t.after(f.close);
   const db = f.migration;
   await migrate(db, f.roles);
-  await db.query('DROP TABLE IF EXISTS review_request_grants; DELETE FROM schema_migrations WHERE version=33');
+  await db.query('DROP TABLE IF EXISTS lead_read_grants,review_request_grants; DELETE FROM schema_migrations WHERE version IN (33,34)');
   assert.equal((await db.query('SELECT max(version) AS version FROM schema_migrations')).rows[0].version, 32);
   const department = randomUUID(), account = randomUUID();
   await f.admin.query("INSERT INTO departments(id,name) VALUES($1,'Availability')", [department]);
@@ -425,4 +425,34 @@ test('schema 33 keeps availability and existing grants, and starts with no deleg
   await assert.rejects(f.runtime.query('DELETE FROM availability_imports'), {code:'42501'});
   await assert.rejects(f.runtime.query('UPDATE availability_mappings SET external_person_id=$1', ['other']), {code:'42501'});
   await assert.rejects(f.runtime.query('UPDATE availability_tokens SET token_hash=repeat(\'c\',64)'), {code:'42501'});
+});
+
+test('schema 34 adds no implicit lead access and preserves Send across a failed migration and retry', async t => {
+  const f = await privilegeFixture();
+  t.after(f.close);
+  const db = f.migration;
+  await migrate(db, f.roles);
+  await db.query('DROP TABLE IF EXISTS lead_read_grants; DELETE FROM schema_migrations WHERE version=34');
+  const account = randomUUID();
+  await f.admin.query("INSERT INTO users(id,google_sub,name,email) VALUES($1,'jesusfilm:lead','Lead','lead@example.test')", [account]);
+  await f.runtime.query('INSERT INTO review_request_grants(account_id,granted_by) VALUES($1,$1)', [account]);
+  const grants = async () => (await f.runtime.query('SELECT * FROM review_request_grants')).rows;
+  const before = await grants();
+  await assert.rejects(assertSchemaReady(f.runtime), /Required migration is missing/);
+  await db.query('CREATE TABLE active_lead_read_grant(id integer)');
+  await assert.rejects(migrate(db, f.roles), {code:'42P07'});
+  assert.equal((await db.query("SELECT to_regclass('lead_read_grants') AS grants")).rows[0].grants, null);
+  assert.equal((await db.query('SELECT max(version) AS version FROM schema_migrations')).rows[0].version, 33);
+  assert.deepEqual(await grants(), before);
+  await db.query('DROP TABLE active_lead_read_grant');
+  await Promise.all([migrate(db, f.roles), migrate(db, f.roles)]);
+  await assertSchemaReady(f.runtime);
+  assert.deepEqual(await grants(), before);
+  assert.equal((await f.runtime.query('SELECT * FROM lead_read_grants')).rowCount, 0);
+  const grant = () => f.runtime.query('INSERT INTO lead_read_grants(account_id,granted_by) VALUES($1,$1)', [account]);
+  await grant();
+  await assert.rejects(grant(), {code:'23505'});
+  await f.runtime.query('UPDATE lead_read_grants SET revoked_by=$1,revoked_at=now() WHERE account_id=$1', [account]);
+  await grant();
+  assert.equal((await f.runtime.query('SELECT * FROM lead_read_grants')).rowCount, 2);
 });

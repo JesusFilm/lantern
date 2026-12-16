@@ -1060,12 +1060,23 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "checklist",
-        title: "Check account grants through MCP",
-        lead: "Use synthetic staging accounts. Enable owner-api, member-focus-mcp, member-draft-mcp and member-send-mcp for the owner. All default off in production.",
+        title: "Discuss the focus through MCP",
+        lead: "Use a synthetic staging member and career lead. Enable member-focus-mcp and lead-read-mcp. Both default off in production. See docs/api/mcp-access.md.",
         items: [
-          { title: "Find one account", text: "Call accounts.find with an exact email. Under agentAccess, check focusRead, focusWrite, reviewRequest and guideRead against the grants you gave that account." },
-          { title: "Check the list", text: "Call accounts.list with no arguments. Match the account by ID. A registered person with no grants has four false values. An unused email approval has no row." },
-          { title: "Revoke one grant", text: "Start with all four grants. Revoke Send and repeat both reads. Only reviewRequest changes to false. Restore the starting grants." },
+          { title: "Find the member", text: "Grant leadRead and consent to lantern:lead:read as the lead. Use lead.findMembers with an exact name. Check the email and ID before choosing." },
+          { title: "Pick the submission", text: "Check lead.listFocuses before and after the member sends. Match title, period and ID. Use lead.getFocus with that member ID, focus ID and submitted version." },
+          { title: "Compare versions", text: "Save a new title and goal. Only the unsent indicator changes. Check unread activity, then open Review requests and compare submitted goals and dates." },
+          { title: "Check isolation", text: "Resend and check both versions. A peer or another department’s lead cannot open them. Revoke leadRead and retry with the same login." },
+        ],
+      },
+      {
+        kind: "checklist",
+        title: "Check account grants through MCP",
+        lead: "Use synthetic staging accounts. Enable owner-api, member-focus-mcp, member-draft-mcp, member-send-mcp and lead-read-mcp for the owner. All default off in production.",
+        items: [
+          { title: "Find one account", text: "Call accounts.find with an exact email. Under agentAccess, check focusRead, focusWrite, reviewRequest, leadRead and guideRead against the grants you gave that account." },
+          { title: "Check the list", text: "Call accounts.list with no arguments. Match the account by ID. A registered person with no grants has five false values. An unused email approval has no row." },
+          { title: "Revoke one grant", text: "Start with all five grants. Revoke leadRead and repeat both reads. Only leadRead changes to false. Restore the starting grants." },
           { title: "Check access", text: "Try both tools as a non-owner. Neither may return account data. A grant alone cannot tell you which permissions a person approved for their agent." },
         ],
       },

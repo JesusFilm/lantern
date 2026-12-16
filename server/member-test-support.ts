@@ -36,7 +36,7 @@ export async function draftFixture(
       call,
       async tools() {
         const body = (await (await request('tools/list')).json()) as {
-          result: { tools: { name: string; annotations: { readOnlyHint: boolean } }[] };
+          result: { tools: { name: string; description: string; annotations: { readOnlyHint: boolean } }[] };
         };
         return body.result.tools;
       },

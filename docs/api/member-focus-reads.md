@@ -6,12 +6,33 @@ Use [Lantern MCP access](mcp-access.md) for the environment URLs, Codex and Clau
 
 1. Use synthetic accounts. Verify [owner authorization and enrollment](mcp-access.md#owner-authorization) and the expected department in the browser. For a consent-before-grant denial test, leave the test account ungranted until that step.
 2. Check the staging `/health` revision and schema. Find uses schema 28 or later and [Forge #3641](https://github.com/JesusFilm/forge/pull/3641). Guide needs schema 29 and [Forge #3671](https://github.com/JesusFilm/forge/pull/3671). The hosted issuer is `https://auth.jesusfilm.org/api/auth` and the app is `lantern-mcp`. Use the canonical `APP_ORIGIN` for each resource.
-3. With all four MCP flags on, `/.well-known/oauth-protected-resource` should advertise the staging resource and all five scopes. The anonymous challenge suggests only focus read. A signed-in client missing both member read scopes can receive a hint for the sole eligible member permission. Choose [explicit scopes](mcp-access.md#choose-a-connection) for each test.
+3. With all five MCP flags on, `/.well-known/oauth-protected-resource` should advertise the staging resource and all six scopes. The anonymous challenge suggests only focus read. A signed-in client missing all member and lead read scopes can receive a hint for the sole eligible read permission, including Lead view. Choose [explicit scopes](mcp-access.md#choose-a-connection) for each test.
 4. Start a new chat after consent or a grant change. In the examples, replace `lantern-stage-member` with the entry you registered.
 
 ## Grant access
 
 Follow the [owner grant and revocation table](mcp-access.md#owner-authorization) and [audit prompts](mcp-access.md#audit-grants). Account grants follow the person across departments. Reads are confined to their current active department. Ending membership pauses reads. Existing member grants can work with `owner-api` off.
+
+## Discuss the focus
+
+Use [Lead view setup](mcp-access.md#add-lead-view) and the [rollout checks](../operations/releasing.md#lead-view-through-mcp). The delegated read is narrower than the browser’s Department view. Only immutable review requests supply content. Never substitute the live focus or fetch discussion, progress or private coaching. A confirmed legacy agreement with no request is absent.
+
+| Tool and input | Result |
+| --- | --- |
+| `lead.findMembers` with `{"name":"Alex Lee"}` or `{"email":"member@example.test"}` | `members` contains matching active, approved, unsuspended people in the current department, including the lead. Match one exact field ignoring case and surrounding spaces. Use name, email and `id` to resolve ties. Never guess. |
+| `lead.listFocuses` with `{"memberId":"<member UUID>"}` | One entry per submitted focus in `focuses`. Match the latest submitted `title`, `start`, `end`, `status` and `id`. Ask for the ID if titles or periods match. `submittedVersions` is newest first. An empty list is valid. |
+| `lead.getFocus` with `{"memberId":"<member UUID>","id":"<focus UUID>","version":15}` | Use a number from that focus’s list. Returns exactly the chosen title, period and `sections` including objective kinds, alignment, goals and recorded dates. Each `goalTargetDates` item uses a zero-based goal index. Null means explicitly undated and absence means undecided. |
+
+Both reads show `latestRequestedVersion` and `newerUnsentChanges`. The latter compares the live draft with the latest submission. `review_requested` means the latest submission awaits agreement, including when a new request is needed. A previous submission is `superseded`. Only the agreed submission shows `confirmed` and `confirmedAt`. Confirmation advances the saved version without creating a new submission. A read retry leaves records untouched. List again for current state. Reopening the same version after a resend returns the original content with updated status.
+
+### Staging checks with two people
+
+1. Use distinct synthetic lead and member accounts in one active test department. Reserve a peer and another department’s active lead for denials. Use the same lead grant and consent for negative role checks. Keep the owner connection separate. Save the original roles, flags and grants privately.
+2. Find the member. Try two identical names and resolve by exact email and ID. Save an eligible draft in the member’s browser. It must be absent from the list. A direct read of its ID and version must return `focus_not_found`. Extra arguments such as title, department or actor give `invalid_input`.
+3. Request review with a note. Save a different title, period, objective, goal and date without sending. Recheck the submitted list and detail, including matching titles and periods on different submissions. Only the unsent indicator changes. Compare unread activity before and after MCP, then open **Review requests** and compare the requested version, including development objectives. The browser can mark activity read. Never use the newer changes panel for the comparison.
+4. Send the new saved version deliberately. Check the old and new version numbers and read both. Only on an authorized disposable case, confirm in the browser. Verify the agreement timestamp, unchanged submitted goals and no false unsent indication. Confirmation is irreversible.
+5. Check peer denial, wrong department, mismatched IDs, an ordinary member token, a former membership and a revoked grant. Change roles only on designated synthetic fixtures. A lead-only login without authority fails with 403. A combined login can retain unrelated tools and report an unknown tool. With personal grants the lead can edit or send their own draft. Reading, editing one goal, replacing the entire document or sending someone else’s work through personal tools must fail. No lead tool writes.
+6. Revoke only the test grant and retry with the same token. Record results before restoring authorized baseline permissions. Re-granting records a new grant. Retain synthetic records according to the agreed cleanup plan.
 
 ## Prepare my draft
 
@@ -108,7 +129,7 @@ Use a focus-only login and two disposable staging departments whose names begin 
 
 | Step | Action | Expected result |
 | --- | --- | --- |
-| 1. Check rollout | Read staging `/health` headers and `/.well-known/oauth-protected-resource`. | Revision matches the release and schema is at least 28. Metadata names the canonical staging resource and advertises all five scopes when all four MCP flags are enabled on schema 33. |
+| 1. Check rollout | Read staging `/health` headers and `/.well-known/oauth-protected-resource`. | Revision matches the release and schema is at least 28. Metadata names the canonical staging resource and advertises all six scopes when all five MCP flags are enabled on schema 34. |
 | 2. Check consent before grant | With the member consented and the disposable account ungranted, attempt member MCP setup or `focuses.list`. | HTTP 403. Consent alone yields no tool data. |
 | 3. Grant and discover | As owner, find the member’s account, grant access twice and list grants. As member, request `tools/list`. | One active grant. The member-only client discovers exactly `focuses.list` and `focuses.get`, both with `readOnlyHint: true`. |
 | 4. Choose and read | Call `focuses.list` with `{}`. Ask for the ambiguous title. Choose the intended period, then call `focuses.get` with `{"id":"<chosen focus UUID>"}`. | Surface both choices with IDs, title, dates and draft/confirmed status. Open the chosen document. Match wording, saved version, submission state, one-based objective number and goal number within that objective to Lantern. |
@@ -167,5 +188,7 @@ The numbers are meaningful within that ID and version. A client should refetch w
 The [local checks](../development/testing.md#local-and-pr-coverage) use synthetic sign-ins, locally signed tokens, Chromium and isolated PostgreSQL. Forge Auth also exercises real provider code and signed tokens against disposable PostgreSQL. Record actual passes, failures and skips on the PR. For hosted tests record both revisions, flags, consent prompts, tools seen and each step’s outcome. Omit private IDs, credentials, callback URLs and work content. Jaco completes staging and later production testing before QA handoff.
 
 ## Release
+
+For Lead view follow the [schema 34 release procedure](../operations/releasing.md#lead-view-through-mcp). Disabling `lead-read-mcp` blocks Lead view but preserves grants. To prevent access from returning when the flag is enabled again, revoke individual grants before disabling it.
 
 For Send follow the [schema 33 release procedure](../operations/releasing.md#review-requests-through-mcp). Disabling `member-send-mcp` preserves requests and grants. For Draft follow the [schema 30 release procedure](../operations/releasing.md#draft-authoring-schema-30). Disabling `member-draft-mcp` hides authoring and the draft grant tools while preserving grant history and read access. Revoke an individual write grant to withdraw one person’s delegated editing access.
