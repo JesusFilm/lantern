@@ -6,7 +6,7 @@ Use [Lantern MCP access](mcp-access.md) for the environment URLs, Codex and Clau
 
 1. Use synthetic accounts. Verify [owner authorization and enrollment](mcp-access.md#owner-authorization) and the expected department in the browser. For a consent-before-grant denial test, leave the test account ungranted until that step.
 2. Check the staging `/health` revision and schema. Find uses schema 28 or later and [Forge #3641](https://github.com/JesusFilm/forge/pull/3641). Guide needs schema 29 and [Forge #3671](https://github.com/JesusFilm/forge/pull/3671). The hosted issuer is `https://auth.jesusfilm.org/api/auth` and the app is `lantern-mcp`. Use the canonical `APP_ORIGIN` for each resource.
-3. With all five MCP flags on, `/.well-known/oauth-protected-resource` should advertise the staging resource and all six scopes. The anonymous challenge suggests only focus read. A signed-in client missing all member and lead read scopes can receive a hint for the sole eligible member permission. Choose [explicit scopes](mcp-access.md#choose-a-connection) for each test.
+3. With all five MCP flags on, `/.well-known/oauth-protected-resource` should advertise the staging resource and all six scopes. The anonymous challenge suggests only focus read. A signed-in client missing all member and lead read scopes can receive a hint for the sole eligible read permission, including Lead view. Choose [explicit scopes](mcp-access.md#choose-a-connection) for each test.
 4. Start a new chat after consent or a grant change. In the examples, replace `lantern-stage-member` with the entry you registered.
 
 ## Grant access
@@ -129,7 +129,7 @@ Use a focus-only login and two disposable staging departments whose names begin 
 
 | Step | Action | Expected result |
 | --- | --- | --- |
-| 1. Check rollout | Read staging `/health` headers and `/.well-known/oauth-protected-resource`. | Revision matches the release and schema is at least 28. Metadata names the canonical staging resource and advertises all six scopes when all four MCP flags are enabled on schema 33. |
+| 1. Check rollout | Read staging `/health` headers and `/.well-known/oauth-protected-resource`. | Revision matches the release and schema is at least 28. Metadata names the canonical staging resource and advertises all six scopes when all five MCP flags are enabled on schema 34. |
 | 2. Check consent before grant | With the member consented and the disposable account ungranted, attempt member MCP setup or `focuses.list`. | HTTP 403. Consent alone yields no tool data. |
 | 3. Grant and discover | As owner, find the member’s account, grant access twice and list grants. As member, request `tools/list`. | One active grant. The member-only client discovers exactly `focuses.list` and `focuses.get`, both with `readOnlyHint: true`. |
 | 4. Choose and read | Call `focuses.list` with `{}`. Ask for the ambiguous title. Choose the intended period, then call `focuses.get` with `{"id":"<chosen focus UUID>"}`. | Surface both choices with IDs, title, dates and draft/confirmed status. Open the chosen document. Match wording, saved version, submission state, one-based objective number and goal number within that objective to Lantern. |
