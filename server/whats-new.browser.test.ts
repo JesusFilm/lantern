@@ -163,6 +163,7 @@ test('a full story stays readable on a white phone page when its image is missin
   await expect(page.getByText('Screenshot unavailable — Previous updates beside your weekly plan')).toBeVisible();
   assert.equal(await page.locator('html').evaluate(element => element.scrollWidth), 320);
   await expect(article.getByRole('button', { name: /copy link/i })).toHaveCount(1);
+  await expect(article.getByRole('link')).toHaveCount(0);
   await expect(page.getByText('See how', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Show less', { exact: true })).toHaveCount(0);
 });
@@ -236,4 +237,47 @@ test('sharing handles unavailable clipboard APIs and reports a failed copy truth
   await page.getByRole('button', { name: 'Copy link to ' + focus.title }).click();
   await expect(page.getByRole('status')).toHaveText('Couldn’t copy link. Please try again.');
   await expect(page).toHaveURL(f.origin + '/whats-new');
+});
+
+test('copying different posts replaces feedback with the latest result', async t => {
+  const other: Announcement = { ...focus, id: 'other', title: 'Share another update' };
+  const { page } = await visit(t, async () => [focus, other]);
+  await page.goto('/whats-new');
+  const upper = page.getByRole('button', { name: 'Copy link to ' + other.title });
+  const lower = page.getByRole('button', { name: 'Copy link to ' + focus.title });
+  await page.evaluate("Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() }, configurable: true })");
+  await lower.click();
+  await expect(page.getByRole('status')).toHaveText('Link copied');
+  await page.evaluate("navigator.clipboard.writeText = () => Promise.reject(new Error('denied'))");
+  await upper.click();
+  await expect(page.getByRole('status')).toHaveCount(1);
+  await expect(page.getByRole('status')).toHaveText('Couldn’t copy link. Please try again.');
+  await page.evaluate("navigator.clipboard.writeText = () => Promise.resolve()");
+  await lower.click();
+  await expect(page.getByRole('status')).toHaveCount(1);
+  await expect(page.getByRole('status')).toHaveText('Link copied');
+});
+
+test('an older pending copy cannot replace a newer post’s result', async t => {
+  const other: Announcement = { ...focus, id: 'other', title: 'Share another update' };
+  const { page } = await visit(t, async () => [focus, other]);
+  await page.goto('/whats-new');
+  await page.evaluate("Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => new Promise(resolve => { window.finishOldCopy = resolve; }) }, configurable: true })");
+  await page.getByRole('button', { name: 'Copy link to ' + focus.title }).click();
+  await page.evaluate("navigator.clipboard.writeText = () => Promise.reject(new Error('denied'))");
+  await page.getByRole('button', { name: 'Copy link to ' + other.title }).click();
+  await expect(page.getByRole('status')).toHaveText('Couldn’t copy link. Please try again.');
+  await page.evaluate("window.finishOldCopy()");
+  await expect(page.getByRole('status')).toHaveCount(1);
+  await expect(page.getByRole('status')).toHaveText('Couldn’t copy link. Please try again.');
+
+  await page.evaluate("navigator.clipboard.writeText = () => new Promise((_resolve, reject) => { window.finishOldCopy = () => reject(new Error('denied')); })");
+  await page.getByRole('button', { name: 'Copy link to ' + focus.title }).click();
+  await expect(page.getByRole('status')).toHaveCount(0);
+  await page.evaluate("navigator.clipboard.writeText = () => Promise.resolve()");
+  await page.getByRole('button', { name: 'Copy link to ' + other.title }).click();
+  await expect(page.getByRole('status')).toHaveText('Link copied');
+  await page.evaluate("window.finishOldCopy()");
+  await expect(page.getByRole('status')).toHaveCount(1);
+  await expect(page.getByRole('status')).toHaveText('Link copied');
 });

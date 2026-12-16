@@ -154,7 +154,7 @@ export const chapters: Chapter[] = [
         kind: "feature",
         title: "What’s New in Lantern",
         roles: ["Member", "Career lead"],
-        summary: "Browse product updates by month. All active members see the same highlights; no rollout flag.",
+        summary: "Monthly product updates for all active members. No rollout flag.",
         tryIt: [
           "Open **What’s new** in the sidebar or phone menu.",
           "Read the full entry and screenshots.",
@@ -162,14 +162,15 @@ export const chapters: Chapter[] = [
           "Open and reload it on a phone; try an action.",
         ],
         check: [
-          "Newest first; shared posts have no focus box.",
-          "Missing links reveal nothing; failed images keep their descriptions.",
-          "The link works with collapse off. Reduced motion stops its twinkle.",
-          "Ended membership denies the page, feed and images.",
+          "Newest first on white; no post focus box.",
+          "Missing IDs hide details; failed images keep alt text.",
+          "Collapse off keeps the link; reduced motion stops twinkle.",
+          "Ended membership denies page, feed and images.",
+          "Denied copies show an error without a success chip.",
         ],
         shots: [
           { id: "whats-new", persona: "member", path: "/whats-new", act: async (page) => { await page.context().grantPermissions(["clipboard-write"]); await page.getByRole("button", { name: "Copy link to Plan your week", exact: true }).click(); }, ready: (page) => page.getByRole("status").filter({ hasText: "Link copied" }), mode: { kind: "viewport", crop: ".updates" }, caption: "Copy an update link and see confirmation" },
-          { id: "phone-whats-new", persona: "member", device: "phone", path: "/whats-new#weekly-goals", ready: heading("Plan your week", 3), caption: "Full entry on a phone" },
+          { id: "phone-whats-new", persona: "member", device: "phone", path: "/whats-new#weekly-goals", act: async (page) => { await page.evaluate("Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) } })"); await page.getByRole("button", { name: "Copy link to Plan your week", exact: true }).click(); }, ready: (page) => page.getByRole("status").filter({ hasText: "Couldn’t copy link" }), caption: "A denied copy shows an error" },
         ],
       },
       {
