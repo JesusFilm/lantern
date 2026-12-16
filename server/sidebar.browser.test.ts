@@ -5,6 +5,53 @@ import { createServer } from "vite";
 import { coachingFixture } from "./coach-test-support.js";
 import { resolveFeatureConfig } from "./features.js";
 
+test("members can open What’s new above the collapse control, from the icon rail and from the phone menu", async () => {
+  const f = await coachingFixture(undefined, undefined, { whatsNew: { directory: 'whats-new', entries: async () => [] } });
+  const vite = await createServer({ server: { middlewareMode: { server: f.server }, hmr: { server: f.server } }, appType: "spa" });
+  f.app.use(vite.middlewares);
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext();
+    await context.addCookies([{ name: "lantern-session", value: "member", url: f.origin }]);
+    const page = await context.newPage();
+    await page.goto(f.origin);
+    const updates = page.getByRole("link", { name: "What’s new", exact: true });
+    await expect(updates).toBeVisible();
+    await expect(updates).toHaveAttribute("href", "/whats-new");
+    const sparkle = updates.locator("svg");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect.poll(() => sparkle.evaluate(icon => icon.getAnimations().length)).toBeGreaterThan(0);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect.poll(() => sparkle.evaluate(icon => icon.getAnimations().length)).toBe(0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const updatesBox = (await updates.boundingBox())!;
+    const toggleBox = (await page.getByRole("button", { name: "Collapse sidebar", exact: true }).boundingBox())!;
+    assert.ok(updatesBox.y + updatesBox.height <= toggleBox.y, "updates sit immediately above the collapse control");
+    await updates.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "What’s New in Lantern", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Back to Lantern", exact: true }).click();
+    await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+    await expect(updates).toHaveAttribute("title", "What’s new");
+    await expect(updates.locator("svg")).toBeVisible();
+    await updates.click();
+    await expect(page).toHaveURL(f.origin + "/whats-new");
+    await page.getByRole("link", { name: "Back to Lantern", exact: true }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Open menu", exact: true }).click();
+    await expect(updates).toBeVisible();
+    await updates.click();
+    await expect(page.getByRole("heading", { name: "What’s New in Lantern", exact: true })).toBeVisible();
+    await f.admin.query('UPDATE memberships SET deleted_at=now() WHERE user_id=$1', [f.ids.member]);
+    await page.goto(f.origin);
+    await page.getByRole("button", { name: "Open menu", exact: true }).click();
+    await expect(updates).toHaveCount(0);
+    assert.equal((await f.request('member', '/whats-new')).status, 403);
+  } finally {
+    await browser.close(); await vite.close(); await f.close();
+  }
+});
+
 test("sidebar collapse survives reload and navigation, expands again, and stays local to this browser", async () => {
   const f = await coachingFixture();
   const vite = await createServer({
@@ -87,6 +134,7 @@ test("hidden sidebar collapse keeps labelled navigation expanded despite a saved
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole("button", { name: "Open menu", exact: true })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Account", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "What’s new", exact: true })).toBeVisible();
   } finally {
     await browser.close(); await vite.close(); await f.close();
   }
