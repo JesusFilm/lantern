@@ -113,3 +113,27 @@ including for contractors, members may save their own weekday selection. Unsaved
 defaults do not establish availability. Keep manual choices intact while payroll
 owns the selection; a failed or leave-only refresh cannot unlock it. Verify source
 removal before an operator removes a source mapping and restores manual control.
+
+## AV-09 — Approved payroll leave is published to the team calendar
+
+Status: Agreed in the owner's 16 December 2026 chat.
+
+The existing local morning worker publishes approved leave for everyone it
+imports to the work account's JF Solutions Team calendar. Entries show the
+verified member name and leave dates. All-day dates retain their calendar date,
+with Google's exclusive end. Partial-day leave shows the known duration in
+hours/days without inventing clock times or making the calendar busy all day.
+Leave categories, reasons, medical information and payroll identity fields are
+not published. Work schedules and public holidays are not leave events.
+
+Retries do not duplicate worker-created events. Corrections update those entries;
+cancellations remove only worker-created entries fully within the complete
+source window. Manual entries and birthdays remain independent. A failed or
+partial payroll collection never clears calendar entries. A Calendar failure
+does not undo a verified Lantern import, and the next run can retry it.
+
+Calendar entries published from payroll are projections, not additional absence
+evidence when reading the calendar back into Lantern. The worker exports its
+verified snapshot; the existing hourly Codex availability task publishes it using
+the owner's connected work Calendar account. No additional Google sign-in is
+required. Calendar publishing follows the morning collection when that task runs.

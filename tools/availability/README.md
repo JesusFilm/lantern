@@ -8,6 +8,70 @@ storage and needs no schema change. See the
 [contract](../../docs/api/availability.md), [rules](../../docs/rules/availability.md)
 and [implementation plan](../../docs/plans/team-availability.md).
 
+## Publish payroll leave through connected Calendar
+
+The morning worker saves only its latest **verified** normalized snapshot to
+`~/.cache/lantern-availability/verified-payroll.json` with mode 0600, after
+Lantern publication and dated read-back. It collects once to seed a missing export,
+even if today's server import is already current. Failed reads/publication or
+verification preserve the previous export. Same-day retries reuse a matching
+export rather than scraping again.
+
+The existing hourly Codex task **Refresh Lantern availability** uses the owner's
+connected work Google Calendar to publish everyone's approved leave to
+**JF Solutions Team**. No Google credential is installed in Python. Keep the
+existing morning systemd timer. Calendar publishing needs the desktop app and
+scheduled task to run; the payroll worker itself remains independent.
+
+The task uses the pinned release's helper:
+
+```sh
+/usr/bin/python3 -B tools/availability/team_calendar.py prepare
+# Pipe the complete, bounded Calendar collection as JSON on stdin:
+/usr/bin/python3 -B tools/availability/team_calendar.py plan
+# After applying the planned connected-tool operations, collect all pages again:
+/usr/bin/python3 -B tools/availability/team_calendar.py verify
+```
+
+`prepare` returns calendar ID, source observation, date coverage, exact Auckland
+query bounds and desired count. Check the production payroll source is fresh and
+has that exact observation before planning. `plan`/`verify` read stdin containing
+`complete`, `coverageStart`, `coverageEnd` and `events` from the connector, retaining
+`id`, `etag`, `status`, `summary`, `description`, `start_date`, `end_date` and
+`transparency`. Declare completeness only after every page succeeds. Use the
+prepare bounds, without a text filter. Never infer missing calendar fields.
+
+The planner reads payroll/member mappings and names from the existing private
+`verified-mappings.json` and `production-setup.json`, joined by member ID. It
+rejects missing mappings/schedules, duplicate managed identities, newer calendar
+observations, incomplete pages and payroll older than 36 hours. It emits only
+explicit create/update/delete operations; it makes no network calls. Apply them
+using the connected work account and the fixed team calendar, quietly, without
+Meet links or invitations to other people. Before an update/delete, reread the
+event and compare the expected marker/version/fields; stop on conflict. Apply
+creates/updates before cancellations and stop after any tool failure. The connector
+cannot make that comparison atomic with a write.
+
+Events show names/dates and known partial durations, with free transparency.
+Do not invent clock times or publish leave categories/reasons. Stable description
+markers let retries find a create whose response was lost. Only marked events
+fully inside complete payroll coverage can be cancelled; manual entries and
+uncovered history are preserved. Separate manually entered absences can coexist
+with payroll entries; the task does not adopt those entries by name.
+
+Preserve `description` when collecting Calendar into Lantern. The normalizer
+excludes payroll-published projections so a partial-day display cannot feed back
+as a full-day calendar absence. After mutations, `verify` must see no remaining
+operations before it writes the private sanitized `last-payroll-calendar-run.json`
+receipt. A successful tool response alone is insufficient. Keep raw collections
+in memory or private temporary files and remove them after the run.
+
+Install `team_calendar.py` with the normalizer/publisher/collector/worker in a new
+immutable release. Update the payroll service's pinned path and the existing
+Codex task together. Verify a full collection/export and a connected-calendar
+round trip before calling activation complete. Rollback can restore the earlier
+worker/task paths; preserve calendar markers and the private export for recovery.
+
 ## Credential setup
 
 Use the system Python with PyGObject and Secret Service bindings. The current

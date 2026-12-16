@@ -83,6 +83,11 @@ def calendar_records(payload):
     for event in payload["events"]:
         if event.get("status") != "confirmed":
             continue
+        # Published payroll events are a projection, never independent calendar
+        # evidence. In particular, an all-day display of a partial quantity must
+        # not become a full-day absence when imported back into Lantern.
+        if (event.get('description') or '').startswith('Approved iPayroll leave. Managed by Lantern.'):
+            continue
         title = event.get("summary", "").strip().casefold()
         if title.startswith("birthday - "):
             alias, kind = title[len("birthday - "):].strip(), "birthday"

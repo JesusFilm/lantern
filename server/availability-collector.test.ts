@@ -2,6 +2,19 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
+test('calendar collection excludes worker-published payroll events to preserve partial-day authority and avoid feedback', () => {
+  const result = spawnSync('/usr/bin/python3', ['-B', 'tools/availability/normalize.py'], {encoding: 'utf8', input: JSON.stringify({
+    source: 'google-calendar', complete: true, observedAt: '2026-12-16T00:00:00Z', coverageStart: '2026-12-01', coverageEnd: '2026-12-31',
+    subjects: [{externalPersonId: 'calendar-sam', aliases: ['Sam Example']}],
+    events: [
+      {id: 'worker', status: 'confirmed', summary: 'Sam Example Out (2 hours, part-day)', description: 'Approved iPayroll leave. Managed by Lantern.\nLantern payroll key: synthetic-key\nPayroll observed: 2026-12-16T00:00:00Z', start_date: '2026-12-18', end_date: '2026-12-19'},
+      {id: 'manual', status: 'confirmed', summary: 'Sam Example Out', start_date: '2026-12-20', end_date: '2026-12-21'},
+    ],
+  })});
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).records, [{sourceId: 'manual', externalPersonId: 'calendar-sam', kind: 'out-of-office', startDate: '2026-12-20', endDate: '2026-12-20'}]);
+});
+
 test('calendar collection preserves all-day dates, converts exclusive ends and keeps birthdays separate', () => {
   const result = spawnSync('/usr/bin/python3', ['tools/availability/normalize.py'], { encoding: 'utf8', input: JSON.stringify({
     source: 'google-calendar', complete: true, observedAt: '2026-12-14T00:00:00.000Z', coverageStart: '2026-12-01', coverageEnd: '2027-01-31',

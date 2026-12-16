@@ -71,14 +71,17 @@ def verify(snapshot, people, read, today):
     return {'schedules': len(schedules), 'verifiedDates': len(views)}
 
 
-def state(status, **values):
-    value = {'status': status, 'checkedAt': dt.datetime.now(dt.timezone.utc).isoformat(), **values}
-    path = CACHE / 'last-payroll-run.json'
+def save_private(name, value):
+    path = CACHE / name
     temporary = path.with_suffix('.tmp')
     fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, 'w') as stream:
         json.dump(value, stream)
     os.replace(temporary, path)
+
+
+def state(status, **values):
+    save_private('last-payroll-run.json', {'status': status, 'checkedAt': dt.datetime.now(dt.timezone.utc).isoformat(), **values})
 
 
 def main():
@@ -108,7 +111,13 @@ def main():
                     return json.load(response)
 
             view = read(today)
-            if current(view, people, today):
+            cached_path = CACHE / 'verified-payroll.json'
+            try:
+                cached = json.loads(cached_path.read_text())
+            except (OSError, ValueError):
+                cached = None
+            source = next((item for item in view['sources'] if item['source'] == 'ipayroll'), None)
+            if current(view, people, today) and cached and cached.get('observedAt') == source['observedAt']:
                 source = next(item for item in view['sources'] if item['source'] == 'ipayroll')
                 state('already-current', observedAt=source['observedAt'])
                 print('Payroll leave and workdays were already verified today; no duplicate collection was needed.')
@@ -130,6 +139,7 @@ def main():
                 raise ValueError()
             observed = snapshot['observedAt']
             verified = verify(snapshot, people, read, today)
+            save_private('verified-payroll.json', snapshot)
             count = len(snapshot['records'])
             state('passed', observedAt=observed, records=count, coverageStart=str(first), coverageEnd=str(last), **verified)
             print(f'Payroll import and dated dashboard read-back passed: {count} records, {verified["schedules"]} schedules, {verified["verifiedDates"]} dates.')
