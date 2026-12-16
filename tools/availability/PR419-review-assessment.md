@@ -69,11 +69,13 @@ of null/empty values to zero; both now pass after explicit fixes.
   or build. Runtime contracts are typed without disabling checks
   or adding explicit `any` types.
 
-The full PostgreSQL publisher suite could not start: the available dependency tree
-is missing `yaml`. Repository typecheck is also blocked by missing `yaml`/`zod`
-and the resulting application type errors. No dependencies were installed. The
-focused checks ran on the available Node 24.22.1; package.json specifies Node
-26.13.1, which remains a CI/target-host check.
+Release validation used the existing complete dependency tree and installed
+Node 26.13.1: full repository typecheck, all 44 tool regressions and all 10 real
+PostgreSQL/HTTP availability integration tests passed. The latter includes the
+TypeScript publisher through the actual HTTP endpoint with isolated schemas,
+credential isolation, stale/partial failure preservation and scoped persistence.
+The focused server suite also passed all 10 tests. No software was installed for
+these checks; a temporary dependency link is removed after validation.
 
 ## Activation and remaining limits
 
@@ -84,6 +86,9 @@ is installed. The existing payroll service now runs that release with Node; its
 07:00 Pacific/Auckland timer is unchanged. Its actual service invocation exited
 zero after collecting/publishing 27 records, including 13 schedules, and verifying
 68 dates through the Team API. Coverage is 10 December 2026–15 February 2027.
+The full publication initially used Node 24.22.1; service and automation runtime
+pins were then aligned to Node 26.13.1 after synthetic and HTTP checks passed.
+A real service retry on Node 26 exited zero through the same-day current check.
 
 The installed calendar caller then completed a real serial connector round trip:
 14 existing leave events updated, zero creates and zero deletions, followed by

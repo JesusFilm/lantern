@@ -3,7 +3,7 @@
   "editionDate": "2026-12-16",
   "deck": "f10f3fb33481ce2b761580705522ce3ea4d1964b7cb556e0b2bd2ade7b6e494d",
   "sources": {
-    "fingerprint": "a7acc8f0400e4cafc03f471dba6b67ab3c761ff60f7ba99087dccb84b09fd7a7",
+    "fingerprint": "5044e598e69c23783b9afeb3af92c4a92c0e8b0611613ae5f8fb1aabf9d1d55a",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -100,7 +100,7 @@
       "docs/PRD.md": "a9fa523bcc3857de51317c0866af63231417ad7c8351fd106071b0492522eafa",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "377aac40231b4cd6f865bdf939310ce12242aff0214310f49f68dbf1be41e5dc",
-      "package.json": "f8586661be44f804494379e80d41241310acad493facfe65a3a33e6d505d8600",
+      "package.json": "f4e784cda9564ba10379725c76fe15f3076d6e8524f2cb749c23c511c01b401b",
       "public/appearance.js": "bab973833cf6924356e32d9818eb4142294bbcde7d587cc6bf263268f456b8d4",
       "public/lantern.svg": "3525f31ec77634d4ed9bd979e916ca5b3639199c23cd25578089cb319b1b2d57",
       "public/mission-jesus-geometric.png": "831365bf853db1196611e59f298ba57a8ddae13029adff24fc83ee1172dda410",
@@ -413,7 +413,7 @@
   },
   "pdf": "aaf84e806448402838153c53c99dd95b80d25e84f047bca2adc70c94ae1eb5b2",
   "verification": {
-    "generatedAt": "2026-12-16T10:26:30.697Z",
+    "generatedAt": "2026-12-16T11:44:21.544Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
@@ -511,7 +511,7 @@
       "docs/PRD.md": "a9fa523bcc3857de51317c0866af63231417ad7c8351fd106071b0492522eafa",
       "index.html": "c6c084e3ea816b0266d98eaa3834e1500537d9b2be087d55656edae7dc226571",
       "package-lock.json": "8ef5bff775c8565c0fcb6f2a84c4d36f2d34ced338a3696fbeeae0f340aafd6e",
-      "package.json": "c1fa0410d7062dfdf56393879fdabcde1e60f3f7d2a8113f0faf4393d7fd6db9",
+      "package.json": "06a57448e8afa959d046c9ffeb8901a399fbca2629b325c9a53fbb1d1d4c47ff",
       "public/appearance.js": "bab973833cf6924356e32d9818eb4142294bbcde7d587cc6bf263268f456b8d4",
       "public/lantern.svg": "3525f31ec77634d4ed9bd979e916ca5b3639199c23cd25578089cb319b1b2d57",
       "public/mission-jesus-geometric.png": "831365bf853db1196611e59f298ba57a8ddae13029adff24fc83ee1172dda410",
