@@ -4,7 +4,7 @@ Lantern helps team members prepare a position focus and agree it with their care
 
 ## Business rules
 
-[What’s New in Lantern](rules/whats-new.md) replaces the department Changelog for sharing product updates. Signed-in active members across departments see the same announcements at `/whats-new`. It has no navigation entry or rollout flag. Engineers choose when to publish illustrated updates through a content PR.
+[What’s New in Lantern](rules/whats-new.md) replaces the department Changelog for sharing product updates. Signed-in active members across departments see the same announcements at `/whats-new`. Members can open **What’s new** at the bottom of the sidebar, above the collapse control, or in the phone menu. The link remains available with sidebar collapse disabled. It has no rollout flag. Engineers choose when to publish illustrated updates through a content PR.
 
 The [review, confirmation and cycle rules](rules/review-and-confirmation.md) define current intent, exceptions and open decisions for that area. Other areas remain described below until migrated.
 

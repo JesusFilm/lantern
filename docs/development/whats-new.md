@@ -2,7 +2,28 @@
 
 [What’s New](../rules/whats-new.md) replaces the department Changelog. Publish product updates here for members across all departments.
 
-Choose when to announce a new capability, meaningful improvement or noteworthy fix. The announcement can ship in its own PR. Ask what a returning member can now do and how they can try it. Skip maintenance, internal refactors and minor wording corrections. Keep GitHub deployment notes separate from member announcements.
+Start with a returning member’s question. **What can I do now, or what just got easier?** If you cannot name the task and the benefit, skip the announcement. Engineers choose when to publish. An announcement can ship in its own PR.
+
+| Choose | When to use it | Example |
+| --- | --- | --- |
+| `feature` | A member can do something new. | Share a link to a single Lantern update. |
+| `improvement` | A familiar task takes less effort or gives a more useful result. | Look up Friday’s notes without leaving this week’s plan. |
+| Skip | A fix restores expected behaviour, or the change is routine maintenance, a refactor or a minor wording edit. | Correct a date that displayed a day early. |
+
+Leave fixes out for now. The v1 format still recognises `fix` for compatibility. Keep GitHub deployment notes separate from member announcements.
+
+## Write a complete entry
+
+The [monthly timeline](../plans/whats-new-highlights.md) shows every entry in full on a white page. Members read the benefit, story and illustrations together.
+
+Write a warm invitation to discover something useful. Give members a reason to care and a sense of what they might try or share with their team. Use natural, conversational language and restrained enthusiasm. Keep claims specific and grounded in what shipped; avoid hype and a dry inventory of changes.
+
+1. **Title.** Name the task in the member’s words, such as “Look back at last week.” The page supplies the type and date.
+2. **Summary.** Add one sentence explaining the payoff. “See where you left off last Friday as you plan this week.” Avoid repeating the title or listing implementation changes.
+3. **Body and images.** Tell the short story of what members can enjoy or do more easily. Include steps only when they help someone use the change; an announcement does not need to read like a manual. When instructions are useful, keep them brief, use visible control names and place each full illustration next to the detail it explains. Choose screenshots that remain legible on a phone and describe the important detail in alt text.
+4. **Optional CTA.** Finish with one labelled action when there is a useful destination where members can try the change. Use specific labels such as **Open My week**, **Open the Guide** or **Open Account**. Omit the entire action when there is no useful destination. Confirm that the intended readers can access the linked feature.
+
+The page shows the whole story immediately. Authors do not supply teaser copy, a thumbnail, “See how” or “Show less”.
 
 **This repository is public.** Anyone can read committed copy and see screenshots before rollout. Use fictional data throughout, including names, links and text in the background. Keep confidential changes out of these files.
 
@@ -18,9 +39,11 @@ npm run whats-new:generate -- --pr 78 --date 2026-12-15
 
 Omit `--date` for today's local date. The command reads the Lantern PR title, description and client diff, then looks for a matching visible label in the current [QA manual scenes](../../tools/manual/content.ts). It uses the current slide's summary and steps and runs its browser interactions with fictional data. PR text stays out of the draft. An older PR illustrates today's interface.
 
+The generator starts with `improvement` and borrows QA wording. Choose the right type and rewrite the test instructions as a member announcement using the tone above. Keep only the steps readers need and review every image at phone width. Discard a draft that does not meet the publishing criteria.
+
 Check the reported revision and inspect `whats-new/pr-78/index.md` and the WebP together. Verify the instructions, action, audience, date, screenshot description and feature availability yourself. Edit the draft as needed and follow [Validate and submit](#validate-and-submit). The command runs `npm run whats-new:check` and leaves files locally. Repeating a PR number refuses to replace an existing folder.
 
-Generation supports a single identifiable member workflow with a runnable screenshot. If the PR is unavailable, check your GitHub access and PR number. If the checkout differs, use a clean matching branch. If the feature has changed, several screens match or capture fails, review the current controls and manual scene. Skip obsolete changes. Use the manual steps below for unsupported workflows or text-only fixes.
+Generation supports a single identifiable member workflow with a runnable screenshot. If the PR is unavailable, check your GitHub access and PR number. If the checkout differs, use a clean matching branch. If the feature has changed, several screens match or capture fails, review the current controls and manual scene. Skip obsolete changes. Use the manual steps below for eligible workflows the generator cannot illustrate.
 
 ## Write once
 
@@ -40,16 +63,16 @@ action:
   url: /?page=focuses
 ---
 
-Select **Collapse sidebar** above your profile. You can still use the icons to move between pages.
+Your position focus has a little more room to breathe. Collapse the sidebar when you want more space to write, with familiar page icons still close at hand.
 
 ![The narrow sidebar with the Expand sidebar button above the member profile](collapsed.webp)
 
-Select **Expand sidebar** to bring the labels back.
+The **Collapse sidebar** control sits above your profile. Select **Expand sidebar** whenever you’d like the labels back.
 ```
 
-Write the publication date as `YYYY-MM-DD` and use `feature`, `improvement` or `fix` for the type. Quote YAML strings containing a colon followed by a space. Omit the whole action if there is no useful destination. Use root-relative Lantern links for actions and inline links. Destination access rules still apply.
+Write the publication date as `YYYY-MM-DD` and choose `feature` or `improvement` for new announcements. Quote YAML strings containing a colon followed by a space. Omit the whole action if there is no useful destination. Use root-relative Lantern links for actions and inline links. Destination access rules still apply.
 
-Use paragraphs, headings, lists, emphasis and links. Put each image on a separate line with blank lines around it. Describe the control or result a reader should notice. Interleave as many steps and pictures as needed. Illustrate visual changes. A text-only fix can stand alone. The validator rejects raw HTML, external links and embedded media.
+Use paragraphs, headings, lists, emphasis and links. Put each image on a separate line with blank lines around it. Describe the control or result a reader should notice. Interleave the story, any useful steps and pictures as needed. Illustrate visual changes. When there is no useful visual, let the copy stand alone. The validator rejects raw HTML, external links and embedded media.
 
 ## Capture and review
 
@@ -61,12 +84,12 @@ Use the [local test setup](testing.md#run-locally), including PostgreSQL and pin
 
 ## Validate and submit
 
-Run `npm run whats-new:check` and `npm run build`. Fix any file-specific errors. Compare the page, `/whats-new.json` and direct image URLs as an active member. Follow the title link, reload and try the action. A signed-out visitor should enter sign-in from the page and receive 401 for the feed and images.
+Run `npm run whats-new:check` and `npm run build`. Fix any file-specific errors. Compare the page, `/whats-new.json` and direct image URLs as an active member. Read the title and summary together at phone width. Follow the title link, reload and try the action. Check the entire entry in the monthly timeline, including full images and any optional action. A signed-out visitor should enter sign-in from the page and receive 401 for the feed and images.
 
 Regenerate and check the [QA manual](manual.md) separately. Commit the Markdown and any scene and reviewed WebPs together and report the checks in the PR. CI validates existing images without replacing them.
 
 ## Visibility and dates
 
-Share `/whats-new` or `/whats-new#<id>` directly. There is no navigation entry, rollout flag or preview audience. All active signed-in members across departments see the same updates. Confirm the destination is available to the intended readers. Its own permissions and feature settings still apply. Turning off the linked feature leaves the announcement visible.
+Members can choose **What’s new** above the sidebar collapse control or in the phone menu. Share `/whats-new` or `/whats-new#<id>` directly. There is no rollout flag or preview audience. All active signed-in members across departments see the same updates. Confirm the destination is available to the intended readers. Its own permissions and feature settings still apply. Turning off the linked feature leaves the announcement visible.
 
 The capture command writes local files. Deployment publishes the entry. The Markdown date controls display and newest-first ordering, with ties sorted by ID ascending. A future date does not delay publication. Preserve the date and ID for corrections. To withdraw an entry, remove its folder and deploy. To restore it, recover that folder from Git, including its original images, ID and date, then redeploy.

@@ -87,6 +87,7 @@ Agent access is the per-person setting described in the [API and MCP guide](READ
 | FOC-10 | Append a SMART goal with a date choice | C | Member, `smart-goal-target-date` flag | UI | `POST /api/focuses/:id/sections/:section/goals` | — | — | Supply the saved version, text and `targetDate` (YYYY-MM-DD or explicit null). Newly selected dates are today or later in the supplied IANA time zone, independent of the focus period. Older clients omitting the zone must pick a day current even at UTC+14. Repeated wording under the same objective returns 400, ignoring case and extra whitespace. Returns the updated focus (201). |
 | FOC-11 | Edit a SMART goal and its date choice | U | Member, `smart-goal-target-date` flag | UI | `PATCH /api/focuses/:id/sections/:section/goals/:goal` | — | — | Supply the saved version and text, targetDate or both. New date choices follow FOC-10. An unchanged or omitted targetDate preserves the saved choice even after that day. An edited legacy goal needs a choice. Positions are zero-based. Changing a goal to match a sibling returns 400. Changing only its date is supported. Returns the updated focus (200). |
 | FOC-12 | Suggest objective ideas from recent weekly goals | R | Active member with `objective-ideas` and `coach` | UI | `GET /api/weekly-lookback/availability` (history present), `POST /api/weekly-lookback/directions` | — | — | On request, compares the member’s latest plans from the current and three preceding weeks in their active department with their existing objectives. Sources stay in the member’s picker. Choosing an idea fills the draft. |
+| FOC-13 | Clear Judy’s QA position focuses and related reviews | D | Staging workflow operator | GitHub Actions | [QA staging](../operations/qa-staging.md) `clear-judy-focuses` | — | n/a | Existing QA member only. Leaves weekly plans unchanged. |
 
 ## Review and discussion
 
@@ -134,12 +135,13 @@ Agent access is the per-person setting described in the [API and MCP guide](READ
 | WK-19 | Read own weekly outcome questions | R | Session identity, active membership, pilot allowlist, weekly-goal-guidance and slack-updates flags | UI | `GET /api/weeks/:week/goal-guidance` | — | wanted | Owner-only structured questions for current team-visible unfinished wording; no inference on read. Department-scoped fingerprints suppress stale content; at most five questions. No peer, lead or team API exposure. |
 | WK-20 | Export recent and historical weekly goals for personal discovery | R | Authorized read-only database operator | SQL console | [Personal weekly export](../../tools/weekly-history-prototype/export-my-weekly-goals.sql) | — | — | Takes one sign-in email, requires a single active membership and returns goals and matching posted statuses from that department. Treat the result as private. |
 | WK-21 | Read an explicitly configured public Slack channel for the TV | R | Department-scoped team API credential, `team-api` flag, operator channel mapping | Integration | `GET /api/v1/team-slack-messages` | v1 | — | Existing bot; current Auckland week, newest 100 messages, 60-second in-memory snapshot. No caller-selected channel, replies, attachments, bot messages or private-channel reads. Active same-department Slack mappings identify authors; other authors stay anonymous. No Slack token or raw user IDs cross the API. |
+| WK-22 | Clear Judy’s recent QA weekly goals | C | Staging workflow operator | GitHub Actions | [QA staging](../operations/qa-staging.md) `clear-judy-recent-goals` | — | n/a | Append empty plan revisions for nonempty weeks in the four-week suggestion window. |
 
 ## What’s New
 
 | ID | Operation | Op | Who | Path today | Route or command | API | MCP | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| WN-1 | Read published announcements | R | Active member | UI | `GET /whats-new`, `GET /whats-new.json` | — | — | [Session-only feed v1](whats-new.md), identical across departments |
+| WN-1 | Read published announcements | R | Active member | UI | `GET /whats-new`, `GET /whats-new.json` | — | — | [Session-only feed v1](whats-new.md), identical across departments. Monthly timeline shows full features and improvements. Direct links resolve all published types. |
 | WN-2 | Read a published screenshot | R | Active member | UI | `GET /whats-new/images/<id>/<filename>` | — | — | Rechecks access and the entry’s image list on each request |
 
 ## Department changelog

@@ -1,18 +1,15 @@
 ---
 id: introducing-whats-new
-title: Share what’s new in Lantern
+title: Welcome to What’s New
 date: 2026-12-15
 type: feature
-summary: See what changed, try it yourself and send a teammate a link to the same update.
-action:
-  label: Open My week
-  url: /?page=week
+summary: A place to discover new features and useful improvements, with a few ideas to try with your team.
 ---
 
-Bookmark this page to find the latest updates. To share just one, select its **title** and copy the address from your browser. Your teammate can open the link while signed in to Lantern.
+![A teal lantern casts a warm golden glow across floating update cards and fresh green leaves.](welcome.webp)
 
-Some updates take you straight to the feature. In this example, **Open My week** takes you to your weekly goals and daily updates.
+Lantern keeps growing, and we’d love to help you make the most of it. This is where we’ll share new features and improvements that could make your day a little easier.
 
-![The Plan your week update has a link icon beside its title and an Open My week button below the instructions.](example.webp)
+You’ll find a look at what’s changed, why it might be useful and enough detail to give it a try. Screenshots bring the changes to life, and useful links take you to the feature when there’s somewhere to explore.
 
-Try it with the link below.
+Spot something a teammate might like? Every update has its own title link to share. We’re looking forward to showing you what’s next.

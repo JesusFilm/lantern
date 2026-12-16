@@ -1,16 +1,20 @@
 # What’s New in Lantern
 
-Agreed for the pilot · 15 December 2026 · [Parent issue #384](https://github.com/JesusFilm/lantern/issues/384) · [Specification PR #383](https://github.com/JesusFilm/lantern/pull/383)
+Monthly timeline · [Implementation #409](https://github.com/JesusFilm/lantern/pull/409) · 16 December 2026 · [Parent issue #384](https://github.com/JesusFilm/lantern/issues/384) · [Specification PR #383](https://github.com/JesusFilm/lantern/pull/383)
 
 What’s New replaces the department Changelog for sharing product updates. Engineers publish one set of announcements for all departments. Older departmental entries are excluded from What’s New.
 
 A member following a shared link can see what to try, recognise the change and open it. Engineers decide when to announce a change.
 
+The [Highlights specification](../plans/whats-new-highlights.md) describes the monthly full-entry design in [#406](https://github.com/JesusFilm/lantern/issues/406).
+
 ## WN-01 — Read and share an update
 
-Open `/whats-new` directly or follow a permanent `/whats-new#<id>` link. Members need to know the address or receive a link. Keep the page out of the sidebar and other navigation. Do not add notifications or unread indicators. Provide a way back to Lantern.
+Open **What’s new** at the bottom of the sidebar, immediately above **Collapse sidebar** when that control is available. The link remains accessible in the collapsed icon rail and phone menu, and when sidebar collapse is disabled. Show it only to members with active department membership. Members can also open `/whats-new` directly or follow a permanent `/whats-new#<id>` link. Give the link a softly twinkling sparkle icon, with a quicker twinkle on hover. Keep it still for reduced-motion preferences. Do not add notifications or unread indicators. Provide a way back to Lantern.
 
 After sign-in, return to the fixed page path. Reach a published entry on direct visits and refresh. Unknown or removed IDs reveal no details. Show the date, title, summary, formatted explanation and screenshots in reading order, with an optional labelled action. Support keyboard, phone and desktop navigation. Use meaningful alternative text and keep the explanation readable if an image fails. Distinguish loading, no updates and a failure with a retry action.
+
+Read complete entries grouped by month on a white background, including when Lantern uses dark mode. Every entry shows its date, type, title, summary, instructions and images immediately. Include an optional labelled action after the body only when there is a useful destination. Title links still focus the matching article. See the [updated specification](../plans/whats-new-highlights.md).
 
 ## WN-02 — Apply the same audience everywhere
 
@@ -28,15 +32,17 @@ The Markdown `date` is the publication date chosen by the engineer. Display the 
 
 ## WN-04 — Provide a reusable feed
 
-`/whats-new.json` returns version 1 with `version`, `product` (Lantern) and `entries`. Use the same entries, order and content as the page, including an empty array. Product and immutable entry ID identify a record.
+`/whats-new.json` returns version 1 with `version`, `product` (Lantern) and `entries`. Browsing shows features and improvements in feed order with the same content. The feed also retains historical fix entries, which are omitted from browsing and remain readable by authorised direct links. Return an empty array when there are no published entries. Product and immutable entry ID identify a record.
 
 Each entry carries `id`, `type`, `title`, `summary`, `date` (YYYY-MM-DD), an absolute permalink `url`, ordered `body` blocks, `images` with absolute URLs and alt text, and an optional `action` with label and absolute URL. Image blocks reference the image list by index. Exclude rollout state, source paths and account information. Document and test the exact block vocabulary with the first feed.
 
+Preserve the v1 `fix` vocabulary for compatibility. The current catalogue contains no fixes.
+
 ## WN-05 — Author and validate once
 
-Consider announcements for meaningful new capabilities, improvements and noteworthy fixes. Skip routine maintenance, internal changes and minor wording corrections. Use `whats-new/<id>/index.md` with a stable unique slug matching the folder. YAML frontmatter supplies `id`, `title`, `date`, `type` (feature, improvement or fix), `summary` and optional `action`.
+Publish new capabilities and substantial improvements that make a familiar task easier or more useful. Skip fixes, routine maintenance, internal changes and minor wording corrections. Use `whats-new/<id>/index.md` with a stable unique slug matching the folder. YAML frontmatter supplies `id`, `title`, `date`, `type` (feature, improvement or fix), `summary` and optional `action`.
 
-Explain the benefit and how to try it. Support paragraphs, headings, lists, emphasis, Lantern links and multiple local WebP screenshots. Illustrate visual changes. Text-only fixes can stand alone. Reject invalid metadata including flag fields, unsupported markup, unsafe links, missing alt text, inconsistent IDs and invalid, missing, oversized or escaping assets with file-specific diagnostics. CI validates every PR without refreshing historical images.
+Make the title and summary explain the task and benefit. Explain how to try the change in the body. Support paragraphs, headings, lists, emphasis, Lantern links and multiple local WebP screenshots. Illustrate visual changes. Keep full screenshots legible on a phone. The v1 validator still accepts `fix`. Reject invalid metadata including flag fields, unsupported markup, unsafe links, missing alt text, inconsistent IDs and invalid, missing, oversized or escaping assets with file-specific diagnostics. CI validates every PR without refreshing historical images.
 
 ## WN-06 — Preserve the release illustration
 

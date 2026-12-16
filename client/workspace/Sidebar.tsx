@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Menu, X, BookOpen, Building2, CalendarDays, UsersRound, ClipboardCheck, FileText, PanelLeftClose, PanelLeftOpen, UserRound, type LucideIcon } from "lucide-react";
+import { Menu, X, BookOpen, Building2, CalendarDays, UsersRound, ClipboardCheck, FileText, Sparkles, PanelLeftClose, PanelLeftOpen, UserRound, type LucideIcon } from "lucide-react";
 import type { SessionView } from "../../shared/access.js";
 import "./sidebar.css";
 import { usePhoneLayout } from "./usePhoneLayout.js";
@@ -80,11 +80,15 @@ export function Sidebar({ session, activePage, onNavigate, hrefForPage }: {
       </a>)}
     </nav>
     {activity.error && <p className="sidebar-activity-error">Review activity unavailable. <button className="link" onClick={activity.retry}>Retry</button></p>}
-    {!phone && canCollapse && <div className="sidebar-actions">
-      <button className="sidebar-toggle" type="button" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} aria-controls="main-navigation" onClick={toggle}>
+    {(session?.department || (!phone && canCollapse)) && <div className="sidebar-actions">
+      {session?.department && <a className="sidebar-action sidebar-updates" href="/whats-new" aria-label="What’s new" title={collapsed ? "What’s new" : undefined}>
+        <Sparkles size={18} aria-hidden="true" />
+        <span className="sidebar-label">What’s new</span>
+      </a>}
+      {!phone && canCollapse && <button className="sidebar-action sidebar-toggle" type="button" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} aria-controls="main-navigation" onClick={toggle}>
         <ToggleIcon size={18} aria-hidden="true" />
         <span className="sidebar-label">{toggleLabel}</span>
-      </button>
+      </button>}
     </div>}
     <div className="aside-foot" title={collapsed && session?.user ? `${session.user.name}${session.department ? ` · ${session.department.name}` : ""}` : undefined}>
       {session?.user && <>
