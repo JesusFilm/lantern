@@ -10,7 +10,7 @@ The [Highlights specification](../plans/whats-new-highlights.md) describes the m
 
 ## WN-01 — Read and share an update
 
-Open `/whats-new` directly or follow a permanent `/whats-new#<id>` link. Members need to know the address or receive a link. Keep the page out of the sidebar and other navigation. Do not add notifications or unread indicators. Provide a way back to Lantern.
+Open **What’s new** at the bottom of the sidebar, immediately above **Collapse sidebar** when that control is available. The link remains accessible in the collapsed icon rail and phone menu, and when sidebar collapse is disabled. Show it only to members with active department membership. Members can also open `/whats-new` directly or follow a permanent `/whats-new#<id>` link. Give the link a softly twinkling sparkle icon, with a quicker twinkle on hover. Keep it still for reduced-motion preferences. Do not add notifications or unread indicators. Provide a way back to Lantern.
 
 After sign-in, return to the fixed page path. Reach a published entry on direct visits and refresh. Unknown or removed IDs reveal no details. Show the date, title, summary, formatted explanation and screenshots in reading order, with an optional labelled action. Support keyboard, phone and desktop navigation. Use meaningful alternative text and keep the explanation readable if an image fails. Distinguish loading, no updates and a failure with a retry action.
 

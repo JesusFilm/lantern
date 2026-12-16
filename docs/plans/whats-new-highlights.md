@@ -19,7 +19,7 @@ Keep D’s standalone header, month rail, centred page, typography, dividers and
 - Each entry shows its full date and type, linked title and link icon, benefit-focused summary, formatted explanation and every illustration in authored order.
 - Place full images beside their relevant instructions in the article’s vertical reading flow. Preserve their aspect ratio and meaningful alternative text. Failed images retain their descriptions. Text-only entries remain complete.
 - At 920px and below, place the month above its entries and retain the narrow rail. Allow long titles and metadata to wrap at 320px.
-- No expansion controls, teaser thumbnails, category filters, search, hero, fixes archive, unread indicators or new navigation entry.
+- No expansion controls, teaser thumbnails, category filters, search, hero, fixes archive or unread indicators.
 
 ## Optional CTA
 
@@ -29,7 +29,7 @@ The action is optional for both features and improvements. Authors choose it exp
 
 ## Read and share
 
-A plain visit to `/whats-new` renders every eligible entry in full. Title links retain `/whats-new#<id>`. Following one or reloading it focuses the article and keeps its heading visible as earlier illustrations load. Other entries remain readable. A missing or withdrawn ID shows the existing unavailable message without revealing content.
+Members reach `/whats-new` through **What’s new** above the sidebar collapse control or in the phone menu, as described in [WN-01](../rules/whats-new.md#wn-01--read-and-share-an-update). A plain visit renders every eligible entry in full. Title links retain `/whats-new#<id>`. Following one or reloading it focuses the article and keeps its heading visible as earlier illustrations load. Other entries remain readable. A missing or withdrawn ID shows the existing unavailable message without revealing content.
 
 Keep the existing signed-out return to the fixed page path, session and membership checks, private caching, image authorization and distinct loading, empty, retry, expired-session and denied states.
 
