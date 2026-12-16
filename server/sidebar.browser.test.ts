@@ -21,6 +21,14 @@ test("members can open What’s new above the collapse control, from the icon ra
     const sparkle = updates.locator("svg");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await expect.poll(() => sparkle.evaluate(icon => icon.getAnimations().length)).toBeGreaterThan(0);
+    const twinkleDuration = () => sparkle.evaluate(icon => Number(icon.getAnimations()[0]?.effect?.getTiming().duration));
+    const idleDuration = await twinkleDuration();
+    await updates.focus();
+    await expect(updates).toBeFocused();
+    assert.equal(await twinkleDuration(), idleDuration, "keyboard focus keeps the gentle idle twinkle");
+    await updates.hover();
+    assert.ok(await twinkleDuration() < idleDuration, "hover makes the twinkle quicker");
+    await page.mouse.move(0, 0);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect.poll(() => sparkle.evaluate(icon => icon.getAnimations().length)).toBe(0);
     await page.emulateMedia({ reducedMotion: "no-preference" });

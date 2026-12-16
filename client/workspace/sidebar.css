@@ -57,7 +57,7 @@
   transform-origin: center;
   animation: sidebar-sparkle 7s ease-in-out infinite;
 }
-.sidebar-updates:is(:hover, :focus-visible) svg { animation-duration: 1.8s; }
+.sidebar-updates:hover svg { animation-duration: 1.8s; }
 @keyframes sidebar-sparkle {
   0%, 22%, 100% { transform: rotate(0deg) scale(1); filter: drop-shadow(0 0 0 transparent); }
   7% { transform: rotate(-8deg) scale(1.12); filter: drop-shadow(0 0 5px #a3f0d980); }

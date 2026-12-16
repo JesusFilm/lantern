@@ -3,7 +3,7 @@
   "editionDate": "2026-12-16",
   "deck": "f1b3f423c37ca863ebfa6d8563e48962f46b7db7b791f57e04365a1d79c02408",
   "sources": {
-    "fingerprint": "387cb723420224af19a751f46ae9abe9be26a82d60e6366bdba28ca41a081c07",
+    "fingerprint": "8174feff00db70eafa3ba78ed6e6be694c97e314212cab5d09e837f3bd22e0d6",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -81,7 +81,7 @@
       "client/workspace/procedures-guide.css": "889b745beb906c50eb8d4f617c84a42baa143f5a648ba2b2d0117c39103f6c00",
       "client/workspace/reviewEligibility.ts": "1be1c04bfcfc2caaf1bfd7484676229d921f1f5dd6222f7ad9edc45530f5c3e7",
       "client/workspace/scrollLock.ts": "3dae0fad8e477bfd1baeea437e3f4b0151ac536efa664cf2db2392a6766de3b0",
-      "client/workspace/sidebar.css": "59b6aeeb3d6d6293571580e9c1fbde766309086e2d8a38ca80b93eb165d53cc5",
+      "client/workspace/sidebar.css": "addb6fdb8350684332ed996b8fd7adccb008abd222ce4260924817261976d7f2",
       "client/workspace/slack.css": "e5326660be15bfc5522164fbf01d821cac96eedd6d16900d68d199c53d9c0d45",
       "client/workspace/style.css": "53c4338f0be6fa9f260ead7f493978b8c27cfd54c36ea092c6580c13a2d3520d",
       "client/workspace/team-api.css": "30a2ac3551782330cae117f5158b3193be3248e6fa0ea9f7f5e6826896903ed9",
@@ -413,7 +413,7 @@
   },
   "pdf": "9e28d610a3e331b40e1551e5007a13296e2c00fdfb01259eb301c2112aaa5b2a",
   "verification": {
-    "generatedAt": "2026-12-16T00:22:53.303Z",
+    "generatedAt": "2026-12-16T00:36:03.795Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
@@ -492,7 +492,7 @@
       "client/workspace/procedures-guide.css": "889b745beb906c50eb8d4f617c84a42baa143f5a648ba2b2d0117c39103f6c00",
       "client/workspace/reviewEligibility.ts": "1be1c04bfcfc2caaf1bfd7484676229d921f1f5dd6222f7ad9edc45530f5c3e7",
       "client/workspace/scrollLock.ts": "3dae0fad8e477bfd1baeea437e3f4b0151ac536efa664cf2db2392a6766de3b0",
-      "client/workspace/sidebar.css": "59b6aeeb3d6d6293571580e9c1fbde766309086e2d8a38ca80b93eb165d53cc5",
+      "client/workspace/sidebar.css": "addb6fdb8350684332ed996b8fd7adccb008abd222ce4260924817261976d7f2",
       "client/workspace/slack.css": "e5326660be15bfc5522164fbf01d821cac96eedd6d16900d68d199c53d9c0d45",
       "client/workspace/style.css": "53c4338f0be6fa9f260ead7f493978b8c27cfd54c36ea092c6580c13a2d3520d",
       "client/workspace/team-api.css": "30a2ac3551782330cae117f5158b3193be3248e6fa0ea9f7f5e6826896903ed9",
