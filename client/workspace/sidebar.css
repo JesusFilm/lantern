@@ -36,7 +36,7 @@
 }
 .sidebar-label { max-width: 150px; }
 .sidebar-actions { margin-top: auto; padding-top: 24px; }
-.sidebar-toggle {
+.sidebar-action {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -50,9 +50,21 @@
   background: transparent;
   font-size: 12px;
 }
-.sidebar-toggle svg { flex-shrink: 0; }
-.sidebar-toggle:hover { background: #254657; color: white; }
-.sidebar button:focus-visible { outline: 2px solid #8ae7d0; outline-offset: 2px; }
+.sidebar-action svg { flex-shrink: 0; }
+.sidebar-updates { box-sizing: border-box; text-decoration: none; }
+.sidebar-updates svg {
+  color: #a3f0d9;
+  transform-origin: center;
+  animation: sidebar-sparkle 7s ease-in-out infinite;
+}
+.sidebar-updates:hover svg { animation-duration: 1.8s; }
+@keyframes sidebar-sparkle {
+  0%, 22%, 100% { transform: rotate(0deg) scale(1); filter: drop-shadow(0 0 0 transparent); }
+  7% { transform: rotate(-8deg) scale(1.12); filter: drop-shadow(0 0 5px #a3f0d980); }
+  14% { transform: rotate(5deg) scale(1.05); filter: drop-shadow(0 0 2px #a3f0d940); }
+}
+.sidebar-action:hover { background: #254657; color: white; }
+.sidebar :is(button, a):focus-visible { outline: 2px solid #8ae7d0; outline-offset: 2px; }
 .sidebar nav a {
   min-height: 48px;
   padding: 12px 16px;
@@ -98,13 +110,13 @@
 .sidebar--collapsed .brand-name,
 .sidebar--collapsed .sidebar-label,
 .sidebar--collapsed .sidebar-identity { opacity: 0; transition-delay: 0ms; }
-.sidebar nav a, .sidebar-toggle { overflow: hidden; }
+.sidebar nav a, .sidebar-action { overflow: hidden; }
 .sidebar .aside-foot { flex-shrink: 0; }
 .sidebar-heading, .sidebar .brand { flex-shrink: 0; }
 .sidebar--collapsed + .main { margin-left: 76px; }
 /* Keep icon coordinates identical in expanded and collapsed desktop layouts. */
 .sidebar .brand { min-width: 170px; }
-.sidebar nav a, .sidebar-toggle { flex-shrink: 0; }
+.sidebar nav a, .sidebar-action { flex-shrink: 0; }
 .mobile-header { display: none; }
 @media (max-width: 620px), (max-width: 900px) and (max-height: 500px) and (pointer: coarse) {
   aside.sidebar { position: static; display: block; width: auto; padding: 10px 12px 6px; }
@@ -135,9 +147,10 @@
   .mobile-menu .sidebar-heading { padding-bottom: 20px; }
   .mobile-menu nav { display: flex; flex-direction: column; flex-wrap: nowrap; }
   .mobile-menu nav a { width: 100%; min-height: 48px; }
-  .mobile-menu .aside-foot { display: flex; margin-top: auto; }
+  .mobile-menu .aside-foot { display: flex; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .sidebar-updates svg { animation: none; }
   .sidebar :is(.brand-name, .sidebar-label, .sidebar-identity), dialog.mobile-menu, .sidebar, .sidebar + .main, .sidebar *, .sidebar *::before, .sidebar *::after { transition: none; }
 }
 

@@ -90,6 +90,6 @@ Regenerate and check the [QA manual](manual.md) separately. Commit the Markdown 
 
 ## Visibility and dates
 
-Share `/whats-new` or `/whats-new#<id>` directly. There is no navigation entry, rollout flag or preview audience. All active signed-in members across departments see the same updates. Confirm the destination is available to the intended readers. Its own permissions and feature settings still apply. Turning off the linked feature leaves the announcement visible.
+Members can choose **What’s new** above the sidebar collapse control or in the phone menu. Share `/whats-new` or `/whats-new#<id>` directly. There is no rollout flag or preview audience. All active signed-in members across departments see the same updates. Confirm the destination is available to the intended readers. Its own permissions and feature settings still apply. Turning off the linked feature leaves the announcement visible.
 
 The capture command writes local files. Deployment publishes the entry. The Markdown date controls display and newest-first ordering, with ties sorted by ID ascending. A future date does not delay publication. Preserve the date and ID for corrections. To withdraw an entry, remove its folder and deploy. To restore it, recover that folder from Git, including its original images, ID and date, then redeploy.
