@@ -470,6 +470,8 @@ test('A separately granted non-owner lead sees only submissions in their departm
   const select = { ...f.selected, id: foreign.id, version: foreign.version };
   assert.equal((await secondLead.call(get, select)).status, 403);
   await f.grant('grantLeadRead', other.id);
+  const listTool = (await secondLead.tools()).find((tool) => tool.name === list);
+  assert.match(listTool!.description, /excludes legacy agreements without a review request/i);
   await secondLead.error(get, select, 'focus_not_found');
   assert.deepEqual(await secondLead.run(find, { email: 'member@example.test' }), { members: [] });
   await sql.query('UPDATE memberships SET department_id=$1 WHERE user_id=$2', [department, f.member.id]);

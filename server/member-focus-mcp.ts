@@ -73,7 +73,7 @@ async function eligibleMember(db: Pool | PoolClient, account: LinkedAccount | nu
   };
 }
 
-// A missing scope is actionable only when there is a single eligible read.
+// The HTTP adapter uses eligible reads for consent hints only.
 // Discovery and execution still require the actual scope on a verified token.
 export async function eligibleReadScopes(db: Pool, account: LinkedAccount | null, features: FeatureConfig) {
   const member = await eligibleMember(db, account, features);
