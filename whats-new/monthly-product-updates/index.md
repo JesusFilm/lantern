@@ -3,11 +3,11 @@ id: monthly-product-updates
 title: Find something new to try
 date: 2026-12-16
 type: improvement
-summary: We’ve refreshed What’s New to make it easier to discover a useful change, give it a try and share it with your team.
+summary: We’ve refreshed What’s New to make useful changes easier to discover.
 ---
 
-There’s a little more room for discovery in Lantern. What’s New now brings updates together month by month, with the whole story and screenshots ready to read as you scroll.
+Catch up on what’s changed at your own pace. What’s New now groups updates by month, with the full story and screenshots together as you scroll.
 
-![The November month marker beside the complete Plan your week update, including instructions, a screenshot and an Open My week action, with the October heading below.](monthly-timeline.webp)
+![The desktop What’s New page groups updates under November and October, with the complete Plan your week announcement and its Open My week link visible.](monthly-timeline-desktop.webp)
 
-When something catches your eye, useful links help you try it for yourself. And if it looks like something a teammate would appreciate, each update has its own title link to share.
+When an update includes a link to the feature, you can go straight there. Select an update’s title to copy a direct link to return to later.
