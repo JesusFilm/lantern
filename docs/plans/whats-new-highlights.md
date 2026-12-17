@@ -12,7 +12,7 @@ Keep D’s standalone header, month rail, centred page, typography, dividers and
 
 ## Monthly timeline
 
-- Use a white page with dark text regardless of Lantern’s appearance setting. Scope this palette to What’s New.
+- Follow **Account → Appearance**. Light deliberately retains the original pure white design (`#FFFFFF`) in place of Lantern’s usual blue-grey canvas (`#F4F6F8`). This exception applies only to What’s New. Dark uses Lantern’s shared canvas, text, links and dividers. System follows the device as it changes. Keep published images in their original colours. See [#423](https://github.com/JesusFilm/lantern/issues/423).
 - Centre the page within 69rem including its gutters. Show Lantern and **Back to Lantern** above a fine rule, then **What’s New in Lantern**.
 - Group by the authored month and year in descending date order, preserving ascending ID order for ties. Calendar dates must not shift with the reader’s timezone. Omit empty months.
 - At desktop widths reserve 13rem for each month label and its teal dot and line. Separate entries with fine rules and 2rem of space on either side.
@@ -42,7 +42,7 @@ Follow the [writing guide](../development/whats-new.md). Write the title, summar
 ## Acceptance evidence
 
 - Provide current desktop and phone captures in the implementation PR. Compare the month rail and spacing with D and full reading flow with A. Explain departures from the original prototype.
-- Check 1280, 390 and 320px, both sides of the 920px transition, long titles, full images and text-only entries. A dark device preference must still produce a white page with readable text.
+- Check 1280, 390 and 320px, both sides of the 920px transition, long titles, full images and text-only entries. Check Light and Dark against opposite device settings, then switch device appearance in System without reloading. Verify shared links, reloads, copy feedback and errors in both palettes.
 - Test multiple months, a year boundary, equal dates, a single entry, no entries, optional action present and absent, missing media and unavailable IDs.
 - Verify all bodies are immediately readable, title links and reload retain focus, actions go to the right destination, and access is denied after membership or session loss. Use isolated PostgreSQL and Chromium.
 - Preserve feed ordering, image and access regressions. Regenerate and review the QA manual with the revised instructions and captures. Run catalogue validation, typecheck, build and the appropriate tests.
