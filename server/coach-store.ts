@@ -1,3 +1,4 @@
+import { appendReviewNote, reviewNotes } from "./review-notes.js";
 import { requestReview } from "./review-request.js";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -45,14 +46,7 @@ export function coachStore(db: Pool) {
           [id],
         )
       ).rows;
-      const notes = (
-        await client.query(
-          `SELECT n.id,n.author_id AS "authorId",u.name AS "authorName",CASE WHEN n.deleted_at IS NULL THEN n.body ELSE '' END AS body,
-        n.created_at AS "createdAt",n.deleted_at AS "deletedAt",r.version AS "requestVersion"
-        FROM focus_review_notes n JOIN focus_review_requests r ON r.id=n.request_id JOIN users u ON u.id=n.author_id WHERE r.focus_id::text=$1 ORDER BY n.created_at,n.id`,
-          [id],
-        )
-      ).rows;
+      const notes = await reviewNotes(client, id);
       const readIds = (
         await client.query(
           `SELECT x.note_id AS id FROM focus_note_reads x JOIN focus_review_notes n ON n.id=x.note_id JOIN focus_review_requests r ON r.id=n.request_id WHERE r.focus_id::text=$1 AND x.user_id=$2`,
@@ -90,20 +84,6 @@ export function coachStore(db: Pool) {
     });
     if (changed) onChanged?.();
     return record(actor, id);
-  }
-  async function latest(client: PoolClient, id: string, version: number) {
-    const row = (
-      await client.query(
-        "SELECT id,version FROM focus_review_requests WHERE focus_id::text=$1 ORDER BY version DESC LIMIT 1",
-        [id],
-      )
-    ).rows[0];
-    if (!row || row.version !== version)
-      throw new AccessError(
-        409,
-        "The review changed. Reopen it before adding your note.",
-      );
-    return row;
   }
   async function requireDraftNotes(client: PoolClient, a: Awaited<ReturnType<typeof access>>, id: string) {
     const focus = await readOwnedFocus(client, a.owner, a.dept.id, id);
@@ -190,15 +170,12 @@ export function coachStore(db: Pool) {
       if (receipt.created) onRequested?.();
       return record(actor, id);
     },
-    addNote(actor: string, id: string, version: number, body: string) {
-      return change(actor, id, async (client, a) => {
-        await requireDraftNotes(client, a, id);
-        const request = await latest(client, id, version);
-        await client.query(
-          "INSERT INTO focus_review_notes(id,request_id,author_id,body) VALUES($1,$2,$3,$4)",
-          [randomUUID(), request.id, actor, body],
-        );
+    async addNote(actor: string, id: string, version: number, body: string) {
+      await membershipWrite(db, async (client) => {
+        const { dept, owner } = await access(client, actor, id);
+        await appendReviewNote(client, { userId: actor, departmentId: dept.id, owner }, id, version, body);
       });
+      return record(actor, id);
     },
     removeNote(actor: string, id: string, noteId: string) {
       return change(actor, id, async (client, a) => {

@@ -1060,7 +1060,7 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "checklist",
-        title: "Discuss the focus through MCP",
+        title: "Read a submission as a career lead",
         lead: "Use a synthetic staging member and career lead. Enable member-focus-mcp and lead-read-mcp. Both default off in production. See docs/api/mcp-access.md.",
         items: [
           { title: "Find the member", text: "Grant leadRead and consent to lantern:lead:read as the lead. Use lead.findMembers with an exact name. Check the email and ID before choosing." },
@@ -1071,12 +1071,25 @@ export const chapters: Chapter[] = [
       },
       {
         kind: "checklist",
-        title: "Check account grants through MCP",
-        lead: "Use synthetic staging accounts. Enable owner-api, member-focus-mcp, member-draft-mcp, member-send-mcp and lead-read-mcp for the owner. All default off in production.",
+        title: "Discuss the focus through MCP",
+        lead: "Use separate staging test logins with member-focus-mcp, lead-read-mcp and review-discussion-mcp. All default off in production. See docs/api/mcp-access.md.",
         items: [
-          { title: "Find one account", text: "Call accounts.find with an exact email. Under agentAccess, check focusRead, focusWrite, reviewRequest, leadRead and guideRead against the grants you gave that account." },
-          { title: "Check the list", text: "Call accounts.list with no arguments. Match the account by ID. A registered person with no grants has five false values. An unused email approval has no row." },
-          { title: "Revoke one grant", text: "Start with all five grants. Revoke leadRead and repeat both reads. Only leadRead changes to false. Restore the starting grants." },
+          { title: "Check permission", text: "Use focusRead for the member and leadRead for the lead. Neither can post yet. Add reviewDiscussion and consent to both permissions for each person." },
+          { title: "Suggest a change", text: "As lead, choose a submitted version in discussion.get. Check its goals. Call discussion.postNote with that request ID, your suggestion and a fresh key." },
+          { title: "Reply and retry", text: "As member, read the suggestion. Post a reply on the same request with a new key. Repeat that call with the same key. Check both authors and one reply as lead." },
+          { title: "Compare in Lantern", text: "MCP reads leave activity unread. Check this before opening Review requests. Compare the notes. Goals and approval stay unchanged." },
+          { title: "Resend and choose again", text: "After a resend, a new note on the earlier request returns stale_version. Keep the wording. Ask again before posting it on the new request." },
+          { title: "Check history", text: "Read both versions. Earlier notes stay on the earlier version. On a confirmed example the discussion stays readable and refuses new notes." },
+        ],
+      },
+      {
+        kind: "checklist",
+        title: "Check account grants through MCP",
+        lead: "Test owner-api, member-focus-mcp, member-draft-mcp, member-send-mcp, lead-read-mcp and review-discussion-mcp on synthetic staging accounts. All default off in production.",
+        items: [
+          { title: "Find one account", text: "Use accounts.find with an exact email. Check focusRead, focusWrite, reviewRequest, reviewDiscussion, leadRead and guideRead under agentAccess." },
+          { title: "Check the list", text: "Call accounts.list with no arguments. Match the account by ID. A registered person with no grants has six false values. An unused email approval has no row." },
+          { title: "Revoke one grant", text: "With both grants active, revoke reviewDiscussion. Check only it turns false in both reports. Repeat for leadRead. Restore the starting grants." },
           { title: "Check access", text: "Try both tools as a non-owner. Neither may return account data. A grant alone cannot tell you which permissions a person approved for their agent." },
         ],
       },

@@ -447,6 +447,22 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
         INSERT INTO schema_migrations(version) VALUES (34)
       `);
     }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version=35')).rowCount) {
+      await client.query(`
+        CREATE TABLE review_discussion_grants (
+          grant_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          account_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          granted_by uuid NOT NULL, granted_at timestamptz NOT NULL DEFAULT now(),
+          revoked_by uuid, revoked_at timestamptz,
+          CHECK ((revoked_by IS NULL) = (revoked_at IS NULL))
+        );
+        CREATE UNIQUE INDEX active_review_discussion_grant ON review_discussion_grants(account_id) WHERE revoked_at IS NULL;
+        ALTER TABLE focus_review_notes ADD COLUMN idempotency_key uuid;
+        CREATE UNIQUE INDEX review_note_retry_key ON focus_review_notes(author_id,idempotency_key)
+          WHERE idempotency_key IS NOT NULL;
+        INSERT INTO schema_migrations(version) VALUES (35)
+      `);
+    }
     if (roles) await grantApplicationPrivileges(client, roles);
     await client.query('COMMIT');
   } catch (error) {
@@ -456,13 +472,16 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
 }
 
 export async function assertSchemaReady(database: Pool | PoolClient) {
-  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34)');
-  if (result.rowCount !== 34) throw new Error('Required migration is missing.');
+  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35)');
+  if (result.rowCount !== 35) throw new Error('Required migration is missing.');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM focus_read_grants LIMIT 0');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM guide_read_grants LIMIT 0');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM focus_write_grants LIMIT 0');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM review_request_grants LIMIT 0');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM lead_read_grants LIMIT 0');
+  await database.query(`SELECT account_id,granted_by,granted_at,revoked_by,revoked_at,
+    'active_review_discussion_grant'::regclass FROM review_discussion_grants LIMIT 0`);
+  await database.query("SELECT idempotency_key,'review_note_retry_key'::regclass FROM focus_review_notes LIMIT 0");
   await database.query('SELECT focus_id, version, preview_id, change_hash, expires_at FROM draft_removal_previews LIMIT 0');
   await database.query('SELECT account_id, request_id, department_id, focus_id, input_hash FROM draft_creation_keys LIMIT 0');
   await database.query(`SELECT 'owner_audit'::regclass, 'owner_rate_limits'::regclass, 'department_creation_keys'::regclass,

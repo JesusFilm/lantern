@@ -77,36 +77,20 @@ export async function readAsLead(
   const detail = action === 'lead.getFocus';
   if (!isId(args.memberId) || Object.keys(args).length !== (detail ? 3 : 1))
     throw new DepartmentError(400, 'invalid_input', 'Choose a member and the required selection by ID.');
-  if (
-    detail &&
-    (!isId(args.id) ||
+  if (detail) {
+    if (
+      !isId(args.id) ||
       typeof args.version !== 'number' ||
       !Number.isInteger(args.version) ||
       args.version < 1 ||
-      args.version > maxVersion)
-  )
-    throw new DepartmentError(400, 'invalid_input', 'Choose a submitted focus ID and version.');
-  const member = await client.query(activeMembers + ' AND u.id=$2', [departmentId, args.memberId]);
-  if (!member.rowCount) throw unavailable();
-  if (detail) {
-    const {
-      rows: [focus],
-    } = await client.query<SubmissionDetail>(
-      `SELECT f.id,r.version,r.document->>'title' AS title,r.document->>'start' AS start,r.document->>'end' AS end,
-        r.document->'sections' AS sections,latest.version AS "latestRequestedVersion",
-        CASE WHEN r.version<latest.version THEN 'superseded'
-             WHEN f.status='confirmed' THEN 'confirmed' ELSE 'review_requested' END AS status,
-        CASE WHEN r.version=latest.version THEN f.confirmed_at END AS "confirmedAt",
-        f.status='draft' AND f.version>latest.version AS "newerUnsentChanges"
-       FROM position_focuses f
-       JOIN focus_review_requests r ON r.focus_id=f.id AND r.version=$4
-       JOIN LATERAL (SELECT max(version) AS version FROM focus_review_requests WHERE focus_id=f.id) latest ON true
-       WHERE f.department_id=$1 AND f.user_id=$2 AND f.id=$3`,
-      [departmentId, args.memberId, args.id, args.version],
-    );
-    if (!focus) throw unavailable();
+      args.version > maxVersion
+    )
+      throw new DepartmentError(400, 'invalid_input', 'Choose a submitted focus ID and version.');
+    await requireActiveMember(client, departmentId, args.memberId);
+    const { requestId: _, ...focus } = await submittedFocus(client, departmentId, args.memberId, args.id, args.version);
     return focus;
   }
+  await requireActiveMember(client, departmentId, args.memberId);
   const { rows: focuses } = await client.query<Submission>(
     `SELECT f.id,r.document->>'title' AS title,r.document->>'start' AS start,r.document->>'end' AS end,
       CASE WHEN f.status='confirmed' THEN 'confirmed' ELSE 'review_requested' END AS status,
@@ -143,4 +127,35 @@ type SubmissionDetail = Omit<Submission, 'submittedVersions' | 'status'> & {
 
 function unavailable() {
   return new DepartmentError(404, 'focus_not_found', 'Member or submitted position focus unavailable.');
+}
+
+export async function requireActiveMember(client: PoolClient, departmentId: string, memberId: string) {
+  const member = await client.query(activeMembers + ' AND u.id=$2', [departmentId, memberId]);
+  if (!member.rowCount) throw unavailable();
+}
+
+export async function submittedFocus(
+  client: PoolClient,
+  departmentId: string,
+  memberId: string,
+  id: string,
+  version: number,
+) {
+  const {
+    rows: [focus],
+  } = await client.query<SubmissionDetail & { requestId: string }>(
+    `SELECT f.id,r.version,r.id AS "requestId",r.document->>'title' AS title,r.document->>'start' AS start,r.document->>'end' AS end,
+        r.document->'sections' AS sections,latest.version AS "latestRequestedVersion",
+        CASE WHEN r.version<latest.version THEN 'superseded'
+             WHEN f.status='confirmed' THEN 'confirmed' ELSE 'review_requested' END AS status,
+        CASE WHEN r.version=latest.version THEN f.confirmed_at END AS "confirmedAt",
+        f.status='draft' AND f.version>latest.version AS "newerUnsentChanges"
+       FROM position_focuses f
+       JOIN focus_review_requests r ON r.focus_id=f.id AND r.version=$4
+       JOIN LATERAL (SELECT max(version) AS version FROM focus_review_requests WHERE focus_id=f.id) latest ON true
+       WHERE f.department_id=$1 AND f.user_id=$2 AND f.id=$3`,
+    [departmentId, memberId, id, version],
+  );
+  if (!focus) throw unavailable();
+  return focus;
 }

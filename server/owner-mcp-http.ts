@@ -1,3 +1,4 @@
+import { StaleDiscussion } from './review-discussion.js';
 import type { MemberAccess } from './member-focus-mcp.js';
 import { peopleActions, peopleTools } from './owner-people.js';
 import { actions, fields, DepartmentError } from './department-lifecycle.js';
@@ -148,7 +149,10 @@ export async function handleMcp(req: Request, res: Response, { owner, member }: 
         });
       } catch (error) {
         if (!(error instanceof DepartmentError)) throw error;
-        const detail = { code: error.code, error: error.message, requestRef, retryAfter: error.retryAfter };
+        const detail = {
+          code: error.code, error: error.message, requestRef, retryAfter: error.retryAfter,
+          ...(error instanceof StaleDiscussion ? { proposedBody: error.proposedBody } : {}),
+        };
         if (action === 'list' && error.code === 'invalid_input') {
           res.json({ ...reply, error: { code: -32602, message: error.message, data: detail } });
           return;

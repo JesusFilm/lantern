@@ -50,7 +50,7 @@ _Avoid_: Calling internal routes the API.
 A credential that JFP One issues to an app or agent acting for a signed-in person, valid only for Lantern's API and the scopes the person approved. It proves identity and consent; Lantern decides the person's authority.
 
 **MCP access**:
-Access to selected operations through Lantern's MCP server. Each connection acts for one signed-in person through a JFP One access token. The first operation lists active departments for linked owners in environments where the owner API is enabled. Member own-focus reads require a per-account grant and current department membership. Draft authoring requires both focus read and write permissions. Sending a chosen version requires focus read and separate review request permission. Lead reads require separate consent, a lead grant and current career-lead authority. They show submitted versions and indicate newer unsent changes. Grants carry over when a member changes department. Record access stays within the current department.
+Access to selected operations through Lantern's MCP server. Each connection acts for one signed-in person through a JFP One access token. The first operation lists active departments for linked owners in environments where the owner API is enabled. Member own-focus reads require a per-account grant and current department membership. Draft authoring requires both focus read and write permissions. Sending a chosen version requires focus read and separate review request permission. Lead reads require separate consent, a lead grant and current career-lead authority. They show submitted versions and indicate newer unsent changes. Reading or adding notes to an existing request also requires discussion consent and a separate grant. Grants carry over when a member changes department. Record access stays within the current department.
 
 **Agent access**:
 A per-person setting, granted and revoked by an owner, for which of a member's own-work and team actions their agents and apps may take with a JFP One access token. It defaults to none and never exceeds the person's own Lantern authority. Owner administration is authorized by the owner list.
@@ -80,7 +80,7 @@ A focus owner’s explicit request to review one immutable saved version of thei
 Private answers and writing retained from the earlier coaching experience. The current UI has no Earlier working notes interface and creates no new checkpoints. Career leads cannot read another member's notes; manual saves retain them, and confirmation removes them.
 
 **Review note**:
-An authored message attached to a requested version. Notes can be added or soft-deleted by their author, never edited. A note is not confirmation.
+An attributed message attached to a requested version, including a suggestion or reply. Before confirmation, the focus owner and current career lead can add notes to the latest request. Until confirmation, authors can remove their own notes in the browser. Notes cannot be edited and never change the focus or confirm it.
 
 **Focus progress**:
 A member's current status and editable note about an objective or SMART goal in a confirmed focus. It is separate from the agreed focus and from review notes; a career lead may read it.

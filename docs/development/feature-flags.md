@@ -53,6 +53,8 @@ The application refuses to start when either variable is malformed, names a stat
 
 `lead-read-mcp` adds [Lead view](../api/mcp-access.md#add-lead-view) and its owner grant operations. It requires `member-focus-mcp` and defaults on only in staging. Preview must include the lead and grant administrator. Check all other features sharing that preview list before any change. The reviewed member can use the browser alone. Disabling this flag preserves account grants, personal tools and review history.
 
+`review-discussion-mcp` adds [Reply](../api/mcp-access.md#add-reply) and its owner grant operations. It requires `member-focus-mcp` and defaults on only in staging. Check preview for the grant administrator, member and career lead separately. Leads reviewing another person’s submission also need `lead-read-mcp`. Disabling discussion hides both discussion tools and the dedicated grant operations. Existing grant reports, browser discussion, Send and its optional initial note are unaffected.
+
 ## Inspect the current state
 
 The environment owner may set `LANTERN_FLAG_OWNER_EMAIL` to one exact approved account email in the webapp's environment. After signing in with that account and an active department membership, open `/ops/feature-flags` on that environment. The page lists registered names and their resolved `off`, `preview` or `on` state. It never lists preview email addresses and does not change settings. A signed-out visitor, another account, or a former member cannot view it. When the variable is unset the page is unavailable to everyone. An invalid value prevents startup. In explicitly enabled loopback-only local access, the synthetic local account has no sign-in or admission check; its email and active membership must still match the owner setting.

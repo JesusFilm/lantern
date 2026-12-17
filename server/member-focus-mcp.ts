@@ -1,3 +1,4 @@
+import { getDiscussion, readDiscussion, postNote, postDiscussionNote } from './review-discussion.js';
 import { leadTools, isLeadAction, readAsLead } from './lead-read.js';
 import { sendForReview, sendTool } from './member-send.js';
 import { cancelRemoval, createDraft, draftTools, updateDraft } from './member-draft.js';
@@ -11,6 +12,7 @@ import { DraftConflict, listOwnedFocuses, readOwnedFocus } from './focus.js';
 import { AccessError, membership, membershipWrite } from './membership.js';
 import { findLinkedAccount, type LinkedAccount } from './delegated-account.js';
 
+export const reviewDiscussionScope = 'lantern:review:discuss';
 export const leadReadScope = 'lantern:lead:read';
 export const memberSendScope = 'lantern:review:request';
 export const memberWriteScope = 'lantern:focus:write';
@@ -43,7 +45,7 @@ const guideTool = {
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 } as const;
 
-type MemberAction = typeof leadTools[number]['name'] | typeof sendTool.name | (typeof focusTools)[number]['name'] | typeof guideTool.name | (typeof draftTools)[number]['name'];
+type MemberAction = typeof postNote.name | typeof getDiscussion.name | typeof leadTools[number]['name'] | typeof sendTool.name | (typeof focusTools)[number]['name'] | typeof guideTool.name | (typeof draftTools)[number]['name'];
 
 function isDraftAction(action: MemberAction): action is (typeof draftTools)[number]['name'] {
   return draftTools.some(tool => tool.name === action);
@@ -61,7 +63,8 @@ async function eligibleMember(db: Pool | PoolClient, account: LinkedAccount | nu
     || !(await isAdmitted(db, account))) return;
   const department = await membership(db, account.id);
   if (!department) return;
-  const { rows: [grants] } = await db.query<{ focus: boolean; guide: boolean; write: boolean; send: boolean; lead: boolean }>(`SELECT
+  const { rows: [grants] } = await db.query<{ focus: boolean; guide: boolean; write: boolean; send: boolean; lead: boolean; discussion: boolean }>(`SELECT
+    EXISTS (SELECT FROM review_discussion_grants WHERE account_id=$1 AND revoked_at IS NULL) AS discussion,
     EXISTS (SELECT FROM lead_read_grants WHERE account_id=$1 AND revoked_at IS NULL) AS lead,
     EXISTS (SELECT FROM focus_read_grants WHERE account_id=$1 AND revoked_at IS NULL) AS focus,
     EXISTS (SELECT FROM focus_write_grants WHERE account_id=$1 AND revoked_at IS NULL) AS write,
@@ -69,17 +72,18 @@ async function eligibleMember(db: Pool | PoolClient, account: LinkedAccount | nu
     EXISTS (SELECT FROM guide_read_grants WHERE account_id=$1 AND revoked_at IS NULL) AS guide`, [account.id]);
   if (grants) return {
     userId: account.id, departmentId: department.id, grants,
+    discussion: grants.discussion && featureEnabled(features, 'review-discussion-mcp', account.email),
     lead: grants.lead && department.role === 'career-lead' && featureEnabled(features, 'lead-read-mcp', account.email),
   };
 }
 
 // The HTTP adapter uses eligible reads for consent hints only.
 // Discovery and execution still require the actual scope on a verified token.
-export async function eligibleReadScopes(db: Pool, account: LinkedAccount | null, features: FeatureConfig) {
+export async function eligibleReadScopes(db: Pool, account: LinkedAccount | null, features: FeatureConfig, forDiscussion = false) {
   const member = await eligibleMember(db, account, features);
-  if (!member) return [];
+  if (!member || (forDiscussion && !member.discussion)) return [];
   return [
-    ...(member.grants.guide ? [memberGuideScope] : []),
+    ...(!forDiscussion && member.grants.guide ? [memberGuideScope] : []),
     ...(member.grants.focus ? [memberFocusScope] : []),
     ...(member.lead ? [leadReadScope] : []),
   ];
@@ -92,6 +96,7 @@ export function memberConsent(scopes: readonly string[]) {
     guide: scopes.includes(memberGuideScope),
     send: scopes.includes(memberSendScope),
     lead: scopes.includes(leadReadScope),
+    discussion: scopes.includes(reviewDiscussionScope),
   } as const;
 }
 
@@ -101,16 +106,20 @@ async function memberAuthority(db: Pool | PoolClient, account: LinkedAccount | n
   const member = await eligibleMember(db, account, features);
   if (!member || !account) return;
   const { userId, departmentId, grants } = member;
+  const leadRead = member.lead && consent.lead;
+  const ownRead = grants.focus && consent.focus;
+  const discussion = (ownRead || leadRead) && member.discussion && consent.discussion;
   const tools = [
-    ...(member.lead && consent.lead ? leadTools : []),
-    ...(grants.focus && consent.focus ? focusTools : []),
-    ...(grants.focus && consent.focus && grants.write && consent.write &&
+    ...(leadRead ? leadTools : []),
+    ...(ownRead ? focusTools : []),
+    ...(discussion ? [getDiscussion, postNote] : []),
+    ...(ownRead && grants.write && consent.write &&
       featureEnabled(features, 'member-draft-mcp', account.email) ? draftTools : []),
-    ...(grants.focus && consent.focus && grants.send && consent.send &&
+    ...(ownRead && grants.send && consent.send &&
       featureEnabled(features, 'member-send-mcp', account.email) ? [sendTool] : []),
     ...(grants.guide && consent.guide ? [guideTool] : []),
   ];
-  if (tools.length) return { userId, departmentId, tools, datesEnabled: featureEnabled(features, 'smart-goal-target-date', account.email) };
+  if (tools.length) return { userId, departmentId, tools, ownRead, leadRead, datesEnabled: featureEnabled(features, 'smart-goal-target-date', account.email) };
 }
 
 function numberedFocus(focus: PositionFocus) {
@@ -132,12 +141,14 @@ export async function memberAccess(
   const {userId, departmentId} = access;
   async function run(action: MemberAction, args: unknown) {
     const sending = action === sendTool.name;
-    if (sending || isDraftAction(action)) {
+    const posting = action === postNote.name;
+    if (sending || posting || isDraftAction(action)) {
       const write = <T>(work: (client: PoolClient, current: NonNullable<typeof access>) => Promise<T>) =>
         membershipWrite(db, async client => {
           const current = await memberAuthority(client, await findLinkedAccount(client, subject), features, consent);
           if (!current || current.userId !== userId || current.departmentId !== departmentId
             || !current.tools.some(tool => tool.name === action)) {
+            if (posting) throw new DepartmentError(403, 'discussion_access_required', 'Current discussion access is required.');
             if (sending)
               throw new DepartmentError(403, 'review_access_required', 'Current review request access is required.');
             throw new DepartmentError(403, 'draft_access_required', 'Current draft authoring access is required.');
@@ -145,6 +156,7 @@ export async function memberAccess(
           return work(client, current);
         });
       try {
+        if (posting) return await write((client, current) => postDiscussionNote(client, current, args));
         if (sending) {
           const receipt = await write((client, current) => sendForReview(client, current, args));
           if (receipt.created) onReviewRequested?.();
@@ -175,12 +187,15 @@ export async function memberAccess(
       await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
       const current = await memberAuthority(client, await findLinkedAccount(client, subject), features, consent);
       if (!current || current.userId !== userId || current.departmentId !== departmentId || !current.tools.some(tool => tool.name === action)) {
+        if (action === getDiscussion.name) throw new DepartmentError(403, 'discussion_access_required', 'Current discussion access is required.');
         if (isLeadAction(action)) throw memberReadDenied(leadReadScope);
         throw memberReadDenied(action === 'guide.get' ? memberGuideScope : memberFocusScope);
       }
       if (!isObject(args)) throw new DepartmentError(400, 'invalid_input', 'Supply member tool arguments.');
       let result;
-      if (isLeadAction(action)) {
+      if (action === getDiscussion.name) {
+        result = await readDiscussion(client, current, args);
+      } else if (isLeadAction(action)) {
         result = await readAsLead(client, current.departmentId, action, args);
       } else if (action === 'guide.get') {
         if (Object.keys(args).length) throw new DepartmentError(400, 'invalid_input', 'The Guide takes no arguments.');
