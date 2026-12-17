@@ -14,7 +14,7 @@ Leave fixes out for now. The v1 format still recognises `fix` for compatibility.
 
 ## Write a complete entry
 
-The [monthly timeline](../plans/whats-new-highlights.md) shows every entry in full on a white page. Members read the benefit, story and illustrations together.
+The [monthly timeline](../plans/whats-new-highlights.md) shows every entry in full using the reader’s appearance setting. Check that illustrations work against both white and dark backgrounds. Members read the benefit, story and illustrations together.
 
 Write a warm invitation to discover something useful. Give members a reason to care and a sense of what they might try or share with their team. Use natural, conversational language and restrained enthusiasm. Keep claims specific and grounded in what shipped; avoid hype and a dry inventory of changes.
 

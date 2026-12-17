@@ -128,18 +128,9 @@ body .updates .update-title button:focus-visible {
 .update-action svg {
   flex: none;
 }
-/* Announcements use a consistent white reading surface in every app theme. */
-body:has(.updates) {
-  color-scheme: light;
-  --ink: #19334e;
-  --muted: #536984;
-  --accent: #00758a;
-  --border: #d8e1e8;
-  --surface: #fff;
-  --canvas: #f4f6f8;
-  --surface-subtle: #f5f8fa;
-  background: #fff;
-  color: var(--ink);
+/* Keep the original white reading page in Light instead of Lantern’s grey canvas. */
+:root[data-theme="light"] body:has(.updates) {
+  background: var(--surface);
 }
 .updates header, .updates header a {
   display: flex;

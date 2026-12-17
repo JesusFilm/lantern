@@ -162,7 +162,7 @@ export const chapters: Chapter[] = [
           "Open and reload it on a phone; try an action.",
         ],
         check: [
-          "Newest first on white; centred images, no post focus box.",
+          "Newest first, centred images, no post focus box.",
           "Missing IDs hide details; failed images keep alt text.",
           "Collapse off keeps the link; reduced motion stops twinkle.",
           "Ended membership denies page, feed and images.",
@@ -207,7 +207,7 @@ export const chapters: Chapter[] = [
         roles: ["Member", "Career lead"],
         summary: "Choose Light, Dark or System in Account. System follows your device's color setting.",
         tryIt: ["Open **Account**.", "Choose ① **Light**, **Dark** or **System** under Appearance.", "Reload the page."],
-        check: ["The chosen mode is remembered in this browser.", "System follows changes to the device setting.", "Clearing browser storage resets the choice to System."],
+        check: ["The chosen mode is remembered in this browser.", "What’s New uses pure white in Light and Lantern’s dark background in Dark.", "In System, What’s New follows device changes live.", "Clearing browser storage resets the choice to System."],
         shots: [{ id: "account-appearance", persona: "member", path: "/?page=account", ready: role("group", "Appearance"), highlight: ['role=group[name="Appearance"]'], caption: "Appearance settings" }],
       },
     ],

@@ -151,6 +151,32 @@ test('highlights group by publication month across years and keep historical fix
   await expect(page.getByRole('status')).toHaveText('No updates yet.');
 });
 
+test('shared updates follow Account appearance on reload and live device changes in System', async t => {
+  const { page } = await visit(t, async () => [focus]);
+  const body = page.locator('body');
+  const back = page.getByRole('link', { name: 'Back to Lantern' });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/?page=account');
+  await page.getByRole('radio', { name: 'Dark', exact: true }).check();
+  await page.goto('/whats-new#root');
+  await expect(page.getByRole('article')).toBeFocused();
+  await expect(body).toHaveCSS('background-color', 'rgb(16, 31, 44)');
+  await page.reload();
+  await expect(page.getByRole('article')).toHaveCSS('color', 'rgb(228, 237, 245)');
+  await expect(back).toHaveCSS('color', 'rgb(105, 210, 223)');
+  await expect(page.locator('header')).toHaveCSS('border-bottom-color', 'rgb(73, 97, 118)');
+
+  await page.goto('/?page=account');
+  await page.getByRole('radio', { name: 'System', exact: true }).check();
+  await page.getByRole('link', { name: 'What’s new', exact: true }).click();
+  await expect(body).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(body).toHaveCSS('background-color', 'rgb(16, 31, 44)');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(body).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(back).toHaveCSS('color', 'rgb(0, 126, 149)');
+});
+
 test('a full story stays readable on a white phone page when its image is missing', async t => {
   const entry: Announcement = {
     ...focus, action: undefined,
@@ -159,6 +185,8 @@ test('a full story stays readable on a white phone page when its image is missin
     body: [{ type: 'image', index: 0 }, ...focus.body],
   };
   const { page } = await visit(t, async () => [entry]);
+  await page.goto('/?page=account');
+  await page.getByRole('radio', { name: 'Light', exact: true }).check();
   await page.setViewportSize({ width: 320, height: 720 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/whats-new');
@@ -184,15 +212,15 @@ test('dark device preferences retain readable session alerts and retry hover', a
   await page.goto('/whats-new');
   const retry = page.getByRole('button', { name: 'Try again' });
   await retry.hover();
-  await expect(retry).toHaveCSS('background-color', 'rgb(245, 248, 250)');
-  await expect(retry).toHaveCSS('color', 'rgb(25, 51, 78)');
+  await expect(retry).toHaveCSS('background-color', 'rgb(38, 60, 77)');
+  await expect(retry).toHaveCSS('color', 'rgb(228, 237, 245)');
   fail = false;
   await retry.click();
   await expect(page.getByRole('article')).toBeVisible();
   await f.admin.query('UPDATE sessions SET expires_at=now() WHERE user_id=$1', [f.ids.member]);
   await page.evaluate("window.dispatchEvent(new Event('focus'))");
-  await expect(page.getByRole('alert')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(page.getByRole('link', { name: 'Sign in again' })).toHaveCSS('color', 'rgb(0, 117, 138)');
+  await expect(page.getByRole('alert')).toHaveCSS('background-color', 'rgb(28, 48, 65)');
+  await expect(page.getByRole('link', { name: 'Sign in again' })).toHaveCSS('color', 'rgb(105, 210, 223)');
 });
 
 test('authored third-level headings stay below the announcement title', async t => {
