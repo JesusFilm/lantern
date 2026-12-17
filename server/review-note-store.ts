@@ -3,7 +3,7 @@ import { AccessError } from './membership.js';
 import type { PoolClient } from 'pg';
 import type { CoachNote } from '../shared/coach.js';
 
-export async function reviewNotes(client: PoolClient, id: string, requestId?: string) {
+export async function listReviewNotes(client: PoolClient, id: string, requestId?: string) {
   return (
     await client.query<CoachNote>(
       `SELECT n.id,n.author_id AS "authorId",u.name AS "authorName",CASE WHEN n.deleted_at IS NULL THEN n.body ELSE '' END AS body,

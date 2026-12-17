@@ -60,7 +60,7 @@ export async function readAsLead(
     const value = args.name ?? args.email;
     if (Object.keys(args).length !== 1 || typeof value !== 'string' || !value.trim() || value.includes('\0'))
       throw new DepartmentError(400, 'invalid_input', 'Supply one exact name or email.');
-    const members = await findActiveMembers(client, departmentId, 'email' in args ? 'u.email' : 'u.name', value);
+    const members = await findActiveMembers(client, departmentId, 'email' in args ? 'email' : 'name', value);
     return { members };
   }
 

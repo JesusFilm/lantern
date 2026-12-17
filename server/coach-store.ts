@@ -1,4 +1,4 @@
-import { appendReviewNote, reviewNotes } from "./review-note-store.js";
+import { appendReviewNote, listReviewNotes } from "./review-note-store.js";
 import { requestReview } from "./review-request.js";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -46,7 +46,7 @@ export function coachStore(db: Pool) {
           [id],
         )
       ).rows;
-      const notes = await reviewNotes(client, id);
+      const notes = await listReviewNotes(client, id);
       const readIds = (
         await client.query(
           `SELECT x.note_id AS id FROM focus_note_reads x JOIN focus_review_notes n ON n.id=x.note_id JOIN focus_review_requests r ON r.id=n.request_id WHERE r.focus_id::text=$1 AND x.user_id=$2`,

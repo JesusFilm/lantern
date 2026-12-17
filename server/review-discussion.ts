@@ -2,8 +2,8 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { DepartmentError } from './department-lifecycle.js';
 import { requireActiveMember, submittedFocus } from './submitted-focus.js';
-import { reviewNote } from './review-note.js';
-import { reviewNotes, appendReviewNote, ReviewNoteConflict } from './review-note-store.js';
+import { reviewNote as reviewNoteBody } from './review-note.js';
+import { listReviewNotes, appendReviewNote, ReviewNoteConflict } from './review-note-store.js';
 
 const selection = z.strictObject({
   id: z.guid(),
@@ -53,11 +53,11 @@ export async function readDiscussion(client: PoolClient, actor: Reader, args: un
     'SELECT version FROM focus_review_requests WHERE focus_id=$1 ORDER BY version DESC',
     [focus.id],
   );
-  const notes = await reviewNotes(client, focus.id, requestId);
+  const notes = await listReviewNotes(client, focus.id, requestId);
   return { ...focus, requestId, submittedVersions: rows.map((row) => row.version), notes };
 }
 
-const note = selection.extend({ requestId: z.guid(), body: reviewNote, idempotencyKey: z.uuidv4() });
+const note = selection.extend({ requestId: z.guid(), body: reviewNoteBody, idempotencyKey: z.uuidv4() });
 export const postNote = {
   name: 'discussion.postNote',
   description:

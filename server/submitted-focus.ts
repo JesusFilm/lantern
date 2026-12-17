@@ -11,11 +11,12 @@ const activeMembers = `SELECT u.id,u.name,u.email
 export async function findActiveMembers(
   client: PoolClient,
   departmentId: string,
-  field: 'u.email' | 'u.name',
+  field: 'email' | 'name',
   value: string,
 ) {
+  const column = field === 'email' ? 'u.email' : 'u.name';
   const { rows: members } = await client.query<FocusMember>(
-    activeMembers + ` AND lower(btrim(${field}))=lower($2) ORDER BY u.email,u.id`,
+    activeMembers + ` AND lower(btrim(${column}))=lower($2) ORDER BY u.email,u.id`,
     [departmentId, value.trim()],
   );
   return members;
