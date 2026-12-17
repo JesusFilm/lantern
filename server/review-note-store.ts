@@ -35,12 +35,13 @@ export async function appendReviewNote(
 ) {
   const {
     rows: [focus],
-  } = await client.query<{ status: string }>(
-    `SELECT status FROM position_focuses f WHERE id=$1 AND department_id=$2 AND user_id=$3
-       AND ($4 OR EXISTS(SELECT 1 FROM focus_review_requests r WHERE r.focus_id=f.id)) FOR UPDATE`,
-    [id, departmentId, owner, !attempt],
+  } = await client.query<{ status: string; submitted: boolean }>(
+    `SELECT status, EXISTS(SELECT 1 FROM focus_review_requests r WHERE r.focus_id=f.id) AS submitted
+     FROM position_focuses f WHERE id=$1 AND department_id=$2 AND user_id=$3 FOR UPDATE`,
+    [id, departmentId, owner],
   );
-  if (!focus) throw new AccessError(404, 'Position focus not found.');
+  // A lead must not be able to distinguish unsent drafts from missing IDs through MCP.
+  if (!focus || (attempt && !focus.submitted)) throw new AccessError(404, 'Position focus not found.');
   if (attempt) {
     // Check only after resolving access, but before the lock and version rules
     // for a new note. A successful retry never restores a removed note.

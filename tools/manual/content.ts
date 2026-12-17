@@ -1089,7 +1089,7 @@ export const chapters: Chapter[] = [
         items: [
           { title: "Find one account", text: "Use accounts.find with an exact email. Check focusRead, focusWrite, reviewRequest, reviewDiscussion, leadRead and guideRead under agentAccess." },
           { title: "Check the list", text: "Call accounts.list with no arguments. Match the account by ID. A registered person with no grants has six false values. An unused email approval has no row." },
-          { title: "Revoke one grant", text: "With both grants active, revoke reviewDiscussion. Check only it turns false in both reports. Repeat for leadRead. Restore the starting grants." },
+          { title: "Revoke one grant", text: "Start with leadRead and reviewDiscussion active. Revoke reviewDiscussion. Verify only it turns false in both reports. Repeat for leadRead. Restore the starting grants." },
           { title: "Check access", text: "Try both tools as a non-owner. Neither may return account data. A grant alone cannot tell you which permissions a person approved for their agent." },
         ],
       },

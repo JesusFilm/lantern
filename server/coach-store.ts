@@ -1,4 +1,4 @@
-import { appendReviewNote, reviewNotes } from "./review-notes.js";
+import { appendReviewNote, reviewNotes } from "./review-note-store.js";
 import { requestReview } from "./review-request.js";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";

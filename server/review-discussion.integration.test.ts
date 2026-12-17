@@ -504,3 +504,18 @@ test('A concurrent browser resend either follows a single post on the old versio
     ['Any advice?'],
   );
 });
+
+test('Preview includes the selected lead without enrolling the reviewed member’s account', async (t) => {
+  const f = await setup(t, ',review-discussion-mcp=preview,lead-read-mcp=preview');
+  const { review, note } = await submitted(f);
+  await hidden(f.memberClient);
+  const lead = f.leadClient;
+  assert.deepEqual(
+    (await lead.tools()).filter((tool) => tool.name.startsWith('discussion.')).map((tool) => tool.name),
+    [get, post],
+  );
+  await lead.run(post, { ...note, ...review });
+  const current = await lead.run<Discussion>(get, review);
+  assert.equal(current.notes[1]?.authorId, f.lead.id);
+  assert.equal(current.notes[1]?.body, note.body);
+});

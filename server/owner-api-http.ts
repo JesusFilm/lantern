@@ -235,7 +235,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       if (!account) throw new DepartmentError(403, 'access_denied', 'Access denied.');
       requireFeature(features, 'member-focus-mcp', account.email);
       if (!consent.focus && !consent.guide && !consent.lead) {
-        const reads = await eligibleReadScopes(db, account, features, consent.discussion);
+        const reads = await eligibleReadScopes(db, account, features, consent);
         const hint = reads.length === 1 ? (consent.discussion ? reads[0] + ' ' + reviewDiscussionScope : reads[0]) : undefined;
         res.set('WWW-Authenticate', challenge(hint) + ', error="insufficient_scope"');
         if (consent.discussion) throw new DepartmentError(403, 'insufficient_scope',

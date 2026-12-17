@@ -1,4 +1,4 @@
-import { getDiscussion, readDiscussion, postNote, postDiscussionNote } from './review-discussion.js';
+import { discussionDenied, getDiscussion, readDiscussion, postNote, postDiscussionNote } from './review-discussion.js';
 import { leadTools, isLeadAction, readAsLead } from './lead-read.js';
 import { sendForReview, sendTool } from './member-send.js';
 import { cancelRemoval, createDraft, draftTools, updateDraft } from './member-draft.js';
@@ -79,11 +79,11 @@ async function eligibleMember(db: Pool | PoolClient, account: LinkedAccount | nu
 
 // The HTTP adapter uses eligible reads for consent hints only.
 // Discovery and execution still require the actual scope on a verified token.
-export async function eligibleReadScopes(db: Pool, account: LinkedAccount | null, features: FeatureConfig, forDiscussion = false) {
+export async function eligibleReadScopes(db: Pool, account: LinkedAccount | null, features: FeatureConfig, consent: MemberConsent) {
   const member = await eligibleMember(db, account, features);
-  if (!member || (forDiscussion && !member.discussion)) return [];
+  if (!member || (consent.discussion && !member.discussion)) return [];
   return [
-    ...(!forDiscussion && member.grants.guide ? [memberGuideScope] : []),
+    ...(!consent.discussion && member.grants.guide ? [memberGuideScope] : []),
     ...(member.grants.focus ? [memberFocusScope] : []),
     ...(member.lead ? [leadReadScope] : []),
   ];
@@ -148,7 +148,7 @@ export async function memberAccess(
           const current = await memberAuthority(client, await findLinkedAccount(client, subject), features, consent);
           if (!current || current.userId !== userId || current.departmentId !== departmentId
             || !current.tools.some(tool => tool.name === action)) {
-            if (posting) throw new DepartmentError(403, 'discussion_access_required', 'Current discussion access is required.');
+            if (posting) throw discussionDenied();
             if (sending)
               throw new DepartmentError(403, 'review_access_required', 'Current review request access is required.');
             throw new DepartmentError(403, 'draft_access_required', 'Current draft authoring access is required.');
@@ -187,7 +187,7 @@ export async function memberAccess(
       await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
       const current = await memberAuthority(client, await findLinkedAccount(client, subject), features, consent);
       if (!current || current.userId !== userId || current.departmentId !== departmentId || !current.tools.some(tool => tool.name === action)) {
-        if (action === getDiscussion.name) throw new DepartmentError(403, 'discussion_access_required', 'Current discussion access is required.');
+        if (action === getDiscussion.name) throw discussionDenied();
         if (isLeadAction(action)) throw memberReadDenied(leadReadScope);
         throw memberReadDenied(action === 'guide.get' ? memberGuideScope : memberFocusScope);
       }

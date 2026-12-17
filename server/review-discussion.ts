@@ -1,9 +1,9 @@
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { DepartmentError } from './department-lifecycle.js';
-import { requireActiveMember, submittedFocus } from './lead-read.js';
+import { requireActiveMember, submittedFocus } from './submitted-focus.js';
 import { reviewNote } from './review-note.js';
-import { reviewNotes, appendReviewNote, ReviewNoteConflict } from './review-notes.js';
+import { reviewNotes, appendReviewNote, ReviewNoteConflict } from './review-note-store.js';
 
 const selection = z.strictObject({
   id: z.guid(),
@@ -23,13 +23,16 @@ export const getDiscussion = {
 
 type Reader = { userId: string; departmentId: string; ownRead: boolean; leadRead: boolean };
 
+export function discussionDenied() {
+  return new DepartmentError(
+    403,
+    'discussion_access_required',
+    'Current discussion access and the applicable personal or lead read permission are required.',
+  );
+}
+
 async function resolveOwner(client: PoolClient, actor: Reader, memberId?: string) {
-  if (!(memberId ? actor.leadRead : actor.ownRead))
-    throw new DepartmentError(
-      403,
-      'discussion_access_required',
-      'Choose your own focus with personal read access or a member with lead read access.',
-    );
+  if (!(memberId ? actor.leadRead : actor.ownRead)) throw discussionDenied();
   const owner = memberId?.toLowerCase() ?? actor.userId;
   if (memberId) await requireActiveMember(client, actor.departmentId, owner);
   return owner;
@@ -45,13 +48,13 @@ export async function readDiscussion(client: PoolClient, actor: Reader, args: un
     );
   const { id, version, memberId } = input.data;
   const owner = await resolveOwner(client, actor, memberId);
-  const focus = await submittedFocus(client, actor.departmentId, owner, id, version);
+  const { focus, requestId } = await submittedFocus(client, actor.departmentId, owner, id.toLowerCase(), version);
   const { rows } = await client.query<{ version: number }>(
     'SELECT version FROM focus_review_requests WHERE focus_id=$1 ORDER BY version DESC',
     [focus.id],
   );
-  const notes = await reviewNotes(client, focus.id, focus.requestId);
-  return { ...focus, submittedVersions: rows.map((row) => row.version), notes };
+  const notes = await reviewNotes(client, focus.id, requestId);
+  return { ...focus, requestId, submittedVersions: rows.map((row) => row.version), notes };
 }
 
 const note = selection.extend({ requestId: z.guid(), body: reviewNote, idempotencyKey: z.uuidv4() });
