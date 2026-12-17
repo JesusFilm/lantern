@@ -1,4 +1,4 @@
-import { leadReadScope, memberConsent, memberAccess, memberReadDenied, eligibleReadScopes, memberFocusScope, memberGuideScope, memberWriteScope, memberSendScope } from './member-focus-mcp.js';
+import { leadReadScope, reviewDiscussionScope, memberConsent, memberAccess, memberReadDenied, eligibleReadScopes, memberFocusScope, memberGuideScope, memberWriteScope, memberSendScope } from './member-focus-mcp.js';
 import { ownerActionVisible, peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
 import { randomUUID } from 'node:crypto';
 import { DepartmentError, isId, isObject, type DepartmentAction } from './department-lifecycle.js';
@@ -45,6 +45,7 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
   // Hide disabled routes before authentication. linkedOwner checks preview eligibility for the verified account.
   const available = (flag: string) => (features.states.get(flag) ?? 'off') !== 'off';
   const leadEnabled = memberEnabled && available('lead-read-mcp');
+  const discussionEnabled = memberEnabled && available('review-discussion-mcp');
   const sendEnabled = memberEnabled && available('member-send-mcp');
   const draftEnabled = memberEnabled && available('member-draft-mcp');
   const hiddenPaths = peopleActions.filter(name => !ownerActionVisible(name, available)).map(name => peopleTools[name].path);
@@ -194,7 +195,17 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     res.status(204).end();
   });
   router.get(metadataPath, (_req, res) => {
-    res.json({ resource, authorization_servers: [jesusFilmIssuer], scopes_supported: [...(memberEnabled ? [memberFocusScope, memberGuideScope] : []), ...(draftEnabled ? [memberWriteScope] : []), ...(sendEnabled ? [memberSendScope] : []), ...(leadEnabled ? [leadReadScope] : []), ...(ownerEnabled ? [scope] : [])], bearer_methods_supported: ['header'] });
+    res.json({
+      resource, authorization_servers: [jesusFilmIssuer], bearer_methods_supported: ['header'],
+      scopes_supported: [
+        ...(memberEnabled ? [memberFocusScope, memberGuideScope] : []),
+        ...(draftEnabled ? [memberWriteScope] : []),
+        ...(sendEnabled ? [memberSendScope] : []),
+        ...(leadEnabled ? [leadReadScope] : []),
+        ...(discussionEnabled ? [reviewDiscussionScope] : []),
+        ...(ownerEnabled ? [scope] : []),
+      ],
+    });
   });
   router.all(mcpPath, (req, _res, next) => {
     // MCP is independent of cookies and accepts requests from native clients
@@ -224,9 +235,11 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
       if (!account) throw new DepartmentError(403, 'access_denied', 'Access denied.');
       requireFeature(features, 'member-focus-mcp', account.email);
       if (!consent.focus && !consent.guide && !consent.lead) {
-        const reads = await eligibleReadScopes(db, account, features);
-        const hint = reads.length === 1 ? reads[0] : undefined;
+        const reads = await eligibleReadScopes(db, account, features, consent);
+        const hint = reads.length === 1 ? (consent.discussion ? reads[0] + ' ' + reviewDiscussionScope : reads[0]) : undefined;
         res.set('WWW-Authenticate', challenge(hint) + ', error="insufficient_scope"');
+        if (consent.discussion) throw new DepartmentError(403, 'insufficient_scope',
+          'Discussion requires both discussion access and a granted read scope for the selected focus.');
         throw new DepartmentError(403, 'insufficient_scope', reads.includes(leadReadScope)
           ? 'Choose a granted read scope for this connection. Request lantern:lead:read for submitted focuses.'
           : 'Request lantern:guide:read for the Guide or lantern:focus:read for your focuses.');

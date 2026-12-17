@@ -76,3 +76,9 @@ test('objective ideas reach staging testers and stay hidden in production until 
   assert.equal(featureEnabled(resolveFeatureConfig({}, 'stage'), 'objective-ideas', owner), true);
   assert.equal(featureEnabled(resolveFeatureConfig({}, 'production'), 'objective-ideas', owner), false);
 });
+
+test('MCP review discussion defaults on only in staging', () => {
+  for (const environment of ['local', 'stage', 'production'] as const) {
+    assert.equal(featureEnabled(resolveFeatureConfig({}, environment), 'review-discussion-mcp', owner), environment === 'stage');
+  }
+});

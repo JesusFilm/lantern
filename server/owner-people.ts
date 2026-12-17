@@ -7,13 +7,14 @@ const memberFeatures = ['member-focus-mcp'] as const;
 const draftFeatures = [...memberFeatures, 'member-draft-mcp'] as const;
 const sendFeatures = [...memberFeatures, 'member-send-mcp'] as const;
 const leadFeatures = [...memberFeatures, 'lead-read-mcp'] as const;
+const discussionFeatures = [...memberFeatures, 'review-discussion-mcp'] as const;
 interface PeopleTool {
-  requires?: typeof memberFeatures | typeof draftFeatures | typeof sendFeatures | typeof leadFeatures;
+  requires?: typeof memberFeatures | typeof draftFeatures | typeof sendFeatures | typeof leadFeatures | typeof discussionFeatures;
   method: 'get' | 'post' | 'put' | 'delete';
   path: string;
   fields: readonly string[];
   grant?: {
-    table: 'focus_read_grants' | 'guide_read_grants' | 'focus_write_grants' | 'review_request_grants' | 'lead_read_grants';
+    table: 'focus_read_grants' | 'guide_read_grants' | 'focus_write_grants' | 'review_request_grants' | 'lead_read_grants' | 'review_discussion_grants';
     operation: 'list' | 'grant' | 'revoke';
   };
   description: string;
@@ -91,6 +92,24 @@ export const peopleTools = {
     grant: { table: 'lead_read_grants', operation: 'revoke' },
     method: 'delete', path: '/api/v1/agent-access/lead-read/:id', fields: ['id'],
     description: 'Revoke career lead read access for an account.',
+  },
+  'agentAccess.listReviewDiscussion': {
+    requires: discussionFeatures,
+    grant: { table: 'review_discussion_grants', operation: 'list' },
+    method: 'get', path: '/api/v1/agent-access/review-discussion', fields: [],
+    description: 'List active account grants for reading and posting review notes.',
+  },
+  'agentAccess.grantReviewDiscussion': {
+    requires: discussionFeatures,
+    grant: { table: 'review_discussion_grants', operation: 'grant' },
+    method: 'put', path: '/api/v1/agent-access/review-discussion/:id', fields: ['id'],
+    description: 'Allow an account to read and post review notes through MCP with its own focus or career lead read permission.',
+  },
+  'agentAccess.revokeReviewDiscussion': {
+    requires: discussionFeatures,
+    grant: { table: 'review_discussion_grants', operation: 'revoke' },
+    method: 'delete', path: '/api/v1/agent-access/review-discussion/:id', fields: ['id'],
+    description: 'Revoke MCP discussion access for an account.',
   },
   'agentAccess.listGuideRead': {
     requires: memberFeatures,
@@ -201,7 +220,7 @@ type AccountView = {
   revision: number;
   suspended: boolean;
   approved: boolean;
-  agentAccess?: { focusRead: boolean; guideRead: boolean; focusWrite: boolean; reviewRequest: boolean; leadRead: boolean };
+  agentAccess?: { focusRead: boolean; guideRead: boolean; focusWrite: boolean; reviewRequest: boolean; leadRead: boolean; reviewDiscussion: boolean };
 };
 
 const accountColumns = `u.id, u.name, lower(btrim(u.email)) AS email,
@@ -216,6 +235,7 @@ const agentAccessColumn = `json_build_object(
   'focusRead', EXISTS (SELECT 1 FROM focus_read_grants WHERE account_id=u.id AND revoked_at IS NULL),
   'focusWrite', EXISTS (SELECT 1 FROM focus_write_grants WHERE account_id=u.id AND revoked_at IS NULL),
   'leadRead', EXISTS (SELECT 1 FROM lead_read_grants WHERE account_id=u.id AND revoked_at IS NULL),
+  'reviewDiscussion', EXISTS (SELECT 1 FROM review_discussion_grants WHERE account_id=u.id AND revoked_at IS NULL),
   'reviewRequest', EXISTS (SELECT 1 FROM review_request_grants WHERE account_id=u.id AND revoked_at IS NULL),
   'guideRead', EXISTS (SELECT 1 FROM guide_read_grants WHERE account_id=u.id AND revoked_at IS NULL)
 ) AS "agentAccess"`;

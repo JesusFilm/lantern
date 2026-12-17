@@ -89,6 +89,8 @@ Before confirmation, the owner and career lead can add review notes and soft-del
 
 Current behavior: notes remain attached to the requested version they discuss. Earlier notes remain visible with their earlier draft after a new request and after confirmation. If someone starts a note on one request and a newer request arrives before it is submitted, Lantern rejects that stale submission and retains the typed text; it does not move the note to the new request. A newly started note can be submitted against the current request. See the [browser workflow](../../server/coach.browser.test.ts) and [request-version checks](../../server/coach-store.ts); the cited owner decision does not specifically decide this concurrency behavior.
 
+[MCP discussion](../api/member-focus-reads.md#exchange-notes) under [#368](https://github.com/JesusFilm/lantern/issues/368) follows the same selection and confirmation rules. Reading or adding notes to an existing request requires explicit discussion access in addition to the relevant focus read permission. The initial note sent with a new request remains part of [Send](../api/member-focus-reads.md#send-for-review). Suggestions and replies are notes on the selected submission. Neither changes the draft or records agreement. Removing a note remains a browser action.
+
 Rationale (inferred): the review retains a history of the discussion without allowing a participant to rewrite another's contribution.
 
 ### RC-12 Two full cycles per year

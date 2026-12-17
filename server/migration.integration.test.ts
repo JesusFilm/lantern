@@ -32,7 +32,7 @@ test('empty schema is unready; concurrent and repeated migrations preserve opera
 async function restoreChangelog(db: ReturnType<typeof createDatabase>) {
   await db.query('DELETE FROM schema_migrations WHERE version IN (19,20,22,24)');
   await migrate(db);
-  await db.query('DROP TABLE IF EXISTS lead_read_grants,review_request_grants; DELETE FROM schema_migrations WHERE version IN (32,33,34)');
+  await db.query('ALTER TABLE focus_review_notes DROP COLUMN idempotency_key; DROP TABLE IF EXISTS review_discussion_grants,lead_read_grants,review_request_grants; DELETE FROM schema_migrations WHERE version IN (32,33,34,35)');
 }
 
 test('schema 22 and Slack schema 23 installations upgrade without retaining the changelog',async()=>{
@@ -62,7 +62,7 @@ test('schema 22 and Slack schema 23 installations upgrade without retaining the 
   await assert.rejects(assertSchemaReady(db));
   await Promise.all([migrate(db),migrate(db)]);
   await assertSchemaReady(db);
-  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25},{version:26},{version:27},{version:28},{version:29},{version:30},{version:31},{version:32},{version:33},{version:34}]);
+  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25},{version:26},{version:27},{version:28},{version:29},{version:30},{version:31},{version:32},{version:33},{version:34},{version:35}]);
   assert.equal((await db.query("SELECT to_regclass('changelog_products') AS products")).rows[0].products,null);
   await db.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
  } finally {await db.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}
@@ -372,7 +372,7 @@ test('schema 32 retires changelog after availability without losing its data or 
   assert.deepEqual((await db.query(`SELECT to_regclass('changelog_entries') AS entries,
     to_regclass('changelog_products') AS products`)).rows, [{entries:null, products:null}]);
   assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 31 ORDER BY version')).rows,
-    [{version:31},{version:32},{version:33},{version:34}]);
+    [{version:31},{version:32},{version:33},{version:34},{version:35}]);
   assert.deepEqual((await f.runtime.query('SELECT id FROM availability_tokens')).rows, [{id:token}]);
   assert.equal((await f.runtime.query('UPDATE availability_tokens SET revoked_at=now() WHERE id=$1', [token])).rowCount, 1);
   await assert.rejects(f.runtime.query('DELETE FROM availability_tokens'), {code:'42501'});
@@ -383,7 +383,7 @@ test('schema 33 keeps availability and existing grants, and starts with no deleg
   t.after(f.close);
   const db = f.migration;
   await migrate(db, f.roles);
-  await db.query('DROP TABLE IF EXISTS lead_read_grants,review_request_grants; DELETE FROM schema_migrations WHERE version IN (33,34)');
+  await db.query('ALTER TABLE focus_review_notes DROP COLUMN idempotency_key; DROP TABLE IF EXISTS review_discussion_grants,lead_read_grants,review_request_grants; DELETE FROM schema_migrations WHERE version IN (33,34,35)');
   assert.equal((await db.query('SELECT max(version) AS version FROM schema_migrations')).rows[0].version, 32);
   const department = randomUUID(), account = randomUUID();
   await f.admin.query("INSERT INTO departments(id,name) VALUES($1,'Availability')", [department]);
@@ -432,7 +432,7 @@ test('schema 34 adds no implicit lead access and preserves Send across a failed 
   t.after(f.close);
   const db = f.migration;
   await migrate(db, f.roles);
-  await db.query('DROP TABLE IF EXISTS lead_read_grants; DELETE FROM schema_migrations WHERE version=34');
+  await db.query('ALTER TABLE focus_review_notes DROP COLUMN idempotency_key; DROP TABLE IF EXISTS review_discussion_grants,lead_read_grants; DELETE FROM schema_migrations WHERE version IN (34,35)');
   const account = randomUUID();
   await f.admin.query("INSERT INTO users(id,google_sub,name,email) VALUES($1,'jesusfilm:lead','Lead','lead@example.test')", [account]);
   await f.runtime.query('INSERT INTO review_request_grants(account_id,granted_by) VALUES($1,$1)', [account]);
@@ -455,4 +455,66 @@ test('schema 34 adds no implicit lead access and preserves Send across a failed 
   await f.runtime.query('UPDATE lead_read_grants SET revoked_by=$1,revoked_at=now() WHERE account_id=$1', [account]);
   await grant();
   assert.equal((await f.runtime.query('SELECT * FROM lead_read_grants')).rowCount, 2);
+});
+
+test('schema 35 preserves Lead grants and creates no discussion access on upgrade or retry', async t => {
+  const f = await privilegeFixture();
+  t.after(f.close);
+  const db = f.migration;
+  await migrate(db, f.roles);
+  await db.query('ALTER TABLE focus_review_notes DROP COLUMN idempotency_key; DROP TABLE IF EXISTS review_discussion_grants; DELETE FROM schema_migrations WHERE version=35');
+  const account = randomUUID();
+  await f.admin.query("INSERT INTO users(id,google_sub,name,email) VALUES($1,'jesusfilm:lead','Lead','lead@example.test')", [account]);
+  await f.runtime.query('INSERT INTO lead_read_grants(account_id,granted_by) VALUES($1,$1)', [account]);
+  const grants = async () => (await f.runtime.query('SELECT * FROM lead_read_grants')).rows;
+  const before = await grants();
+  await assert.rejects(assertSchemaReady(f.runtime), /Required migration is missing/);
+  // Fail at the last DDL statement. Neither the grant table nor the new column can survive.
+  await db.query('CREATE TABLE review_note_retry_key(id integer)');
+  await assert.rejects(migrate(db, f.roles), {code:'42P07'});
+  assert.equal((await db.query("SELECT to_regclass('review_discussion_grants') AS grants")).rows[0].grants, null);
+  assert.equal((await db.query('SELECT max(version) AS version FROM schema_migrations')).rows[0].version, 34);
+  assert.deepEqual(await grants(), before);
+  await assert.rejects(db.query('SELECT idempotency_key FROM focus_review_notes'), {code:'42703'});
+  await db.query('DROP TABLE review_note_retry_key');
+  await Promise.all([migrate(db, f.roles), migrate(db, f.roles)]);
+  await assertSchemaReady(f.runtime);
+  assert.deepEqual(await grants(), before);
+  assert.equal((await f.runtime.query('SELECT * FROM review_discussion_grants')).rowCount, 0);
+  const grant = () => f.runtime.query('INSERT INTO review_discussion_grants(account_id,granted_by) VALUES($1,$1)', [account]);
+  await grant();
+  await assert.rejects(grant(), {code:'23505'});
+  await f.runtime.query('UPDATE review_discussion_grants SET revoked_by=$1,revoked_at=now() WHERE account_id=$1', [account]);
+  await grant();
+  assert.equal((await f.runtime.query('SELECT * FROM review_discussion_grants')).rowCount, 2);
+});
+
+test('schema 35 preserves existing notes and reserves retry keys by author even after soft deletion', async t => {
+  const f = await privilegeFixture();
+  t.after(f.close);
+  await migrate(f.migration, f.roles);
+  await f.migration.query(`ALTER TABLE focus_review_notes DROP COLUMN IF EXISTS idempotency_key;
+    DROP TABLE review_discussion_grants; DELETE FROM schema_migrations WHERE version=35`);
+  const author = randomUUID(), other = randomUUID(), department = randomUUID(), focus = randomUUID(), request = randomUUID();
+  await f.admin.query(`INSERT INTO users(id,google_sub,email,name) VALUES
+    ($1,'jesusfilm:member','member@example.test','Member'),($2,'jesusfilm:lead','lead@example.test','Lead')`, [author,other]);
+  await f.admin.query("INSERT INTO departments(id,name) VALUES($1,'Support')", [department]);
+  await f.runtime.query(`INSERT INTO position_focuses(id,user_id,department_id,title,period_start,period_end)
+    VALUES($1,$2,$3,'Existing focus','2026-01-01','2026-12-31')`, [focus,author,department]);
+  await f.runtime.query("INSERT INTO focus_review_requests(id,focus_id,version,document) VALUES($1,$2,1,'{}')", [request,focus]);
+  const oldWriter = () => f.runtime.query("INSERT INTO focus_review_notes(id,request_id,author_id,body) VALUES($1,$2,$3,'Browser')",
+    [randomUUID(),request,author]);
+  await oldWriter();
+  await migrate(f.migration, f.roles);
+  await oldWriter();
+  assert.equal((await f.runtime.query("SELECT id FROM focus_review_notes WHERE body='Browser' AND idempotency_key IS NULL")).rowCount, 2);
+  const key = randomUUID();
+  const insert = (id: string) => f.runtime.query(`INSERT INTO focus_review_notes(id,request_id,author_id,body,idempotency_key)
+    VALUES($1,$2,$3,'Agent',$4) RETURNING id`, [randomUUID(),request,id,key]);
+  const note = (await insert(author)).rows[0].id;
+  await assert.rejects(insert(author), {code:'23505'});
+  await f.runtime.query('UPDATE focus_review_notes SET deleted_at=now() WHERE id=$1', [note]);
+  await assert.rejects(insert(author), {code:'23505'});
+  await insert(other);
+  await assert.rejects(f.runtime.query('UPDATE focus_review_notes SET idempotency_key=NULL'), {code:'42501'});
 });
