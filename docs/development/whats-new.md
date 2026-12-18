@@ -14,14 +14,18 @@ Leave fixes out for now. The v1 format still recognises `fix` for compatibility.
 
 ## Write a complete entry
 
-The [monthly timeline](../plans/whats-new-highlights.md) shows every entry in full using the reader’s appearance setting. Check that illustrations work against both white and dark backgrounds. Members read the benefit, story and illustrations together.
+The [monthly timeline](../plans/whats-new-highlights.md) shows every entry in full using the reader’s appearance setting. Members read the benefit, story and illustrations together.
 
 Write a warm invitation to discover something useful. Give members a reason to care and a sense of what they might try or share with their team. Use natural, conversational language and restrained enthusiasm. Keep claims specific and grounded in what shipped; avoid hype and a dry inventory of changes.
 
-1. **Title.** For a new feature (`feature`), start with **Introducing:** followed by a catchy, concise name or explanation of the feature, such as “Introducing: What’s New”. For an improvement, name the task in the member’s words, such as “Look back at last week.” The page supplies the type and date. Quote YAML titles containing a colon followed by a space.
+1. **Title.** Keep it short and name what members can do or what gets easier. Try “Catch up on what’s new in Lantern” for a feature or “Browse updates by month” for an improvement. **Introducing:** is optional when the launch itself is worth highlighting. The page supplies the type and date. Quote YAML titles containing a colon followed by a space.
 2. **Summary.** Add one sentence explaining the payoff. “See where you left off last Friday as you plan this week.” Avoid repeating the title or listing implementation changes.
-3. **Body and images.** Tell the short story of what members can enjoy or do more easily. Include steps only when they help someone use the change; an announcement does not need to read like a manual. When instructions are useful, keep them brief, use visible control names and place each full illustration next to the detail it explains. Use multiple screenshots when a feature or improvement spans several screens and showing them helps members understand it. Prefer full-width desktop screenshots; use mobile screenshots when the change is specific to mobile. Describe the important detail in each image’s alt text.
+3. **Body and images.** Tell the short story of what members can do more easily. Include steps only when they help someone use the change. Keep them brief, use visible control names and place each illustration next to the detail it explains. Use multiple screenshots when showing the steps makes the change clearer. Prefer full-width desktop screenshots. A tighter crop or phone view can help readers compare details at a glance. Describe the important detail in each image’s alt text.
 4. **Optional CTA.** Finish with one labelled action when there is a useful destination where members can try the change. Use specific labels such as **Open My week**, **Open the Guide** or **Open Account**. Omit the entire action when there is no useful destination. Confirm that the intended readers can access the linked feature.
+
+For improvements, give first-time readers a point of reference. Show the task before and after the change, using the same examples in both screenshots when possible. Skip vague openings like “We’ve refreshed”. Say what changed directly.
+
+> Before, you had to check each date in one long list. Now you can scan the month headings to find an earlier update.
 
 The page shows the whole story immediately. Authors do not supply teaser copy, a thumbnail, “See how” or “Show less”.
 
@@ -78,18 +82,47 @@ Use paragraphs, headings, lists, emphasis and links. Put each image on a separat
 
 Use the [local test setup](testing.md#run-locally), including PostgreSQL and pinned Chromium. For a text-only entry, go straight to validation.
 
-1. Register your entry ID in [the scene registry](../../tools/manual/whats-new-scenes.ts). Each shot needs a unique slug (`collapsed` produces `collapsed.webp`), a fictional persona and a `ready` locator visible at the intended step. Use `act` for interactions. Capture the full desktop viewport width by default, and choose a phone viewport for changes specific to mobile. Register separate shots for useful steps across screens or longer pages. Use [a crop](manual.md#reliable-screenshots) when it makes an important detail clearer. The fictional feed in [the manual world](../../tools/manual/world.ts) keeps screenshots of What’s New independent of the published images.
+1. Register your entry ID in [the scene registry](../../tools/manual/whats-new-scenes.ts). Each shot needs a unique slug (`collapsed` produces `collapsed.webp`), a fictional persona and a `ready` locator visible at the intended step. Use `act` for interactions. Capture the full desktop viewport width by default. Choose a phone viewport for mobile changes or when it makes a comparison easier to read. Register separate shots for useful steps across screens or longer pages. Use [a crop](manual.md#reliable-screenshots) when it makes an important detail clearer. The fictional feed in [the manual world](../../tools/manual/world.ts) keeps screenshots of What’s New independent of the published images.
 2. Run `npm run whats-new:capture -- collapsible-sidebar`, substituting your ID. This works before the images exist. If a scene fails, check the ID, the target element and the fixture data. Fix the scene and rerun the whole entry.
 3. Inspect each WebP beside the Markdown. Check phone and desktop legibility, framing, alt text and public safety. If a file exceeds 500 KiB, tighten the crop or split the illustration into steps. For an intentional correction, append `--overwrite` after the ID. Review all replaced files in that entry. Preserve historical images when the interface changes.
 
+For a historical comparison, record both revisions, the shared fictional data and the crop for each image. Keep the original files when the live interface changes.
+
+<details>
+<summary>Reproduce the two phone screenshots in “Browse updates by month”</summary>
+
+The current `monthly-product-updates` scene captures the original desktop view only. To recreate the phone images, use separate disposable copies of the revisions below with the local test setup. Leave the published files untouched.
+
+1. In each copy, keep the two posts in `tools/manual/world.ts` with their existing IDs, types, dates and titles. Set both image lists to `[]`, remove any action and give each post a single Markdown body block.
+
+   | Post ID | Summary | Markdown body |
+   | --- | --- | --- |
+   | `weekly-goals` | Keep your weekly goals in view. | `Open **My week** and choose **Goals**.` |
+   | `appearance` | Read comfortably, day or night. | `In **Account**, select **Light** or **Dark**.` |
+
+2. Set the phone’s `deviceScaleFactor` to `1` in `tools/manual/capture.ts`. In `tools/manual/whats-new-scenes.ts`, register a single `monthly-product-updates` shot for the member at `/whats-new` with `device: "phone"`, `ready: page => page.locator("#appearance")` and `mode: { kind: "viewport", keepScroll: true }`. In `act`, wait for `#appearance` and `document.fonts.ready`, resize the viewport and scroll to the vertical offset below.
+
+   | Revision | Shot ID | Viewport | Scroll Y |
+   | --- | --- | --- | --- |
+   | `6d3ab729` | `dated-list` | 390 × 301 | 119 |
+   | `3a49b84` | `month-headings` | 390 × 412 | 140 |
+
+3. The earlier revision predates the post. Copy `whats-new/monthly-product-updates/index.md` from the later revision into the same path in the earlier copy. Run `npm run whats-new:capture -- monthly-product-updates` in each copy and compare the resulting WebPs with the published pair.
+
+</details>
+
 ## Validate and submit
 
-Run `npm run whats-new:check` and `npm run build`. Fix any file-specific errors. Compare the page, `/whats-new.json` and direct image URLs as an active member. Read the title and summary together at phone width. Select the title to copy its link and confirm the Link copied chip. Open the copied link, reload and try the action. Check the entire entry in the monthly timeline, including full images and any optional action. A signed-out visitor should enter sign-in from the page and receive 401 for the feed and images.
+Run `npm run whats-new:check` and `npm run build`. Fix any file-specific errors. As the author, check the finished post in Lantern before submitting it.
+
+1. In **Account → Appearance**, choose **Light**, open **What’s new** and read the whole post on desktop and at phone width. Repeat in **Dark**. Check that the title and summary read well together and that links and any action stand out in both modes.
+2. Check each screenshot, banner and illustration against both page backgrounds. Images keep their original colours. Make sure labels stay legible, edges and transparent areas look intentional, and the detail you want readers to notice is clear on a phone.
+3. As an active member, compare the page, `/whats-new.json` and direct image URLs. Select the title to copy its link and confirm the **Link copied** chip. Open the copied link, reload and try any action. A signed-out visitor should enter sign-in from the page and receive 401 for the feed and images.
 
 Regenerate and check the [QA manual](manual.md) separately. Commit the Markdown and any scene and reviewed WebPs together and report the checks in the PR. CI validates existing images without replacing them.
 
 ## Visibility and dates
 
-Members can choose **What’s new** above the sidebar collapse control or in the phone menu. Share `/whats-new` or `/whats-new#<id>` directly. There is no rollout flag or preview audience. All active signed-in members across departments see the same updates. Confirm the destination is available to the intended readers. Its own permissions and feature settings still apply. Turning off the linked feature leaves the announcement visible.
+Members can choose **What’s new** near the bottom of the sidebar. On phones, navigation is visible directly or behind **Open menu** when `sidebar-collapse` is enabled. Share `/whats-new` or `/whats-new#<id>` directly. There is no rollout flag or preview audience for What’s New. All active signed-in members across departments see the same updates. Confirm the destination is available to the intended readers. Its own permissions and feature settings still apply. Turning off the linked feature leaves the announcement visible.
 
 The capture command writes local files. Deployment publishes the entry. The Markdown date controls display and newest-first ordering, with ties sorted by ID ascending. A future date does not delay publication. Preserve the date and ID for corrections. To withdraw an entry, remove its folder and deploy. To restore it, recover that folder from Git, including its original images, ID and date, then redeploy.

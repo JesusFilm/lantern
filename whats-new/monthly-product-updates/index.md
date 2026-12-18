@@ -1,13 +1,15 @@
 ---
 id: monthly-product-updates
-title: Find something new to try
+title: Browse updates by month
 date: 2026-12-16
 type: improvement
-summary: We’ve refreshed What’s New to make useful changes easier to discover.
+summary: Find an earlier post even if you only remember the month.
 ---
 
-Catch up on what’s changed at your own pace. What’s New now groups updates by month, with the full story and screenshots together as you scroll.
+**Before**, you had to scan individual dates as you scrolled through one long list.
 
-![The desktop What’s New page groups updates under November and October, with the complete Plan your week announcement and its Open My week link visible.](monthly-timeline-desktop.webp)
+![A single list shows Plan your week on 2 November and Choose a reading theme on 26 October, with no month headings.](dated-list.webp)
 
-When an update includes a link to the feature, you can go straight there. Select an update’s title to copy a direct link to return to later.
+**Now**, updates are grouped by month. Here, **Choose a reading theme** sits under **October 2026**.
+
+![The same posts under separate November 2026 and October 2026 headings, with Choose a reading theme under October.](month-headings.webp)
