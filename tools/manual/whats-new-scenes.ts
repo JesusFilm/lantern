@@ -3,6 +3,8 @@ import type { Shot } from "./manual.js";
 // Each id becomes a filename stem beside the announcement's index.md.
 export type AnnouncementShot = Pick<Shot, "id" | "persona" | "device" | "path" | "ready" | "act" | "mode">;
 
+const whatsNewLink: AnnouncementShot["ready"] = page => page.getByRole("link", { name: "What’s new" });
+
 export const announcementScenes: ReadonlyMap<string, AnnouncementShot[]> = new Map([
   ["introducing-whats-new", [{
     id: "sidebar",
@@ -10,14 +12,14 @@ export const announcementScenes: ReadonlyMap<string, AnnouncementShot[]> = new M
     act: async (page) => {
       // Frame the link with the controls at the foot of the desktop sidebar.
       await page.setViewportSize({ width: 1440, height: 188 });
-      await page.getByRole("link", { name: "What’s new" }).focus();
+      await whatsNewLink(page).focus();
       await page.locator(".sidebar").evaluate(sidebar => sidebar.scrollTo(0, sidebar.scrollHeight));
     },
-    ready: (page) => page.getByRole("link", { name: "What’s new" }),
+    ready: whatsNewLink,
     mode: { kind: "viewport", crop: ".sidebar", cropPadding: 0 },
   }]],
-  // Only the original desktop shot is repeatable here. The comparison uses
-  // matching phone captures from before (6d3ab729) and after (3a49b84) grouping.
+  // Original desktop image only. See docs/development/whats-new.md for the
+  // two historical clients and fixtures used for the phone comparison.
   ["monthly-product-updates", [{
     id: "monthly-timeline-desktop",
     persona: "member",

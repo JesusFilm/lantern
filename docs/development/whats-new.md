@@ -86,6 +86,31 @@ Use the [local test setup](testing.md#run-locally), including PostgreSQL and pin
 2. Run `npm run whats-new:capture -- collapsible-sidebar`, substituting your ID. This works before the images exist. If a scene fails, check the ID, the target element and the fixture data. Fix the scene and rerun the whole entry.
 3. Inspect each WebP beside the Markdown. Check phone and desktop legibility, framing, alt text and public safety. If a file exceeds 500 KiB, tighten the crop or split the illustration into steps. For an intentional correction, append `--overwrite` after the ID. Review all replaced files in that entry. Preserve historical images when the interface changes.
 
+For a historical comparison, record both revisions, the shared fictional data and the crop for each image. Keep the original files when the live interface changes.
+
+<details>
+<summary>Reproduce the two phone screenshots in “Browse updates by month”</summary>
+
+The current `monthly-product-updates` scene captures the original desktop view only. To recreate the phone images, use separate disposable copies of the revisions below with the local test setup. Leave the published files untouched.
+
+1. In each copy, keep the two posts in `tools/manual/world.ts` with their existing IDs, types, dates and titles. Set both image lists to `[]`, remove any action and give each post a single Markdown body block.
+
+   | Post ID | Summary | Markdown body |
+   | --- | --- | --- |
+   | `weekly-goals` | Keep your weekly goals in view. | `Open **My week** and choose **Goals**.` |
+   | `appearance` | Read comfortably, day or night. | `In **Account**, select **Light** or **Dark**.` |
+
+2. Set the phone’s `deviceScaleFactor` to `1` in `tools/manual/capture.ts`. In `tools/manual/whats-new-scenes.ts`, register a single `monthly-product-updates` shot for the member at `/whats-new` with `device: "phone"`, `ready: page => page.locator("#appearance")` and `mode: { kind: "viewport", keepScroll: true }`. In `act`, wait for `#appearance` and `document.fonts.ready`, resize the viewport and scroll to the vertical offset below.
+
+   | Revision | Shot ID | Viewport | Scroll Y |
+   | --- | --- | --- | --- |
+   | `6d3ab729` | `dated-list` | 390 × 301 | 119 |
+   | `3a49b84` | `month-headings` | 390 × 412 | 140 |
+
+3. The earlier revision predates the post. Copy `whats-new/monthly-product-updates/index.md` from the later revision into the same path in the earlier copy. Run `npm run whats-new:capture -- monthly-product-updates` in each copy and compare the resulting WebPs with the published pair.
+
+</details>
+
 ## Validate and submit
 
 Run `npm run whats-new:check` and `npm run build`. Fix any file-specific errors. As the author, check the finished post in Lantern before submitting it.
@@ -98,6 +123,6 @@ Regenerate and check the [QA manual](manual.md) separately. Commit the Markdown 
 
 ## Visibility and dates
 
-Members can choose **What’s new** above the sidebar collapse control or in the phone menu. Share `/whats-new` or `/whats-new#<id>` directly. There is no rollout flag or preview audience. All active signed-in members across departments see the same updates. Confirm the destination is available to the intended readers. Its own permissions and feature settings still apply. Turning off the linked feature leaves the announcement visible.
+Members can choose **What’s new** near the bottom of the sidebar. On phones, navigation is visible directly or behind **Open menu** when `sidebar-collapse` is enabled. Share `/whats-new` or `/whats-new#<id>` directly. There is no rollout flag or preview audience for What’s New. All active signed-in members across departments see the same updates. Confirm the destination is available to the intended readers. Its own permissions and feature settings still apply. Turning off the linked feature leaves the announcement visible.
 
 The capture command writes local files. Deployment publishes the entry. The Markdown date controls display and newest-first ordering, with ties sorted by ID ascending. A future date does not delay publication. Preserve the date and ID for corrections. To withdraw an entry, remove its folder and deploy. To restore it, recover that folder from Git, including its original images, ID and date, then redeploy.

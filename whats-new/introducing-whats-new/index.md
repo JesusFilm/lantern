@@ -18,4 +18,4 @@ If you arrived through a shared link, select **Back to Lantern** at the top of t
 
 ![The What’s new link and its sparkle icon highlighted near the bottom of the sidebar, above the member profile.](sidebar.webp)
 
-On your phone, open the menu and choose **What’s new**.
+On your phone, tap **What’s new**. If you see a menu button, tap it first.
