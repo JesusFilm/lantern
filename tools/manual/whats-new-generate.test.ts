@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildCatalogue } from "../../server/whats-new-catalogue.js";
+import sharp from "sharp";
 import { watch } from "node:fs";
 import { readSource } from "./whats-new-source.js";
 import { generateAnnouncement } from "./whats-new-generate.js";
@@ -13,9 +13,16 @@ async function fixture(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), "lantern-pr-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, "whats-new"));
-  await writeFile(join(root, "package.json"), JSON.stringify({ scripts: { "whats-new:check": "node --import tsx server/check-whats-new.ts" } }));
-  for (const name of ["server", "node_modules"]) await symlink(join(process.cwd(), name), join(root, name));
   return root;
+}
+
+async function readBrief(t: TestContext, directory: string) {
+  assert.ok(directory.startsWith(join(tmpdir(), "lantern-brief-")));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const brief = JSON.parse(await readFile(join(directory, "brief.json"), "utf8"));
+  assert.deepEqual((await readdir(directory)).sort(), ["brief.json", brief.screenshot.file].sort());
+  assert.equal((await sharp(join(directory, brief.screenshot.file)).metadata()).format, "webp");
+  return brief;
 }
 
 const appearance = {
@@ -25,24 +32,30 @@ const appearance = {
   added: ['<h2>Appearance</h2>'],
 };
 
-test("a past PR uses current fictional controls, preserves its chosen date and refuses a rerun", async t => {
+test("a past PR uses current fictional controls, produces only private evidence and protects published entries", async t => {
   const root = await fixture(t);
   const created: string[] = [];
   const watcher = watch(root, (_, file) => { if (file) created.push(file); });
   t.after(() => watcher.close());
   const args = ["--pr", "78", "--date", "2027-03-02"];
   const report = await generateAnnouncement(args, root, async () => appearance);
-  const [entry] = await buildCatalogue(join(root, "whats-new"));
-  assert.equal(entry!.id, "pr-78");
-  assert.equal(entry!.date, "2027-03-02");
-  assert.match(entry!.summary, /Light, Dark or System/);
-  assert.equal(entry!.action?.url, "/?page=account");
-  assert.match(entry!.images[0]!.alt, /Appearance/);
-  assert.match(entry!.images[0]!.alt, /Light.*Dark.*System/);
-  assert.doesNotMatch(JSON.stringify(entry), /example.test|①|department lists/);
-  assert.match(report, /a{40}/);
-  const image = join(root, "whats-new/pr-78/account-appearance.webp");
-  const before = await readFile(image);
+  const brief = await readBrief(t, report);
+  assert.deepEqual(await readdir(join(root, "whats-new")), []);
+  assert.equal(brief.date, "2027-03-02");
+  assert.equal(brief.control, "Appearance");
+  assert.match(brief.qa.summary, /Light, Dark or System/);
+  assert.ok(brief.qa.steps.length);
+  assert.equal(brief.destination, "/?page=account");
+  assert.match(brief.screenshot.description, /Appearance.*Light.*Dark.*System/);
+  assert.doesNotMatch(JSON.stringify(brief), /example.test|department lists/);
+  assert.equal(brief.type, undefined);
+  assert.equal(brief.title, undefined);
+  assert.equal(brief.pr.revision, appearance.revision);
+  const previous = join(root, "whats-new/pr-78");
+  await mkdir(previous);
+  const image = join(previous, "account-appearance.webp");
+  const before = Buffer.from("historical");
+  await writeFile(image, before);
   await assert.rejects(generateAnnouncement(args, root, async () => appearance), /exists/);
   assert.deepEqual(await readFile(image), before);
   assert.ok(!created.some(file => file.startsWith(".draft-")), "staged images must stay outside the dev server root");
@@ -54,7 +67,7 @@ test("open PR uses only the reviewed local head and exercises the proposed UI", 
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   git("init", "-q");
   const commit = () => {
-    git("add", "client", "server");
+    git("add", "client");
     git("-c", "user.name=Fixture", "-c", "user.email=test@example.test", "commit", "-qm", "fixture");
     return git("rev-parse", "HEAD");
   };
@@ -69,11 +82,11 @@ test("open PR uses only the reviewed local head and exercises the proposed UI", 
     head: { sha: head }, base: { sha: base },
   }));
   const report = await generateAnnouncement(["--pr", "412"], root, source);
-  assert.match(report, new RegExp("OPEN PR #412 at " + head));
-  const [draft] = await buildCatalogue(join(root, "whats-new"));
-  assert.equal(draft!.id, "pr-412");
-  assert.equal(draft!.images[0]!.filename, "whats-new.webp");
-  assert.doesNotMatch(draft!.summary, /flag/);
+  const brief = await readBrief(t, report);
+  assert.deepEqual(brief.pr, { number: 412, state: "OPEN", revision: head });
+  assert.equal(brief.uiRevision, head);
+  assert.equal(brief.screenshot.file, "whats-new.webp");
+  assert.doesNotMatch(brief.qa.summary, /flag/);
   await writeFile(path, "<main/>");
   await assert.rejects(source(), /checkout/);
   await writeFile(path, '<h1 className="new-layout">What’s New in Lantern</h1>');

@@ -7,7 +7,7 @@ import sharp from "sharp";
 import { build } from "vite";
 import { launchOptions } from "./capture.js";
 import { photograph } from "./photograph.js";
-import { announcementScenes } from "./whats-new-scenes.js";
+import { announcementScenes, type AnnouncementShot } from "./whats-new-scenes.js";
 import { startWorld, type ManualWorld } from "./world.js";
 
 function checkEntry(entry: string) {
@@ -70,6 +70,10 @@ export async function captureAnnouncement(args: string[], root: string, scenes =
   const overwrite = option === "--overwrite";
   checkEntry(entry);
   for (const name of names) existingImage(join(entry, name + ".webp"), overwrite);
+  publish(entry, await captureImages(shots), overwrite);
+}
+
+export async function captureImages(shots: readonly AnnouncementShot[]) {
   const images = new Map<string, Buffer>();
   const client = await mkdtemp(join(tmpdir(), "lantern-capture-"));
   let browser: Browser | undefined;
@@ -89,7 +93,7 @@ export async function captureAnnouncement(args: string[], root: string, scenes =
     await browser?.close();
     await rm(client, { recursive: true, force: true });
   }
-  publish(entry, images, overwrite);
+  return images;
 }
 
 if (import.meta.main) await captureAnnouncement(process.argv.slice(2), process.cwd());

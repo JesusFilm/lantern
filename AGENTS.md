@@ -14,7 +14,11 @@ Link tracked issues in PR descriptions with `Refs #123`, not GitHub's automatic 
 
 ## What’s New
 
-Consider announcing a new capability or an improvement that makes a familiar task noticeably easier or more useful. Skip fixes, maintenance, refactors and minor wording changes. Write a short title, a one-sentence benefit and complete instructions with legible screenshots. Include a labelled action only when members have a useful destination where they can try the change. Follow the [What’s New guide](docs/development/whats-new.md) to write `whats-new/<id>/index.md` with a stable slug, chosen date, benefit and steps. An announcement may be a separate PR. For visual changes, run `npm run whats-new:capture -- <id>` with fictional data. Review copy and images for public exposure and clarity, supply descriptive alt text and commit reviewed WebPs beside the entry. Preserve historical images. Run `npm run whats-new:check` and report results. Keep the QA manual current separately.
+Consider announcing a new capability or a change that makes a familiar task noticeably easier or more useful. Skip fixes, maintenance, refactors and minor wording changes. An announcement may be a separate PR.
+
+When authoring an entry, you own the writing. Follow the [What’s New guide](docs/development/whats-new.md). Check the PR, linked issues, relevant rules and actual behaviour. Use `npm run whats-new:generate -- --pr NUMBER` for supporting context and a fictional screenshot when available. Write original member-facing copy in `whats-new/<id>/index.md`. Lead with the benefit, include only useful steps and verify every claim. Keep QA instructions and the generated brief out of the post.
+
+Illustrate visual changes with the reviewed WebP or use `npm run whats-new:capture -- <id>` with fictional data for custom shots. Check public safety and legibility, write descriptive alt text and commit reviewed images beside the entry. Preserve historical images. Run `npm run whats-new:check` and report results. Keep the QA manual current separately.
 
 ## Read for the task
 
