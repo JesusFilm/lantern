@@ -13,7 +13,7 @@ action:
 
 MCP connects Codex to [Lantern](/). Your first check reads your own work and the Guide without saving or sending anything. **Already connected?** Skip to step 3.
 
-**1. Check your access.** Sign in to Lantern with your work account through JFP One. Your career lead can enrol you in a department. If you already have MCP access, go to step 2. Otherwise, send the Lantern owner your sign-in email with this request.
+**1. Check your access.** Sign in to Lantern with your work account through JFP One. Already have MCP access? Go to step 2. Your career lead can enrol you in a department and tell you who the Lantern owner is. Send the owner your sign-in email with this request and wait for confirmation.
 
 “Please enable MCP for my Lantern account so I can read my position focuses and the Guide, edit drafts, request review and discuss feedback.”
 
@@ -29,7 +29,9 @@ In Terminal, run **codex mcp login lantern-production-member --oauth-client-regi
 
 “Use only lantern-production-member. Call focuses.list and guide.get. Show my focus titles and dates, then give me one tip from the Guide for writing a SMART goal. If my list is empty, say so. Report any failed call. Make no changes.”
 
-**What success looks like** — Compare the list with [your position focuses](/?page=focuses). An empty list is fine if you haven’t started one. You should still get a tip from the [Guide](/?page=guide). If either call fails or a tool is missing, check that your sign-in permissions match the owner’s grants. Reconnect after any changes.
+**What success looks like** — Compare the list with [your position focuses](/?page=focuses). An empty list is fine if you haven’t started one. You should still get a tip from the [Guide](/?page=guide).
+
+**Missing a tool?** Run the logout and login commands from step 2, then try a fresh chat. If you see **invalid_scope**, ask the owner to check your permissions. An older connection may need a new name in the settings, login and prompt. Share the tool name or error only. Keep credentials and focus content private.
 
 ### Pick a draft and use the Guide
 
@@ -37,7 +39,7 @@ In this fictional example, Sam Patel wants to make video search faster on slow c
 
 **Sam** “Use only lantern-production-member. List my position focuses with their dates and versions. Wait for me to choose one.”
 
-**Sam** “Open Sam’s 2027 focus for January to June. Use the [Guide](/?page=guide) and our department’s priorities to suggest a SMART goal for my video search objective. Show me before saving.”
+**Sam** “Open my 2027 focus for January to June. Use the [Guide](/?page=guide) and our department’s priorities to suggest a SMART goal for my video search objective. Show me before saving.”
 
 ![Sam’s Contribution objective connects faster video search on slow connections to the initiative Love What We Build.](objective.webp)
 
