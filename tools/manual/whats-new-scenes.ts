@@ -5,7 +5,46 @@ export type AnnouncementShot = Pick<Shot, "id" | "persona" | "device" | "path" |
 
 const whatsNewLink: AnnouncementShot["ready"] = page => page.getByRole("link", { name: "What’s new" });
 
+const samReview = {
+  persona: "lead",
+  device: "phone",
+  path: "/?page=reviews",
+  act: async (page) => {
+    await page.setViewportSize({ width: 365, height: 844 });
+    await page.locator("section.cp-card").filter({ hasText: "Sam's 2027 focus" })
+      .getByRole("button", { name: "Review focus", exact: true }).click();
+  },
+} satisfies Partial<AnnouncementShot>;
+
 export const announcementScenes: ReadonlyMap<string, AnnouncementShot[]> = new Map([
+  // Published at phone deviceScaleFactor 1.25 to balance these crops at desktop size.
+  ["position-focus-with-mcp", [{
+    ...samReview,
+    id: "objective",
+    act: async (page) => {
+      await samReview.act(page);
+      await page.locator(".cp-changes summary").click();
+    },
+    ready: page => page.locator(".cp-changes .read-objective"),
+    mode: { kind: "element", target: ".cp-changes .read-objective", padding: -3 },
+  }, {
+    id: "feedback",
+    persona: "peer",
+    device: "phone",
+    path: ids => "/?focus=" + ids.reviewFocus,
+    act: async page => {
+      await page.setViewportSize({ width: 330, height: 844 });
+      await page.getByRole("button", { name: "Review & discussion" }).click();
+      await page.getByRole("button", { name: "Review discussion" }).click();
+    },
+    ready: page => page.getByText("Could the goal say how you will measure the mobile improvement?"),
+    mode: { kind: "element", target: page => page.locator(".cp-notes article").filter({ hasText: "Morgan Lee" }), padding: 10 },
+  }, {
+    ...samReview,
+    id: "changes",
+    ready: page => page.getByRole("heading", { name: "Changes since previous request" }),
+    mode: { kind: "element", target: ".cp-changes > div", padding: 10 },
+  }]],
   ["introducing-whats-new", [{
     id: "sidebar",
     persona: "member",
