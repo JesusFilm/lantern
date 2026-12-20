@@ -3,31 +3,33 @@ id: position-focus-with-mcp
 title: Work on your Position Focus with MCP
 date: 2026-12-21
 type: feature
-summary: Draft a goal in your AI assistant and keep your career lead’s feedback with the version you sent.
+summary: Ask Codex for one tip from the Lantern Guide, then use it to draft a goal and get feedback from your career lead.
 action:
   label: Open my position focuses
   url: /?page=focuses
 ---
 
-### Connect your own account
+### Try Lantern in Codex
 
-MCP lets an assistant like Codex work with Lantern. Sign in to [Lantern](/) with your own JFP One account. Your career lead can enrol you in the department. Ask the **Lantern owner** to grant your account the permissions you need.
+MCP connects Codex to [Lantern](/). Your first check reads your own work and the Guide without saving or sending anything. **Already connected?** Skip to step 3.
 
-**For your own work in Codex CLI**, ask to read your focuses and the Guide, edit drafts, request review and discuss submissions. Keep only the scopes you’ve been granted.
+**1. Check your access.** Sign in to Lantern with your work account through JFP One. Your career lead can enrol you in a department. If you already have MCP access, go to step 2. Otherwise, send the Lantern owner your sign-in email with this request.
 
-If you already use this entry, run **codex mcp logout lantern-production-member** in Terminal before updating it. Add or update this entry in **~/.codex/config.toml**.
+“Please enable MCP for my Lantern account so I can read my position focuses and the Guide, edit drafts, request review and discuss feedback.”
+
+**2. Connect once.** For Codex CLI, add the block below to **~/.codex/config.toml**. Keep only the permissions the owner granted. Updating an existing entry? Run **codex mcp logout lantern-production-member** in Terminal first, then edit that entry in place.
 
 [mcp_servers.lantern-production-member]\
 url = "https://ds-lantern.jesusfilm.org/mcp"\
 scopes = ["lantern:focus:read", "lantern:guide:read", "lantern:focus:write", "lantern:review:request", "lantern:review:discuss"]
 
-**Reviewing someone else’s work?** As their current career lead, ask the owner for separate review access. Use this entry for submissions and the personal one for your own drafts. Substitute **lantern-production-review** in the logout and login commands.
+In Terminal, run **codex mcp login lantern-production-member --oauth-client-registration dcr**. Use the same JFP One account. Check for **Production Lantern** and the permissions you requested. Stop if you see administration access.
 
-[mcp_servers.lantern-production-review]\
-url = "https://ds-lantern.jesusfilm.org/mcp"\
-scopes = ["lantern:lead:read", "lantern:review:discuss"]
+**3. Test in a fresh Codex chat.** Type **/mcp**. With all five permissions, expect **nine tools** on the member connection. The check below needs just the two read permissions. Paste this prompt.
 
-**Sign in to MCP** from Terminal with **codex mcp login lantern-production-member --oauth-client-registration dcr**. Sign in again through JFP One. Check your account, **Production Lantern** and the requested permissions. Stop if you see administration access. Approve only the expected permissions. Start a fresh Codex chat and type **/mcp** to check your tools. If one is missing, check both the owner’s grant and your login scopes.
+“Use only lantern-production-member. Call focuses.list and guide.get. Show my focus titles and dates, then give me one tip from the Guide for writing a SMART goal. If my list is empty, say so. Report any failed call. Make no changes.”
+
+**What success looks like** — Compare the list with [your position focuses](/?page=focuses). An empty list is fine if you haven’t started one. You should still get a tip from the [Guide](/?page=guide). If either call fails or a tool is missing, check that your sign-in permissions match the owner’s grants. Reconnect after any changes.
 
 ### Pick a draft and use the Guide
 
@@ -50,6 +52,12 @@ Lantern sends the whole saved version to your department’s current career lead
 **Sam** “Request review of this exact saved version now. Include ‘First draft — keen to hear your thoughts.’ If the version changed, stop and ask me again.”
 
 ### Read the submission and leave a note
+
+**For career leads only.** Morgan uses a separate connection to review submissions. Ask the owner for review access. Add this separate block alongside your member settings. Follow step 2 using **lantern-production-review** in the commands. Start a fresh chat for reviews.
+
+[mcp_servers.lantern-production-review]\
+url = "https://ds-lantern.jesusfilm.org/mcp"\
+scopes = ["lantern:lead:read", "lantern:review:discuss"]
 
 **Morgan** “Use only lantern-production-review. Find Sam Patel in my department. Stop if the name is ambiguous. List the submitted versions of Sam’s 2027 focus and wait for my choice.”
 

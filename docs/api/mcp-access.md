@@ -38,7 +38,15 @@ claude mcp add-json --scope user lantern-production-review '{"type":"http","url"
 claude mcp login lantern-production-review
 ```
 
-Check your signed-in account, **Production Lantern** and the exact permissions before approving. Stop on unexpected administration access. Start a fresh chat and inspect `/mcp`. Try “Use only lantern-production-member. List my focuses and read the Guide. Make no changes.” For review, check for the three `lead.*` reads and two `discussion.*` tools. If a tool is missing, [check the grants and reconnect](#troubleshoot).
+Check your signed-in account, **Production Lantern** and the exact permissions before approving. Stop on unexpected administration access. Start a fresh chat and inspect `/mcp`. For review, check for the three `lead.*` reads and two `discussion.*` tools.
+
+### Check your member connection
+
+With the five personal permissions above, look for **nine tools** on `lantern-production-member`. If you requested fewer permissions, compare your tools with the [connection table](#choose-a-connection). The following check needs only Focus Read and Guide Read.
+
+> Use only lantern-production-member. Call focuses.list and guide.get. Show my focus titles and dates, then give me one tip from the Guide for writing a SMART goal. If my list is empty, say so. Report any failed call. Make no changes.
+
+Compare the result with [your position focuses](https://ds-lantern.jesusfilm.org/?page=focuses). If you have none, an empty list and a tip from the [Guide](https://ds-lantern.jesusfilm.org/?page=guide) still count as success. A failed call is different from an empty list. If either call fails or a tool is missing, [check your sign-in and grants](#troubleshoot) before trying again. Share the missing tool name or error with the owner, keeping credentials and focus content private.
 
 ## Choose a connection
 
