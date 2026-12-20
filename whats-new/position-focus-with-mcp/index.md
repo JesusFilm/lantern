@@ -13,7 +13,7 @@ action:
 
 MCP lets an assistant like Codex work with Lantern. Sign in to [Lantern](/) with your own JFP One account. Your career lead can enrol you in the department. Ask the **Lantern owner** to grant your account the permissions you need.
 
-**For your own work in Codex CLI**, the full example needs permission to read your focuses and the Guide, edit drafts, request review and discuss submissions. Keep only the scopes you’ve been granted.
+**For your own work in Codex CLI**, ask to read your focuses and the Guide, edit drafts, request review and discuss submissions. Keep only the scopes you’ve been granted.
 
 If you already use this entry, run **codex mcp logout lantern-production-member** in Terminal before updating it. Add or update this entry in **~/.codex/config.toml**.
 
@@ -45,7 +45,7 @@ In this fictional example, Sam Patel wants to make video search faster on slow c
 
 Saving never requests review. Your unsent changes stay private in MCP. In the Lantern web app, your career lead can see saved drafts.
 
-Sam checks that Morgan Lee is the current career lead and reads the whole draft, including dates and any development goals.
+Lantern sends the whole saved version to your department’s current career lead. MCP doesn’t name the recipient. If you’re unsure, check with your department first. Sam confirms that Morgan Lee is the lead and checks the draft, including dates and any development goals.
 
 **Sam** “Request review of this exact saved version now. Include ‘First draft — keen to hear your thoughts.’ If the version changed, stop and ask me again.”
 
@@ -55,13 +55,13 @@ Sam checks that Morgan Lee is the current career lead and reads the whole draft,
 
 **Morgan** “Open the first submission and read its goals and notes. Don’t post anything yet.”
 
+If Sam sends a newer version before Morgan posts, Morgan needs to read it and choose again.
+
 **Morgan** “On that version, post ‘Could the goal say how you will measure the mobile improvement?’”
 
 ### Reply, revise and send again
 
-Morgan’s note leaves the goal unchanged. If a new submission arrives before you post, read it and choose again.
-
-Back in the personal chat, Sam replies on the same submission.
+Morgan’s note leaves the goal unchanged. Back in the personal chat, Sam replies on the same submission.
 
 **Sam** “Show me the notes on my first submission.” Then, after reading them, “Reply there with ‘I’ll use the median from our weekly performance report.’”
 

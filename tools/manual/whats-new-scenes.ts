@@ -17,6 +17,7 @@ const samReview = {
 } satisfies Partial<AnnouncementShot>;
 
 export const announcementScenes: ReadonlyMap<string, AnnouncementShot[]> = new Map([
+  // Published at phone deviceScaleFactor 1.25 to balance these crops at desktop size.
   ["position-focus-with-mcp", [{
     ...samReview,
     id: "objective",
@@ -25,7 +26,7 @@ export const announcementScenes: ReadonlyMap<string, AnnouncementShot[]> = new M
       await page.locator(".cp-changes summary").click();
     },
     ready: page => page.locator(".cp-changes .read-objective"),
-    mode: { kind: "element", target: ".cp-changes .read-objective", padding: 0 },
+    mode: { kind: "element", target: ".cp-changes .read-objective", padding: -3 },
   }, {
     id: "feedback",
     persona: "peer",
@@ -37,12 +38,12 @@ export const announcementScenes: ReadonlyMap<string, AnnouncementShot[]> = new M
       await page.getByRole("button", { name: "Review discussion" }).click();
     },
     ready: page => page.getByText("Could the goal say how you will measure the mobile improvement?"),
-    mode: { kind: "element", target: page => page.locator(".cp-notes article").filter({ hasText: "Morgan Lee" }), padding: 8 },
+    mode: { kind: "element", target: page => page.locator(".cp-notes article").filter({ hasText: "Morgan Lee" }), padding: 10 },
   }, {
     ...samReview,
     id: "changes",
     ready: page => page.getByRole("heading", { name: "Changes since previous request" }),
-    mode: { kind: "element", target: ".cp-changes", padding: 6 },
+    mode: { kind: "element", target: ".cp-changes > div", padding: 10 },
   }]],
   ["introducing-whats-new", [{
     id: "sidebar",
