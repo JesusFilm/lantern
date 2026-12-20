@@ -8,7 +8,7 @@
 
 ## Connect for Position Focus in production
 
-Follow [Work on your Position Focus with MCP](https://ds-lantern.jesusfilm.org/whats-new#position-focus-with-mcp) for a fictional walkthrough. Member and career lead tools are available in production. Each person needs [owner grants](#owner-authorization) on their own linked account, active membership and a fresh JFP One login with matching permissions. A career lead can enrol members. Only a Lantern owner can grant MCP access.
+Member and career lead tools are available in production. Each person needs [owner grants](#owner-authorization) on their own linked account, active membership and a fresh JFP One login with matching permissions. A career lead can enrol members. Only a Lantern owner can grant MCP access.
 
 Choose the entry for your task and one client below. The personal example covers the whole walkthrough. Keep only the [permissions you need and have been granted](#choose-a-connection). Use a separate review entry as the current career lead to read and discuss submissions. Keep administration separate from both.
 
