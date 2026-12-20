@@ -125,7 +125,7 @@ Use the [local test setup](testing.md#run-locally), including PostgreSQL and pin
 For a historical comparison, record both revisions, the shared fictional data and the crop for each image. Keep the original files when the live interface changes.
 
 <details>
-<summary>Reproduce the two phone screenshots in “Browse updates by month”</summary>
+<summary>Reproduce the original phone screenshots for “Browse updates by month”</summary>
 
 The current `monthly-product-updates` scene captures the original desktop view only. To recreate the phone images, use separate disposable copies of the revisions below with the local test setup. Leave the published files untouched.
 
@@ -143,7 +143,7 @@ The current `monthly-product-updates` scene captures the original desktop view o
    | `6d3ab729` | `dated-list` | 390 × 301 | 119 |
    | `3a49b84` | `month-headings` | 390 × 412 | 140 |
 
-3. The earlier revision predates the post. Copy `whats-new/monthly-product-updates/index.md` from the later revision into the same path in the earlier copy. Run `npm run whats-new:capture -- monthly-product-updates` in each copy and compare the resulting WebPs with the published pair.
+3. The earlier revision predates the post. Copy `whats-new/monthly-product-updates/index.md` from the later revision into the same path in the earlier copy. Run `npm run whats-new:capture -- monthly-product-updates` in each copy and compare the resulting WebPs with the preserved originals.
 
 </details>
 

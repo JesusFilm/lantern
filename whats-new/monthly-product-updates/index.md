@@ -3,13 +3,9 @@ id: monthly-product-updates
 title: Browse updates by month
 date: 2026-12-16
 type: improvement
-summary: Find an earlier post even if you only remember the month.
+summary: We’ve grouped announcements by month to make it easier to find something you read a while ago.
 ---
 
-**Before**, you had to scan individual dates as you scrolled through one long list.
+You can now skim the month headings as you scroll back through What’s New, without having to check each individual date.
 
-![A single list shows Plan your week on 2 November and Choose a reading theme on 26 October, with no month headings.](dated-list.webp)
-
-**Now**, updates are grouped by month. Here, **Choose a reading theme** sits under **October 2026**.
-
-![The same posts under separate November 2026 and October 2026 headings, with Choose a reading theme under October.](month-headings.webp)
+![The October heading separates Choose a reading theme from November’s updates.](month-headings.webp)
