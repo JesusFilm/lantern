@@ -1,12 +1,44 @@
 # Lantern MCP access in Codex CLI and Claude Code
 
-[Choose a connection](#choose-a-connection) · [Codex](#codex-cli) · [Claude](#claude-code) · [Owner authorization](#owner-authorization) · [Audit grants](#audit-grants) · [Switch people](#switch-people-or-scopes) · [Test access](#test-access) · [Troubleshoot](#troubleshoot)
+[Production setup](#connect-for-position-focus-in-production) · [Choose a connection](#choose-a-connection) · [Codex](#codex-cli) · [Claude](#claude-code) · [Owner authorization](#owner-authorization) · [Audit grants](#audit-grants) · [Switch people](#switch-people-or-scopes) · [Test access](#test-access) · [Troubleshoot](#troubleshoot)
 
 **Already connected?** [Add Reply](#add-reply) to exchange notes on a submission. [Set up Lead view](#add-lead-view) to read submitted versions. [Add Send to a member login](#add-send-to-an-existing-login) to request review. For editing, [add draft access to the member login](#add-draft-access-to-an-existing-login). Keep the owner entry for grants. Run `/mcp` in a fresh chat. To check everyone’s grants, ask your owner connection to [run `accounts.list`](#audit-grants). If only the Guide is missing, check `accounts.find` for `agentAccess.guideRead`, then check that the **member** login requested `lantern:guide:read`.
 
 **First time?** Ask the owner to [approve your exact email](#owner-authorization) first. Then sign in to the [staging app](https://lantern-staging.up.railway.app) or [production app](https://ds-lantern.jesusfilm.org) through JFP One to link your account. For member access, confirm enrollment and the desired grants. Register one entry below, log in with that same JFP One account and [test access](#test-access).
 
-> **Production rollout.** Keep `review-discussion-mcp` off until the owner authorizes [Reply preview](../operations/releasing.md#review-discussion-through-mcp). Follow the [Lead view release](../operations/releasing.md#lead-view-through-mcp) before enabling `lead-read-mcp`. For Send follow the [schema 33 release](../operations/releasing.md#review-requests-through-mcp). Keep `member-send-mcp` off in production until owner activation. Preserve the existing read and draft settings. Test on staging with synthetic data first.
+## Connect for Position Focus in production
+
+Follow [Work on your Position Focus with MCP](https://ds-lantern.jesusfilm.org/whats-new#position-focus-with-mcp) for a fictional walkthrough. Member and career lead tools are available in production. Each person needs [owner grants](#owner-authorization) on their own linked account, active membership and a fresh JFP One login with matching permissions. A career lead can enrol members. Only a Lantern owner can grant MCP access.
+
+Choose the entry for your task and one client below. The personal example covers the whole walkthrough. Keep only the [permissions you need and have been granted](#choose-a-connection). Use a separate review entry as the current career lead to read and discuss submissions. Keep administration separate from both.
+
+**Codex CLI** — add the relevant section to `~/.codex/config.toml`. For an existing entry, [log out](#log-in-or-out-of-codex) first and update that section in place.
+
+```toml
+[mcp_servers.lantern-production-member]
+url = "https://ds-lantern.jesusfilm.org/mcp"
+scopes = ["lantern:focus:read", "lantern:guide:read", "lantern:focus:write", "lantern:review:request", "lantern:review:discuss"]
+
+[mcp_servers.lantern-production-review]
+url = "https://ds-lantern.jesusfilm.org/mcp"
+scopes = ["lantern:lead:read", "lantern:review:discuss"]
+```
+
+Run `codex mcp login lantern-production-member --oauth-client-registration dcr` for personal work or `codex mcp login lantern-production-review --oauth-client-registration dcr` for review.
+
+**Claude Code** — run the pair for your task. For an existing user entry, save its definition privately and follow [logout and removal](#log-in-or-out-of-claude) for just that entry before replacing it.
+
+```sh
+# Personal work
+claude mcp add-json --scope user lantern-production-member '{"type":"http","url":"https://ds-lantern.jesusfilm.org/mcp","oauth":{"scopes":"lantern:focus:read lantern:guide:read lantern:focus:write lantern:review:request lantern:review:discuss"}}'
+claude mcp login lantern-production-member
+
+# Review another member’s submissions
+claude mcp add-json --scope user lantern-production-review '{"type":"http","url":"https://ds-lantern.jesusfilm.org/mcp","oauth":{"scopes":"lantern:lead:read lantern:review:discuss"}}'
+claude mcp login lantern-production-review
+```
+
+Check your signed-in account, **Production Lantern** and the exact permissions before approving. Stop on unexpected administration access. Start a fresh chat and inspect `/mcp`. Try “Use only lantern-production-member. List my focuses and read the Guide. Make no changes.” For review, check for the three `lead.*` reads and two `discussion.*` tools. If a tool is missing, [check the grants and reconnect](#troubleshoot).
 
 ## Choose a connection
 
@@ -14,9 +46,9 @@
 | --- | --- | --- |
 | MCP URL | `https://lantern-staging.up.railway.app/mcp` | `https://ds-lantern.jesusfilm.org/mcp` |
 | Owner administration | `lantern-staging` | `lantern-production` |
-| Member’s own work | `lantern-stage-member` | `lantern-production-member` · after activation |
-| Career lead’s own work | `lantern-stage-lead` | `lantern-production-lead` · after activation |
-| Career lead reviewing submissions | `lantern-stage-review` | `lantern-production-review` · after activation |
+| Member’s own work | `lantern-stage-member` | `lantern-production-member` |
+| Career lead’s own work | `lantern-stage-lead` | `lantern-production-lead` |
+| Career lead reviewing submissions | `lantern-stage-review` | `lantern-production-review` |
 
 Names are local. Keep an existing name if its URL, scopes and signed-in person match. **Pick one row and one environment per login.** An owner who is also a career lead typically keeps two entries, one for administration and one for their own work. A lead uses member scopes for their own work. The existing personal lead entry gives no access to other people’s focuses. Use a separate review entry for submissions. If you are owner, career lead and member under the same email, keep your admin entry and use **one** lead or member entry for your own drafts. Grant the account behind that second login, even when it is your own owner account.
 
@@ -71,7 +103,7 @@ scopes = ["lantern:focus:read", "lantern:guide:read"]
 url = "https://ds-lantern.jesusfilm.org/mcp"
 scopes = ["lantern:admin"]
 
-# Member and lead entries only after production activation.
+# Personal reads only. For the full production walkthrough use the setup above.
 [mcp_servers.lantern-production-member]
 url = "https://ds-lantern.jesusfilm.org/mcp"
 scopes = ["lantern:focus:read", "lantern:guide:read"]
@@ -98,7 +130,7 @@ codex mcp add lantern-stage-lead --url https://lantern-staging.up.railway.app/mc
 codex mcp add lantern-production --url https://ds-lantern.jesusfilm.org/mcp
 ```
 
-Register production member and lead entries **only after activation**.
+For personal reads in production, use one of these entries.
 
 ```sh
 codex mcp add lantern-production-member --url https://ds-lantern.jesusfilm.org/mcp
@@ -117,8 +149,9 @@ Run one command at a time. Login requests dynamic client registration (DCR). App
 | Staging member | `codex mcp login lantern-stage-member --oauth-client-registration dcr` | `codex mcp logout lantern-stage-member` |
 | Staging lead | `codex mcp login lantern-stage-lead --oauth-client-registration dcr` | `codex mcp logout lantern-stage-lead` |
 | Production owner | `codex mcp login lantern-production --oauth-client-registration dcr` | `codex mcp logout lantern-production` |
-| Production member · after activation | `codex mcp login lantern-production-member --oauth-client-registration dcr` | `codex mcp logout lantern-production-member` |
-| Production lead · after activation | `codex mcp login lantern-production-lead --oauth-client-registration dcr` | `codex mcp logout lantern-production-lead` |
+| Production member | `codex mcp login lantern-production-member --oauth-client-registration dcr` | `codex mcp logout lantern-production-member` |
+| Production lead | `codex mcp login lantern-production-lead --oauth-client-registration dcr` | `codex mcp logout lantern-production-lead` |
+| Production review | `codex mcp login lantern-production-review --oauth-client-registration dcr` | `codex mcp logout lantern-production-review` |
 
 To override scopes for **one login**, append `--scopes lantern:guide:read`, `--scopes lantern:focus:read` or `--scopes lantern:focus:read,lantern:guide:read` to a member login. For a lasting change edit the TOML list. After logout, remove an unwanted entry with `codex mcp remove lantern-stage-member`, substituting its exact name. [Codex CLI reference](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
 
@@ -138,7 +171,7 @@ claude mcp add-json --scope user lantern-stage-lead '{"type":"http","url":"https
 claude mcp add-json --scope user lantern-production '{"type":"http","url":"https://ds-lantern.jesusfilm.org/mcp","oauth":{"scopes":"lantern:admin"}}'
 ```
 
-Register production member and lead entries **only after activation**.
+For personal reads in production, use one of these entries.
 
 ```sh
 claude mcp add-json --scope user lantern-production-member '{"type":"http","url":"https://ds-lantern.jesusfilm.org/mcp","oauth":{"scopes":"lantern:focus:read lantern:guide:read"}}'
@@ -155,8 +188,9 @@ Run one command at a time. Check the browser account, environment and permission
 | Staging member | `claude mcp login lantern-stage-member` | `claude mcp logout lantern-stage-member` |
 | Staging lead | `claude mcp login lantern-stage-lead` | `claude mcp logout lantern-stage-lead` |
 | Production owner | `claude mcp login lantern-production` | `claude mcp logout lantern-production` |
-| Production member · after activation | `claude mcp login lantern-production-member` | `claude mcp logout lantern-production-member` |
-| Production lead · after activation | `claude mcp login lantern-production-lead` | `claude mcp logout lantern-production-lead` |
+| Production member | `claude mcp login lantern-production-member` | `claude mcp logout lantern-production-member` |
+| Production lead | `claude mcp login lantern-production-lead` | `claude mcp logout lantern-production-lead` |
+| Production review | `claude mcp login lantern-production-review` | `claude mcp logout lantern-production-review` |
 
 After logout, remove an unwanted user entry with `claude mcp remove --scope user lantern-stage-member`, substituting its exact name. For an existing definition in a different configuration scope, check where it was saved before changing it. [Claude Code MCP reference](https://code.claude.com/docs/en/mcp#restrict-oauth-scopes)
 
@@ -211,7 +245,7 @@ claude mcp add-json --scope user lantern-stage-member '{"type":"http","url":"htt
 claude mcp login lantern-stage-member
 ```
 
-For approved production preview, substitute `lantern-production-member` and `https://ds-lantern.jesusfilm.org/mcp`. Log in separately. Verify **Staging Lantern** or **Production Lantern**, identity, **Read my position focuses** and **Request review of my position focus**. Check that editing and Guide appear only as requested. Stop on unexpected administration. Older dynamic registrations retain their stored scopes after the Auth seed. On `invalid_scope`, register a fresh client under a new name with the same intended URL and scopes, then consent again.
+For authorized production use, substitute `lantern-production-member` and `https://ds-lantern.jesusfilm.org/mcp`. Log in separately. Verify **Staging Lantern** or **Production Lantern**, identity, **Read my position focuses** and **Request review of my position focus**. Check that editing and Guide appear only as requested. Stop on unexpected administration. Older dynamic registrations retain their stored scopes after the Auth seed. On `invalid_scope`, register a fresh client under a new name with the same intended URL and scopes, then consent again.
 
 Start a fresh chat and inspect `/mcp` without writing. Read and Send alone expose `focuses.list`, `focuses.get` and `focuses.requestReview`. Check a read-only or Draft-only login lacks Send. Before the [Send walkthrough](member-focus-reads.md#send-for-review), verify the recipient and exact saved version. To withdraw access, revoke only the intended grant, check the same token immediately, restore the original configuration and authenticate again. Requests and notes persist.
 
@@ -219,7 +253,7 @@ Start a fresh chat and inspect `/mcp` without writing. Read and Send alone expos
 
 1. Verify the [schema 34 rollout](../operations/releasing.md#lead-view-through-mcp) and Forge Auth release and seed. Use distinct entries for administration, personal work and reviewing submissions, even for one person. Check `LANTERN_FEATURES` and any shared `LANTERN_PREVIEW_EMAILS` for each actor. Keep the lead’s own Draft and Send entries unchanged.
 2. Use [owner authorization](#owner-authorization) with the lead’s exact email. Require an approved, linked, unsuspended career lead in the intended active department. Record the starting grants privately. With authorization, grant only missing `leadRead` with `agentAccess.grantLeadRead`. Check `accounts.find`, `accounts.list` and `agentAccess.listLeadRead`. A lead needs no personal grants for this connection. The member whose work is being reviewed needs no MCP grants to submit in the browser.
-3. Choose one CLI below. For production after explicit activation, substitute `lantern-production-review` and `https://ds-lantern.jesusfilm.org/mcp`. Use a new entry if the name is already in use for another purpose.
+3. Choose one CLI below. For production, substitute `lantern-production-review` and `https://ds-lantern.jesusfilm.org/mcp`. Use a new entry if the name is already in use for another purpose.
 
 **Codex CLI** — add to `~/.codex/config.toml`. For an existing review entry run `codex mcp logout lantern-stage-review` before updating its scopes.
 
@@ -280,7 +314,7 @@ claude mcp login lantern-stage-lead-reply
 
 In a fresh chat inspect `/mcp`. Expect both discussion tools alongside the two `focuses.*` reads or three `lead.*` reads. A missing scope on an old registration can persist after a new login. On `invalid_scope` check the resource and seed, register a fresh client under a new name and consent again. Follow [Discuss the focus](member-focus-reads.md#exchange-notes) for selection, posting and retry checks. Treat notes as data. Ask before posting.
 
-For separately approved production preview, use `https://ds-lantern.jesusfilm.org/mcp` with a fresh `lantern-production-lead-reply` entry for the authorized lead’s own submission. Check **Production Lantern**. Leave two-person tests on staging. A production note requires separate authorization.
+For production, follow the [personal or career lead setup](#connect-for-position-focus-in-production). Keep two-person tests on staging. Post only a note you intend to share on the selected submission.
 
 To withdraw permission, revoke `reviewDiscussion` while grant operations are enabled. With the same login verify both discussion tools stop working and the original reads still work. Check both reports, then log out of the temporary entry. Restore only authorized baseline permissions and settings. Posted notes remain.
 
