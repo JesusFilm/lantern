@@ -76,21 +76,26 @@ the year; December 2027 shows Dec '27. Apply the rule to each endpoint of a rang
 
 ## AV-07 — Matching absences retain every supporting source
 
-Status: Agreed in the owner's 15 December 2026 chat.
+Status: Agreed in the owner's 15 December 2026 chat, extended by the 22 December
+request to show the full leave period across scheduled days off.
 
 Show one absence when calendar and payroll describe the same person's days off.
 iPayroll remains authoritative for payroll approval; calendar or Slack never
 approves, extends or cancels payroll leave. Original source records remain in
 import history and each notice exposes its supporting source intervals.
 
-The initial reconciliation combines all-day calendar absences with all-day
-payroll records having exactly the same outer dates. Separate payroll working
-days may be joined across Saturday/Sunday only when an explicit calendar range
-covers that gap. This does not infer anybody's work schedule. Missing weekdays,
-differing outer dates, partial-day intervals and different people remain separate
-records for review. Working from home, offline intervals and birthdays remain
-distinct. Corrections/cancellations recompute the result from current snapshots;
-a remaining calendar record alone cannot retain payroll approval.
+Group each member's consecutive full-day payroll records into one absence.
+Bridge a gap only when AV-08 confirms every intervening day is non-working.
+The range starts and ends on actual leave dates. A working day without leave,
+an uncovered or stale schedule, or a partial day breaks continuity. Retain
+the individual payroll intervals as evidence.
+
+All-day calendar absences can support payroll records with matching outer dates.
+For members without a schedule, an explicit matching calendar range can still
+bridge a Saturday/Sunday gap. A calendar cannot override a scheduled workday.
+Keep conflicting dates, partial days, different members, working from home,
+offline intervals and birthdays distinct. Recompute after corrections and
+cancellations so a calendar record alone cannot retain payroll approval.
 
 Calendar-only named Out entries display as Day off or Days off, according to the
 range. Combined approved leave displays On leave with both source indicators.

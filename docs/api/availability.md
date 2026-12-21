@@ -188,8 +188,10 @@ with its existing read-only Team API token. Both `team-api` and
 `team-availability` are required. It shares the department-scoped read operation,
 checks the token's original department within the read transaction and omits
 external person/record IDs. See the [dashboard contract](../development/team-api.md#read-team-availability).
-Matching all-day calendar/payroll absences reconcile at read time, preserving
-original intervals in `evidence`; the same reconciliation serves internal and
+Consecutive full-day payroll records form one inclusive absence at read time.
+Scheduled days off can bridge leave dates without adding payroll evidence.
+Matching calendar absences keep their links and all original intervals remain
+in `evidence`. The same reconciliation serves internal and
 dashboard reads. See [AV-07](../rules/availability.md#av-07--matching-absences-retain-every-supporting-source).
 
 
