@@ -3,7 +3,7 @@
   "editionDate": "2026-12-18",
   "deck": "07ec71cebfd785761412b4c825ccbabf3d85fcb23071bada17eb19bf16a499a4",
   "sources": {
-    "fingerprint": "8f5a316d4c789de9ba417d341136481bdabeee6f8886b86d39ed17d98be26ea2",
+    "fingerprint": "edfd99cc127504e43dcb597126a5cc3c005cda62b310bad2ce86a181d7e8ba6d",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -260,10 +260,10 @@
       "tools/manual/release.sh": "041fd0bc639b3a8fa2f5089c408687ff183b00c06440395d0efab1f1bb0cb498",
       "tools/manual/render.ts": "dbbc2607cf5487753c13f52531b2c6163347b96eb91ab8a4da662bbccfdbeed5",
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",
-      "tools/manual/whats-new-generate.ts": "4436e43685eec266b52ddf963328871f4a6fe7f2f5dcbd66059257f98743e4a3",
+      "tools/manual/whats-new-generate.ts": "f7c4aae8e2fc42f0a182e301dbd767a94d7704faa45e06dc3b9c5cf8d6a84aa4",
       "tools/manual/whats-new-scenes.ts": "b17e8c6e927b94eede920d13b6e3161e6406826546dffedf0b00b00aa2ce04a7",
       "tools/manual/whats-new-source.ts": "d5e4f7da583d28906da414815ce2ed857ccb36b4831bb14442672f160c51935c",
-      "tools/manual/whats-new.ts": "9fedd2ca0545fea2d12d936ef0337dcc9b3162de8547c415b4996131096c1a64",
+      "tools/manual/whats-new.ts": "7873f5ae52b0a8b5c4cd41e47c7b92383b476d466eb5316a182038a12bf1d166",
       "tools/manual/world.ts": "1b7a7f2fc8b2ddadbdbea547f9bab99b879751707e8847e4efd884fde250c208",
       "tsconfig.check.json": "5c080ff4ae82ce52555df24e76dd529e474651ffbedbd5859ac4c352f21a219d",
       "tsconfig.json": "67b4245fe6b0c9f2fb29c686c6ced2fd87cec604d235dfa1369eb4dcc7a7a828",
@@ -417,7 +417,7 @@
   },
   "pdf": "d09255c26d4993a2a77100cc31d4fbf5ba872bb9f9b6104ddfbb285172c53b06",
   "verification": {
-    "generatedAt": "2026-12-20T21:38:29.307Z",
+    "generatedAt": "2026-12-20T23:45:57.554Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
@@ -675,10 +675,10 @@
       "tools/manual/release.sh": "041fd0bc639b3a8fa2f5089c408687ff183b00c06440395d0efab1f1bb0cb498",
       "tools/manual/render.ts": "dbbc2607cf5487753c13f52531b2c6163347b96eb91ab8a4da662bbccfdbeed5",
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",
-      "tools/manual/whats-new-generate.ts": "4436e43685eec266b52ddf963328871f4a6fe7f2f5dcbd66059257f98743e4a3",
+      "tools/manual/whats-new-generate.ts": "f7c4aae8e2fc42f0a182e301dbd767a94d7704faa45e06dc3b9c5cf8d6a84aa4",
       "tools/manual/whats-new-scenes.ts": "b17e8c6e927b94eede920d13b6e3161e6406826546dffedf0b00b00aa2ce04a7",
       "tools/manual/whats-new-source.ts": "d5e4f7da583d28906da414815ce2ed857ccb36b4831bb14442672f160c51935c",
-      "tools/manual/whats-new.ts": "9fedd2ca0545fea2d12d936ef0337dcc9b3162de8547c415b4996131096c1a64",
+      "tools/manual/whats-new.ts": "7873f5ae52b0a8b5c4cd41e47c7b92383b476d466eb5316a182038a12bf1d166",
       "tools/manual/world.ts": "1b7a7f2fc8b2ddadbdbea547f9bab99b879751707e8847e4efd884fde250c208",
       "tsconfig.check.json": "5c080ff4ae82ce52555df24e76dd529e474651ffbedbd5859ac4c352f21a219d",
       "tsconfig.json": "67b4245fe6b0c9f2fb29c686c6ced2fd87cec604d235dfa1369eb4dcc7a7a828",

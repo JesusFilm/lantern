@@ -1,21 +1,15 @@
 ---
 id: introducing-whats-new
-title: Catch up on what’s new in Lantern
+title: Introducing What’s New
 date: 2026-12-15
 type: feature
-summary: See how new features work and share useful updates with your team.
+summary: We’ve created a place to keep you up to date with the latest features and improvements in Lantern.
 ---
 
-![A teal lantern casts a warm golden glow across floating update cards and fresh green leaves.](welcome.webp)
+Here you’ll find a little about what’s changed, how it might help you and, where useful, a closer look at how to get started.
 
-Each update explains what changed and how to try it. Some include a shortcut straight to the feature.
+![A lantern lights up a handful of illustrated updates.](welcome.webp)
 
-See something a teammate could use? Select the update’s **title** to copy its link and share it with them.
+You can return here anytime from **What’s new** in the sidebar. And if you see something a teammate might find useful, select the title of an announcement to copy a link and share it with them.
 
-### How to find this page again
-
-If you arrived through a shared link, select **Back to Lantern** at the top of this page. Then choose **What’s new** beside the sparkle icon near the bottom of the sidebar.
-
-![The What’s new link and its sparkle icon highlighted near the bottom of the sidebar, above the member profile.](sidebar.webp)
-
-On your phone, tap **What’s new**. If you see a menu button, tap it first.
+![The sparkle icon marks What’s new just above your profile in the sidebar.](sidebar.webp)
