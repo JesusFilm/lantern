@@ -4,12 +4,24 @@ import type { Pool, PoolClient } from 'pg';
 import { grantApplicationPrivileges, type DatabaseRoles } from './database-privileges.js';
 import { migrateEnrollment, migrateEmailEnrollment } from './enrollment-migration.js';
 
-export async function migrate(database: Pool, roles?: DatabaseRoles) {
+export type MigrationPhase = 'connect' | 'begin' | 'lock' | 'schema' | 'grants' | 'commit';
+
+export async function migrate(database: Pool, roles?: DatabaseRoles, onPhase?: (phase: MigrationPhase) => void) {
+  onPhase?.('connect');
   const client = await database.connect();
+  let committing = false;
+  let discard = false;
+  // pg both rejects the pending query and emits an error on the checked-out
+  // client. Let the query rejection reach the runner instead of crashing Node.
+  const disconnected = () => { discard = true; };
+  client.on('error', disconnected);
   try {
+    onPhase?.('begin');
     await client.query('BEGIN');
+    onPhase?.('lock');
     // Transaction-scoped lock, shared by every migration runner in this schema.
     await client.query("SELECT pg_advisory_xact_lock(hashtext(current_database()), hashtext(current_schema()))");
+    onPhase?.('schema');
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`);
     const applied = await client.query('SELECT version FROM schema_migrations WHERE version = 1');
     if (!applied.rowCount) {
@@ -463,12 +475,26 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
         INSERT INTO schema_migrations(version) VALUES (35)
       `);
     }
-    if (roles) await grantApplicationPrivileges(client, roles);
+    if (roles) {
+      onPhase?.('grants');
+      await grantApplicationPrivileges(client, roles);
+    }
+    onPhase?.('commit');
+    committing = true;
     await client.query('COMMIT');
   } catch (error) {
-    await client.query('ROLLBACK');
+    // A lost COMMIT acknowledgement leaves the outcome unknown. A later ROLLBACK
+    // cannot resolve it and can mask the original failure.
+    discard ||= committing;
+    if (!discard) {
+      try { await client.query('ROLLBACK'); }
+      catch { discard = true; }
+    }
     throw error;
-  } finally { client.release(); }
+  } finally {
+    client.off('error', disconnected);
+    client.release(discard);
+  }
 }
 
 export async function assertSchemaReady(database: Pool | PoolClient) {
