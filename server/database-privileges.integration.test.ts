@@ -191,6 +191,8 @@ test('runtime verification rejects missing lifecycle privileges and excess acces
     ['draft_removal_previews', ['SELECT', 'INSERT', 'UPDATE (version)', 'UPDATE (preview_id)'], ['UPDATE (focus_id)', 'DELETE', 'TRUNCATE']],
     ['draft_creation_keys', ['SELECT', 'INSERT'], ['UPDATE (input_hash)', 'DELETE', 'TRUNCATE']],
     ['department_creation_keys', ['SELECT', 'INSERT'], ['UPDATE (name_hash)', 'DELETE', 'TRUNCATE']],
+    ['mcp_tool_usage', ['INSERT (account_id)', 'INSERT (tool_name)', 'INSERT (outcome)', 'INSERT (duration_ms)'],
+      ['SELECT (account_id)', 'INSERT (occurred_at)', 'UPDATE (outcome)', 'DELETE', 'TRUNCATE']],
     ['owner_audit', ['INSERT'], ['SELECT (actor_id)', 'UPDATE (outcome)', 'DELETE', 'TRUNCATE']],
   ] as const) {
     for (const privilege of required) {
@@ -205,4 +207,18 @@ test('runtime verification rejects missing lifecycle privileges and excess acces
     }
   }
   await verify();
+});
+
+test('operator verification requires read-only MCP usage access', async t => {
+  const f = await privilegeFixture();
+  t.after(f.close);
+  await migrate(f.migration, f.roles);
+  const config = { ...f.roles, expectedDatabase: f.databaseName, schema: 'lantern' };
+  const { verifyDatabase } = await import('./database-verification.js');
+  const verify = () => verifyDatabase(f.admin, config, 'admin');
+  await verify();
+  await f.migration.query(`REVOKE SELECT ON mcp_tool_usage FROM ${f.roles.admin}`);
+  await assert.rejects(verify(), /permission/);
+  await f.migration.query(`GRANT SELECT, UPDATE (outcome) ON mcp_tool_usage TO ${f.roles.admin}`);
+  await assert.rejects(verify(), /permission/);
 });

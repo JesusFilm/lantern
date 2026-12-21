@@ -139,7 +139,7 @@ export async function memberAccess(
   const access = await memberAuthority(db, account, features, consent);
   if (!access) return;
   const {userId, departmentId} = access;
-  async function run(action: MemberAction, args: unknown) {
+  async function execute(action: MemberAction, args: unknown) {
     const sending = action === sendTool.name;
     const posting = action === postNote.name;
     if (sending || posting || isDraftAction(action)) {
@@ -218,6 +218,29 @@ export async function memberAccess(
       throw error;
     } finally {
       client.release();
+    }
+  }
+  // HTTP has matched a canonical name against this actor's available tools.
+  async function run(action: MemberAction, args: unknown) {
+    const start = performance.now();
+    let outcome = 'failure';
+    try {
+      const result = await execute(action, args);
+      outcome = 'success';
+      return result;
+    } finally {
+      // The business transaction has finished and its client has been released.
+      const duration = Math.round(performance.now() - start);
+      try {
+        const insert = {
+          text: 'INSERT INTO mcp_tool_usage(account_id,tool_name,outcome,duration_ms) VALUES($1,$2,$3,$4)',
+          values: [userId, action, outcome, duration],
+          query_timeout: 250,
+        };
+        await db.query(insert);
+      } catch {
+        // Best effort. Preserve the original result or error and never retry the tool.
+      }
     }
   }
   return { tools: access.tools, run };

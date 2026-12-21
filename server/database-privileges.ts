@@ -73,6 +73,8 @@ export async function grantApplicationPrivileges(db: Database, roles: DatabaseRo
   await db.query(`GRANT INSERT ON draft_creation_keys TO ${runtime}`);
   await db.query(`GRANT SELECT ON focus_read_grants, guide_read_grants, focus_write_grants, review_request_grants, lead_read_grants, review_discussion_grants TO ${runtime}, ${admin}`);
   await db.query(`GRANT INSERT (account_id,granted_by), UPDATE (revoked_by,revoked_at) ON focus_read_grants, guide_read_grants, focus_write_grants, review_request_grants, lead_read_grants, review_discussion_grants TO ${runtime}`);
+  await db.query(`GRANT INSERT (account_id,tool_name,outcome,duration_ms) ON mcp_tool_usage TO ${runtime}`);
+  await db.query(`GRANT SELECT ON mcp_tool_usage TO ${admin}`);
   await db.query(`GRANT INSERT ON owner_audit TO ${runtime}`);
   await db.query(`GRANT SELECT ON owner_audit TO ${admin}`);
   await db.query(`GRANT SELECT,INSERT,UPDATE ON owner_rate_limits TO ${runtime}`);

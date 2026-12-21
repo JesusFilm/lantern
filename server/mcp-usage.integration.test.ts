@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import { mcpRequest, rpc } from './mcp-test-support.js';
+import { draftFixture, period, read } from './member-test-support.js';
+
+test('only dispatched member tools count, including validation errors, rolled-back writes and retries', async t => {
+  const { db, member, client, request, sign, grant } = await draftFixture(t);
+  const Authorization = 'Bearer ' + await sign({ sub: 'member', scope: read });
+  for (const method of ['initialize', 'ping', 'tools/list'])
+    assert.equal((await request('/mcp', mcpRequest(rpc(method), { Authorization }))).status, 200);
+  assert.equal((await request('/mcp', mcpRequest(rpc('tools/call', { name: 'focuses.list' })))).status, 401);
+  for (const name of ['private unknown name', 'focuses.createDraft', 'lead.findMembers'])
+    assert.match(await (await client.call(name)).text(), /Unknown MCP tool/);
+  await grant('grantFocusWrite');
+  const receipts = async () => (await db.admin.query('SELECT count(*) FROM owner_audit')).rows[0].count;
+  const before = await receipts();
+  assert.ok(Number(before) > 0);
+  assert.equal((await db.admin.query('SELECT * FROM mcp_tool_usage')).rowCount, 0);
+
+  const input = { ...period, requestId: randomUUID() };
+  await client.error('focuses.get', { id: 'private invalid input' }, 'invalid_input');
+  await db.migration.query('ALTER TABLE draft_creation_keys ADD CONSTRAINT synthetic_failure CHECK(false)');
+  assert.equal((await client.call('focuses.createDraft', input)).status, 503);
+  await db.migration.query('ALTER TABLE draft_creation_keys DROP CONSTRAINT synthetic_failure');
+  assert.deepEqual(await client.run('focuses.list'), { focuses: [] });
+  const draft = await client.run('focuses.createDraft', input);
+  assert.deepEqual(await client.run('focuses.createDraft', input), draft);
+  assert.equal((await db.admin.query('SELECT * FROM position_focuses')).rowCount, 1);
+  assert.equal(await receipts(), before);
+
+  const events = await db.admin.query('SELECT * FROM mcp_tool_usage ORDER BY occurred_at');
+  assert.deepEqual(events.fields.map(field => field.name), ['occurred_at', 'account_id', 'tool_name', 'outcome', 'duration_ms']);
+  assert.deepEqual(events.rows.map(row => [row.tool_name, row.outcome]), [
+    ['focuses.get', 'failure'], ['focuses.createDraft', 'failure'], ['focuses.list', 'success'],
+    ['focuses.createDraft', 'success'], ['focuses.createDraft', 'success'],
+  ]);
+  for (const row of events.rows) {
+    assert.equal(row.account_id, member.id);
+    assert.ok(row.occurred_at instanceof Date);
+    assert.ok(Number.isInteger(row.duration_ms) && row.duration_ms >= 0);
+  }
+});
+
+test('usage insert failure preserves the original tool result, validation error and single committed change', async t => {
+  const { db, client, grant } = await draftFixture(t);
+  await grant('grantFocusWrite');
+  await db.migration.query('ALTER TABLE mcp_tool_usage ADD CONSTRAINT usage_unavailable CHECK(false)');
+  const draft = await client.run('focuses.createDraft', { ...period, requestId: randomUUID() });
+  const updated = await client.run('focuses.updateDraft', {
+    id: draft.id, version: draft.version,
+    change: { action: 'addObjective', kind: 'normal', objective: 'Private objective' },
+  });
+  assert.equal(updated.version, draft.version + 1);
+  assert.equal(updated.sections.length, 1);
+  assert.deepEqual(await client.run('focuses.get', { id: draft.id }), updated);
+  await client.error('focuses.list', { extra: 'private' }, 'invalid_input');
+  assert.equal((await db.admin.query('SELECT * FROM mcp_tool_usage')).rowCount, 0);
+});
+
+test('lead reads and shared discussion calls count once for the actor, including a replayed note', async t => {
+  const f = await draftFixture(t);
+  await f.grant('grantReviewRequest');
+  await f.grant('grantReviewDiscussion');
+  await f.grant('grantFocusRead', f.lead.id);
+  await f.grant('grantLeadRead', f.lead.id);
+  await f.grant('grantReviewDiscussion', f.lead.id);
+  const member = await f.connection('member', read + ' lantern:review:request lantern:review:discuss');
+  const lead = await f.connection('owner', read + ' lantern:lead:read lantern:review:discuss');
+  const saved = await f.browser('/api/focuses', {
+    ...period, sections: [{ kind: 'normal', objective: 'Private objective', goals: ['Private goal'] }],
+    goalDateChanges: [{ section: 0, goal: 0, targetDate: null }],
+  });
+  assert.equal(saved.status, 201);
+  const { id, version } = await saved.json() as { id: string; version: number };
+  const review = { id, version, memberId: f.member.id };
+  await lead.error('lead.getFocus', review, 'focus_not_found');
+  const { requestId } = await member.run<{requestId: string}>('focuses.requestReview', { id, version });
+  await lead.run('lead.getFocus', review);
+  await lead.run('discussion.get', review);
+  const note = { ...review, requestId, idempotencyKey: randomUUID(), body: 'Private note' };
+  for (const created of [true, false])
+    assert.equal((await lead.run<{created: boolean}>('discussion.postNote', note)).created, created);
+  await member.run('discussion.get', { id, version });
+  const events = await f.db.admin.query('SELECT account_id,tool_name,outcome FROM mcp_tool_usage ORDER BY occurred_at');
+  assert.deepEqual(events.rows.map(row => [row.account_id, row.tool_name, row.outcome]), [
+    [f.lead.id, 'lead.getFocus', 'failure'],
+    [f.member.id, 'focuses.requestReview', 'success'],
+    [f.lead.id, 'lead.getFocus', 'success'],
+    [f.lead.id, 'discussion.get', 'success'],
+    [f.lead.id, 'discussion.postNote', 'success'],
+    [f.lead.id, 'discussion.postNote', 'success'],
+    [f.member.id, 'discussion.get', 'success'],
+  ]);
+});
+
+test('every advertised Position Focus tool has a recordable canonical name', async t => {
+  const f = await draftFixture(t);
+  for (const grant of ['grantFocusRead', 'grantGuideRead', 'grantFocusWrite', 'grantReviewRequest', 'grantLeadRead', 'grantReviewDiscussion'])
+    await f.grant(grant, f.lead.id);
+  const lead = await f.connection('owner', read + ' lantern:guide:read lantern:focus:write lantern:review:request lantern:lead:read lantern:review:discuss');
+  const names = (await lead.tools()).map(tool => tool.name);
+  assert.equal(names.length, 12);
+  for (const name of names) await lead.call(name, { unexpected: 'private' });
+  const events = await f.db.admin.query('SELECT tool_name FROM mcp_tool_usage WHERE outcome=\'failure\'');
+  assert.deepEqual(events.rows.map(row => row.tool_name).sort(), names.sort());
+});
+
+test('a blocked usage insert releases the response before the normal database timeout', async t => {
+  const { db, client } = await draftFixture(t);
+  const blocker = await db.migration.connect();
+  try {
+    await blocker.query('BEGIN; LOCK TABLE mcp_tool_usage IN SHARE MODE');
+    const start = performance.now();
+    assert.deepEqual(await client.run('focuses.list'), { focuses: [] });
+    assert.ok(performance.now() - start < 2500);
+  } finally {
+    await blocker.query('ROLLBACK');
+    blocker.release();
+  }
+});

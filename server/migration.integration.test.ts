@@ -32,7 +32,7 @@ test('empty schema is unready; concurrent and repeated migrations preserve opera
 async function restoreChangelog(db: ReturnType<typeof createDatabase>) {
   await db.query('DELETE FROM schema_migrations WHERE version IN (19,20,22,24)');
   await migrate(db);
-  await db.query('ALTER TABLE focus_review_notes DROP COLUMN idempotency_key; DROP TABLE IF EXISTS review_discussion_grants,lead_read_grants,review_request_grants; DELETE FROM schema_migrations WHERE version IN (32,33,34,35)');
+  await db.query('ALTER TABLE focus_review_notes DROP COLUMN idempotency_key; DROP TABLE IF EXISTS mcp_tool_usage,review_discussion_grants,lead_read_grants,review_request_grants; DELETE FROM schema_migrations WHERE version IN (32,33,34,35,36)');
 }
 
 test('schema 22 and Slack schema 23 installations upgrade without retaining the changelog',async()=>{
@@ -62,7 +62,7 @@ test('schema 22 and Slack schema 23 installations upgrade without retaining the 
   await assert.rejects(assertSchemaReady(db));
   await Promise.all([migrate(db),migrate(db)]);
   await assertSchemaReady(db);
-  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25},{version:26},{version:27},{version:28},{version:29},{version:30},{version:31},{version:32},{version:33},{version:34},{version:35}]);
+  assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 23 ORDER BY version')).rows,[{version:23},{version:24},{version:25},{version:26},{version:27},{version:28},{version:29},{version:30},{version:31},{version:32},{version:33},{version:34},{version:35},{version:36}]);
   assert.equal((await db.query("SELECT to_regclass('changelog_products') AS products")).rows[0].products,null);
   await db.query('SELECT id,update_id FROM slack_update_forms LIMIT 0');
  } finally {await db.end();await admin.query(`DROP SCHEMA ${schema} CASCADE`);await admin.end();}
@@ -372,7 +372,7 @@ test('schema 32 retires changelog after availability without losing its data or 
   assert.deepEqual((await db.query(`SELECT to_regclass('changelog_entries') AS entries,
     to_regclass('changelog_products') AS products`)).rows, [{entries:null, products:null}]);
   assert.deepEqual((await db.query('SELECT version FROM schema_migrations WHERE version >= 31 ORDER BY version')).rows,
-    [{version:31},{version:32},{version:33},{version:34},{version:35}]);
+    [{version:31},{version:32},{version:33},{version:34},{version:35},{version:36}]);
   assert.deepEqual((await f.runtime.query('SELECT id FROM availability_tokens')).rows, [{id:token}]);
   assert.equal((await f.runtime.query('UPDATE availability_tokens SET revoked_at=now() WHERE id=$1', [token])).rowCount, 1);
   await assert.rejects(f.runtime.query('DELETE FROM availability_tokens'), {code:'42501'});
@@ -383,7 +383,7 @@ test('schema 33 keeps availability and existing grants, and starts with no deleg
   t.after(f.close);
   const db = f.migration;
   await migrate(db, f.roles);
-  await db.query('ALTER TABLE focus_review_notes DROP COLUMN idempotency_key; DROP TABLE IF EXISTS review_discussion_grants,lead_read_grants,review_request_grants; DELETE FROM schema_migrations WHERE version IN (33,34,35)');
+  await db.query('ALTER TABLE focus_review_notes DROP COLUMN idempotency_key; DROP TABLE IF EXISTS mcp_tool_usage,review_discussion_grants,lead_read_grants,review_request_grants; DELETE FROM schema_migrations WHERE version IN (33,34,35,36)');
   assert.equal((await db.query('SELECT max(version) AS version FROM schema_migrations')).rows[0].version, 32);
   const department = randomUUID(), account = randomUUID();
   await f.admin.query("INSERT INTO departments(id,name) VALUES($1,'Availability')", [department]);
@@ -432,7 +432,7 @@ test('schema 34 adds no implicit lead access and preserves Send across a failed 
   t.after(f.close);
   const db = f.migration;
   await migrate(db, f.roles);
-  await db.query('ALTER TABLE focus_review_notes DROP COLUMN idempotency_key; DROP TABLE IF EXISTS review_discussion_grants,lead_read_grants; DELETE FROM schema_migrations WHERE version IN (34,35)');
+  await db.query('ALTER TABLE focus_review_notes DROP COLUMN idempotency_key; DROP TABLE IF EXISTS mcp_tool_usage,review_discussion_grants,lead_read_grants; DELETE FROM schema_migrations WHERE version IN (34,35,36)');
   const account = randomUUID();
   await f.admin.query("INSERT INTO users(id,google_sub,name,email) VALUES($1,'jesusfilm:lead','Lead','lead@example.test')", [account]);
   await f.runtime.query('INSERT INTO review_request_grants(account_id,granted_by) VALUES($1,$1)', [account]);
@@ -462,7 +462,7 @@ test('schema 35 preserves Lead grants and creates no discussion access on upgrad
   t.after(f.close);
   const db = f.migration;
   await migrate(db, f.roles);
-  await db.query('ALTER TABLE focus_review_notes DROP COLUMN idempotency_key; DROP TABLE IF EXISTS review_discussion_grants; DELETE FROM schema_migrations WHERE version=35');
+  await db.query('ALTER TABLE focus_review_notes DROP COLUMN idempotency_key; DROP TABLE IF EXISTS mcp_tool_usage,review_discussion_grants; DELETE FROM schema_migrations WHERE version IN (35,36)');
   const account = randomUUID();
   await f.admin.query("INSERT INTO users(id,google_sub,name,email) VALUES($1,'jesusfilm:lead','Lead','lead@example.test')", [account]);
   await f.runtime.query('INSERT INTO lead_read_grants(account_id,granted_by) VALUES($1,$1)', [account]);
@@ -494,7 +494,7 @@ test('schema 35 preserves existing notes and reserves retry keys by author even 
   t.after(f.close);
   await migrate(f.migration, f.roles);
   await f.migration.query(`ALTER TABLE focus_review_notes DROP COLUMN IF EXISTS idempotency_key;
-    DROP TABLE review_discussion_grants; DELETE FROM schema_migrations WHERE version=35`);
+    DROP TABLE mcp_tool_usage,review_discussion_grants; DELETE FROM schema_migrations WHERE version IN (35,36)`);
   const author = randomUUID(), other = randomUUID(), department = randomUUID(), focus = randomUUID(), request = randomUUID();
   await f.admin.query(`INSERT INTO users(id,google_sub,email,name) VALUES
     ($1,'jesusfilm:member','member@example.test','Member'),($2,'jesusfilm:lead','lead@example.test','Lead')`, [author,other]);
@@ -517,4 +517,38 @@ test('schema 35 preserves existing notes and reserves retry keys by author even 
   await assert.rejects(insert(author), {code:'23505'});
   await insert(other);
   await assert.rejects(f.runtime.query('UPDATE focus_review_notes SET idempotency_key=NULL'), {code:'42501'});
+});
+
+test('schema 36 upgrades without backfill and limits usage to append-only runtime and read-only operators', async t => {
+  const f = await privilegeFixture();
+  t.after(f.close);
+  const { migration, runtime, admin, roles } = f;
+  await migrate(migration, roles);
+  await migration.query('DROP TABLE IF EXISTS mcp_tool_usage; DELETE FROM schema_migrations WHERE version=36');
+  const account = randomUUID();
+  await admin.query("INSERT INTO users(id,google_sub,name,email) VALUES($1,'synthetic','Member','member@example.test')", [account]);
+  await assert.rejects(assertSchemaReady(runtime), /Required migration is missing/);
+  await Promise.all([migrate(migration, roles), migrate(migration, roles)]);
+  await assertSchemaReady(runtime);
+  const events = () => admin.query('SELECT * FROM mcp_tool_usage');
+  assert.equal((await events()).rowCount, 0);
+  const append = (outcome: string, duration: number) => runtime.query(
+    "INSERT INTO mcp_tool_usage(account_id,tool_name,outcome,duration_ms) VALUES($1,'focuses.list',$2,$3)",
+    [account, outcome, duration],
+  );
+  await assert.rejects(append('invalid', 1), { code: '23514' });
+  await assert.rejects(append('success', -1), { code: '23514' });
+  await append('success', 0);
+  await migrate(migration, roles);
+  assert.equal((await events()).rowCount, 1);
+  await assert.rejects(runtime.query('SELECT account_id FROM mcp_tool_usage'), { code: '42501' });
+  await assert.rejects(admin.query('INSERT INTO mcp_tool_usage DEFAULT VALUES'), { code: '42501' });
+  for (const role of [runtime, admin]) {
+    for (const sql of ["UPDATE mcp_tool_usage SET outcome='failure'", 'DELETE FROM mcp_tool_usage', 'TRUNCATE mcp_tool_usage'])
+      await assert.rejects(role.query(sql), { code: '42501' });
+  }
+  await admin.query('DELETE FROM users WHERE id=$1', [account]);
+  assert.equal((await events()).rowCount, 0);
+  await migration.query('DROP TABLE mcp_tool_usage');
+  await assert.rejects(assertSchemaReady(runtime));
 });

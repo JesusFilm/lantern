@@ -194,7 +194,7 @@ test('migration upgrades existing drafts without data loss and confirmed state s
     try {
       assert.equal((await fetch(health)).status,503);
       await migrate(f.migration,f.roles);
-      const ready=await fetch(health);assert.equal(ready.status,200);assert.equal(ready.headers.get('x-lantern-schema'),'35');
+      const ready=await fetch(health);assert.equal(ready.status,200);assert.equal(ready.headers.get('x-lantern-schema'),'36');
     } finally {healthServer.closeAllConnections();await new Promise<void>(r=>healthServer.close(()=>r()));}
     assert.deepEqual(await (await f.request(f.member,`/api/focuses/${existing.id}`)).json(),existing);
     await f.requestReview(existing);
@@ -408,7 +408,7 @@ test('readiness reports the current schema and requires the review migration, gu
     f.server.on('request',createApp(f.runtime,{origin:f.origin},{revision:'test'}));
     const ready=await fetch(f.origin+'/health');
     assert.equal(ready.status,200);
-    assert.equal(ready.headers.get('x-lantern-schema'),'35');
+    assert.equal(ready.headers.get('x-lantern-schema'),'36');
     for (const index of ['review_note_retry_key', 'active_review_discussion_grant']) {
       await f.migration.query(`ALTER INDEX ${index} RENAME TO unavailable`);
       assert.equal((await fetch(f.origin+'/health')).status,503, index);

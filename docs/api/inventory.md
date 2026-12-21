@@ -43,6 +43,7 @@ Agent access is the per-person setting described in the [API and MCP guide](READ
 | AGT-3 | Revoke a person's agent access | U | Owner | API, MCP | `DELETE /api/v1/agent-access/focus-read/:id`, `DELETE /api/v1/agent-access/guide-read/:id`, `DELETE /api/v1/agent-access/focus-write/:id`, `DELETE /api/v1/agent-access/review-request/:id`, `DELETE /api/v1/agent-access/lead-read/:id`, `DELETE /api/v1/agent-access/review-discussion/:id` | v1 | `agentAccess.revokeFocusRead`, `agentAccess.revokeGuideRead`, `agentAccess.revokeFocusWrite`, `agentAccess.revokeReviewRequest`, `agentAccess.revokeLeadRead`, `agentAccess.revokeReviewDiscussion` | Applies from the next request, even while the agent's token is still valid; keeps history. |
 | AGT-4 | Read own agent access | R | Signed-in person | Not built | — | — | candidate | Lets a person, or their agent, see what it may do. |
 | AGT-5 | List registered accounts with their grants | R | Linked owner | API, MCP | `GET /api/v1/agent-access/accounts` | v1 | `accounts.list` | Includes accounts with no grants. Requires grant administration. [Audit agent access](owner-people.md#audit-agent-access) |
+| AGT-6 | Record and summarize Position Focus tool calls | C R | Runtime writes, operator reads | SQL | [Usage queries](../operations/mcp-tool-usage.md) | — | n/a | Best effort after dispatch. Owner auditing stays separate. |
 
 ## Sign-in approval
 
