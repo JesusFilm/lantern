@@ -244,3 +244,27 @@ test('a screenshot description cannot consist of raw HTML', async (t) => {
   await writeFile(join(dir, 'index.md'), illustrated.replace('A collapsed sidebar', '<b></b>'));
   await assert.rejects(buildCatalogue(source), /more-room\/index.md: .*HTML.*alt text/i);
 });
+
+test('a local recording packages a silent WebM and same-name WebP poster only', async t => {
+  const { root, source, add } = await fixture(t);
+  const dir = await add('fix-dates', fix + '\n\n![The sidebar narrows.](demo.webm)');
+  const clip = join(dir, 'demo.webm');
+  const bytes = await readFile('server/test-fixtures/demo.webm');
+  await writeFile(clip, bytes);
+  await assert.rejects(buildCatalogue(source), /demo.webp/);
+  await sharp({ create: { width: 96, height: 64, channels: 3, background: 'red' } }).webp().toFile(join(dir,'demo.webp'));
+  await writeFile(join(dir,'other.webm'), bytes);
+  await promisify(execFile)(process.execPath, ['--import', import.meta.resolve('tsx'), resolve('server/check-whats-new.ts'), '--package'], { cwd: root });
+  const out = join(root,'dist/whats-new');
+  assert.deepEqual((await readCatalogue(out))[0]!.images, [
+    { filename: 'demo.webp', alt: 'The sidebar narrows.', recording: 'demo.webm' },
+  ]);
+  assert.deepEqual((await readdir(join(out,'fix-dates'))).sort(), ['demo.webm','demo.webp']);
+  for (const bad of [Buffer.from('invalid'), bytes.subarray(0, 100), Buffer.alloc(5*1024*1024+1)]) {
+    await writeFile(clip,bad);
+    await assert.rejects(buildCatalogue(source), /demo.webm/);
+  }
+  await rm(clip);
+  await symlink(join(dir,'other.webm'),clip);
+  await assert.rejects(buildCatalogue(source), /regular file/);
+});

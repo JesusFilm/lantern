@@ -1,4 +1,4 @@
-import { whatsNewImage, whatsNewFeed, packagedAnnouncements, requireWhatsNewMember, type WhatsNewSource } from './whats-new.js';
+import { whatsNewMedia, whatsNewFeed, packagedAnnouncements, requireWhatsNewMember, type WhatsNewSource } from './whats-new.js';
 import type { ApplicationLogging } from './logging.js';
 import { identifyLogSession, logRequest, logFailure } from './request-logging.js';
 import type {SlackConnection} from './slack-bot.js';
@@ -152,9 +152,24 @@ export function accessRoutes(db: Pool, config: AccessConfig) {
     if (req.path === '/whats-new.json') {
       return res.json(whatsNewFeed(await announcements.entries(), config.origin));
     }
-    const image = await whatsNewImage(announcements, req.path);
-    if (!image) throw new AccessError(404, 'Not found.');
-    res.type('image/webp').send(image);
+    const media = await whatsNewMedia(announcements, req.path);
+    if (!media) throw new AccessError(404, 'Not found.');
+    const { bytes, type } = media;
+    if (type === 'video/webm') {
+      res.set('Accept-Ranges', 'bytes');
+      const ranges = req.range(bytes.length);
+      if (ranges === -1) {
+        res.set('Content-Range', 'bytes */' + bytes.length).status(416).end();
+        return;
+      }
+      if (ranges && ranges !== -2 && ranges.type === 'bytes' && ranges.length === 1) {
+        const { start, end } = ranges[0]!;
+        res.set('Content-Range', `bytes ${start}-${end}/${bytes.length}`);
+        res.status(206).type(type).send(bytes.subarray(start, end + 1));
+        return;
+      }
+    }
+    res.type(type).send(bytes);
   });
   router.get('/ops/feature-flags', async (req, res) => {
     const user = await requireUser(req);

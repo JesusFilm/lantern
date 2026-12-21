@@ -18,7 +18,7 @@ Consider announcing a new capability or a change that makes a familiar task noti
 
 When authoring an entry, you own the writing. Follow the [What’s New guide](docs/development/whats-new.md). Check the PR, linked issues, relevant rules and actual behaviour. Use `npm run whats-new:generate -- --pr NUMBER` for supporting context and a fictional screenshot when available. Write original member-facing copy in `whats-new/<id>/index.md`. Write as a colleague sharing what’s changed and why it helps. Use a warm, clear, quietly enthusiastic voice. Let the explanation flow without forcing a hook or a story. Keep simple tips in the feed and link to a separate guide for detailed instructions. Verify every claim and destination. Keep QA instructions and the generated brief out of the post.
 
-Illustrate visual changes with the reviewed WebP or use `npm run whats-new:capture -- <id>` with fictional data for custom shots. Check public safety and legibility, write descriptive alt text and commit reviewed images beside the entry. Preserve historical images. Run `npm run whats-new:check` and report results. Keep the QA manual current separately.
+Use a screenshot when the result speaks for itself. Choose a short screen recording when seeing the action and its effect together explains the benefit. Follow [Choosing an illustration](docs/development/whats-new.md#choosing-an-illustration). Use fictional data and `npm run whats-new:capture -- <id>` for custom shots or clips. Review every frame for public safety, check phone legibility and describe the result in words. Commit the reviewed WebP and any paired WebM beside the entry. Preserve historical media. Run `npm run whats-new:check` and report results. Keep the QA manual current separately.
 
 ## Read for the task
 

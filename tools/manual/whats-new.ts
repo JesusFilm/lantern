@@ -6,6 +6,7 @@ import { chromium, type Browser } from "@playwright/test";
 import sharp from "sharp";
 import { build } from "vite";
 import { launchOptions } from "./capture.js";
+import { recordScene } from "./whats-new-record.js";
 import { photograph } from "./photograph.js";
 import { announcementScenes, type AnnouncementShot } from "./whats-new-scenes.js";
 import { startWorld, type ManualWorld } from "./world.js";
@@ -16,25 +17,25 @@ function checkEntry(entry: string) {
   if (!lstatSync(join(entry, "index.md")).isFile()) throw new Error(`Unsafe index.md in ${entry}`);
 }
 
-function existingImage(destination: string, overwrite: boolean) {
+function existingAsset(destination: string, overwrite: boolean) {
   const file = lstatSync(destination, { throwIfNoEntry: false });
-  if (file && !file.isFile()) throw new Error(`Unsafe screenshot: ${destination}`);
+  if (file && !file.isFile()) throw new Error(`Unsafe screenshot or recording: ${destination}`);
   if (file && !overwrite) throw new Error(`${destination} exists. Use --overwrite to replace it.`);
   return !!file;
 }
 
 // Stage on the same filesystem. Link new files exclusively and retain each old
 // inode until the entire batch has been published, so a later failure is reversible.
-function publish(entry: string, images: Map<string, Buffer>, overwrite: boolean) {
+function publish(entry: string, assets: Map<string, Buffer>, overwrite: boolean) {
   checkEntry(entry);
   const stage = mkdtempSync(join(entry, ".capture-"));
   const undo: (() => void)[] = [];
   try {
-    for (const [name, data] of images) writeFileSync(join(stage, name), data);
-    for (const name of images.keys()) {
-      const destination = join(entry, name + ".webp");
+    for (const [name, data] of assets) writeFileSync(join(stage, name), data);
+    for (const name of assets.keys()) {
+      const destination = join(entry, name);
       const staged = join(stage, name);
-      if (existingImage(destination, overwrite)) {
+      if (existingAsset(destination, overwrite)) {
         const backup = staged + ".previous";
         linkSync(destination, backup);
         renameSync(staged, destination);
@@ -69,12 +70,15 @@ export async function captureAnnouncement(args: string[], root: string, scenes =
   const entry = join(root, "whats-new", id);
   const overwrite = option === "--overwrite";
   checkEntry(entry);
-  for (const name of names) existingImage(join(entry, name + ".webp"), overwrite);
-  publish(entry, await captureImages(shots), overwrite);
+  for (const shot of shots) {
+    existingAsset(join(entry, shot.id + ".webp"), overwrite);
+    if (shot.record) existingAsset(join(entry, shot.id + ".webm"), overwrite);
+  }
+  publish(entry, await captureMedia(shots), overwrite);
 }
 
-export async function captureImages(shots: readonly AnnouncementShot[]) {
-  const images = new Map<string, Buffer>();
+export async function captureMedia(shots: readonly AnnouncementShot[]) {
+  const assets = new Map<string, Buffer>();
   const client = await mkdtemp(join(tmpdir(), "lantern-capture-"));
   let browser: Browser | undefined;
   let world: ManualWorld | undefined;
@@ -83,17 +87,25 @@ export async function captureImages(shots: readonly AnnouncementShot[]) {
     browser = await chromium.launch(launchOptions);
     world = await startWorld(client);
     for (const shot of shots) {
-      const [frame] = await photograph(browser, world, shot);
-      const data = await sharp(frame!.image).webp({ quality: 85 }).toBuffer();
+      let image: Buffer;
+      if (shot.record) {
+        const clip = await recordScene(browser, world, shot, shot.record);
+        assets.set(shot.id + ".webm", clip.video);
+        image = clip.poster;
+      } else {
+        const [frame] = await photograph(browser, world, shot);
+        image = frame!.image;
+      }
+      const data = await sharp(image).webp({ quality: 85 }).toBuffer();
       if (data.length > 500 * 1024) throw new Error(`${shot.id}.webp exceeds 500 KiB. Crop the scene before retrying.`);
-      images.set(shot.id, data);
+      assets.set(shot.id + ".webp", data);
     }
   } finally {
     await world?.close();
     await browser?.close();
     await rm(client, { recursive: true, force: true });
   }
-  return images;
+  return assets;
 }
 
 if (import.meta.main) await captureAnnouncement(process.argv.slice(2), process.cwd());

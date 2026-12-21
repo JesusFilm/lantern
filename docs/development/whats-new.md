@@ -27,7 +27,7 @@ The [monthly timeline](../plans/whats-new-highlights.md) shows each entry in ful
 1. **Title.** Name the feature or task plainly. The page supplies the type and date.
 2. **Summary.** Write one sentence that helps readers understand what’s changed for them.
 3. **Body.** Explain how the change fits into their work. For an improvement, give enough context to understand what’s easier now. For a roundup, group related changes around a shared benefit.
-4. **Illustrations.** Show the result beside the paragraph it supports. A before-and-after pair helps when the difference is easier to see than describe. Use the same example in both images where possible. Describe the important detail in the alt text.
+4. **Illustrations.** Place the [illustration](#choosing-an-illustration) beside the paragraph it supports. Make sure the post still explains the benefit if the reader skips the recording or the image fails.
 
 ### Keep detailed instructions on a separate page
 
@@ -65,6 +65,22 @@ Offer one useful next step when available. Link directly to a simple feature or 
 
 **This repository is public.** Anyone can read committed copy and see screenshots before rollout. Use fictional data throughout, including names, links and text in the background. Keep confidential changes out of these files.
 
+## Choosing an illustration
+
+Start with the simplest way to show what changed. Ask what the reader would miss if they saw only the last frame.
+
+| If the reader needs to see… | Choose | Example |
+| --- | --- | --- |
+| Where something is or what the result looks like | A screenshot | Show the month headings that help people find older updates. |
+| Two states they may want to study at their own pace | Two matching stills | Compare an old and new layout using the same fictional content. |
+| How a gesture or click changes the screen | A short recording | Collapse the sidebar, open the Guide from its icon and bring the labels back. |
+| When a change takes effect | A short recording | Choose Dark in Account and show the whole page change immediately. |
+| Setup, permissions or a longer sequence | A separate guide | Link to connection instructions from a short announcement. |
+
+Use one interaction per clip. Aim for 5–10 seconds and stop as soon as the result is clear. Let the viewer see the starting point, follow the pointer and take in the result. Avoid long cursor journeys, idle time and repeated clicks. If the important detail is hard to read on a phone, simplify the scene or use a cropped screenshot. A text-only post is fine when a visual adds nothing.
+
+Recordings start on request. Write a short, visible caption describing the action and result so someone can follow along without playback. Keep the announcement itself focused on why the change helps.
+
 ## Gather context from a pull request
 
 Use Node from `.nvmrc`, authenticated GitHub CLI (`gh`), a full Git clone and the [local PostgreSQL and Chromium setup](testing.md#run-locally). Run from a trusted checkout. For an open PR, check out its reviewed head first. For a merged PR, start from current main. Fetch the latest history before running. The command checks the product files against that revision and never switches branches.
@@ -80,7 +96,7 @@ Omit `--date` for today’s local date. The command matches the PR title, descri
 Open the temporary directory printed by the command. Each run produces two local files and leaves the published catalogue untouched.
 
 - **`brief.json`** records the PR number and revision, UI revision, proposed date, visible control, QA context, possible destination and screenshot details. The QA steps and suggested description are reference material. The browser check establishes visibility in the fixture alone. Check audience, rollout and destination access separately.
-- **The WebP** shows the workflow. Inspect the whole frame. If it illustrates the benefit, copy it beside your own Markdown and describe the relevant detail in fresh alt text. Otherwise use [Capture and review](#capture-and-review) for a better view.
+- **The WebP** shows the workflow. Inspect the whole frame. If it illustrates the benefit, copy it beside your own Markdown and describe the relevant detail in fresh alt text. If motion would explain more, use [Record an interaction](#record-an-interaction). The PR generator supplies a still and leaves the choice to the author.
 
 Choose the slug, type, headline, summary, body and any action yourself. Check for an existing post before writing. The generator refuses a legacy `whats-new/pr-<number>` folder. Keep the brief out of Git and remove the temporary directory when finished. Run [validation](#validate-and-submit) after writing the entry.
 
@@ -112,7 +128,20 @@ Select **Collapse sidebar** above your profile. The page icons stay visible, so 
 
 Write the publication date as `YYYY-MM-DD` and choose `feature` or `improvement` for new announcements. Quote YAML strings containing a colon followed by a space. Omit the whole action if there is no useful destination. Use root-relative Lantern links for actions and inline links. Destination access rules still apply.
 
-Use paragraphs, headings, lists, emphasis and links. Put each image on a separate line with blank lines around it. Describe the control or result a reader should notice. Illustrate visual changes. When there is no useful visual, let the copy stand alone. The validator rejects raw HTML, external links and embedded media.
+Use paragraphs, headings, lists, emphasis and links. Put each image on a separate line with blank lines around it. Describe the control or result a reader should notice. Illustrate visual changes. When there is no useful visual, let the copy stand alone. The validator rejects raw HTML, external links and third-party embeds.
+
+## Record an interaction
+
+Use the same fictional browser setup as [Capture and review](#capture-and-review). Write the recording as a standalone Markdown image paragraph with a local `.webm` filename. Lantern uses the matching `.webp` as the poster and the description as the visible caption. Reference the recording once.
+
+```markdown
+![The sidebar narrows to icons. The Guide opens from the book icon, then the labels return.](sidebar.webm)
+```
+
+1. Create the entry and register its ID in [the scene registry](../../tools/manual/whats-new-scenes.ts). See `sidebar-recording` and `appearance-recording` for examples. The shot ID names both files. Use `path` and `act` to prepare the starting screen and `ready` to identify the visible control. Recordings capture the full viewport. Omit `mode`.
+2. Add `record: async (page, click) => { … }` to the shot. Use `await click(locator)` for each visible target. The helper eases the pointer over 240–560 ms depending on distance, briefly settles and holds the result. Keep the pointer plain as it moves. A short ripple marks each click. Wait for the final state with a locator. Keep preparation and sign-in outside the clip.
+3. Run `npm run whats-new:capture -- <id>`. The built-in Playwright recorder creates the WebM and WebP together. Existing files require `--overwrite`. Keep recordings silent, with a single VP8 or VP9 video track, at most 20 seconds and 5 MiB. The poster limit is 500 KiB.
+4. Watch the entire clip before committing both files. Check every frame, including transitions, names and background text. Use fictional data throughout. Verify the poster, caption, keyboard playback, pause, seeking and replay on desktop and phone. Check that the caption and poster still explain the change if playback fails.
 
 ## Capture and review
 
@@ -153,9 +182,9 @@ Run `npm run whats-new:check` and `npm run build`. Fix any file-specific errors.
 
 1. In **Account → Appearance**, choose **Light**, open **What’s new** and read the whole post on desktop and at phone width. Repeat in **Dark**. Check that the title and summary read well together and that links and any action stand out in both modes.
 2. Check each screenshot, banner and illustration against both page backgrounds. Images keep their original colours. Make sure labels stay legible, edges and transparent areas look intentional, and the detail you want readers to notice is clear on a phone.
-3. As an active member, compare the page, `/whats-new.json` and direct image URLs. Select the title to copy its link and confirm the **Link copied** chip. Open the copied link, reload and try any action. A signed-out visitor should enter sign-in from the page and receive 401 for the feed and images.
+3. As an active member, compare the page, `/whats-new.json` and direct image and recording URLs. Select the title to copy its link and confirm the **Link copied** chip. Open the copied link, reload and try any action. A signed-out visitor should enter sign-in from the page and receive 401 for the feed and media.
 
-Regenerate and check the [QA manual](manual.md) separately. Commit the Markdown and any scene and reviewed WebPs together and report the checks in the PR. CI validates existing images without replacing them.
+Regenerate and check the [QA manual](manual.md) separately. Commit the Markdown and any scene and reviewed WebPs and WebMs together and report the checks in the PR. CI validates existing images without replacing them.
 
 ## Visibility and dates
 

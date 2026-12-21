@@ -7,7 +7,7 @@ export interface WhatsNewEntry {
   date: string;
   action?: { label: string; url: string };
   body: ({ type: 'markdown'; markdown: string } | { type: 'image'; index: number })[];
-  images: { url: string; alt: string }[];
+  images: { url: string; alt: string; recordingUrl?: string }[];
 }
 
 export interface WhatsNewFeed {

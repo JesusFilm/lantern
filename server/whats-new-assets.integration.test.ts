@@ -12,6 +12,7 @@ test('development servers never expose announcement source or packaged files', a
   const files = [
     'whats-new/example/index.md',
     'whats-new/example/test.webp',
+    'whats-new/example/demo.webm',
     'dist/whats-new/catalogue.json',
     'dist/whats-new/example/test.webp',
   ];
@@ -78,10 +79,12 @@ test('Vite cannot inline or emit private screenshots through indirect asset refe
     for (const source of ['whats-new/example', 'dist/whats-new/example']) {
       await mkdir(join(root, source), { recursive: true });
       await writeFile(join(root, source, 'test.webp'), 'private screenshot');
+      await writeFile(join(root, source, 'demo.webm'), 'private recording');
       const url = './' + source + '/test.webp';
       for (const [name, html, js, css] of [
         ['JavaScript URL', script, `console.log(new URL('${url}', import.meta.url))`, ''],
         ['Normalized asset', script, `console.log(new URL('./${source}/./test.webp', import.meta.url))`, ''],
+        ['HTML video', `<video src="./${source}/demo.webm"></video>`, '', ''],
         ['HTML image', `<img src="${url}">`, '', ''],
         ['CSS URL', script, 'import "./style.css"', `body { background: url(${url}?no-inline) }`],
       ] as const) {

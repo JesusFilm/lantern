@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { expect } from "@playwright/test";
 import { chapters } from "./content.js";
 import { isSupplied, type Shot, type Slide } from "./manual.js";
-import { captureImages } from "./whats-new.js";
+import { captureMedia } from "./whats-new.js";
 import { readSource } from "./whats-new-source.js";
 
 type Source = {
@@ -90,7 +90,7 @@ export async function generateAnnouncement(args: string[], root: string, load: (
       }
     },
   };
-  const images = await captureImages([scene]).catch(cause => {
+  const assets = await captureMedia([scene]).catch(cause => {
     throw Error("Review the current UI and capture setup for " + shot.id + ". Could not verify " + label + ".", { cause });
   });
   const brief = {
@@ -104,7 +104,7 @@ export async function generateAnnouncement(args: string[], root: string, load: (
   };
   const output = await mkdtemp(join(tmpdir(), "lantern-brief-"));
   try {
-    await writeFile(join(output, brief.screenshot.file), images.get(shot.id)!);
+    await writeFile(join(output, brief.screenshot.file), assets.get(brief.screenshot.file)!);
     await writeFile(join(output, "brief.json"), JSON.stringify(brief, null, 2) + "\n");
     return output;
   } catch (error) {
