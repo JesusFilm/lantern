@@ -530,6 +530,7 @@ test('schema 36 upgrades without backfill and limits usage to append-only runtim
   await assert.rejects(assertSchemaReady(runtime), /Required migration is missing/);
   await Promise.all([migrate(migration, roles), migrate(migration, roles)]);
   await assertSchemaReady(runtime);
+  await runtime.query("SELECT 'mcp_tool_usage_account_time'::regclass");
   const events = () => admin.query('SELECT * FROM mcp_tool_usage');
   assert.equal((await events()).rowCount, 0);
   const append = (outcome: string, duration: number) => runtime.query(

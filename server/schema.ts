@@ -477,6 +477,7 @@ export async function migrate(database: Pool, roles?: DatabaseRoles) {
           duration_ms integer NOT NULL CHECK (duration_ms >= 0)
         );
         CREATE INDEX mcp_tool_usage_time ON mcp_tool_usage(occurred_at);
+        CREATE INDEX mcp_tool_usage_account_time ON mcp_tool_usage(account_id, occurred_at);
         INSERT INTO schema_migrations(version) VALUES (36)
       `);
     }

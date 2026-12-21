@@ -1,3 +1,4 @@
+import { recordToolUsage } from './mcp-usage.js';
 import { discussionDenied, getDiscussion, readDiscussion, postNote, postDiscussionNote } from './review-discussion.js';
 import { leadTools, isLeadAction, readAsLead } from './lead-read.js';
 import { sendForReview, sendTool } from './member-send.js';
@@ -45,7 +46,7 @@ const guideTool = {
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 } as const;
 
-type MemberAction = typeof postNote.name | typeof getDiscussion.name | typeof leadTools[number]['name'] | typeof sendTool.name | (typeof focusTools)[number]['name'] | typeof guideTool.name | (typeof draftTools)[number]['name'];
+export type MemberAction = typeof postNote.name | typeof getDiscussion.name | typeof leadTools[number]['name'] | typeof sendTool.name | (typeof focusTools)[number]['name'] | typeof guideTool.name | (typeof draftTools)[number]['name'];
 
 function isDraftAction(action: MemberAction): action is (typeof draftTools)[number]['name'] {
   return draftTools.some(tool => tool.name === action);
@@ -223,24 +224,14 @@ export async function memberAccess(
   // HTTP has matched a canonical name against this actor's available tools.
   async function run(action: MemberAction, args: unknown) {
     const start = performance.now();
-    let outcome = 'failure';
+    let outcome: 'success' | 'failure' = 'failure';
     try {
       const result = await execute(action, args);
       outcome = 'success';
       return result;
     } finally {
       // The business transaction has finished and its client has been released.
-      const duration = Math.round(performance.now() - start);
-      try {
-        const insert = {
-          text: 'INSERT INTO mcp_tool_usage(account_id,tool_name,outcome,duration_ms) VALUES($1,$2,$3,$4)',
-          values: [userId, action, outcome, duration],
-          query_timeout: 250,
-        };
-        await db.query(insert);
-      } catch {
-        // Best effort. Preserve the original result or error and never retry the tool.
-      }
+      await recordToolUsage(db, userId, action, outcome, Math.round(performance.now() - start));
     }
   }
   return { tools: access.tools, run };

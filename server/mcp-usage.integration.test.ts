@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { mcpRequest, rpc } from './mcp-test-support.js';
@@ -102,7 +103,7 @@ test('every advertised Position Focus tool has a recordable canonical name', asy
   const names = (await lead.tools()).map(tool => tool.name);
   assert.equal(names.length, 12);
   for (const name of names) await lead.call(name, { unexpected: 'private' });
-  const events = await f.db.admin.query('SELECT tool_name FROM mcp_tool_usage WHERE outcome=\'failure\'');
+  const events = await f.db.admin.query("SELECT tool_name FROM mcp_tool_usage WHERE outcome='failure'");
   assert.deepEqual(events.rows.map(row => row.tool_name).sort(), names.sort());
 });
 
@@ -117,5 +118,64 @@ test('a blocked usage insert releases the response before the normal database ti
   } finally {
     await blocker.query('ROLLBACK');
     blocker.release();
+  }
+});
+
+test('a tool can reply even when other work takes every connection before usage is recorded', async t => {
+  const { db, client } = await draftFixture(t);
+  const blocker = await db.migration.connect();
+  const held: import('pg').PoolClient[] = [];
+  try {
+    await blocker.query('BEGIN; LOCK TABLE position_focuses IN ACCESS EXCLUSIVE MODE');
+    const response = client.run('focuses.list');
+    // The tool has acquired its read snapshot. Queue another caller behind it.
+    const deadline = Date.now() + 5000;
+    while (!(await blocker.query(`SELECT 1 FROM pg_locks
+      WHERE relation = 'position_focuses'::regclass AND database = (SELECT oid FROM pg_database WHERE datname=current_database())
+        AND NOT granted`)).rowCount) {
+      assert.ok(Date.now() < deadline, 'focus read did not start');
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    for (let i = 1; i < db.runtime.options.max; i++) held.push(await db.runtime.connect());
+    const next = db.runtime.connect();
+    await blocker.query('COMMIT');
+    held.push(await next);
+    const start = performance.now();
+    assert.deepEqual(await response, { focuses: [] });
+    assert.ok(performance.now() - start < 2500);
+  } finally {
+    for (const connection of held) connection.release();
+    await blocker.query('ROLLBACK');
+    blocker.release();
+  }
+});
+
+test('documented operator SQL counts calls and returning accounts within a half-open UTC window', async t => {
+  const { db, member, lead } = await draftFixture(t);
+  await db.migration.query(`INSERT INTO mcp_tool_usage(occurred_at, account_id, tool_name, outcome, duration_ms) VALUES
+    ('2029-12-31 23:59+00',$2,'guide.get','failure',100),
+    ('2030-01-01 00:00+00',$1,'focuses.list','success',10),
+    ('2030-01-01 23:59+00',$1,'focuses.list','failure',20),
+    ('2030-01-02 00:01+00',$1,'guide.get','success',40),
+    ('2030-01-01 05:00+00',$2,'focuses.list','success',30),
+    ('2030-01-01 10:00+00',$2,'guide.get','success',20),
+    ('2030-02-01 00:00+00',$2,'guide.get','failure',100)`, [member.id, lead.id]);
+  const guide = await readFile(new URL('../docs/operations/mcp-tool-usage.md', import.meta.url), 'utf8');
+  const operator = await db.admin.connect();
+  try {
+    await operator.query("BEGIN READ ONLY; SET LOCAL TIME ZONE 'Pacific/Auckland'");
+    const results = [];
+    for (const match of guide.matchAll(/```sql\n([^`]+)```/g))
+      results.push((await operator.query(match[1]!)).rows);
+    assert.deepEqual(results, [
+      [
+        { tool_name: 'focuses.list', calls: '3', accounts: '2', failures: '1', mean_ms: '20.0', p95_ms: 30 },
+        { tool_name: 'guide.get', calls: '2', accounts: '2', failures: '0', mean_ms: '30.0', p95_ms: 40 },
+      ],
+      [{ distinct_accounts: '2', returning_accounts: '1' }],
+    ]);
+  } finally {
+    await operator.query('ROLLBACK');
+    operator.release();
   }
 });
