@@ -12,17 +12,27 @@ import type { ManualWorld } from "./world.js";
 async function pointer(page: Page) {
   await page.evaluate(() => {
     const cursor = document.createElement("div");
-    cursor.style.cssText = "position:fixed;pointer-events:none;z-index:2147483647;left:-60px;top:0;width:32px;height:32px;border-radius:50%;background:#ffbc364d;box-shadow:0 0 0 1px #ffbc36";
-    cursor.innerHTML = '<svg style="position:absolute;left:13px;top:13px;filter:drop-shadow(0 1px 2px #0006)" width="22" height="26" viewBox="0 0 23 27"><path d="M2 2L20 15L12 16L17 24L12 26L8 18L2 23Z" stroke="white" stroke-width="1.8" fill="#102838"/></svg>';
+    cursor.style.cssText = "position:fixed;pointer-events:none;z-index:2147483647;left:-60px;top:0";
+    cursor.innerHTML = '<svg style="position:absolute;left:-2px;top:-2px;transform-origin:2px 2px;filter:drop-shadow(0 1px 2px #0006)" width="22" height="26" viewBox="0 0 23 27"><path d="M2 2L20 15L12 16L17 24L12 26L8 18L2 23Z" stroke="white" stroke-width="1.8" fill="#102838"/></svg>';
+    const arrow = cursor.querySelector("svg")!;
     document.body.append(cursor);
     document.addEventListener("mousemove", event => {
-      cursor.style.left = event.clientX - 16 + "px";
-      cursor.style.top = event.clientY - 16 + "px";
+      cursor.style.left = event.clientX + "px";
+      cursor.style.top = event.clientY + "px";
     });
-    document.addEventListener("pointerdown", () => cursor.animate([
-      { background: "#ffc44e", boxShadow: "0 0 0 0 #ffbc36" },
-      { background: "#ffbc364d", boxShadow: "0 0 0 12px transparent" },
-    ], 360));
+    document.addEventListener("pointerdown", event => {
+      arrow.animate([{ transform: "scale(1)" }, { transform: "scale(.82)" }, { transform: "scale(1)" }], 180);
+      const ripple = document.createElement("div");
+      ripple.style.cssText = "position:fixed;pointer-events:none;z-index:2147483646;width:42px;height:42px;box-sizing:border-box;border:3px solid #00a69c;border-radius:50%;box-shadow:0 0 0 1px #fff9";
+      ripple.style.left = event.clientX - 21 + "px";
+      ripple.style.top = event.clientY - 21 + "px";
+      document.body.append(ripple);
+      const animation = ripple.animate([
+        { transform: "scale(.25)", opacity: 1 },
+        { transform: "scale(1)", opacity: 0 },
+      ], { duration: 380, easing: "ease-out", fill: "forwards" });
+      animation.onfinish = () => ripple.remove();
+    });
   });
   const size = page.viewportSize()!;
   let x = size.width / 2, y = size.height / 2;

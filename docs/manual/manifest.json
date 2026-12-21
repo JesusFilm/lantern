@@ -3,7 +3,7 @@
   "editionDate": "2026-12-21",
   "deck": "d909ca3553eb97f935112a736ad330beec98a17ee0a8719d3bbf3273a795880e",
   "sources": {
-    "fingerprint": "bfb837b8a6294930d64e45f14b6da1eed6457f56fb0b409c8922b4a0e9064e1d",
+    "fingerprint": "6e814d13f2413c67ce98d54c5c896176c17ba639bd5506692730a362e952a7ae",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -250,7 +250,7 @@
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
       "tools/manual/content.ts": "91e473725c7274998894e731921f2961bc82d3e412c5d105e9a5e9a452a1fd19",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
-      "tools/manual/fixtures/appearance/appearance.webm": "6be6148fb249f761f11a60de3ecefd7484a107dd447e88cff42104e8d012ff96",
+      "tools/manual/fixtures/appearance/appearance.webm": "4721f264eb5e96d5c961f4732c71d97a2b588eec2afdc4590902a3a531addd03",
       "tools/manual/fixtures/appearance/appearance.webp": "056d3bd9a2f2503bae4854c24009b809d4f93f5c3147519716269765d9f948b8",
       "tools/manual/fixtures/weekly-goals/plan.webp": "8c1eb8d8f58b07e74159daac03542785fbc8be932bca8dc9182a853f9156777e",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
@@ -264,7 +264,7 @@
       "tools/manual/render.ts": "dbbc2607cf5487753c13f52531b2c6163347b96eb91ab8a4da662bbccfdbeed5",
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",
       "tools/manual/whats-new-generate.ts": "41e19154aefcc512ec08f0362bbbec3d87c431e0e9a555918e14c1d1c3188ba1",
-      "tools/manual/whats-new-record.ts": "d217070fd6c187f969ac19c41728c3ea07584b53d85bf09339c94d9bf61eaf52",
+      "tools/manual/whats-new-record.ts": "5b9f8625c6cf50bf4aff277ca6868b7f8dc0a822368953f4931675a41e19024c",
       "tools/manual/whats-new-scenes.ts": "8b87640e1fd5908653acbf257050563d6c6a5abfda80e68fd0019faa77fb16a4",
       "tools/manual/whats-new-source.ts": "d5e4f7da583d28906da414815ce2ed857ccb36b4831bb14442672f160c51935c",
       "tools/manual/whats-new.ts": "1a5274a1e1b651ff8741e20beaf5a7b8ecdb23afb57b59ca6060493d855bf63a",
@@ -421,7 +421,7 @@
   },
   "pdf": "803f6f6775c74036be525c80beca1b91fa78f298575dac4e106e29c912d22ba4",
   "verification": {
-    "generatedAt": "2026-12-21T01:17:07.096Z",
+    "generatedAt": "2026-12-21T02:35:05.520Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
@@ -669,7 +669,7 @@
       "tools/manual/check.ts": "c55570e91934a21ba6b71afffb3ad81182524e766f476379ef9c2a249cc04331",
       "tools/manual/content.ts": "91e473725c7274998894e731921f2961bc82d3e412c5d105e9a5e9a452a1fd19",
       "tools/manual/finalize.ts": "36517029e491fc3b2d158dd5c64d9cacd1083e092d181ecc9bdbb78a66218c42",
-      "tools/manual/fixtures/appearance/appearance.webm": "6be6148fb249f761f11a60de3ecefd7484a107dd447e88cff42104e8d012ff96",
+      "tools/manual/fixtures/appearance/appearance.webm": "4721f264eb5e96d5c961f4732c71d97a2b588eec2afdc4590902a3a531addd03",
       "tools/manual/fixtures/appearance/appearance.webp": "056d3bd9a2f2503bae4854c24009b809d4f93f5c3147519716269765d9f948b8",
       "tools/manual/fixtures/weekly-goals/plan.webp": "8c1eb8d8f58b07e74159daac03542785fbc8be932bca8dc9182a853f9156777e",
       "tools/manual/freshness.ts": "b65e196bc27ffba22e5e5cc8b0f5363f8d019f7e7a75a97fc44b4ddf99d77131",
@@ -683,7 +683,7 @@
       "tools/manual/render.ts": "dbbc2607cf5487753c13f52531b2c6163347b96eb91ab8a4da662bbccfdbeed5",
       "tools/manual/tsconfig.json": "b2c53bf7e0a9203acae2292d0215afb5abb1d3e90311ace1b9e8a11ec37ef1ac",
       "tools/manual/whats-new-generate.ts": "41e19154aefcc512ec08f0362bbbec3d87c431e0e9a555918e14c1d1c3188ba1",
-      "tools/manual/whats-new-record.ts": "d217070fd6c187f969ac19c41728c3ea07584b53d85bf09339c94d9bf61eaf52",
+      "tools/manual/whats-new-record.ts": "5b9f8625c6cf50bf4aff277ca6868b7f8dc0a822368953f4931675a41e19024c",
       "tools/manual/whats-new-scenes.ts": "8b87640e1fd5908653acbf257050563d6c6a5abfda80e68fd0019faa77fb16a4",
       "tools/manual/whats-new-source.ts": "d5e4f7da583d28906da414815ce2ed857ccb36b4831bb14442672f160c51935c",
       "tools/manual/whats-new.ts": "1a5274a1e1b651ff8741e20beaf5a7b8ecdb23afb57b59ca6060493d855bf63a",

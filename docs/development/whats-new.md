@@ -139,7 +139,7 @@ Use the same fictional browser setup as [Capture and review](#capture-and-review
 ```
 
 1. Create the entry and register its ID in [the scene registry](../../tools/manual/whats-new-scenes.ts). See `sidebar-recording` and `appearance-recording` for examples. The shot ID names both files. Use `path` and `act` to prepare the starting screen and `ready` to identify the visible control. Recordings capture the full viewport. Omit `mode`.
-2. Add `record: async (page, click) => { … }` to the shot. Use `await click(locator)` for each visible target. The helper eases the pointer over 240–560 ms depending on distance, briefly settles, pulses on the click and holds the result. Wait for the final state with a locator. Keep preparation and sign-in outside the clip.
+2. Add `record: async (page, click) => { … }` to the shot. Use `await click(locator)` for each visible target. The helper eases the pointer over 240–560 ms depending on distance, briefly settles and holds the result. Keep the pointer plain as it moves. A short ripple marks each click. Wait for the final state with a locator. Keep preparation and sign-in outside the clip.
 3. Run `npm run whats-new:capture -- <id>`. The built-in Playwright recorder creates the WebM and WebP together. Existing files require `--overwrite`. Keep recordings silent, with a single VP8 or VP9 video track, at most 20 seconds and 5 MiB. The poster limit is 500 KiB.
 4. Watch the entire clip before committing both files. Check every frame, including transitions, names and background text. Use fictional data throughout. Verify the poster, caption, keyboard playback, pause, seeking and replay on desktop and phone. Check that the caption and poster still explain the change if playback fails.
 
