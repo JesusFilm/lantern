@@ -6,7 +6,7 @@ import { fromMarkdown } from 'mdast-util-from-markdown';
 import { parse } from 'yaml';
 
 export interface Announcement extends Omit<WhatsNewEntry, 'url' | 'images'> {
-  images: { filename: string; alt: string }[];
+  images: { filename: string; alt: string; recording?: string }[];
 }
 
 function validateMarkdown(node: import('mdast').Nodes): void {
@@ -46,13 +46,15 @@ function parseBody(markdown: string) {
     if (image && image.type === 'image') {
       appendText(node.position!.start.offset!);
       body.push({ type: 'image', index: images.length });
-      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*\.webp$/.test(image.url)) {
-        throw new Error('Expected a local WebP screenshot filename: ' + image.url);
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*\.(webp|webm)$/.test(image.url)) {
+        throw new Error('Expected a local WebP screenshot filename or WebM recording: ' + image.url);
       }
       // Markdown exposes image descriptions as strings, bypassing the HTML node check.
       const alt = required(image.alt, 'screenshot alt text');
       if (/<[!?/a-z][^>]*>/i.test(alt)) throw new Error('Remove HTML from screenshot alt text.');
-      images.push({ filename: image.url, alt });
+      images.push(image.url.endsWith('.webm')
+        ? { filename: image.url.replace(/\.webm$/, '.webp'), alt, recording: image.url }
+        : { filename: image.url, alt });
       start = node.position!.end.offset!;
     } else {
       validateMarkdown(node);
@@ -124,6 +126,33 @@ async function verifyImage(path: string) {
   }
 }
 
+export async function verifyRecording(path: string) {
+  const stat = await lstat(path);
+  if (!stat.isFile()) throw new Error(path + ' must be a regular file, not a symlink.');
+  if (stat.size > 5 * 1024 * 1024) throw new Error(path + ' exceeds 5 MiB.');
+  // Only authoring and packaging parse recordings. Production serves the checked catalogue.
+  const { Input, BufferSource, WEBM, InputVideoTrack, EncodedPacketSink } = await import('mediabunny');
+  const input = new Input({ formats: [WEBM], source: new BufferSource(await readFile(path)) });
+  try {
+    const tracks = await input.getTracks();
+    const video = tracks[0];
+    if (tracks.length !== 1 || !(video instanceof InputVideoTrack) || !['vp8', 'vp9'].includes(await video.getCodec() ?? '')) {
+      throw new Error('Expected a single VP8 or VP9 video track.');
+    }
+    let frames = 0;
+    for await (const packet of new EncodedPacketSink(video).packets()) {
+      if (!frames && packet.type !== 'key') throw new Error('Missing key frame.');
+      frames++;
+    }
+    const duration = await video.computeDuration();
+    if (frames < 2 || !(duration > 0 && duration <= 20)) throw new Error('Invalid recording length.');
+  } catch (cause) {
+    throw new Error(path + ' must be a silent VP8 or VP9 WebM recording up to 20 seconds.', { cause });
+  } finally {
+    input.dispose();
+  }
+}
+
 export async function buildCatalogue(source = 'whats-new'): Promise<Announcement[]> {
   const entries: Announcement[] = [];
   const root = await lstat(source).catch(error => {
@@ -140,7 +169,10 @@ export async function buildCatalogue(source = 'whats-new'): Promise<Announcement
         if (!item.isFile()) throw new Error(item.name + ' must be a regular file, not a symlink.');
       }
       const entry = parseEntry(await readFile(file, 'utf8'), folder.name);
-      for (const image of entry.images) await verifyImage(join(directory, image.filename));
+      for (const image of entry.images) {
+        await verifyImage(join(directory, image.filename));
+        if (image.recording) await verifyRecording(join(directory, image.recording));
+      }
       entries.push(entry);
     } catch (error) {
       throw new Error(file + ': ' + (error instanceof Error ? error.message : error));

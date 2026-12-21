@@ -139,3 +139,21 @@ test("one filename cannot silently discard additional scroll frames", async (t) 
   const frames: AnnouncementShot = { ...shot!, mode: { kind: "frames" } };
   await assert.rejects(captureAnnouncement([id], root, new Map([[id, [frames]]])), /single frame/);
 });
+
+test("a recording publishes its poster and clip together and protects both on rerun", async t => {
+  const { root } = await fixture(t);
+  const name = "sidebar-recording";
+  const folder = join(root, "whats-new", name);
+  await mkdir(folder);
+  await writeFile(join(folder, "index.md"), "example");
+  await captureAnnouncement([name], root);
+  const clip = join(folder, "sidebar.webm");
+  const poster = join(folder, "sidebar.webp");
+  assert.equal((await sharp(poster).metadata()).format, "webp");
+  const original = await readFile(clip);
+  assert.ok(original.length > 0);
+  await rm(poster);
+  await assert.rejects(captureAnnouncement([name], root), /--overwrite/);
+  assert.deepEqual(await readFile(clip), original);
+  await assert.rejects(readFile(poster), /ENOENT/);
+});

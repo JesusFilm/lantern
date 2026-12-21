@@ -176,8 +176,11 @@ export async function startWorld(clientDirectory: string, { objectiveIdeas = fal
           {
             id: "appearance", type: "improvement", date: "2026-10-26", title: "Choose a reading theme",
             summary: "Switch between light and dark, or follow your device.",
-            body: [{ type: "markdown", markdown: "Under **Appearance** in [Account](/?page=account), choose **System** to follow your device as it changes throughout the day." }],
-            images: [],
+            body: [
+              { type: "markdown", markdown: "Under **Appearance** in [Account](/?page=account), choose **System** to follow your device as it changes throughout the day." },
+              { type: "image", index: 0 },
+            ],
+            images: [{ filename: "appearance.webp", recording: "appearance.webm", alt: "Account switches from light to dark and back again." }],
           },
         ],
       },

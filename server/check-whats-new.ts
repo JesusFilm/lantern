@@ -13,8 +13,9 @@ try {
     for (const { id, images } of entries) {
       if (!images.length) continue;
       await mkdir(join(output, id));
-      for (const { filename } of images) {
+      for (const { filename, recording } of images) {
         await copyFile(join(source, id, filename), join(output, id, filename));
+        if (recording) await copyFile(join(source, id, recording), join(output, id, recording));
       }
     }
     await writeFile(join(output, 'catalogue.json'), JSON.stringify(entries));

@@ -15,7 +15,7 @@ const privateFiles = [
 function checkAssetReferences(source: string) {
   for (const [reference] of source.matchAll(/\bwhats-new\/[\w./-]+/g)) {
     const path = posix.normalize(reference);
-    if (/^whats-new\/(?:catalogue\.json|[^/]+\/[^/]+\.(?:md|webp))$/i.test(path)) {
+    if (/^whats-new\/(?:catalogue\.json|[^/]+\/[^/]+\.(?:md|webp|webm))$/i.test(path)) {
       throw new Error('Private announcement assets must be requested through the authenticated feed.');
     }
   }

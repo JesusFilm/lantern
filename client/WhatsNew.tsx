@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Link2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Link2, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import type { WhatsNewEntry, WhatsNewFeed } from '../shared/whats-new.js';
@@ -13,8 +13,32 @@ const fragment = () => location.hash.slice(1);
 
 function Screenshot({ url, alt }: WhatsNewEntry['images'][number]) {
   const [failed, setFailed] = useState(false);
-  if (failed) return <p className="update-missing">Screenshot unavailable — {alt}</p>;
+  if (failed) return alt ? <p className="update-missing">Screenshot unavailable — {alt}</p> : null;
   return <img className="update-image" src={url} alt={alt} onError={() => setFailed(true)} />;
+}
+
+function Illustration(image: WhatsNewEntry['images'][number]) {
+  const [state, setState] = useState<'poster' | 'playing' | 'failed'>('poster');
+  const player = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (state === 'playing') player.current?.focus({ preventScroll: true });
+  }, [state]);
+  if (!image.recordingUrl) return <Screenshot {...image} />;
+
+  return <figure className="update-recording">
+    {state === 'poster' && <button type="button" aria-label={'Play recording: ' + image.alt}
+      onClick={() => setState('playing')}>
+      <Screenshot {...image} alt="" />
+      <span><Play aria-hidden="true" size={16} fill="currentColor" /> Play recording</span>
+    </button>}
+    {state === 'playing' && <video ref={player} controls playsInline muted autoPlay
+      aria-label={image.alt} poster={image.url} src={image.recordingUrl} onError={() => setState('failed')} />}
+    {state === 'failed' && <>
+      <Screenshot {...image} alt="" />
+      <p role="status">Recording unavailable.</p>
+    </>}
+    <figcaption>{image.alt}</figcaption>
+  </figure>;
 }
 
 function Update({ entry, target, onCopy }: { entry: WhatsNewEntry; target: string; onCopy: (url: string) => Promise<void> }) {
@@ -51,7 +75,7 @@ function Update({ entry, target, onCopy }: { entry: WhatsNewEntry; target: strin
       <p className="update-summary">{entry.summary}</p>
       {entry.body.map((block, index) => block.type === 'markdown'
         ? <Markdown key={index} components={{ h1: 'h4', h2: 'h4', h3: 'h4' }} skipHtml>{block.markdown}</Markdown>
-        : <Screenshot key={entry.images[block.index]!.url} {...entry.images[block.index]!} />)}
+        : <Illustration key={entry.images[block.index]!.recordingUrl ?? entry.images[block.index]!.url} {...entry.images[block.index]!} />)}
       {entry.action && <a className="update-action" href={entry.action.url}>
         {entry.action.label} <ArrowRight size={18} aria-hidden="true" />
       </a>}

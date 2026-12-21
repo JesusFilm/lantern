@@ -175,3 +175,37 @@ test('the page checks current membership before handing off to the frontend', as
   assert.equal(denied.headers.get('cache-control'), 'private, no-store');
   assert.doesNotMatch(await denied.text(), /app shell/);
 });
+
+test('recordings use the member-only allowlist and support browser seek requests', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'lantern-clips-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const folder = join(directory, 'action');
+  await mkdir(folder);
+  const file = join(folder, 'collapsed.webm');
+  await writeFile(file, '0123456789');
+  const entry = { ...illustrated, images: [{ ...illustrated.images[0]!, recording: 'collapsed.webm' }, illustrated.images[1]!] };
+  const f = await coachingFixture(undefined, undefined, { whatsNew: { entries: async () => [entry], directory } });
+  t.after(() => f.close());
+  const url = f.origin + image.replace('.webp', '.webm');
+  const media = (await (await f.request('member', feed)).json()).entries[0].images[0];
+  assert.deepEqual(media, { url: f.origin + image, alt: 'Collapsed sidebar', recordingUrl: url });
+  const get = (range?: string) => fetch(url, { headers: { Cookie: 'lantern-session=member', ...(range && { Range: range }) } });
+  const all = await get();
+  assert.equal(all.headers.get('content-type'), 'video/webm');
+  assert.equal(all.headers.get('accept-ranges'), 'bytes');
+  assert.equal(await all.text(), '0123456789');
+  const partial = await get('bytes=2-4');
+  assert.equal(partial.status, 206);
+  assert.equal(partial.headers.get('cache-control'), 'private, no-store');
+  assert.equal(partial.headers.get('content-range'), 'bytes 2-4/10');
+  assert.equal(await partial.text(), '234');
+  assert.equal((await get('bytes=20-')).status, 416);
+  assert.equal((await fetch(url)).status, 401);
+  await writeFile(join(folder, 'hidden.webm'), 'private');
+  assert.equal((await f.request('member', '/whats-new/images/action/hidden.webm')).status, 404);
+  await rm(file);
+  await symlink(join(folder, 'hidden.webm'), file);
+  assert.equal((await get()).status, 404);
+  await f.admin.query('UPDATE memberships SET deleted_at=now() WHERE user_id=$1', [f.ids.member]);
+  assert.equal((await get('bytes=0-')).status, 403);
+});

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -314,4 +314,43 @@ test('an older pending copy cannot replace a newer post’s result', async t => 
   await page.evaluate("window.finishOldCopy()");
   await expect(page.getByRole('status')).toHaveCount(1);
   await expect(page.getByRole('status')).toHaveText('Link copied');
+});
+
+test('a recording waits for keyboard activation, plays inline and keeps a readable fallback', async t => {
+  const alt = 'The sidebar closes and the Guide opens.';
+  const entry: Announcement = {
+    ...focus, type: 'feature',
+    body: [...focus.body, { type: 'image', index: 0 }],
+    images: [{ filename: 'demo.webp', recording: 'demo.webm', alt }],
+  };
+  const { page, directory } = await visit(t, async () => [entry]);
+  const folder = join(directory, 'root');
+  await mkdir(folder);
+  await sharp({ create: { width: 96, height: 64, channels: 3, background: 'teal' } }).webp().toFile(join(folder, 'demo.webp'));
+  const clip = join(folder, 'demo.webm');
+  await copyFile('server/test-fixtures/demo.webm', clip);
+  const requests: string[] = [];
+  page.on('request', req => { if (req.url().endsWith('.webm')) requests.push(req.url()); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+  await page.goto('/whats-new');
+  const play = page.getByRole('button', { name: 'Play recording: ' + alt });
+  await expect(play).toBeVisible({ timeout: 2500 });
+  await expect(page.getByText(alt)).toBeVisible();
+  assert.equal(requests.length, 0);
+  await play.focus();
+  await page.keyboard.press('Enter');
+  const video = page.locator('video');
+  await expect(video).toBeFocused();
+  await expect.poll(() => page.evaluate('document.querySelector("video").currentTime')).toBeGreaterThan(0);
+  await expect(video).toHaveJSProperty('controls', true);
+  await expect(video).toHaveJSProperty('playsInline', true);
+  await expect(video).toHaveJSProperty('loop', false);
+  assert.ok(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'));
+  await rm(clip);
+  await page.reload();
+  await play.click();
+  await expect(page.getByText('Recording unavailable.')).toBeVisible();
+  await expect(page.getByText(alt)).toBeVisible();
+  await expect(page.locator('article img')).toBeVisible();
 });

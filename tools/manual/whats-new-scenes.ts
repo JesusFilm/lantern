@@ -1,7 +1,10 @@
+import type { Locator, Page } from "@playwright/test";
 import type { Shot } from "./manual.js";
 
 // Each id becomes a filename stem beside the announcement's index.md.
-export type AnnouncementShot = Pick<Shot, "id" | "persona" | "device" | "path" | "ready" | "act" | "mode">;
+export type AnnouncementShot = Pick<Shot, "id" | "persona" | "device" | "path" | "ready" | "act" | "mode"> & {
+  record?: (page: Page, click: (target: Locator) => Promise<void>) => Promise<void>;
+};
 
 const whatsNewLink: AnnouncementShot["ready"] = page => page.getByRole("link", { name: "What’s new" });
 
@@ -66,6 +69,27 @@ export const announcementScenes: ReadonlyMap<string, AnnouncementShot[]> = new M
     path: "/whats-new",
     ready: (page) => page.getByRole("heading", { name: "Plan your week", level: 3 }),
     mode: { kind: "tall" },
+  }]],
+  ["sidebar-recording", [{
+    id: "sidebar", persona: "member", path: "/?page=focuses",
+    ready: page => page.getByRole("button", { name: "Collapse sidebar" }),
+    record: async (page, click) => {
+      await click(page.getByRole("button", { name: "Collapse sidebar" }));
+      await click(page.getByRole("link", { name: "Guide", exact: true }));
+      await click(page.getByRole("button", { name: "Expand sidebar" }));
+      await page.getByRole("button", { name: "Collapse sidebar" }).waitFor();
+    },
+  }]],
+  ["appearance-recording", [{
+    id: "appearance", persona: "member", path: "/?page=account",
+    ready: page => page.getByRole("group", { name: "Appearance" }),
+    record: async (page, click) => {
+      const appearance = page.getByRole("group", { name: "Appearance" });
+      await click(appearance.getByText("Dark", { exact: true }));
+      await page.waitForSelector('html[data-theme="dark"]');
+      await click(appearance.getByText("Light", { exact: true }));
+      await page.waitForSelector('html[data-theme="light"]');
+    },
   }]],
   ["collapsible-sidebar", [{
     id: "collapsed",
