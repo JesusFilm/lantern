@@ -116,11 +116,15 @@ external identity or source record IDs. `source` at notice level is the primary
 source; a combined absence uses iPayroll as primary. Deduplicate source icons by
 `evidence[].source`, while retaining every interval as evidence.
 
-Matching all-day calendar/payroll absences reconcile into one notice when their
-outer dates agree and payroll covers the range, allowing Saturday/Sunday gaps
-only where an explicit calendar range supplies the absence. A Friday/Monday
-payroll pair plus a Friday–Monday calendar event becomes one notice with three
-evidence entries. Conflicting ranges, missing weekdays, partial days, different
+Consecutive full-day payroll entries for one member form one inclusive notice.
+Gaps require a confirmed non-working status on every intervening date. For
+example, leave on Thursday and Tuesday spans the break if Friday through Monday
+are scheduled days off. Only the leave dates appear in payroll evidence.
+Use the returned range directly. Its end is the final leave date.
+
+An all-day calendar absence with matching outer dates can supply supporting
+evidence. When the member has no schedule, an explicit matching calendar range
+can still bridge Saturday/Sunday. Conflicting ranges, missed workdays, partial days, different
 people and unrelated notice kinds stay separate. Calendar-only absences use
 `out-of-office`; display Day off/Days off. Only iPayroll evidence confirms payroll
 leave, and the evidence retains exactly which dates payroll covers. A cancelled

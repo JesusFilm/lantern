@@ -31,17 +31,18 @@ export function payrollWeek(saved: SavedPayrollSchedule, now: Date) {
   workdaySchedule:{source:'ipayroll' as const,weekStart:monday,observedAt:saved.observedAt.toISOString(),stale,complete:dates.every(date=>!!payrollDay(saved.schedule,date)),statusToday}};
 }
 
-export async function teamWorkdays(client: PoolClient, departmentId: string, memberIds: string[], date: string): Promise<TeamWorkday[]> {
+export async function loadWorkdayLookup(client: PoolClient, departmentId: string) {
  const schedules=await payrollSchedules(client,departmentId);
  const manual=await client.query<{memberId:string;workdays:number[]}>(`SELECT user_id AS "memberId",workdays FROM slack_preferences WHERE department_id=$1`,[departmentId]);
- return memberIds.map(memberId=>{
+ const now = new Date();
+ return (memberId: string, date: string): TeamWorkday => {
   const payroll=schedules.get(memberId);
   if(payroll){
-   const day=payrollDay(payroll.schedule,date),stale=payrollStale(payroll.observedAt,new Date());
+   const day=payrollDay(payroll.schedule,date),stale=payrollStale(payroll.observedAt,now);
    return {memberId,source:'ipayroll',status:!day||stale?'unknown':day.workingHours>0?'working':'non-working',stale,
     ...(day?{scheduledHours:day.workingHours}:{}),observedAt:payroll.observedAt.toISOString()};
   }
   const saved=manual.rows.find(row=>row.memberId===memberId&&row.workdays.length>0);
   return {memberId,status:saved?saved.workdays.includes(weekday(date))?'working':'non-working':'unknown',source:saved?'manual':null,stale:false};
- });
+ };
 }

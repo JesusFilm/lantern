@@ -4,7 +4,7 @@ import { availabilitySources, type AvailabilityMapping, type AvailabilityNotice,
 import { AccessError, membershipWrite } from './membership.js';
 import { availabilityDepartment, availabilityTokens } from './availability-tokens.js';
 import { reconcileAvailability } from './availability-reconciliation.js';
-import {teamWorkdays} from './workdays.js';
+import { loadWorkdayLookup } from './workdays.js';
 
 const invalid = (message = 'Supply a valid, complete availability snapshot.') => new AccessError(400, message);
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -128,11 +128,12 @@ export function availabilityStore(db: Pool) {
           FROM availability_imports WHERE department_id=$1 AND ($3 OR (coverage_start <= $2::date AND coverage_end >= $2::date)) ORDER BY source,observed_at DESC`, [department, date, own]);
         const active = await client.query<{ id: string }>('SELECT user_id AS id FROM memberships WHERE department_id=$1 AND deleted_at IS NULL', [department]);
         const members = new Set(active.rows.map(row => row.id));
-        const workdays = await teamWorkdays(client,department,[...members].filter(id=>!own||id===userId),date);
+        const workday = await loadWorkdayLookup(client, department);
+        const workdays = [...members].filter(id => !own || id === userId).map(id => workday(id, date));
         const records = imports.rows.flatMap(run => run.records.filter((record): record is AvailabilityRecord & {memberId:string} => record.kind !== 'work-schedule').filter(record => members.has(record.memberId)
           && (!own || record.memberId === userId))
           .map(record => ({ ...record, source: run.source, observedAt: run.observedAt.toISOString(), importedAt: run.importedAt.toISOString() })));
-        const notices: AvailabilityNotice[] = reconcileAvailability(records).filter(notice => own || notice.startDate <= date && notice.endDate >= date);
+        const notices: AvailabilityNotice[] = reconcileAvailability(records, workday).filter(notice => own || notice.startDate <= date && notice.endDate >= date);
         return { date, notices, workdays, sources: availabilitySources.map(source => {
           const run = imports.rows.find(row => row.source === source);
           return { source, observedAt: run?.observedAt.toISOString() ?? null, stale: !run || !run.coversDate || Date.now() - run.observedAt.getTime() > (source === 'ipayroll' ? 36 * 3600_000 : 2 * 3600_000) };

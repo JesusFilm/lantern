@@ -39,6 +39,71 @@ test('the office dashboard reads department availability without external person
   } finally { await f.close(); }
 });
 
+test('dashboard shows the entire leave period across consecutive dates and scheduled days off', async () => {
+  const f = await coachingFixture();
+  try {
+    const importer = await (await f.request('lead', '/api/availability-tokens', 'POST', { name: 'Collector' })).json();
+    const dashboard = await (await f.request('member', '/api/team-api-tokens', 'POST', { name: 'Dashboard' })).json();
+    const externalPersonId = 'staff';
+    await f.request('lead', '/api/availability-mappings', 'PUT', { source: 'ipayroll', externalPersonId, memberId: f.ids.peer });
+    const dates = ['2026-12-23', '2026-12-24', '2026-12-29', '2026-12-30', '2026-12-31',
+      '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'];
+    const leave = dates.map(date => ({ sourceId: date, externalPersonId, kind: 'leave', startDate: date, endDate: date }));
+    const hours = [8,8,0,0,0,0,8,8,8,0,0,0,0,8,8,8,8];
+    const schedule = { sourceId: 'schedule', externalPersonId, kind: 'work-schedule', startDate: '2026-12-23', endDate: '2027-01-08',
+      days: hours.map(workingHours => ({ workingHours, workingDays: workingHours ? 1 : 0 })) };
+    async function publish(records: unknown[], observedAt: string) {
+      const response = await fetch(f.origin + '/api/v1/availability-imports', { method: 'POST',
+        headers: { Authorization: 'Bearer ' + importer.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source: 'ipayroll', complete: true, observedAt, coverageStart: '2026-12-23', coverageEnd: '2027-01-11', records }) });
+      assert.equal(response.status, 201);
+    }
+    const read = async (date: string) => body(await fetch(f.origin + '/api/v1/team-availability?date=' + date,
+      { headers: { Authorization: 'Bearer ' + dashboard.token } }));
+    const now = Date.now();
+    await publish(leave, new Date(now - 40 * 3600_000).toISOString());
+    assert.equal((await read('2026-12-23')).notices[0]!.endDate, '2026-12-24', 'adjacent leave needs no schedule');
+    await publish([schedule, ...leave], new Date(now - 37 * 3600_000).toISOString());
+    assert.deepEqual((await read('2026-12-28')).notices, [], 'stale hours cannot establish a day off');
+    const reversed = leave.slice().reverse();
+    await publish([schedule, ...reversed], new Date(now - 3000).toISOString());
+    for (const day of ['2026-12-24', '2026-12-28', '2027-01-08']) {
+      const view = await read(day);
+      assert.deepEqual(view.notices.map(n => [n.memberId, n.startDate, n.endDate]), [[f.ids.peer, '2026-12-23', '2027-01-08']]);
+      assert.deepEqual(view.notices[0]!.evidence.map(e => e.startDate), dates);
+    }
+    assert.deepEqual((await read('2027-01-11')).notices, []);
+    const personal = await (await f.request('peer', '/api/my-availability')).json();
+    assert.equal(personal.notices.length, 1);
+    assert.equal(personal.notices[0].endDate, '2027-01-08');
+    const team = await (await f.request('member', '/api/team-availability?date=2026-12-24')).json();
+    assert.deepEqual(team.notices, personal.notices);
+    await f.request('lead', '/api/availability-mappings', 'PUT', { source: 'google-calendar', externalPersonId, memberId: f.ids.peer });
+    const calendar = await fetch(f.origin + '/api/v1/availability-imports', { method: 'POST',
+      headers: { Authorization: 'Bearer ' + importer.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'google-calendar', complete: true, observedAt: new Date(now).toISOString(),
+        coverageStart: '2026-12-23', coverageEnd: '2027-01-08',
+        records: [{ sourceId: 'out', externalPersonId, kind: 'out-of-office', startDate: '2026-12-23', endDate: '2027-01-08' }] }) });
+    assert.equal(calendar.status, 201);
+    const matched = await read('2026-12-23');
+    assert.equal(matched.notices.length, 1);
+    assert.equal(matched.notices[0]!.evidence.at(-1)!.source, 'google-calendar');
+    const workingSaturday = schedule.days.slice();
+    workingSaturday[3] = { workingHours: 2, workingDays: 1 };
+    await publish([{ ...schedule, days: workingSaturday }, ...leave], new Date(now - 2000).toISOString());
+    assert.equal((await read('2026-12-23')).notices.find(n => n.kind === 'leave')!.endDate, '2026-12-24');
+    assert.deepEqual((await read('2026-12-26')).notices.map(n => n.kind), ['out-of-office']);
+    await publish([schedule, ...leave.filter(day => day.startDate !== '2026-12-30')], new Date(now - 1000).toISOString());
+    const corrected = await read('2026-12-23');
+    assert.equal(corrected.notices.find(n => n.kind === 'leave')!.endDate, '2026-12-29');
+    assert.deepEqual((await read('2026-12-30')).notices.map(n => n.kind), ['out-of-office']);
+    await publish([schedule, ...leave.map(day => day.startDate === '2026-12-30'
+      ? { ...day, partialDuration: { amount: 2, unit: 'hours' } } : day)], new Date(now).toISOString());
+    const partial = (await read('2026-12-30')).notices.find(n => n.kind === 'leave')!;
+    assert.deepEqual([partial.startDate, partial.endDate, partial.partialDuration?.amount], ['2026-12-30', '2026-12-30', 2]);
+  } finally { await f.close(); }
+});
+
 test('dashboard availability requires a current read-only token and validates the requested date', async () => {
   const f = await coachingFixture();
   try {

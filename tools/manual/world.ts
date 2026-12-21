@@ -205,7 +205,8 @@ export async function startWorld(clientDirectory: string, { objectiveIdeas = fal
     const importer = await call('lead', '/api/availability-tokens', 'POST', { name: 'Manual availability collector' });
     await call('lead', '/api/availability-mappings', 'PUT', { source: 'ipayroll', externalPersonId: 'synthetic-staff-member', memberId: ids.member });
     for (const [source, externalPersonId, memberId, records] of [
-      ['ipayroll', 'synthetic-staff-peer', ids.peer, [{ sourceId: 'synthetic-leave', externalPersonId: 'synthetic-staff-peer', kind: 'leave', startDate: '2026-11-02', endDate: '2026-11-06' },
+      ['ipayroll', 'synthetic-staff-peer', ids.peer, [{ sourceId: 'synthetic-leave', externalPersonId: 'synthetic-staff-peer', kind: 'leave', startDate: '2026-11-02', endDate: '2026-11-02' },
+        { sourceId: 'synthetic-following-leave', externalPersonId: 'synthetic-staff-peer', kind: 'leave', startDate: '2026-11-03', endDate: '2026-11-06' },
         { sourceId: 'synthetic-member-leave', externalPersonId: 'synthetic-staff-member', kind: 'leave', startDate: '2026-11-09', endDate: '2026-11-13' },
         { sourceId: 'synthetic-member-half-day', externalPersonId: 'synthetic-staff-member', kind: 'leave', startDate: '2026-11-02', endDate: '2026-11-02', partialDuration: { amount: 0.5, unit: 'days' } },
         { sourceId: 'synthetic-peer-workdays', externalPersonId: 'synthetic-staff-peer', kind: 'work-schedule', startDate: '2026-11-02', endDate: '2026-11-08',
