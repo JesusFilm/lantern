@@ -475,6 +475,24 @@ export async function migrate(database: Pool, roles?: DatabaseRoles, onPhase?: (
         INSERT INTO schema_migrations(version) VALUES (35)
       `);
     }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version=36')).rowCount) {
+      await client.query(`
+        CREATE TABLE mcp_tool_usage (
+          occurred_at timestamptz NOT NULL DEFAULT now(),
+          account_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          tool_name text NOT NULL CHECK (tool_name IN (
+            'focuses.list','focuses.get','guide.get','focuses.createDraft','focuses.updateDraft',
+            'focuses.cancelRemoval','focuses.requestReview','lead.findMembers','lead.listFocuses',
+            'lead.getFocus','discussion.get','discussion.postNote'
+          )),
+          outcome text NOT NULL CHECK (outcome IN ('success','failure')),
+          duration_ms integer NOT NULL CHECK (duration_ms >= 0)
+        );
+        CREATE INDEX mcp_tool_usage_time ON mcp_tool_usage(occurred_at);
+        CREATE INDEX mcp_tool_usage_account_time ON mcp_tool_usage(account_id, occurred_at);
+        INSERT INTO schema_migrations(version) VALUES (36)
+      `);
+    }
     if (roles) {
       onPhase?.('grants');
       await grantApplicationPrivileges(client, roles);
@@ -498,8 +516,8 @@ export async function migrate(database: Pool, roles?: DatabaseRoles, onPhase?: (
 }
 
 export async function assertSchemaReady(database: Pool | PoolClient) {
-  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35)');
-  if (result.rowCount !== 35) throw new Error('Required migration is missing.');
+  const result = await database.query('SELECT version FROM schema_migrations WHERE version IN (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36)');
+  if (result.rowCount !== 36) throw new Error('Required migration is missing.');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM focus_read_grants LIMIT 0');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM guide_read_grants LIMIT 0');
   await database.query('SELECT account_id,granted_by,granted_at,revoked_by,revoked_at FROM focus_write_grants LIMIT 0');
@@ -510,7 +528,7 @@ export async function assertSchemaReady(database: Pool | PoolClient) {
   await database.query("SELECT idempotency_key,'review_note_retry_key'::regclass FROM focus_review_notes LIMIT 0");
   await database.query('SELECT focus_id, version, preview_id, change_hash, expires_at FROM draft_removal_previews LIMIT 0');
   await database.query('SELECT account_id, request_id, department_id, focus_id, input_hash FROM draft_creation_keys LIMIT 0');
-  await database.query(`SELECT 'owner_audit'::regclass, 'owner_rate_limits'::regclass, 'department_creation_keys'::regclass,
+  await database.query(`SELECT 'mcp_tool_usage'::regclass, 'owner_audit'::regclass, 'owner_rate_limits'::regclass, 'department_creation_keys'::regclass,
     'change_owner_department(uuid,integer,text,text)'::regprocedure, 'create_owner_department(uuid,text)'::regprocedure,
     'owner_approve_email(text)'::regprocedure, 'owner_set_lead(uuid,uuid,uuid)'::regprocedure,
     'owner_set_suspension(uuid,boolean)'::regprocedure, 'expire_owner_receipts()'::regprocedure, revision FROM departments LIMIT 0`);

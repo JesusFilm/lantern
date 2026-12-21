@@ -1,3 +1,4 @@
+import { recordToolUsage, type UsageIssue } from './mcp-usage.js';
 import { discussionDenied, getDiscussion, readDiscussion, postNote, postDiscussionNote } from './review-discussion.js';
 import { leadTools, isLeadAction, readAsLead } from './lead-read.js';
 import { sendForReview, sendTool } from './member-send.js';
@@ -45,7 +46,7 @@ const guideTool = {
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
 } as const;
 
-type MemberAction = typeof postNote.name | typeof getDiscussion.name | typeof leadTools[number]['name'] | typeof sendTool.name | (typeof focusTools)[number]['name'] | typeof guideTool.name | (typeof draftTools)[number]['name'];
+export type MemberAction = typeof postNote.name | typeof getDiscussion.name | typeof leadTools[number]['name'] | typeof sendTool.name | (typeof focusTools)[number]['name'] | typeof guideTool.name | (typeof draftTools)[number]['name'];
 
 function isDraftAction(action: MemberAction): action is (typeof draftTools)[number]['name'] {
   return draftTools.some(tool => tool.name === action);
@@ -134,12 +135,12 @@ function numberedFocus(focus: PositionFocus) {
 
 export async function memberAccess(
   db: Pool, subject: string, account: LinkedAccount | null, features: FeatureConfig, consent: MemberConsent,
-  onReviewRequested?: () => void,
+  events?: { reviewRequested(): void; usageIssue(issue: UsageIssue): void },
 ) {
   const access = await memberAuthority(db, account, features, consent);
   if (!access) return;
   const {userId, departmentId} = access;
-  async function run(action: MemberAction, args: unknown) {
+  async function execute(action: MemberAction, args: unknown) {
     const sending = action === sendTool.name;
     const posting = action === postNote.name;
     if (sending || posting || isDraftAction(action)) {
@@ -159,7 +160,7 @@ export async function memberAccess(
         if (posting) return await write((client, current) => postDiscussionNote(client, current, args));
         if (sending) {
           const receipt = await write((client, current) => sendForReview(client, current, args));
-          if (receipt.created) onReviewRequested?.();
+          if (receipt.created) events?.reviewRequested();
           return receipt;
         }
         return await write(async (client, current) => {
@@ -218,6 +219,21 @@ export async function memberAccess(
       throw error;
     } finally {
       client.release();
+    }
+  }
+  // HTTP has matched a canonical name against this actor's available tools.
+  async function run(action: MemberAction, args: unknown) {
+    const start = performance.now();
+    let outcome: 'success' | 'failure' = 'failure';
+    try {
+      const result = await execute(action, args);
+      outcome = 'success';
+      return result;
+    } finally {
+      // The business transaction has finished and its client has been released.
+      const issue = await recordToolUsage(db, userId, action, outcome, Math.round(performance.now() - start));
+      // A diagnostic must never replace the tool result or its original error.
+      if (issue && events) void Promise.resolve().then(() => events.usageIssue(issue)).catch(() => {});
     }
   }
   return { tools: access.tools, run };

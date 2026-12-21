@@ -21,6 +21,11 @@ export async function verifyDatabase(db: Pool, config: DatabaseRoles & {expected
         AND has_table_privilege('position_focuses','INSERT')
         AND has_table_privilege('department_direction','SELECT')
         AND has_table_privilege('department_direction','INSERT')
+        AND NOT has_any_column_privilege('mcp_tool_usage','SELECT,UPDATE')
+        AND NOT EXISTS (
+          SELECT FROM pg_attribute WHERE attrelid='mcp_tool_usage'::regclass AND attnum>0 AND NOT attisdropped
+          AND has_column_privilege(attrelid,attnum,'INSERT') <> (attname IN ('account_id','tool_name','outcome','duration_ms'))
+        )
         AND has_table_privilege('owner_audit','INSERT')
         AND NOT has_any_column_privilege('owner_audit','SELECT,UPDATE')
         AND has_table_privilege('owner_rate_limits','SELECT')
@@ -56,7 +61,7 @@ export async function verifyDatabase(db: Pool, config: DatabaseRoles & {expected
         AND has_table_privilege('department_creation_keys','INSERT')
         AND NOT has_any_column_privilege('department_creation_keys','UPDATE')
         AND NOT EXISTS (
-          SELECT FROM unnest(ARRAY['owner_audit','owner_rate_limits','department_creation_keys','focus_read_grants','guide_read_grants','focus_write_grants','review_request_grants','lead_read_grants','review_discussion_grants','focus_review_notes','draft_creation_keys','draft_removal_previews']) AS t(name)
+          SELECT FROM unnest(ARRAY['mcp_tool_usage','owner_audit','owner_rate_limits','department_creation_keys','focus_read_grants','guide_read_grants','focus_write_grants','review_request_grants','lead_read_grants','review_discussion_grants','focus_review_notes','draft_creation_keys','draft_removal_previews']) AS t(name)
           WHERE has_table_privilege(name,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
              OR has_any_column_privilege(name,'REFERENCES')
         )
@@ -83,6 +88,10 @@ export async function verifyDatabase(db: Pool, config: DatabaseRoles & {expected
         OR has_any_column_privilege('schema_migrations','INSERT') OR has_any_column_privilege('schema_migrations','UPDATE')
         OR has_table_privilege('schema_migrations','DELETE') OR has_table_privilege('schema_migrations','TRUNCATE') AS elevated`);
       if (permissions.rows[0].elevated) throw new Error('Administrative credential has schema or ledger privileges.');
+      const usage = await client.query(`SELECT has_table_privilege('mcp_tool_usage','SELECT')
+        AND NOT has_any_column_privilege('mcp_tool_usage','INSERT,UPDATE,REFERENCES')
+        AND NOT has_table_privilege('mcp_tool_usage','DELETE,TRUNCATE,TRIGGER,MAINTAIN') AS allowed`);
+      if (!usage.rows[0].allowed) throw new Error('Administrative MCP usage permissions must be read-only.');
       for (const table of applicationTables.filter(name => name !== 'schema_migrations')) {
         for (const privilege of ['INSERT','UPDATE','DELETE']) {
           const result = await client.query('SELECT has_table_privilege($1,$2) AS allowed',[table,privilege]);
