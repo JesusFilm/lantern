@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { mcpRequest, rpc } from './mcp-test-support.js';
-import { draftFixture, period, read } from './member-test-support.js';
+import { draftFixture, period, read, type RpcResult } from './member-test-support.js';
 
 test('only dispatched member tools count, including validation errors, rolled-back writes and retries', async t => {
   const { db, member, client, request, sign, grant } = await draftFixture(t);
@@ -108,13 +108,17 @@ test('every advertised Position Focus tool has a recordable canonical name', asy
 });
 
 test('a blocked usage insert releases the response before the normal database timeout', async t => {
-  const { db, client } = await draftFixture(t);
+  const operations: string[] = [];
+  const { db, client } = await draftFixture(t, '', {
+    async emit(event, operation) { operations.push(event + ' ' + operation); },
+  });
   const blocker = await db.migration.connect();
   try {
     await blocker.query('BEGIN; LOCK TABLE mcp_tool_usage IN SHARE MODE');
     const start = performance.now();
     assert.deepEqual(await client.run('focuses.list'), { focuses: [] });
     assert.ok(performance.now() - start < 2500);
+    assert.deepEqual(operations, ['server.exception mcp.usage_insert_timeout']);
   } finally {
     await blocker.query('ROLLBACK');
     blocker.release();
@@ -122,7 +126,10 @@ test('a blocked usage insert releases the response before the normal database ti
 });
 
 test('a tool can reply even when other work takes every connection before usage is recorded', async t => {
-  const { db, client } = await draftFixture(t);
+  const operations: string[] = [];
+  const { db, client } = await draftFixture(t, '', {
+    async emit(event, operation) { operations.push(event + ' ' + operation); },
+  });
   const blocker = await db.migration.connect();
   const held: import('pg').PoolClient[] = [];
   try {
@@ -143,6 +150,7 @@ test('a tool can reply even when other work takes every connection before usage 
     const start = performance.now();
     assert.deepEqual(await response, { focuses: [] });
     assert.ok(performance.now() - start < 2500);
+    assert.deepEqual(operations, ['server.exception mcp.usage_insert_timeout']);
   } finally {
     for (const connection of held) connection.release();
     await blocker.query('ROLLBACK');
@@ -178,4 +186,43 @@ test('documented operator SQL counts calls and returning accounts within a half-
     await operator.query('ROLLBACK');
     operator.release();
   }
+});
+
+test('only a failed usage insert logs an exception with the request reference and no tool data', async t => {
+  const records: unknown[] = [];
+  const { db, client } = await draftFixture(t, '', {
+    async emit(...args) { records.push(args); },
+  });
+  await client.run('focuses.list');
+  await client.error('focuses.get', { id: 'private' }, 'invalid_input');
+  assert.deepEqual(records, []);
+
+  await db.migration.query('ALTER TABLE mcp_tool_usage ADD CONSTRAINT private_failure CHECK(false) NOT VALID');
+  const response = await client.call('focuses.list');
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json() as RpcResult<unknown>).result.structuredContent, { focuses: [] });
+  const reference = response.headers.get('X-Lantern-Request-Ref');
+  assert.ok(reference);
+  assert.deepEqual(records, [
+    ['server.exception', 'mcp.usage_insert_failed', { request_ref: reference, error_kind: 'database' }],
+  ]);
+});
+
+test('a throwing, rejected or stalled logging sink cannot change MCP saves or errors', { timeout: 10000 }, async t => {
+  const operations: string[] = [];
+  const { db, client, grant } = await draftFixture(t, '', {
+    emit(_event, operation) {
+      operations.push(operation);
+      if (operations.length === 1) throw new Error('Synthetic logging fault');
+      if (operations.length === 2) return Promise.reject(new Error('Synthetic delivery fault'));
+      return new Promise<void>(() => {});
+    },
+  });
+  await grant('grantFocusWrite');
+  await db.migration.query('ALTER TABLE mcp_tool_usage ADD CONSTRAINT usage_unavailable CHECK(false)');
+  const draft = await client.run('focuses.createDraft', { ...period, requestId: randomUUID() });
+  await client.error('focuses.get', { id: 'private' }, 'invalid_input');
+  assert.deepEqual(await client.run('focuses.get', { id: draft.id }), draft);
+  assert.equal((await db.admin.query('SELECT * FROM position_focuses')).rowCount, 1);
+  assert.deepEqual(operations, Array(3).fill('mcp.usage_insert_failed'));
 });

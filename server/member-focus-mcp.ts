@@ -1,4 +1,4 @@
-import { recordToolUsage } from './mcp-usage.js';
+import { recordToolUsage, type UsageIssue } from './mcp-usage.js';
 import { discussionDenied, getDiscussion, readDiscussion, postNote, postDiscussionNote } from './review-discussion.js';
 import { leadTools, isLeadAction, readAsLead } from './lead-read.js';
 import { sendForReview, sendTool } from './member-send.js';
@@ -135,7 +135,7 @@ function numberedFocus(focus: PositionFocus) {
 
 export async function memberAccess(
   db: Pool, subject: string, account: LinkedAccount | null, features: FeatureConfig, consent: MemberConsent,
-  onReviewRequested?: () => void,
+  events?: { reviewRequested(): void; usageIssue(issue: UsageIssue): void },
 ) {
   const access = await memberAuthority(db, account, features, consent);
   if (!access) return;
@@ -160,7 +160,7 @@ export async function memberAccess(
         if (posting) return await write((client, current) => postDiscussionNote(client, current, args));
         if (sending) {
           const receipt = await write((client, current) => sendForReview(client, current, args));
-          if (receipt.created) onReviewRequested?.();
+          if (receipt.created) events?.reviewRequested();
           return receipt;
         }
         return await write(async (client, current) => {
@@ -231,7 +231,9 @@ export async function memberAccess(
       return result;
     } finally {
       // The business transaction has finished and its client has been released.
-      await recordToolUsage(db, userId, action, outcome, Math.round(performance.now() - start));
+      const issue = await recordToolUsage(db, userId, action, outcome, Math.round(performance.now() - start));
+      // A diagnostic must never replace the tool result or its original error.
+      if (issue && events) void Promise.resolve().then(() => events.usageIssue(issue)).catch(() => {});
     }
   }
   return { tools: access.tools, run };

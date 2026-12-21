@@ -2,10 +2,11 @@ import type { Pool } from 'pg';
 import type { MemberAction } from './member-focus-mcp.js';
 
 const budgetMs = 250;
+export type UsageIssue = 'failed' | 'timeout';
 
 export async function recordToolUsage(
   db: Pool, actorId: string, action: MemberAction, outcome: 'success' | 'failure', durationMs: number,
-) {
+): Promise<UsageIssue | undefined> {
   let timer: NodeJS.Timeout | undefined;
   try {
     const insert = {
@@ -13,14 +14,14 @@ export async function recordToolUsage(
       values: [actorId, action, outcome, durationMs],
       query_timeout: budgetMs,
     };
-    // pg starts query_timeout after checkout. Bound the response wait across both
-    // checkout and execution. The pool can still finish a queued insert later.
-    await Promise.race([
-      db.query(insert),
-      new Promise<void>(resolve => { timer = setTimeout(resolve, budgetMs); }),
-    ]);
+    // Start the budget before checkout. Report only the first result, even if
+    // a queued insert finishes or rejects after the response has been sent.
+    const timeout = new Promise<'timeout'>(resolve => {
+      timer = setTimeout(() => resolve('timeout'), budgetMs);
+    });
+    return await Promise.race([timeout, db.query(insert).then(() => undefined)]);
   } catch {
-    // Best effort. Preserve the original result or error and never retry the tool.
+    return 'failed';
   } finally {
     clearTimeout(timer);
   }

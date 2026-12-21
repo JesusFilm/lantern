@@ -2,7 +2,7 @@ import { leadReadScope, reviewDiscussionScope, memberConsent, memberAccess, memb
 import { ownerActionVisible, peopleActions, peopleTools, type PeopleAction } from './owner-people.js';
 import { randomUUID } from 'node:crypto';
 import { DepartmentError, isId, isObject, type DepartmentAction } from './department-lifecycle.js';
-import { logFailure, logReviewRequest } from './request-logging.js';
+import { logFailure, logRequest, logReviewRequest } from './request-logging.js';
 import { json, Router, type NextFunction, type Request, type Response } from 'express';
 import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose';
 import type { Pool } from 'pg';
@@ -224,7 +224,10 @@ export function ownerApiRoutes(db: Pool, origin: string, features: FeatureConfig
     const account = await findLinkedAccount(db, token.subject);
     const consent = memberConsent(token.scopes);
     if (memberEnabled && (consent.focus || consent.guide || consent.lead)) {
-      access.member = await memberAccess(db, token.subject, account, features, consent, () => logReviewRequest(req));
+      access.member = await memberAccess(db, token.subject, account, features, consent, {
+        reviewRequested: () => logReviewRequest(req),
+        usageIssue: issue => logRequest(req, 'server.exception', 'mcp.usage_insert_' + issue, 'database'),
+      });
     }
     if (ownerEnabled && (!memberEnabled || token.scopes.includes(scope))) {
       // A dual-scope token may belong to a member who was never an owner.
