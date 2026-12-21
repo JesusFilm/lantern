@@ -32,12 +32,13 @@ const focus: Announcement = {
 };
 
 test('desktop and phone share the feed order, calendar dates and keyboard-accessible sharing', async t => {
+  const setupGuide = 'https://github.com/JesusFilm/lantern/blob/main/docs/api/mcp-access.md#connect-for-position-focus-in-production';
   const illustrated: Announcement = {
     ...focus, id: 'guide', type: 'feature', title: 'Read the Guide', date: '2026-02-02',
     body: [
       { type: 'markdown', markdown: '## First steps\n\n- Browse the [Guide](/?page=guide).' },
       { type: 'image', index: 0 },
-      { type: 'markdown', markdown: 'Then *choose* a topic.' },
+      { type: 'markdown', markdown: `Then *choose* a topic or read the [GitHub setup guide](${setupGuide}).` },
       { type: 'image', index: 1 },
     ],
     images: [{ filename: 'topics.webp', alt: 'List of topics' }, { filename: 'missing.webp', alt: 'Selected topic' }],
@@ -48,6 +49,7 @@ test('desktop and phone share the feed order, calendar dates and keyboard-access
   await sharp({ create: { width: 750, height: 960, channels: 3, background: 'teal' } })
     .webp().toFile(join(directory, 'guide/topics.webp'));
   const feed: WhatsNewFeed = await (await f.request('member', '/whats-new.json')).json();
+  assert.deepEqual(feed.entries[0]!.body, illustrated.body);
   const destination = feed.entries[1]!.url;
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 720 });
@@ -68,6 +70,7 @@ test('desktop and phone share the feed order, calendar dates and keyboard-access
     await expect(first.getByRole('listitem')).toHaveCount(1);
     await expect(article.getByRole('link', { name: 'Open position focuses' })).toBeVisible();
     await expect(first.getByRole('listitem').getByRole('link')).toHaveAttribute('href', '/?page=guide');
+    await expect(first.getByRole('link', { name: 'GitHub setup guide' })).toHaveAttribute('href', setupGuide);
     await expect(first.getByRole('img', { name: 'List of topics' })).toBeVisible();
     const screenshot = first.getByRole('img', { name: 'List of topics' });
     await screenshot.evaluate(async image => { await (image as unknown as { decode(): Promise<void> }).decode(); });

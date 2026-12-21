@@ -44,7 +44,9 @@ Preserve the v1 `fix` vocabulary for compatibility. The current catalogue contai
 
 Publish new capabilities and substantial improvements that make a familiar task easier or more useful. Skip fixes, routine maintenance, internal changes and minor wording corrections. Use `whats-new/<id>/index.md` with a stable unique slug matching the folder. YAML frontmatter supplies `id`, `title`, `date`, `type` (feature, improvement or fix), `summary` and optional `action`.
 
-Make the title and summary explain the task and benefit. Explain how to try the change in the body. Support paragraphs, headings, lists, emphasis, Lantern links and multiple local WebP screenshots. Illustrate visual changes. Keep full screenshots legible on a phone. The v1 validator still accepts `fix`. Reject invalid metadata including flag fields, unsupported markup, unsafe links, missing alt text, inconsistent IDs and invalid, missing, oversized or escaping assets with file-specific diagnostics. CI validates every PR without refreshing historical images.
+Make the title and summary explain the task and benefit. Explain how to try the change in the body. Support paragraphs, headings, lists, emphasis, links and multiple local WebP screenshots. Illustrate visual changes. Keep full screenshots legible on a phone. The v1 validator still accepts `fix`. Reject invalid metadata including flag fields, unsupported markup, unsafe links, missing alt text, inconsistent IDs and invalid, missing, oversized or escaping assets with file-specific diagnostics. CI validates every PR without refreshing historical images.
+
+Actions and inline links use root-relative Lantern paths. [ADR 0037](../adrs/0037-whats-new-file-links.md) allows one exception for inline links so readers can reach technical guidance directly. Use `https://github.com/JesusFilm/lantern/blob/<ref>/<file-path>` for any file in Lantern’s repository, with an optional section or line fragment. Query strings on GitHub links and other external destinations are excluded. Widening this exception requires an owner-approved decision update.
 
 ## WN-06 — Preserve the release illustration
 

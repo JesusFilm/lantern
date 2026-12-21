@@ -3,7 +3,7 @@
   "editionDate": "2026-12-18",
   "deck": "07ec71cebfd785761412b4c825ccbabf3d85fcb23071bada17eb19bf16a499a4",
   "sources": {
-    "fingerprint": "edfd99cc127504e43dcb597126a5cc3c005cda62b310bad2ce86a181d7e8ba6d",
+    "fingerprint": "abe1bf8bef53a99d63d496139998f61cf5eebc87f8cb14114994f32d3dd9b693",
     "files": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
       ".nvmrc": "5c293036fc0a61ad76e15d85f454c3c7cec157e181e035b69f95058a2c239144",
@@ -216,7 +216,7 @@
       "server/weekly-history-synthesis.ts": "e7d9cbc956c845cb660a39cd094a1e4ff4b03411737158d7a1ee56a629f777a1",
       "server/weekly-http.ts": "77130705fbf7716d3728e7f24ff38ec89c1a5c8973b648a36b5f43157b75c219",
       "server/weekly.ts": "dbabedfe8a8fd84331df4fd59bdba9835d3bd6f4319b8a6496cfd94d5e7eb906",
-      "server/whats-new-catalogue.ts": "73c4c2fddc3f4788d3db79cb39a73d0af1ffabc176d3fa0fd932ea9b790b5671",
+      "server/whats-new-catalogue.ts": "35eefc667669fe67e8e99df58a9427917bf3be794583e45cd4e813660ae7252c",
       "server/whats-new.ts": "14f7966fd9411fcd33f5a11ecaf978fd6aa1e5a36e652395fa166b1abcc652a7",
       "server/workdays.ts": "cb095f838ce6eaf61c54d1e6ca4ed22c91cdd4fe0056bd6852800f3283d79561",
       "shared/access.ts": "e8d466f1dd23a984beb40452747c4cf5959a3458c878c595b40ea12b7b93256a",
@@ -417,7 +417,7 @@
   },
   "pdf": "d09255c26d4993a2a77100cc31d4fbf5ba872bb9f9b6104ddfbb285172c53b06",
   "verification": {
-    "generatedAt": "2026-12-20T23:45:57.554Z",
+    "generatedAt": "2026-12-21T00:47:52.432Z",
     "policy": "manual-inputs/2",
     "rawSources": {
       ".env.example": "2953dfbfe625779a30c89738761186941db3a1fb43d5a3e70f6b5aeeea8606cd",
@@ -631,7 +631,7 @@
       "server/weekly-history-synthesis.ts": "e7d9cbc956c845cb660a39cd094a1e4ff4b03411737158d7a1ee56a629f777a1",
       "server/weekly-http.ts": "77130705fbf7716d3728e7f24ff38ec89c1a5c8973b648a36b5f43157b75c219",
       "server/weekly.ts": "dbabedfe8a8fd84331df4fd59bdba9835d3bd6f4319b8a6496cfd94d5e7eb906",
-      "server/whats-new-catalogue.ts": "73c4c2fddc3f4788d3db79cb39a73d0af1ffabc176d3fa0fd932ea9b790b5671",
+      "server/whats-new-catalogue.ts": "35eefc667669fe67e8e99df58a9427917bf3be794583e45cd4e813660ae7252c",
       "server/whats-new.ts": "14f7966fd9411fcd33f5a11ecaf978fd6aa1e5a36e652395fa166b1abcc652a7",
       "server/workdays.ts": "cb095f838ce6eaf61c54d1e6ca4ed22c91cdd4fe0056bd6852800f3283d79561",
       "shared/access.ts": "e8d466f1dd23a984beb40452747c4cf5959a3458c878c595b40ea12b7b93256a",

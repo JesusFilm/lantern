@@ -48,7 +48,8 @@ A successful request returns HTTP 200 and `application/json`. The empty result i
 
 - The pair `product` and `id` identifies an announcement. Keep the immutable lowercase slug across corrections and restorations. The absolute permalink uses `/whats-new#<id>`.
 - `type` is `feature`, `improvement` or `fix`. The title and summary are plain text. Display the author’s `YYYY-MM-DD` calendar date without timezone conversion. Entries sort by descending date, then ascending ID in ASCII order. Future dates appear immediately.
-- Read `body` in order. A `markdown` block contains restricted Markdown with paragraphs, headings, lists, line breaks, emphasis, strong emphasis and root-relative Lantern links. Resolve those links against the permalink origin. An `image` block contains a zero-based integer `index` into that entry’s `images` array. Each image has an absolute URL and descriptive `alt` text. Text-only entries have `images: []`.
+- Read `body` in order. A `markdown` block contains restricted Markdown with paragraphs, headings, lists, line breaks, emphasis, strong emphasis and inline links. An `image` block contains a zero-based integer `index` into that entry’s `images` array. Each image has an absolute URL and descriptive `alt` text. Text-only entries have `images: []`.
+- Resolve root-relative links against the permalink origin. Preserve absolute HTTPS file links to `github.com/JesusFilm/lantern/blob/<ref>/<file-path>`, including any fragment. [ADR 0037](../adrs/0037-whats-new-file-links.md) limits this exception to inline links without query strings. Actions remain internal.
 - Only `action` may be absent. Its label is plain text. The server builds the absolute permalink, screenshot and action URLs from the configured application origin. The action destination applies its own permissions.
 
 ## Screenshots and errors
