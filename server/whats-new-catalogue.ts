@@ -15,7 +15,7 @@ function validateMarkdown(node: import('mdast').Nodes): void {
     case 'break':
       return;
     case 'link':
-      lanternUrl(node.url);
+      validateInlineLink(node.url);
       node.children.forEach(validateMarkdown);
       return;
     case 'paragraph':
@@ -76,10 +76,30 @@ function required(value: unknown, name: string) {
   return value.trim();
 }
 
+// ADR 0037 confines this exception to inline file links. Actions stay in Lantern.
+const repositoryFiles = 'https://github.com/JesusFilm/lantern/blob/';
+
+function validateInlineLink(url: string) {
+  if (url.startsWith('/')) {
+    lanternUrl(url);
+    return;
+  }
+  const path = url.split('#', 1)[0]!;
+  const parts = path.slice(repositoryFiles.length).split('/');
+  if (!path.startsWith(repositoryFiles) || path.includes('?') || parts.length < 2
+      || parts.includes('') || /%(?:[01][a-f0-9]|7f)/i.test(path) || unsafePath(url, path)) {
+    throw new Error('Expected a Lantern path or a JesusFilm/lantern GitHub file link (ADR 0037).');
+  }
+}
+
+function unsafePath(url: string, path: string) {
+  return /[\s\\\x00-\x1f]/.test(url) || /%(?:2f|5c|2e|25)/i.test(path)
+    || path.split('/').some(part => part === '.' || part === '..');
+}
+
 function lanternUrl(url: string) {
   const path = url.split(/[?#]/, 1)[0]!;
-  if (!url.startsWith('/') || url.startsWith('//') || /[\s\\\x00-\x1f]/.test(url)
-      || /%(?:2f|5c|2e|25)/i.test(path) || path.split('/').some(part => part === '.' || part === '..')) {
+  if (!url.startsWith('/') || url.startsWith('//') || unsafePath(url, path)) {
     throw new Error('Expected root-relative Lantern url.');
   }
   return url;

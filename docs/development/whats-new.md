@@ -33,7 +33,7 @@ The [monthly timeline](../plans/whats-new-highlights.md) shows each entry in ful
 
 The feed helps people discover what’s new. A simple tip like “Select the title to copy a link” can fit naturally. Move setup, prerequisites, permission details, commands and multi-step examples into a separate guide. The announcement should make sense even if the reader never follows the link.
 
-Offer one useful next step when available. Link directly to a simple feature or use a descriptive guide link such as **Learn how to connect Codex**. Verify that the destination exists in Lantern and intended readers can open it. If a guide is needed but unavailable, flag that gap before publishing. Never ship a placeholder link.
+Offer one useful next step when available. Link directly to a simple feature or use a descriptive guide link such as **Learn how to connect Codex**. The [link rules](#links) allow a guide in Lantern’s own GitHub repository. Check that the destination exists and intended readers can open it. If a guide is needed but unavailable, flag that gap before publishing. Never ship a placeholder link.
 
 ### Examples
 
@@ -110,9 +110,21 @@ Select **Collapse sidebar** above your profile. The page icons stay visible, so 
 
 ```
 
-Write the publication date as `YYYY-MM-DD` and choose `feature` or `improvement` for new announcements. Quote YAML strings containing a colon followed by a space. Omit the whole action if there is no useful destination. Use root-relative Lantern links for actions and inline links. Destination access rules still apply.
+Write the publication date as `YYYY-MM-DD` and choose `feature` or `improvement` for new announcements. Quote YAML strings containing a colon followed by a space. Omit the whole action if there is no useful destination.
 
-Use paragraphs, headings, lists, emphasis and links. Put each image on a separate line with blank lines around it. Describe the control or result a reader should notice. Illustrate visual changes. When there is no useful visual, let the copy stand alone. The validator rejects raw HTML, external links and embedded media.
+Use paragraphs, headings, lists, emphasis and links. Put each image on a separate line with blank lines around it. Describe the control or result a reader should notice. Illustrate visual changes. When there is no useful visual, let the copy stand alone. The validator rejects raw HTML and embedded media.
+
+### Links
+
+Use root-relative Lantern paths such as `/?page=focuses` for actions and internal links. Destination access rules still apply.
+
+**One exception applies to inline links.** You can link to any file in `JesusFilm/lantern` using its HTTPS GitHub file URL. A section or line anchor is fine. Omit query strings.
+
+```markdown
+Share the [GitHub setup guide](https://github.com/JesusFilm/lantern/blob/main/docs/api/mcp-access.md#connect-for-position-focus-in-production) with your assistant to get connected.
+```
+
+Open the link and check that it lands on the intended section. The validator checks the URL without contacting GitHub. Repository home pages, directories, issues, pull requests, other repositories and external action buttons are outside this exception. Keep images local. Any expansion requires an owner-approved update to [ADR 0037](../adrs/0037-whats-new-file-links.md).
 
 ## Capture and review
 

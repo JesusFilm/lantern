@@ -134,6 +134,44 @@ test('metadata errors identify the offending source and field', async (t) => {
   await assert.rejects(buildCatalogue(source), /Bad_ID\/index.md: .*id/i);
 });
 
+test('inline links preserve Lantern repository files and section anchors', async (t) => {
+  const { source, add } = await fixture(t);
+  const links = [
+    '[Setup guide](https://github.com/JesusFilm/lantern/blob/main/docs/api/mcp-access.md#connect-for-position-focus-in-production)',
+    '[Source](https://github.com/JesusFilm/lantern/blob/e5a3001/server/whats-new.ts#L20-L35)',
+    '[Readme](https://github.com/JesusFilm/lantern/blob/main/README.md)',
+  ].join(' ');
+  await add('fix-dates', fix + '\n\n' + links);
+  const [entry] = await buildCatalogue(source);
+  assert.deepEqual(entry?.body, [
+    { type: 'markdown', markdown: 'Read the [Guide](/?page=guide) for **examples**.\n\n' + links },
+  ]);
+});
+
+test('the GitHub exception is limited to inline file links in JesusFilm/lantern', async (t) => {
+  const { source, add } = await fixture(t);
+  const repo = 'https://github.com/JesusFilm/lantern';
+  const file = repo + '/blob/main/README.md';
+  for (const url of [
+    file.replace('https:', 'http:'),
+    file.replace('github.com', 'github.com.example.org'),
+    file.replace('github.com', 'user@github.com'),
+    file.replace('github.com', 'github.com:8443'),
+    file.replace('JesusFilm', 'another-owner'),
+    file.replace('lantern', 'lantern-copy'),
+    repo + '/issues/416', repo + '/tree/main/docs', repo + '/blob/main/',
+    repo + '/blob/main/../../../../other/repo', repo + '/blob/main/%2e%2e/file',
+    repo + '/blob/main/a%2Fb', repo + '/blob/main/%00', file + '?raw=true',
+  ]) {
+    await add('fix-dates', fix.replace('/?page=guide', url));
+    await assert.rejects(buildCatalogue(source), /fix-dates\/index.md: /, url);
+  }
+  await add('fix-dates', fix.replace('type: fix', `type: fix\naction: { label: Open, url: ${file} }`));
+  await assert.rejects(buildCatalogue(source), /root-relative Lantern url/);
+  await add('fix-dates', fix + `\n\n![Image](${repo}/blob/main/image.webp)`);
+  await assert.rejects(buildCatalogue(source), /local WebP/);
+});
+
 test('rejects unsupported Markdown and unsafe destinations', async (t) => {
   const { source, add } = await fixture(t);
   for (const text of [
