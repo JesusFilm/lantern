@@ -1,6 +1,8 @@
 # Lantern agent guide
 
-Implement changes on a feature branch. Open a draft pull request targeting `main` with your verification results, then hand it to a maintainer for review and merge.
+For changes intended for `main`, work on a feature branch. Open a draft pull request targeting `main` with your verification results, then hand it to a maintainer for review and merge.
+
+Keep exploratory prototypes and previews local on the VM by default. Push a prototype branch only when the user explicitly asks for a push or a pull request. Open a pull request for a prototype only when the user explicitly asks for one.
 
 Use TDD for application changes: choose public behavior, write and run a failing test, implement the smallest complete change, then verify it passes before the next slice. Test browser workflows and HTTP interfaces against isolated real PostgreSQL schemas. Cover persistence, validation, access isolation and failure paths. Preserve existing regressions; update assertions only when an approved behavior changes.
 
