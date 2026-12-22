@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Position Focus MCP · Delivery plans · Lantern</title>
+<style>
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #203631;
+  background: #f6f6ef;
+  --line: #cbd0c5;
+  --ink: #203631;
+  --done: #176346;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: inherit; }
+a:focus-visible, input:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 3px solid #0f6477; outline-offset: 3px; }
+.shell { width: min(1240px, calc(100% - 72px)); margin: auto; }
+.bar { display: flex; align-items: center; gap: 12px; min-height: 64px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 720; }
+.brand svg { width: 23px; height: 27px; }
+.bar .divider { color: #8b968c; }
+.bar time { margin-left: auto; color: #58665e; font-size: 12px; }
+main { padding: 32px 0 48px; }
+.heading { display: flex; justify-content: space-between; align-items: end; gap: 18px; margin-bottom: 25px; }
+h1,h2,h3,p { margin: 0; }
+h1,h2,h3 { font-family: Georgia, serif; font-weight: 400; }
+h1 { font-size: clamp(38px,5vw,67px); line-height: 1.05; letter-spacing: -.055em; }
+.summary { width:min(100%,258px); margin-bottom:4px; font-size:14px; color:#516057; font-variant-numeric:tabular-nums; }
+.summary div { display:flex; justify-content:space-between; gap:12px; }
+.summary strong { color:var(--done); }
+.meter { display:flex; gap:4px; margin-top:8px; }
+.meter i { height:7px; flex:1; background:#d5dbd2; border-radius:2px; }
+.meter i.complete { background:var(--done); }
+.route { display: grid; grid-template-columns: 2fr 2.8fr 2fr; gap: 14px; }
+.access { --accent:#246554; --wash:#e5eee6; --tint:#b6d6bf; --dark:#284e40; }
+.author { --accent:#98501e; --wash:#f6ead9; --tint:#eaba80; --dark:#613c2b; }
+.review { --accent:#405b86; --wash:#e7ebf4; --tint:#b7cbe7; --dark:#344968; }
+.rollout { --accent:#734564; --wash:#f0e7ee; --tint:#dfbed5; --dark:#57394e; }
+.chapter { min-width: 0; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--line); border-radius:14px; background:var(--wash); }
+.chapter-head { padding:16px 16px 0; display:flex; align-items:baseline; justify-content:space-between; gap:6px; }
+.chapter h2 { font-size:clamp(19px,1.9vw,27px); line-height:1.2; letter-spacing:-.035em; color:var(--dark); }
+.scope { color:var(--accent); font-size:10px; letter-spacing:.05em; text-transform:uppercase; font-weight:680; }
+.stations { display:grid; grid-auto-columns: minmax(0,1fr); grid-auto-flow:column; gap:4px; padding:16px 6px 12px; }
+.station { display:flex; min-width:0; flex-direction:column; align-items:center; justify-content:end; gap:4px; padding:6px 0 9px; color:var(--dark); text-decoration:none; border:1px solid transparent; border-radius:10px; }
+.station:hover,.walk-link:hover { background:rgba(255,255,255,.55); }
+.station[aria-current="location"] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); background:#fffff8; }
+.art { display:block; color:var(--dark); width:min(100%,128px); height:91px; }
+.station strong { display:flex; align-items:center; gap:6px; font-size:16px; font-weight:690; }
+.status { display:inline-grid; place-items:center; flex:none; width:18px; height:18px; border-radius:50%; border:1.5px solid var(--accent); background:#fffef9; }
+.complete .status { color:white; background:var(--done); border-color:var(--done); }
+.status::after { content:''; width:8px; height:4px; border-left:2px solid; border-bottom:2px solid; transform:translateY(-1px) rotate(-45deg); }
+.station:not(.complete) .status::after { display:none; }
+.station small { color:var(--dark); font-size:12px; line-height:1.2; }
+.walk-link { display:flex; align-items:center; gap:8px; padding:12px 14px; margin-top:auto; background:rgba(255,255,255,.33); border-top:1px solid var(--line); font-weight:650; font-size:13px; color:var(--dark); text-decoration:none; }
+.walk-link[aria-current="location"] { background:#fffff8; box-shadow:inset 0 -2px var(--accent); }
+.walk-link .progress { margin-left:auto; font-size:11px; font-variant-numeric:tabular-nums; font-weight:500; }
+.chapter.rollout { grid-column:1 / -1; display:grid; grid-template-columns: auto 1fr minmax(216px,28%); }
+.rollout .chapter-head { padding:0 20px; align-self:center; gap:14px; }
+.rollout .stations { padding:5px 10px; }
+.rollout .station { flex-direction:row; justify-content:start; gap:12px; padding:0 8px; }
+.rollout .art { width:80px; height:56px; }
+.rollout .walk-link { margin:0; border-top:0; border-left:1px solid var(--line); }
+.detail { display:grid; grid-template-columns:1.08fr 1fr; margin-top:22px; border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#fffef9; }
+.detail-main,.detail-side { padding:24px 28px; }
+.detail-side { border-left:1px solid var(--line); background:#f1f3eb; }
+.kicker { color:var(--accent); text-transform:uppercase; letter-spacing:.09em; font-size:11px; font-weight:740; margin:0 0 8px; }
+.detail h2 { font-size:clamp(23px,2.6vw,34px); line-height:1.15; letter-spacing:-.035em; margin-bottom:10px; }
+.detail p:not(.kicker) { font-size:15px; line-height:1.5; max-width:62ch; }
+.detail h3 { font-family:system-ui,sans-serif; font-weight:650; font-size:15px; margin-bottom:8px; }
+.detail ul { padding-left:18px; margin:0; font-size:14px; line-height:1.45; }
+.detail li + li { margin-top:5px; }
+.links { display:flex; flex-wrap:wrap; gap:6px 18px; }
+.links:not(:empty) { margin-top:14px; }
+.links a,.back { color:var(--accent); font-size:13px; font-weight:620; text-underline-offset:3px; }
+.checks { display:grid; gap:6px; }
+.checks label { display:flex; align-items:baseline; gap:9px; padding:7px 4px; font-size:14px; line-height:1.4; cursor:pointer; }
+.checks input { flex:none; accent-color:var(--accent); width:16px; height:16px; align-self:flex-start; margin:2px 0 0; }
+.checks small { display:block; margin-top:3px; color:var(--accent); font-size:12px; font-weight:600; }
+.walkthrough .detail-side { background:var(--wash); }
+.back { display:none; }
+footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:16px; font-size:12px; color:#5d6b60; }
+footer a { text-underline-offset:3px; }
+#symbols { position:absolute; width:0; height:0; overflow:hidden; }
+.sr { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+@media(max-width:1000px) and (min-width:721px) {
+ .shell { width:calc(100% - 32px); }
+ .route { gap:8px; }
+ .chapter-head { display:block; padding:12px 10px 0; }
+ .scope { display:block; margin-top:2px; }
+ .stations { gap:0; padding:9px 4px; }
+ .art { height:72px; }
+ .station strong { font-size:14px; gap:4px; }
+}
+@media(min-width:721px) and (max-width:1120px) {
+ .rollout .station { flex-wrap:wrap; justify-content:center; gap:2px 6px; padding:4px; }
+ .rollout .art { display:none; }
+}
+@media(max-width:720px) {
+ .shell { width:calc(100% - 28px); }
+ .bar { min-height:48px; gap:7px; flex-wrap:wrap; font-size:13px; }
+ main { padding-top:22px; }
+ .heading { align-items:start; flex-direction:column; gap:12px; margin-bottom:14px; }
+ .summary { width:100%; }
+ .route { grid-template-columns:1fr; gap:10px; }
+ .chapter-head { padding:11px 14px 0; }
+ .chapter h2 { font-size:22px; }
+ .stations { padding:4px 8px 5px; gap:4px; }
+ .station { padding:2px 0 4px; gap:1px; }
+ .station strong { gap:4px; font-size:15px; }
+ .status { width:16px; height:16px; }
+ .art { height:56px; }
+ .walk-link { padding:9px 14px; }
+ .chapter.rollout { grid-template-columns:1fr; }
+ .rollout .chapter-head { padding:11px 14px 0; }
+ .rollout .stations { padding:5px; }
+ .rollout .station { flex-direction:column; gap:2px; padding:2px 0 6px; }
+ .rollout .art { width:72px; }
+ .rollout .walk-link { grid-column:1 / -1; border-left:0; border-top:1px solid var(--line); }
+ .detail { grid-template-columns:1fr; margin-top:14px; scroll-margin-top:10px; }
+ .detail-main,.detail-side { padding:17px; }
+ .detail-side { border-left:0; border-top:1px solid var(--line); }
+ .back { display:inline-block; margin-top:14px; }
+}
+</style>
+</head>
+<body>
+<!-- Reusable illustrations keep each work item visually identifiable offline. -->
+<svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 0v5" stroke="currentColor" stroke-width="1" opacity=".35"/></pattern>
+  <symbol id="access-art" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5">
+      <path d="M36 75V29l37-12 28 11v46L65 86z" fill="var(--tint)"/><path d="m36 29 29 10 36-11M65 39v47" fill="none"/>
+      <path d="M48 70V34l20 7v36z" fill="url(#hatch)"/>
+      <path d="M74 47a13 13 0 1 1 22 4L78 69l-6-1 1-7 4 1v-6l5-5a13 13 0 0 1-8-4Z" fill="#fff9e9"/>
+      <circle cx="88" cy="42" r="4" fill="var(--tint)"/>
+    </g>
+  </symbol>
+  <symbol id="find-art" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="m25 54 7-33 19-2 5 5 39-5 5 38z" fill="var(--tint)"/>
+      <path d="m30 48 5-16 56-3 3 35z" fill="#fbf8ed"/><path d="m26 43 22-2 4 5 48-6-1 37-70 6z" fill="var(--tint)"/>
+      <path d="m36 57 29-3m-29 9 20-2" fill="none"/>
+      <circle cx="88" cy="48" r="16" fill="#fff9e9"/><circle cx="88" cy="48" r="11" fill="var(--wash)"/>
+      <path d="m99 61 15 13-4 5-16-14z" fill="var(--dark)"/>
+    </g>
+  </symbol>
+  <symbol id="guide-art" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="m20 32 32-9 19 6 32-10 13 43-33 13-20-4-28 10z" fill="var(--tint)"/>
+      <path d="m24 26 26-10q11 1 20 9 12-12 32-13l11 42q-17 2-30 15-11-8-22-7l-25 9z" fill="#fffaee"/>
+      <path d="m70 25 13 44m-47-36 16-5m-13 13 16-5m-14 14 15-5m26-13 16-7m-14 14 16-7" fill="none"/>
+      <path d="m89 17 6-2 5 18-5-2-3 4z" fill="var(--dark)"/>
+    </g>
+  </symbol>
+  <symbol id="draft-art" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="m30 21 52-4 8 61-52 6z" fill="var(--tint)"/><path d="m36 16 48-3 8 60-49 6z" fill="#fffaee"/>
+      <path d="m46 28 28-3m-26 11 24-2m-23 12 15-1m-14 12 13-1" fill="none"/>
+      <path d="m65 64 2-14 36-36q2-2 5 1l5 5q2 2 0 4L76 61z" fill="var(--tint)"/>
+      <path d="m67 50 9 11m-8-8-3 11 9-4m23-40 10 9m-33 23 27-27" fill="none"/>
+    </g>
+  </symbol>
+  <symbol id="send-art" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="m27 41 64-13 12 45-65 12z" fill="var(--tint)"/>
+      <path d="m28 41 36 17 27-30m-53 57 17-31m48 19L77 49" fill="none"/>
+      <path d="m57 24 57-14-14 31-6-12-21 3z" fill="#fff9ea"/><path d="m94 29 20-19" fill="none"/>
+      <path d="m29 28 15-4m-25 12 8-2" fill="none"/>
+    </g>
+  </symbol>
+  <symbol id="usage-art" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M19 27v42a29 11 0 0 0 58 0V27" fill="var(--tint)"/>
+      <ellipse cx="48" cy="27" rx="29" ry="11" fill="#fffaf0"/>
+      <path d="M19 41a29 11 0 0 0 58 0M19 55a29 11 0 0 0 58 0" fill="none"/>
+      <rect x="58" y="34" width="69" height="50" rx="6" fill="#fffaf0"/>
+      <path d="M71 73V62h8v11zm17 0V53h8v20zm17 0V44h8v29z" fill="var(--tint)"/>
+    </g>
+  </symbol>
+  <symbol id="rollout-art" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M20 77q0-26 23-26t23 26z" fill="var(--tint)"/>
+      <circle cx="43" cy="36" r="12" fill="#fffaf0"/>
+      <path d="M47 81q0-31 26-31t26 31z" fill="#fffaf0"/>
+      <circle cx="73" cy="32" r="14" fill="#fffaf0"/>
+      <rect x="74" y="56" width="53" height="27" rx="13.5" fill="var(--tint)"/>
+      <circle cx="113" cy="69.5" r="9.5" fill="var(--dark)"/>
+      <path d="m108 69 4 4 6-7" fill="none" stroke="#fffaf0"/>
+    </g>
+  </symbol>
+  <symbol id="read-art" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="m29 21 49-6 8 59-51 7z" fill="var(--tint)"/><path d="m41 16 45 1 4 58-48-1z" fill="#fffaf0"/>
+      <path d="m49 28 24 1m-24 8 30 1m-29 9 15 1" fill="none"/>
+      <path d="m46 65 8-19 6-2m43 16-1-17 6-3m-36 22q4-5 9-3" fill="none"/>
+      <path d="m44 61 26-2 2 10q-1 8-14 9-11 1-13-7zM81 58l26-3 1 10q0 9-12 11-11 1-13-7z" fill="var(--tint)"/>
+    </g>
+  </symbol>
+  <symbol id="reply-art" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="m22 25 64-6 3 33-32 4-17 14 1-12-16 1z" fill="#fffaf0"/>
+      <path d="m35 35 34-3m-33 11 22-2" fill="none"/>
+      <path d="m61 48 52-5 3 29-13 2 3 12-19-10-23 2z" fill="var(--tint)"/>
+      <path d="m76 59 25-2m-24 9 15-1" fill="none"/>
+    </g>
+  </symbol>
+</defs></svg>
+
+<header class="bar shell"><span class="brand"><svg aria-hidden="true" viewBox="0 0 24 28"><g stroke="#234c3e" stroke-width="2" stroke-linejoin="round" fill="none"><path d="M9 6V5a3 3 0 0 1 6 0v1M5 9l3-3h8l3 3-2 2 1 11H6l1-11z" fill="#d4e4d3"/><path d="M8 23h8m-9 2h10M8 11h8"/><path d="M12 13c.5 2 3 3 2 5-1 2-4 2-4-1 0-1 1-2 2-4z" fill="#e3a947"/></g></svg>Lantern</span><span class="divider">/</span><a href="../index.html" style="text-underline-offset:3px">Delivery plans</a><time datetime="2026-12-22">22 Dec 2026</time></header>
+<main class="shell">
+  <div class="heading">
+    <h1>Position Focus MCP</h1>
+    <div class="summary">
+      <div><strong id="completed"></strong><span id="remaining"></span></div>
+      <span class="meter" aria-hidden="true"></span>
+    </div>
+  </div>
+  <nav class="route" id="map" aria-label="Roadmap and verification walkthroughs" tabindex="-1"></nav>
+  <section id="detail" class="detail" aria-labelledby="detail-title" tabindex="-1"></section>
+  <footer><a href="drafting-and-review.png">Original drafting proposal · 11 Dec 2026 ↗</a><a href="https://github.com/JesusFilm/lantern/blob/4a87666/docs/api/inventory.md">Operation inventory ↗</a></footer>
+</main>
+<script>
+const repo = 'https://github.com/JesusFilm/lantern';
+const groups = [
+  { id:'access', title:'Open my focus', role:'Member', items:['access','find'], verify:'Verify access',
+    scenario:'Open the intended focus with a member account that has delegated read access. Use two similarly titled focuses from different periods.',
+    checks:['Pick the right period and open its numbered objectives and goals. An account with no focuses sees an empty list.',
+      'Try a different member’s focus ID. Its contents stay private, including within the same department.',
+      'Revoke the read grant. The next call is denied even with the same sign-in token.'] },
+  { id:'author', title:'Prepare my draft', role:'Member', items:['guide','draft','send'], verify:'Verify drafting',
+    scenario:'Start with a rough objective and two goals. Edit in the browser and through MCP, then send the version the member chose.',
+    checks:['Read the Guide. Create a draft, add goals and edit Goal 2. Check its sibling and date are intact.',
+      'Change the draft in the browser. A stale edit or removal must stop. Refresh, preview the objective and its goals, then confirm removal on the current version.',
+      'Request review of an eligible draft. Edit again. The submitted snapshot stays intact until a fresh request sends the new version.'] },
+  { id:'review', title:'Discuss the focus', role:'Member + lead', items:['read','reply'], verify:'Verify review',
+    scenario:'As career lead, open your own focus and a member’s submission. As that member, return to the discussion.',
+    checks:['Open a member’s submitted version. Check that later unsent changes stay private through MCP and other departments’ records are unavailable.',
+      'Post a suggestion on the submitted version. The member can read it and reply. The objective wording stays theirs.',
+      'Check that a stale reply cannot land on a newer submission. After confirmation the discussion stays readable and locked.'] },
+  { id:'rollout', title:'Production', role:'Owner', items:['rollout','usage'], verify:'Verify rollout',
+    scenario:'Check the approved production settings and sign in as an ordinary member with the permissions chosen for that account.',
+    checks:['Verify the live Find, Guide, Draft, Send, Lead view and Reply settings. Check who is included in preview and which existing grants will take effect.',
+      'Confirm each member’s own sign-in and available tools against their account, department and grants.',
+      'Verify access to the member’s own work and denial without a grant. Record the results and how to restore the previous settings.',
+      'Publish the approved illustrated What’s New entry introducing Position Focus MCP, access, the setup guide and drafting.'] }
+];
+const work = {
+  access:{ label:'Access', ticket:252, done:true, title:'Grant member access', description:'An owner grants and revokes what a member’s agent may do. Lantern checks the JFP One token, the current grant and the member’s authority on every call. The broader API design in #252 remains open.',
+    cues:['Check the member’s active department and the permissions granted to their account.','Use separate permissions for own drafts, career-lead reads and discussion.'], links:[['Member setup',repo+'/blob/main/docs/api/mcp-access.md'],['Owner grant visibility · #378',repo+'/issues/378']] },
+  find:{ label:'Find', ticket:332, done:true, title:'Choose the right focus', description:'Show the title, period and status for each focus. The member picks the one they mean. Within it, show “Objective 2, Goal 1” beside the actual wording.',
+    cues:['#332 covers selection by title and period and numbered objectives and goals within the version opened.','Use the focus ID and saved version behind the scenes. A changed order requires a fresh selection.'], links:[['Member focus reads · #332',repo+'/issues/332'],['Permission dependency · #252',repo+'/issues/252']] },
+  guide:{ label:'Guide', ticket:364, done:true, title:'Read the writing guidance', description:'Give the member’s agent Lantern’s objective and SMART-goal guidance, plus the department mission and initiatives. The agent can use these when the member asks for help.',
+    cues:['A member can draft or save without asking for coaching.','Optional Qwen feedback is a separate proposal shared with the manual editor.'], links:[['Guide and direction inventory',repo+'/blob/4a87666/docs/api/inventory.md'],['Original proposal · 11 Dec 2026','drafting-and-review.png']] },
+  draft:{ label:'Draft', ticket:365, done:true, title:'Write my own focus', description:'Create a focus and edit its title, period, objectives and SMART goals. A career lead uses the same authoring path for their own draft.',
+    cues:['Keep other objectives, goal dates and initiative choices intact. Reject stale or confirmed writes.','Preview removals and their affected goals. Bind confirmation to the selected version, including on a full-document save.','Whole-focus deletion is tracked separately in #108.'], links:[['Draft operations',repo+'/blob/4a87666/docs/api/inventory.md#position-focuses'],['Whole-focus deletion · #108',repo+'/issues/108']] },
+  send:{ label:'Send', ticket:366, done:true, title:'Request human review', description:'At the member’s request, send an immutable snapshot of their saved focus to their career lead. They may include an open question about scope or feasibility.',
+    cues:['Saving a draft and requesting human review are separate actions.','Submission requires a Contribution objective with at least one goal. Later edits need a fresh request before confirmation.'], links:[['Review rules',repo+'/blob/4a87666/docs/rules/review-and-confirmation.md']] },
+  rollout:{ label:'Member rollout', ticket:416, title:'Verify individual member access', description:'The illustrated What’s New post is live. Individual sign-in and tool verification are still in progress.',
+    cues:['Have each member sign in with their own JFP One account and check the nine member tools.','Compare their tools with their department, grants and sign-in permissions. Verify access to their own work and the Guide.','Record the date, tool count and result privately. Keep owner and career-lead sign-ins separate.'], links:[['Member setup',repo+'/blob/main/docs/api/mcp-access.md'],['Published entry · #432',repo+'/pull/432']] },
+  usage:{ label:'Usage', ticket:434, done:true, title:'Track usage by tool', description:'Production records calls to all 12 member and career-lead tools in PostgreSQL. Each row stores the time, account ID, tool name, outcome and duration. Prompts, inputs and results stay out of the table.',
+    cues:['Use the SQL examples to count calls, distinct accounts, returning accounts and failures.','Retries count as separate calls. A failed tracking write can leave a gap in the totals.','Shared tools do not identify the caller’s role. Usage alone cannot confirm a member’s full set of permissions.'], links:[['SQL examples',repo+'/blob/main/docs/operations/mcp-tool-usage.md'],['Implementation · #435',repo+'/pull/435'],['Production release',repo+'/actions/runs/50902013083']] },
+  read:{ label:'Lead view', ticket:367, done:true, title:'Read a focus submitted for review', description:'A career lead opens the exact version an active department member sent for review and reads the objectives and goals to prepare for a conversation.',
+    cues:['Show which version the member submitted and whether they have saved newer changes.','Access to another member’s unsent drafts through MCP is deferred.','Keep private coaching notes with their author.'], links:[['Review rules',repo+'/blob/main/docs/rules/review-and-confirmation.md']] },
+  reply:{ label:'Reply', ticket:368, done:true, title:'Discuss a submitted version', description:'The member and their current career lead can read review status and notes, then post a comment or suggestion on the version under discussion.',
+    cues:['A suggestion is a note. The member decides whether to revise their text.','Keep earlier notes on the version they discuss. Confirmation locks the discussion.'], links:[['Review note rules',repo+'/blob/4a87666/docs/rules/review-and-confirmation.md#rc-11-review-notes-belong-to-the-review']] }
+};
+const map = document.getElementById('map');
+const detail = document.getElementById('detail');
+const items = groups.flatMap(group => group.items.map(id => work[id]));
+const firstOpen = groups.flatMap(group => group.items).find(id => !work[id].done) || 'find';
+// Walkthrough checks are independent of implementation status.
+const evidence = {
+  'access-0':'Isolated test',
+  'access-1':'Staging + isolated test',
+  'access-2':'Production preview',
+  'author-0':'Isolated test',
+  'author-1':'Staging + production preview',
+  'author-2':'Staging + production preview',
+  'review-0':'Staging + isolated test',
+  'review-1':'Staging',
+  'review-2':'Isolated test',
+  'rollout-0':'Production · 21 Dec 2026',
+  'rollout-2':'Work member login + synthetic denial',
+  'rollout-3':'Published · #432 · 21 Dec 2026'
+};
+const storageKey = 'lantern.mcp-roadmap.2026-12-22.usage.walkthroughs';
+function savedChecks(key) {
+  try {
+    const values = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(values)) return values;
+  } catch {}
+}
+function initialChecks() {
+  const current = savedChecks(storageKey);
+  if (current) return new Set(current);
+  const previous = savedChecks('lantern.mcp-roadmap.2026-12-21.owner-review.walkthroughs') ??
+    savedChecks('lantern.mcp-roadmap.2026-12-21.publication.walkthroughs') ??
+    savedChecks('lantern.mcp-roadmap.2026-12-21.audit.walkthroughs');
+  const priorAudit = previous ?? savedChecks('lantern.mcp-roadmap.2026-12-18.audit.walkthroughs');
+  const verified = new Set(priorAudit ?? Object.keys(evidence));
+  if (!previous) verified.add('rollout-2');
+  verified.add('rollout-3');
+  verified.delete('rollout-1');
+  return verified;
+}
+const marked = initialChecks();
+function art(id) { return '<svg class="art" aria-hidden="true" viewBox="0 0 144 100"><use href="#'+id+'-art"></use></svg>'; }
+function count(group) { return group.checks.filter((_,i)=>marked.has(group.id+'-'+i)).length+' / '+group.checks.length; }
+function renderMap() {
+  const completed = items.filter(item=>item.done).length;
+  document.getElementById('completed').textContent = completed+' of '+items.length+' complete';
+  document.getElementById('remaining').textContent = (items.length-completed)+' remaining';
+  document.querySelector('.meter').innerHTML = items.map(item=>'<i class="'+(item.done?'complete':'')+'"></i>').join('');
+  map.innerHTML = groups.map(group => {
+    const stations = group.items.map(id => {
+      const item = work[id];
+      const status = item.done ? 'Complete' : 'Pending';
+      return '<a class="station'+(item.done?' complete':'')+'" href="#'+id+'">'+art(id)+'<strong><span class="status" aria-hidden="true"></span>'+item.label+'</strong><small>#'+item.ticket+'</small><span class="sr">'+status+'</span></a>';
+    }).join('');
+    return '<section class="chapter '+group.id+'"><div class="chapter-head"><h2>'+group.title+'</h2><span class="scope">'+group.role+'</span></div><div class="stations">'+stations+'</div><a class="walk-link" href="#verify-'+group.id+'">'+group.verify+'<span class="progress" aria-label="Checks marked">'+count(group)+'</span><span aria-hidden="true">→</span></a></section>';
+  }).join('');
+}
+function renderDetail() {
+  const hash = location.hash.slice(1);
+  const group = groups.find(g=>g.items.includes(hash) || 'verify-'+g.id===hash) || groups.find(g=>g.items.includes(firstOpen));
+  const verifying = hash==='verify-'+group.id;
+  const id = group.items.includes(hash) ? hash : firstOpen;
+  const selected = verifying ? 'verify-'+group.id : id;
+  for(const link of map.querySelectorAll('a')) {
+    if(link.hash==='#'+selected) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+  detail.className = 'detail '+group.id+(verifying?' walkthrough':'');
+  const item = work[id];
+  const heading = verifying ? group.verify : item.title;
+  const subtitle = verifying ? 'Verification walkthrough' : group.title+' / '+item.label+' · '+(item.done?'Complete':'Pending');
+  const links = verifying ? [] : [
+    [item.label+' issue · #'+item.ticket,repo+'/issues/'+item.ticket],
+    ...item.links.filter(([,url])=>url!==repo+'/issues/'+item.ticket)
+  ];
+  const left = '<p class="kicker">'+subtitle+'</p><h2 id="detail-title">'+heading+'</h2><p>'+(verifying?group.scenario:item.description)+'</p><div class="links">'+links.map(([label,url])=>'<a href="'+url+'">'+label+' ↗</a>').join('')+'</div>';
+  let right;
+  if(verifying) {
+    const controls = group.checks.map((s,i)=>{
+      const key = group.id+'-'+i;
+      const source = evidence[key] ? '<small>'+evidence[key]+'</small>' : '';
+      return '<label><input type="checkbox" value="'+key+'" '+(marked.has(key)?'checked':'')+'><span>'+s+source+'</span></label>';
+    }).join('');
+    right = '<h3>My verification checklist</h3><div class="checks">'+controls+'</div>';
+  } else {
+    right = '<h3>What to check</h3><ul>'+item.cues.map(s=>'<li>'+s+'</li>').join('')+'</ul>';
+  }
+  detail.innerHTML = '<div class="detail-main">'+left+'</div><div class="detail-side">'+right+'<a class="back" href="#map">↑ Overview</a></div>';
+}
+function showSelection() {
+  if(location.hash==='#map') { map.focus(); if (!detail.firstChild) renderDetail(); return; }
+  renderDetail();
+  if(location.hash) detail.focus({preventScroll:true});
+  if(location.hash && matchMedia('(max-width:720px)').matches) detail.scrollIntoView({block:'start'});
+}
+detail.addEventListener('change',event=>{
+  if(!event.target.matches('input[type=checkbox]')) return;
+  const {checked,value} = event.target;
+  if(checked) marked.add(value); else marked.delete(value);
+  try { localStorage.setItem(storageKey,JSON.stringify([...marked])); } catch {}
+  for(const g of groups) map.querySelector('[href="#verify-'+g.id+'"] .progress').textContent=count(g);
+});
+map.addEventListener('click',event=>{
+  const link = event.target.closest('a');
+  if(link && link.hash===location.hash) showSelection();
+});
+window.addEventListener('hashchange',showSelection);
+renderMap();
+showSelection();
+</script>
+</body>
+</html>

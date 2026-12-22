@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Manual drafting · Lantern</title>
+  <link rel="stylesheet" href="../plans.css">
+  <script defer src="../steps.js"></script>
+</head>
+<body data-plan="manual" style="--wash:#dcebe1">
+<header class="wrap top">
+  <a class="brand" href="../index.html"><svg aria-hidden="true" viewBox="0 0 24 28"><g stroke="#234c3e" stroke-width="2" stroke-linejoin="round" fill="none"><path d="M9 6V5a3 3 0 0 1 6 0v1M5 9l3-3h8l3 3-2 2 1 11H6l1-11z" fill="#d4e4d3"/><path d="M8 23h8m-9 2h10M8 11h8"/><path d="M12 13c.5 2 3 3 2 5-1 2-4 2-4-1 0-1 1-2 2-4z" fill="#e3a947"/></g></svg>Lantern</a><span class="sep">/</span>
+  <a href="../index.html">Delivery plans</a>
+  <a class="end" href="../retirement/index.html">Retire guided drafting →</a>
+</header>
+<main class="wrap">
+<div class="heading">
+  <h1>Manual drafting</h1>
+  <a href="https://github.com/JesusFilm/lantern/issues/439" target="_blank" rel="noreferrer">GitHub #439 ↗</a>
+</div>
+<div class="layout">
+  <svg class="patterns" aria-hidden="true"><defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 0v5" stroke="currentColor" stroke-width="1" opacity=".35"/></pattern></defs></svg>
+  <nav class="steps" aria-label="Plan steps">
+    <div class="count"><span>Local checklist</span><span id="count" aria-live="polite">0 of 30</span></div>
+    <progress max="30" value="0" aria-label="Completed checks"></progress>
+    <p id="warning" role="status" hidden>Browser storage unavailable. Changes last until reload.</p>
+    <ol>
+      <li><a class="selector" href="#guide"><span class="num">01</span><svg aria-hidden="true" class="marker" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="m20 32 32-9 19 6 32-10 13 43-33 13-20-4-28 10z" fill="var(--tint)"/>
+      <path d="m24 26 26-10q11 1 20 9 12-12 32-13l11 42q-17 2-30 15-11-8-22-7l-25 9z" fill="#fffaee"/>
+      <path d="m70 25 13 44m-47-36 16-5m-13 13 16-5m-14 14 15-5m26-13 16-7m-14 14 16-7" fill="none"/>
+      <path d="m89 17 6-2 5 18-5-2-3 4z" fill="var(--dark)"/>
+    </g>
+  </svg>Writing help</a></li>
+      <li><a class="selector" href="#edit"><span class="num">02</span><svg aria-hidden="true" class="marker" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="m30 21 52-4 8 61-52 6z" fill="var(--tint)"/><path d="m36 16 48-3 8 60-49 6z" fill="#fffaee"/>
+      <path d="m46 28 28-3m-26 11 24-2m-23 12 15-1m-14 12 13-1" fill="none"/>
+      <path d="m65 64 2-14 36-36q2-2 5 1l5 5q2 2 0 4L76 61z" fill="var(--tint)"/>
+      <path d="m67 50 9 11m-8-8-3 11 9-4m23-40 10 9m-33 23 27-27" fill="none"/>
+    </g>
+  </svg>Safe edits</a></li>
+      <li><a class="selector" href="#objective"><span class="num">03</span><svg aria-hidden="true" class="marker" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="m22 25 64-6 3 33-32 4-17 14 1-12-16 1z" fill="#fffaf0"/>
+      <path d="m35 35 34-3m-33 11 22-2" fill="none"/>
+      <path d="m61 48 52-5 3 29-13 2 3 12-19-10-23 2z" fill="var(--tint)"/>
+      <path d="m76 59 25-2m-24 9 15-1" fill="none"/>
+    </g>
+  </svg>Objective feedback</a></li>
+      <li><a class="selector" href="#smart"><span class="num">04</span><svg aria-hidden="true" class="marker" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="m25 54 7-33 19-2 5 5 39-5 5 38z" fill="var(--tint)"/>
+      <path d="m30 48 5-16 56-3 3 35z" fill="#fbf8ed"/><path d="m26 43 22-2 4 5 48-6-1 37-70 6z" fill="var(--tint)"/>
+      <path d="m36 57 29-3m-29 9 20-2" fill="none"/>
+      <circle cx="88" cy="48" r="16" fill="#fff9e9"/><circle cx="88" cy="48" r="11" fill="var(--wash)"/>
+      <path d="m99 61 15 13-4 5-16-14z" fill="var(--dark)"/>
+    </g>
+  </svg>SMART feedback</a></li>
+      <li><a class="selector" href="#review"><span class="num">05</span><svg aria-hidden="true" class="marker" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="m27 41 64-13 12 45-65 12z" fill="var(--tint)"/>
+      <path d="m28 41 36 17 27-30m-53 57 17-31m48 19L77 49" fill="none"/>
+      <path d="m57 24 57-14-14 31-6-12-21 3z" fill="#fff9ea"/><path d="m94 29 20-19" fill="none"/>
+      <path d="m29 28 15-4m-25 12 8-2" fill="none"/>
+    </g>
+  </svg>Review and return</a></li>
+      <li><a class="selector" href="#evaluation"><span class="num">06</span><svg aria-hidden="true" class="marker" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="25" y="15" width="86" height="66" rx="8" fill="#fffaf0"/>
+      <path d="M25 32h86M37 24h2m7 0h2M38 45h47M38 56h31M38 67h22" fill="none"/>
+      <circle cx="98" cy="64" r="22" fill="var(--tint)"/>
+      <path d="m86 64 8 7 15-16" stroke-width="4" fill="none"/>
+    </g>
+  </svg>Prompt changes</a></li>
+      <li><a class="selector" href="#release"><span class="num">07</span><svg aria-hidden="true" class="marker" viewBox="0 0 144 100">
+    <g stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M20 77q0-26 23-26t23 26z" fill="var(--tint)"/>
+      <circle cx="43" cy="36" r="12" fill="#fffaf0"/>
+      <path d="M47 81q0-31 26-31t26 31z" fill="#fffaf0"/>
+      <circle cx="73" cy="32" r="14" fill="#fffaf0"/>
+      <rect x="74" y="56" width="53" height="27" rx="13.5" fill="var(--tint)"/>
+      <circle cx="113" cy="69.5" r="9.5" fill="var(--dark)"/>
+      <path d="m108 69 4 4 6-7" fill="none" stroke="#fffaf0"/>
+    </g>
+  </svg>Joint release</a></li>
+    </ol>
+  </nav>
+  <div>
+    <article id="guide">
+      <div class="panel intro">
+        <div class="kicker">Position Focus &nbsp; / &nbsp; 01 of 07</div>
+        <h2 tabindex="-1">Start with the member’s own words</h2>
+        <p>A member opens Add objective. The existing six-month question anchors the draft. The Guide and department direction are available in place even when model access is off.</p>
+      </div>
+      <div class="panel">
+        <h3>Acceptance checks</h3>
+        <ul class="checks">
+          <li><label><input id="guide-prompt" type="checkbox"><span>Keep one Add objective action, the six-month question and type help. Support Contribution, Personal development and Leadership assignment.</span></label></li>
+          <li><label><input id="guide-context" type="checkbox"><span>Open the relevant Guide material, mission and initiatives. Preserve Other and existing choices. Missing context stays explicit.</span></label></li>
+          <li><label><input id="guide-focus" type="checkbox"><span>Close help and return to the same field without losing text, selections, goal order, dates or scroll position. Test keyboard, touch and enlarged text.</span></label></li>
+          <li><label><input id="guide-control" type="checkbox"><span>Check a blank start and a returning member. No model call on open, type or save. Evaluate Cmd/Ctrl+Enter for ordinary saves only.</span></label></li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>GitHub issues</h3>
+        <ul class="links">
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/440" target="_blank" rel="noreferrer"><strong>#440</strong><span>Guide and department direction in the editor</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/348" target="_blank" rel="noreferrer"><strong>#348</strong><span>Six-month question</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/101" target="_blank" rel="noreferrer"><strong>#101</strong><span>Objective type help</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/343" target="_blank" rel="noreferrer"><strong>#343</strong><span>Blank draft actions</span><span aria-hidden="true">↗</span></a></li>
+        </ul>
+        <div class="details">
+          <a href="https://github.com/JesusFilm/lantern/blob/main/server/guide-content.ts">Guide content ↗</a>
+          <a href="https://github.com/JesusFilm/lantern/blob/main/client/workspace/ObjectiveEditor.tsx">Editor ↗</a>
+        </div>
+        <footer>
+          <a href="#edit">Safe edits →</a>
+        </footer>
+      </div>
+    </article>
+    <article id="edit">
+      <div class="panel intro">
+        <div class="kicker">Position Focus &nbsp; / &nbsp; 02 of 07</div>
+        <h2 tabindex="-1">Keep the work already entered</h2>
+        <p>An objective has its own goal rows. A saved objective also has a separate quick dialog. Protect both routes, including the case where someone returns just to add one more goal.</p>
+      </div>
+      <div class="panel">
+        <h3>Acceptance checks</h3>
+        <ul class="checks">
+          <li><label><input id="edit-direct" type="checkbox"><span>Add a second goal directly on an existing objective. Do not require editing the objective first. Test both return visits and new drafts.</span></label></li>
+          <li><label><input id="edit-cancel" type="checkbox"><span>Warn before discarding changes. Cancel a discard and recover text and date. Unticking No target date restores the previous date.</span></label></li>
+          <li><label><input id="edit-rows" type="checkbox"><span>Handle blank goal rows explicitly. Show missing text and date choices together. Explain a disabled Save and return focus to the field that needs attention.</span></label></li>
+          <li><label><input id="edit-errors" type="checkbox"><span>Clear corrected errors. Keep the exact duplicate rule. A save against an older version preserves pending work and reports the conflict.</span></label></li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>GitHub issues</h3>
+        <ul class="links">
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/381" target="_blank" rel="noreferrer"><strong>#381</strong><span>Protect unsaved quick edits</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/355" target="_blank" rel="noreferrer"><strong>#355</strong><span>Restore a date after toggling No target date</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/357" target="_blank" rel="noreferrer"><strong>#357</strong><span>Handle blank nested goals</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/356" target="_blank" rel="noreferrer"><strong>#356</strong><span>Explain a disabled Save</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/362" target="_blank" rel="noreferrer"><strong>#362</strong><span>Show missing goal text in quick add</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/340" target="_blank" rel="noreferrer"><strong>#340</strong><span>Clear stale duplicate errors</span><span aria-hidden="true">↗</span></a></li>
+        </ul>
+        <div class="details">
+          <a href="https://github.com/JesusFilm/lantern/blob/main/client/workspace/useDraftFocusWorkflow.ts">Draft workflow ↗</a>
+          <a href="https://github.com/JesusFilm/lantern/blob/main/client/workspace/FocusWorkspace.tsx">Quick dialog ↗</a>
+          <a href="https://github.com/JesusFilm/lantern/blob/main/client/workspace/GoalTargetDate.tsx">Date control ↗</a>
+        </div>
+        <footer>
+          <a href="#guide">← Writing help</a>
+          <a href="#objective">Objective feedback →</a>
+        </footer>
+      </div>
+    </article>
+    <article id="objective">
+      <div class="panel intro">
+        <div class="kicker">Position Focus &nbsp; / &nbsp; 03 of 07</div>
+        <h2 tabindex="-1">Check an objective on request</h2>
+        <p>The member chooses Check this objective. For each Guide criterion, show Met, Needs attention or Unclear with a short reason. Ask a useful question only when a gap remains.</p>
+      </div>
+      <div class="panel">
+        <h3>Acceptance checks</h3>
+        <ul class="checks">
+          <li><label><input id="objective-criteria" type="checkbox"><span>Assess contribution or growth, who benefits and how, and connection to the mission or work. Use the relevant objective type and the member’s actual wording.</span></label></li>
+          <li><label><input id="objective-growth" type="checkbox"><span>For “I want to improve my test automation skills”, recognize personal growth. Never invent a team outcome, an approval or a job profile.</span></label></li>
+          <li><label><input id="objective-unclear" type="checkbox"><span>Keep legitimate uncertainty visible. Accept multiple beneficiaries and a genuinely broad audience. Never narrow an accurate all-staff objective just to clear a warning.</span></label></li>
+          <li><label><input id="objective-control" type="checkbox"><span>Dismiss, revise or recheck unsaved wording. No replacement text, ranking, overall score, automatic save or review restriction.</span></label></li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>GitHub issues</h3>
+        <ul class="links">
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/441" target="_blank" rel="noreferrer"><strong>#441</strong><span>Objective criteria and the shared feedback panel</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/205" target="_blank" rel="noreferrer"><strong>#205</strong><span>Personal growth and invented wording · QA retest</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/439" target="_blank" rel="noreferrer"><strong>#439</strong><span>Manual drafting release</span><span aria-hidden="true">↗</span></a></li>
+        </ul>
+        <div class="details">
+          <a href="https://github.com/JesusFilm/lantern/blob/main/server/coach-guidance.ts">Existing assessment ↗</a>
+          <a href="https://github.com/JesusFilm/lantern/blob/main/server/coach-contract.ts">Response contract ↗</a>
+        </div>
+        <footer>
+          <a href="#edit">← Safe edits</a>
+          <a href="#smart">SMART feedback →</a>
+        </footer>
+      </div>
+    </article>
+    <article id="smart">
+      <div class="panel intro">
+        <div class="kicker">Position Focus &nbsp; / &nbsp; 04 of 07</div>
+        <h2 tabindex="-1">Ask what would show success</h2>
+        <p>“Do more testing” has a date but leaves the outcome unclear. A useful question is “What would you be able to show someone after the testing?” The author chooses how to answer.</p>
+      </div>
+      <div class="panel">
+        <h3>Acceptance checks</h3>
+        <ul class="checks">
+          <li><label><input id="smart-scope" type="checkbox"><span>Check the selected unsaved goal in a nested row and in quick add or edit. Include the parent objective and target-date choice.</span></label></li>
+          <li><label><input id="smart-criteria" type="checkbox"><span>Explain specificity, measurable evidence, feasibility, relevance and time horizon separately. Mark what cannot be inferred. Never invent a number or promise.</span></label></li>
+          <li><label><input id="smart-context" type="checkbox"><span>Distinguish related learning from an unrelated task. Flag a missing link between shipping a website and helping guests take the next step. One useful goal can be enough.</span></label></li>
+          <li><label><input id="smart-dates" type="checkbox"><span>Respect a selected date, an explicit No target date and an undecided date. Keep existing validation. Semantic matching stays deferred.</span></label></li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>GitHub issues</h3>
+        <ul class="links">
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/309" target="_blank" rel="noreferrer"><strong>#309</strong><span>On-demand SMART checks, including relevance and evidence</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/186" target="_blank" rel="noreferrer"><strong>#186</strong><span>Evidence question consolidated into #309</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/310" target="_blank" rel="noreferrer"><strong>#310</strong><span>Semantic comparison · deferred</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/358" target="_blank" rel="noreferrer"><strong>#358</strong><span>Target dates beyond the focus period</span><span aria-hidden="true">↗</span></a></li>
+        </ul>
+        <div class="details">
+          <a href="https://github.com/JesusFilm/lantern/blob/main/server/guide-content.ts">SMART guidance ↗</a>
+          <a href="https://github.com/JesusFilm/lantern/blob/main/docs/PRD.md">Current date rules ↗</a>
+        </div>
+        <footer>
+          <a href="#objective">← Objective feedback</a>
+          <a href="#review">Review and return →</a>
+        </footer>
+      </div>
+    </article>
+    <article id="review">
+      <div class="panel intro">
+        <div class="kicker">Position Focus &nbsp; / &nbsp; 05 of 07</div>
+        <h2 tabindex="-1">Move between review and editing</h2>
+        <p>A member can look at Review &amp; discussion, return to the same draft and add another goal. Saving, requesting review and confirming the agreement remain separate actions.</p>
+      </div>
+      <div class="panel">
+        <h3>Acceptance checks</h3>
+        <ul class="checks">
+          <li><label><input id="review-return" type="checkbox"><span>Find the newly created draft again. Use Back to editing from review without returning to the list. Restore the selected objective and protect unsent notes.</span></label></li>
+          <li><label><input id="review-visibility" type="checkbox"><span>Make lead visibility and the effect of Send clear. A partial draft can be saved without asking for review.</span></label></li>
+          <li><label><input id="review-version" type="checkbox"><span>Request review with a saved Contribution objective and one SMART goal even when advice is ignored. A later save leaves the sent snapshot intact and needs a fresh request.</span></label></li>
+          <li><label><input id="review-lock" type="checkbox"><span>Verify the latest requested version can be confirmed and then stays locked. Preserve old notes and the lead’s read-only view.</span></label></li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>GitHub issues</h3>
+        <ul class="links">
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/159" target="_blank" rel="noreferrer"><strong>#159</strong><span>Return to the same draft</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/346" target="_blank" rel="noreferrer"><strong>#346</strong><span>Find a newly created focus</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/218" target="_blank" rel="noreferrer"><strong>#218</strong><span>Review links and navigation</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/156" target="_blank" rel="noreferrer"><strong>#156</strong><span>Review labels, dates and errors</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/108" target="_blank" rel="noreferrer"><strong>#108</strong><span>Discard a draft · separate follow-up</span><span aria-hidden="true">↗</span></a></li>
+        </ul>
+        <div class="details">
+          <a href="https://github.com/JesusFilm/lantern/blob/main/docs/rules/review-and-confirmation.md">Review rules ↗</a>
+          <a href="https://github.com/JesusFilm/lantern/blob/main/client/coach/CoachWorkspace.tsx">Human review ↗</a>
+        </div>
+        <footer>
+          <a href="#smart">← SMART feedback</a>
+          <a href="#evaluation">Prompt changes →</a>
+        </footer>
+      </div>
+    </article>
+    <article id="evaluation">
+      <div class="panel intro">
+        <div class="kicker">Position Focus &nbsp; / &nbsp; 06 of 07</div>
+        <h2 tabindex="-1">When does a PR need a live test?</h2>
+        <p>Run the live Get feedback evaluation only when a pull request changes the instructions the model receives. A changed prompt must pass before merge. No approval exceptions.</p>
+      </div>
+      <div class="panel">
+        <h3>Acceptance checks</h3>
+        <ul class="checks">
+          <li><label><input id="evaluation-trigger" type="checkbox"><span>Change an objective or SMART goal instruction, including wording drawn from the Guide. Verify the affected examples run.</span></label></li>
+          <li><label><input id="evaluation-skip" type="checkbox"><span>Skip live calls for unrelated edits. Reuse a passing result when a follow-up commit leaves the same prompt unchanged.</span></label></li>
+          <li><label><input id="evaluation-quality" type="checkbox"><span>If advice invents a target or misses a real gap, fail the check. Show the example and expected advice. Fix the prompt and rerun.</span></label></li>
+          <li><label><input id="evaluation-outage" type="checkbox"><span>If the provider is unavailable, fail the check as an infrastructure problem and recommend a retry. Keep the merge blocked until the test passes.</span></label></li>
+          <li><label><input id="evaluation-design" type="checkbox"><span>The implementing agent decides whether to adapt or rebuild the evaluation tools and records why.</span></label></li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>GitHub issues</h3>
+        <ul class="links">
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/443" target="_blank" rel="noreferrer"><strong>#443</strong><span>Require a passing evaluation for prompt changes</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/441" target="_blank" rel="noreferrer"><strong>#441</strong><span>Advice on objectives</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/309" target="_blank" rel="noreferrer"><strong>#309</strong><span>Advice on SMART goals</span><span aria-hidden="true">↗</span></a></li>
+        </ul>
+        <div class="details">
+          <a href="../retirement/index.html#automation">Staging and AI Coach tests</a>
+        </div>
+        <footer>
+          <a href="#review">← Review and return</a>
+          <a href="#release">Joint release →</a>
+        </footer>
+      </div>
+    </article>
+    <article id="release">
+      <div class="panel intro">
+        <div class="kicker">Position Focus &nbsp; / &nbsp; 07 of 07</div>
+        <h2 tabindex="-1">Release one writing experience</h2>
+        <p>Release manual feedback and AI Coach retirement together. Staging must pass manual drafting, saving, reopening and submission. Check live feedback separately. A provider outage alone does not block release.</p>
+      </div>
+      <div class="panel">
+        <h3>Acceptance checks</h3>
+        <ul class="checks">
+          <li><label><input id="release-provider" type="checkbox"><span>Use Qwen first and preserve the OpenRouter/Gemini fallback. Verify both providers failing, cancellation, Retry, concurrent use and invalid responses. Never block editing.</span></label></li>
+          <li><label><input id="release-stale" type="checkbox"><span>Drop stale feedback on changes to wording, type, parent, date, version or access. Keep member text out of logs and out of persisted review records.</span></label></li>
+          <li><label><input id="release-test" type="checkbox"><span>Test with feedback on and off, by keyboard and on a phone. Check that slow or failed advice leaves all edits intact.</span></label></li>
+          <li><label><input id="release-pilot" type="checkbox"><span>Ask a willing writer what changed and what they ignored. At review, check whether the first question concerns priorities or reconstructing intent. Record anonymous findings.</span></label></li>
+          <li><label><input id="release-pair" type="checkbox"><span>Complete the paired retirement checks. Verify preview and rollback before enabling both changes together.</span></label></li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>GitHub issues</h3>
+        <ul class="links">
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/439" target="_blank" rel="noreferrer"><strong>#439</strong><span>Manual drafting and shared rollout</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/438" target="_blank" rel="noreferrer"><strong>#438</strong><span>Retire guided drafting</span><span aria-hidden="true">↗</span></a></li>
+          <li><a class="linkrow" href="https://github.com/JesusFilm/lantern/issues/341" target="_blank" rel="noreferrer"><strong>#341</strong><span>Measure latency and test slow checks</span><span aria-hidden="true">↗</span></a></li>
+        </ul>
+        <div class="details">
+          <a href="../retirement/index.html#release">Retirement checks</a>
+          <a href="#evaluation">Prompt change checks</a>
+          <a href="https://github.com/JesusFilm/lantern/blob/main/docs/development/feature-flags.md">Feature flags ↗</a>
+        </div>
+        <footer>
+          <a href="#evaluation">← Prompt changes</a>
+          <a href="../index.html">Delivery plans →</a>
+        </footer>
+      </div>
+    </article>
+  </div>
+</div>
+</main>
+</body>
+</html>
