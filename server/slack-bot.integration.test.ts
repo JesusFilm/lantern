@@ -373,3 +373,35 @@ test('reminders use payroll workdays instead of a saved manual fallback in both 
   assert.equal(external.messages.length,1,'payroll dates remain Auckland dates when reminder timezone differs');
  }finally{await f.close();}
 });
+
+test('daily update reminders pause for full-day approved leave and resume after a payroll correction', async () => {
+ const external = slack(), features = resolveFeatureConfig({}, 'local');
+ let time = new Date('2026-11-30T21:00:00Z'); // Monday 1 pm in Los Angeles, Tuesday in Auckland.
+ const f = await coachingFixture(undefined, features, {flagOwnerEmail:'member@example.test', slack:external.connection});
+ try {
+  assert.equal((await f.request('member', '/api/slack/preferences', 'PUT', {
+   timezone:'America/Los_Angeles', workdays:[0,1,2,3,4], notificationsEnabled:true,
+  })).status, 200);
+  assert.equal((await f.request('member', '/api/slack/bot', 'PUT', {mode:'engineer', channelId:'CENGINEERING', engineerId:f.ids.member})).status, 200);
+  assert.equal((await f.request('lead', '/api/availability-mappings', 'PUT', {
+   source:'ipayroll', externalPersonId:'fixture-staff', memberId:f.ids.member,
+  })).status, 200);
+  const importer = await (await f.request('lead', '/api/availability-tokens', 'POST', {name:'Collector'})).json();
+  const leave = {sourceId:'leave', externalPersonId:'fixture-staff', kind:'leave', startDate:'2026-12-01', endDate:'2026-12-01'};
+  async function importLeave(record: typeof leave & {partialDuration?: {amount: number; unit: string}}, observedAt: string) {
+   const response = await fetch(f.origin+'/api/v1/availability-imports', {
+    method:'POST', headers:{Authorization:'Bearer '+importer.token, 'Content-Type':'application/json'},
+    body:JSON.stringify({source:'ipayroll', complete:true, observedAt, coverageStart:'2026-11-30', coverageEnd:'2026-12-04', records:[record]}),
+   });
+   assert.equal(response.status, 201);
+  }
+  const bot = createSlackBot({db:f.runtime, connection:external.connection, origin:f.origin, features, now:() => time});
+  await importLeave(leave, '2026-11-30T18:00:00.000Z');
+  assert.deepEqual(await bot.tick(), {failures:0});
+  assert.equal(external.messages.length, 0, 'Tuesday Auckland leave suppresses the Monday Los Angeles reminder');
+  await importLeave({...leave, partialDuration:{amount:2, unit:'hours'}}, '2026-11-30T21:01:00.000Z');
+  time = new Date('2026-11-30T21:01:00Z');
+  assert.deepEqual(await bot.tick(), {failures:0});
+  assert.equal(external.messages.length, 1, 'corrected part-day leave leaves the slot eligible');
+ } finally { await f.close(); }
+});

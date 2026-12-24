@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { availabilitySources, type AvailabilityMapping, type AvailabilityNotice, type AvailabilityRecord, type AvailabilityImportRecord, type AvailabilitySource, type AvailabilityView } from '../shared/availability.js';
 import { AccessError, membershipWrite } from './membership.js';
 import { availabilityDepartment, availabilityTokens } from './availability-tokens.js';
@@ -65,6 +65,24 @@ function snapshot(value: unknown) {
     return record as unknown as AvailabilityRecord;
   });
   return { source: value.source, complete: true, observedAt: value.observedAt, coverageStart: value.coverageStart, coverageEnd: value.coverageEnd, records };
+}
+
+export async function hasFullDayPayrollLeave(client: PoolClient, departmentId: string, memberId: string, date: string) {
+  const result = await client.query<{ onLeave: boolean }>(`SELECT EXISTS (
+    SELECT 1
+    FROM (
+      SELECT records FROM availability_imports
+      WHERE department_id=$1 AND source='ipayroll' AND $3::date BETWEEN coverage_start AND coverage_end
+      ORDER BY observed_at DESC LIMIT 1
+    ) snapshot
+    CROSS JOIN LATERAL jsonb_array_elements(snapshot.records) record
+    JOIN availability_mappings mapping ON mapping.department_id=$1 AND mapping.source='ipayroll'
+      AND mapping.user_id=$2 AND mapping.external_person_id=record->>'externalPersonId'
+    WHERE record->>'memberId'=mapping.user_id::text AND record->>'kind'='leave'
+      AND $3::date BETWEEN (record->>'startDate')::date AND (record->>'endDate')::date
+      AND NOT (record ?| ARRAY['partialDuration', 'startTime', 'endTime'])
+  ) AS "onLeave"`, [departmentId, memberId, date]);
+  return result.rows[0]!.onLeave;
 }
 
 export function availabilityStore(db: Pool) {
