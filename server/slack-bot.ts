@@ -5,6 +5,7 @@ import {localCalendarDay} from '../shared/team-points.js';
 import {featureEnabled,resolveFeatureConfig,type FeatureConfig} from './features.js';
 import {slackPreferencesStore} from './slack-preferences.js';
 import {payrollSchedules,payrollWeek} from './workdays.js';
+import {hasFullDayPayrollLeave} from './availability.js';
 import type {Pool,PoolClient} from 'pg';
 import {AccessError,membership,membershipWrite} from './membership.js';
 import {isAdmitted,normalizeEmail} from './admission.js';
@@ -143,12 +144,13 @@ export function createSlackBot(options:{onOperationError?:(operation:string)=>vo
       FROM slack_preferences WHERE user_id=$1 AND department_id=$2`,[actor.id,actor.departmentId]);
      const preferences=saved.rows[0]??{timezone:'Pacific/Auckland',workdays:[0,1,2,3,4],enabled:true};
      const payroll=(await payrollSchedules(client,actor.departmentId)).get(actor.id);
-     const schedule=payroll?payrollWeek(payroll,now()):undefined;
      const instant=now(),date=localCalendarDay(instant,preferences.timezone),weekday=(new Date(date+'T12:00:00Z').getUTCDay()+6)%7;
+     const schedule=payroll?payrollWeek(payroll,instant):undefined;
      const parts=new Intl.DateTimeFormat('en-GB',{timeZone:preferences.timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(instant);
      const hour=Number(parts.find(part=>part.type==='hour')!.value),minute=Number(parts.find(part=>part.type==='minute')!.value);
      const working=schedule?schedule.workdaySchedule.statusToday==='working':preferences.workdays.includes(weekday);
      if(!preferences.enabled||weekday>4||!working||date!==guard.date||hour!==guard.hour||hour<10||hour>16||minute>=5)return false;
+     if(await hasFullDayPayrollLeave(client,actor.departmentId,actor.id,localCalendarDay(instant,'Pacific/Auckland')))return false;
     }
     if(guard.date && (await client.query('SELECT 1 FROM daily_updates WHERE user_id=$1 AND department_id=$2 AND update_date=$3 LIMIT 1',[actor.id,actor.departmentId,guard.date])).rowCount)return false;
    }

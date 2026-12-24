@@ -328,7 +328,7 @@ export const chapters: Chapter[] = [
       {kind:"feature",title:"Slack notifications",roles:["Member"],
       summary:"Flag: slack-updates. Production Lantern owns reminder and digest delivery.",
       tryIt:["Enable engineer mode; send the immediate test.","Check the Lantern bot DM, then save today's update in Lantern.","After acceptance, check team delivery in #engineering-team."],
-      check:["Hourly reminders: 10 am–4 pm on workdays; stop after today’s update.","Weekday digest: 4:15 pm Auckland; bold headings and first names.","Include published posts since the last digest; omit private goals.","Restarting does not repeat a delivered reminder or digest."],
+      check:["Hourly reminders run 10 am–4 pm on workdays. A posted update or approved full-day iPayroll leave pauses them.","Weekday digest: 4:15 pm Auckland; bold headings and first names.","Include published posts since the last digest; omit private goals.","Restarting does not repeat a delivered reminder or digest."],
       shots:[{id:"slack-notifications",file:"slack-notifications.png",sources:["server/slack-bot.ts","server/slack-digest.ts","server/slack-bot-settings.ts","shared/slack-reminders.json"],caption:"Production engineer mode: Lantern reminder and daily digest",instructions:"In the production integration’s engineer mode, use a synthetic admitted engineer account and synthetic daily updates. Capture that account’s private Lantern bot DM showing the test reminder and digest. Exclude real personnel data, credentials and private hostnames; restore the agreed delivery mode after the capture."}]
       },
     ],

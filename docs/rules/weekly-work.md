@@ -91,7 +91,9 @@ least one weekday and cannot disable reminders through the preferences API.
 Preserve saved preferences and dated history across timezone changes and ended membership.
 
 Remind active members privately each hour from 10 am through 4 pm inclusive on
-their workdays, only while that local date has no posted update. Private drafts
+their workdays, only while that local date has no posted update. Skip reminders on
+approved full-day iPayroll leave using the Auckland payroll date. Part-day leave
+follows the regular reminder schedule. Private drafts
 do not stop reminders. Do not backfill missed reminder slots. Rotate through 20 reviewed, encouraging messages rather than generate text during delivery. When posting points are enabled, optionally include the member’s actual Monday–Sunday weekly score and the next podium place (5/3/2 points), measured for their local update date. Retained awards still occupy places after membership ends; describe availability as a snapshot, never a guarantee. Omit podium encouragement after third place. Unavailable scoring in the pilot must not stop reminders. The weekday team
 digest runs at 4:15 pm Pacific/Auckland in #engineering-team. It includes
 published updates since the previous successful digest, even when a member’s
