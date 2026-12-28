@@ -93,10 +93,23 @@ test('scheduled digests include published posts since the last successful digest
   await createSlackBot(options).tick();assert.equal(external.messages.length,1);
   assert.equal(inputs.length,1,'restart does not repeat inference for a delivered digest');
   time=new Date('2026-12-01T03:15:00Z');
-  await createSlackBot(options).tick();
-  assert.equal(external.messages.length,2);
-  assert.match(external.messages[1]!.text,/No updates posted/,'already included posts do not repeat');
+  assert.deepEqual(await createSlackBot(options).tick(),{failures:0});
+  assert.equal(external.messages.length,1,'an empty scheduled digest is silent');
   assert.equal(inputs.length,1,'an empty interval requires no inference');
+  assert.deepEqual((await f.admin.query("SELECT digest_cutoff FROM slack_deliveries WHERE job_key LIKE 'digest:%'")).rows.map(row=>row.digest_cutoff.toISOString()),['2026-11-30T03:15:00.000Z'],'empty ticks do not reserve the day or advance the last successful cutoff');
+  await createSlackBot(options).tick();
+  assert.equal(external.messages.length,1,'restart during the empty interval stays silent');
+
+  assert.equal((await f.request('member','/api/weeks/2026-11-30/updates','POST',{date:'2026-12-01',body:'Late but within today’s digest window.',planVersion:1,goalStatuses:[]})).status,201);
+  await f.admin.query("UPDATE daily_updates SET created_at='2026-12-01T03:16:00Z' WHERE body='Late but within today’s digest window.'");
+  time=new Date('2026-12-01T03:17:00Z');
+  assert.deepEqual(await createSlackBot(options).tick(),{failures:0});
+  assert.equal(external.messages.length,2,'a new post during the same window still produces one digest');
+  assert.match(external.messages[1]!.text,/Late but within today’s digest window/);
+  assert.doesNotMatch(external.messages[1]!.text,/Published member|Published peer/);
+  assert.equal(inputs.length,2);
+  await createSlackBot(options).tick();
+  assert.equal(external.messages.length,2,'the successful nonempty digest is not repeated');
  } finally {await f.close();}
 });
 
@@ -230,18 +243,23 @@ test('a confirmed Slack rate limit retains a durable retry deadline without bloc
  const connection={...external.connection,client:{...external.connection.client,postMessage:async(message:{channel:string;text:string;blocks?:unknown[]})=>{
   attempts++;if(attempts===1)throw new SlackRateLimitError(120);return external.connection.client.postMessage(message);
  }}};
- const features=resolveFeatureConfig({},'local');
+ const features=resolveFeatureConfig({LANTERN_FEATURES:'weekly-publishing=off'},'local');
  const f=await coachingFixture(undefined,features,{flagOwnerEmail:'member@example.test',slack:connection});
  const options={db:f.runtime,connection,origin:f.origin,features,now:()=>time};
  try {
   await f.request('member','/api/slack/bot','PUT',{mode:'engineer',channelId:'CENGINEERING',engineerId:f.ids.member});
+  await f.request('member','/api/weeks/2026-11-30/plans','POST',{version:0,goals:[{text:'Ship',links:[]}]});
+  const plan=await (await f.request('member','/api/weeks/2026-11-30')).json();
+  assert.equal((await f.request('member','/api/weeks/2026-11-30/updates','POST',{date:'2026-11-30',body:'',planVersion:1,goalStatuses:[{goalId:plan.plans[0].goals[0].id,status:'on-track'}]})).status,201);
+  await f.admin.query("UPDATE daily_updates SET created_at='2026-11-30T01:00:00Z'");
   assert.equal((await createSlackBot(options).tick()).failures,1);
   const receipt=await f.admin.query('SELECT status,retry_after FROM slack_deliveries');
   assert.equal(receipt.rows[0].status,'retry');assert.equal(receipt.rows[0].retry_after.toISOString(),'2026-11-30T03:17:00.000Z');
   time=new Date('2026-11-30T03:16:00Z');await createSlackBot(options).tick();assert.equal(attempts,1,'a restarted scheduler respects Retry-After');
   time=new Date('2026-11-30T03:17:00Z');await createSlackBot(options).tick();assert.equal(attempts,2);assert.equal(external.messages.length,1);
   assert.equal((await f.admin.query('SELECT status FROM slack_deliveries')).rows[0].status,'sent');
-  time=new Date('2026-12-01T03:15:00Z');assert.equal((await createSlackBot(options).tick()).failures,0);assert.equal(external.messages.length,2);
+  assert.match(external.messages[0]!.text,/Goal statuses were saved/,'a status-only published update is not empty');
+  time=new Date('2026-12-01T03:15:00Z');assert.equal((await createSlackBot(options).tick()).failures,0);assert.equal(external.messages.length,1);
  }finally{await f.close();}
 });
 
@@ -275,7 +293,7 @@ test('a large digest interval processes bounded model batches and advances its s
   assert.match(external.messages[0]!.text,/2026-11-28/,'later batches can contribute highlights');
   assert.ok(external.messages[0]!.text.length<=2900);
   time=new Date('2026-12-01T03:15:00Z');assert.equal((await createSlackBot(options).tick()).failures,0);
-  assert.match(external.messages[1]!.text,/No updates posted/);assert.equal(calls,2);
+  assert.equal(external.messages.length,1,'the next empty interval is silent');assert.equal(calls,2);
  }finally{await f.close();}
 });
 

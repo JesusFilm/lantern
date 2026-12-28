@@ -238,7 +238,8 @@ help headings. Use first names, keeping Jian Wei together. Omit the AI label,
 original-update link and Open Lantern button. Never include goals, private drafts
 or another department’s updates. Validate selections against source text; model
 failure can retry before delivery, while ambiguous Slack sends require operator
-reconciliation. Empty intervals need no model call. Signed Slack input follows
+reconciliation. Empty intervals send nothing, require no model call and leave the
+last successful cutoff unchanged. Status-only publications count. Signed Slack input follows
 the same ownership, date, history and publication rules as the browser.
 
 The live independent pilot continues until production control and Slack input
