@@ -211,6 +211,9 @@ export function createSlackBot(options:{onOperationError?:(operation:string)=>vo
   const previous=await db.query<{cutoff:Date}>("SELECT max(digest_cutoff) AS cutoff FROM slack_deliveries WHERE department_id=$1 AND job_key LIKE 'digest:%' AND status='sent'",[setting.departmentId]);
   const start=previous.rows[0]?.cutoff??new Date(instant.getTime()-86400000);
   const content=await prepareDigest(db,setting.departmentId,start,instant,date,connection.digest);
+  // No published updates: leave delivery and its successful cutoff untouched,
+  // so a post later in this scheduling window is still eligible.
+  if(!content.sourceIds.length)return;
   await deliver(job,actor,destination,content.text,{...setting,digestCutoff:instant},content.blocks,content.sourceIds);
  }
  const unmatched=new Map<string,number>();

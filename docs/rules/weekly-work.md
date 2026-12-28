@@ -97,7 +97,9 @@ follows the regular reminder schedule. Private drafts
 do not stop reminders. Do not backfill missed reminder slots. Rotate through 20 reviewed, encouraging messages rather than generate text during delivery. When posting points are enabled, optionally include the member’s actual Monday–Sunday weekly score and the next podium place (5/3/2 points), measured for their local update date. Retained awards still occupy places after membership ends; describe availability as a snapshot, never a guarantee. Omit podium encouragement after third place. Unavailable scoring in the pilot must not stop reminders. The weekday team
 digest runs at 4:15 pm Pacific/Auckland in #engineering-team. It includes
 published updates since the previous successful digest, even when a member’s
-local update date differs. It uses attributed excerpts under bold Progress,
+local update date differs. An interval with no published updates sends nothing
+and does not advance the successful cutoff. Status-only published updates count.
+It uses attributed excerpts under bold Progress,
 Blockers and Requests for help headings. Attribution uses the first space-delimited
 name, except Jian Wei keeps both words. Omit the AI introduction, original-update
 link and action button.
